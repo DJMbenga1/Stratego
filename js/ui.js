@@ -1790,7 +1790,7 @@
       relics: run && run.mode === 'run' ? run.relics : [], startId: run && run.startId, bossId: f.boss });
   }
 
-  /* ---------- Presentation pace (owner, 6 Dec 2026; docs/COMBAT_LAB.md, "Presentation audit (main game)") ----------
+  /* ---------- Presentation pace (owner, 6 Dec 2026; docs/COMBAT.md 15, "Presentation audit (main game)") ----------
    * Each event plays for as long as it matters. The figures are ms at full speed; Quick halves them, Off plays nothing:
    *   quiet   a move or an action that shows nothing new                  60-100 (theirs from 80; by the distance)
    *   attack  a clash the ranks on view foretold                          150
@@ -2291,7 +2291,7 @@
       flawless: won && !fellAny(g), rounds: g.turnCount || 0, upsets: R.upsets, best: R.best, first: R.first }) : [];
   }
 
-  /* ---------- Presentation audit (docs/COMBAT_LAB.md, "Presentation audit (main game)") ----------
+  /* ---------- Presentation audit (docs/COMBAT.md 15, "Presentation audit (main game)") ----------
    * A measuring page (tools/pace-audit.js, test/ui-pace.test.js) sets window.__pace = [] before the game loads; the
    * fight then pushes its timing points there: each event told (side, tier, the length of its presentation), each
    * think of the horrors (its wall time, on the worker or in slices), each scene's end, and each moment the board

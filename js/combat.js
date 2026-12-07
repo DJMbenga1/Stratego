@@ -102,7 +102,9 @@
     /* ---------- The queue (the arbitration policy, docs/COMBAT.md 5) ----------
      * The established extra moves keep their order and their engine. An extra move of these rules (Exploitation's
      * follow-up) never overwrites or preempts one: it waits in s.memo[side].xQueue and is armed by applyMove once no
-     * extra move is armed or primed, in the same turn. One that finds no legal move under its lock is dropped. */
+     * extra move is armed or primed, in the same turn. One that finds no legal move under its lock is dropped, and said
+     * as offered and passed up (Decline's words; Engine expArmQueued): whether a piece could move may turn on hidden
+     * kinds. */
     function queueExtra(s, side, extra) {
       const q = s.memo[side].xQueue;
       const list = q && q.key === turnKey(s, side) ? q.list.slice() : [];
@@ -176,7 +178,7 @@
           fx.memo(side, 'exploitReady', { key: turnKey(s, side), by: ctx.attacker.id });
         },
         // Queued, not armed: the engine arms it once the established extra moves are spent, and reports it then
-        // (applyMove's Combat rules block), so a follow-up that never finds a legal move is never reported.
+        // (applyMove's Combat rules block); one that finds no legal move is said as offered and passed up.
         afterMove(s, ctx, side) {
           const r = s.memo[side] && s.memo[side].exploitReady;
           if (ctx.side !== side || !r) return;
@@ -724,7 +726,8 @@
       },
     });
 
-    // The engine's hooks (js/engine.js, Combat rules blocks) call these only for a side holding the switch.
+    // The engine's hooks (js/engine.js, Combat rules blocks) call these only for a side holding coord, popQueue only
+    // once a rule the side holds has queued an extra move.
     Object.assign(Engine.COMBAT_HOOKS, { coordActs, coordFilter, coordRecord, coordContinues, coordAllowsAction, popQueue });
     Object.assign(Engine, {
       COMBAT_RULES: ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'manuscript', 'shelves', 'intent', 'breach', 'rout'],

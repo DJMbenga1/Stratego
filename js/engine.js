@@ -1374,8 +1374,9 @@
    * { primed: true, ... } (Forward!): the next move of the turn arms one. Every source shares one cap: at most
    * three moves in one turn. */
   const MAX_MOVES_A_TURN = 3;
-  /* Combat rules (docs/COMBAT.md): the hooks js/combat.js fills. Each is asked only when the
-   * side holds its exp_ mod, so a classic fight never reaches them. */
+  /* Combat rules (docs/COMBAT.md): the hooks js/combat.js fills. The coordinated turn's are asked only while the side
+   * holds the coord mod, and popQueue only once a rule the side holds (exploit, manuscript) has queued an extra move,
+   * so a classic fight never reaches them. */
   const COMBAT_HOOKS = {};
   const combatOn = (s, side, id) => !!(s && s.mods && s.mods[side] && s.mods[side][id]);
   function lockAllows(s, side, lock, id) {
@@ -2857,9 +2858,9 @@
     return null;
   }
 
-  /* Apply a move. Mutates state; returns an event describing what happened. */
-  /* Combat rules (the queue, docs/COMBAT.md 5): arm the next experimental extra move waiting for this side, once no
-   * established one is armed or primed, and report it. Returns the extra armed, or null. */
+  /* Combat rules (the queue, docs/COMBAT.md 5): arm the next extra move of these rules waiting for this side, once no
+   * established one is armed or primed, and report it (one with no legal move as offered and passed up). Returns the
+   * extra armed, or null. */
   function expArmQueued(s, side, ev) {
     const q = s.memo && s.memo[side] && s.memo[side].xQueue;
     if (!q || !COMBAT_HOOKS.popQueue || s.seizeHold || s.phase !== 'battle' || s.turn !== side) return null;
@@ -2870,6 +2871,7 @@
     if (x) said(x);
     return x;
   }
+  /* Apply a move. Mutates state; returns an event describing what happened. */
   function applyMove(s, move, playerEyeSights = Infinity) {
     if (s.phase !== 'battle') throw new Error('Not in battle');
     ensureRuleState(s);
@@ -3064,7 +3066,7 @@
       if (endChecks(s, ev, me)) return ev;
       resolveArmyLoss(s, ev);
       if (endChecks(s, ev, me)) return ev;
-      // Combat rules (the queue): an experimental extra move waits until no established one is armed or primed.
+      // Combat rules (the queue): an extra move of these rules waits until no established one is armed or primed.
       expArmQueued(s, me, ev);
       if (s.extra[me] && s.extra[me].armed) {
         // The stuck check ignores an extra-move lock: with no move under it, the extra move lapses and the turn

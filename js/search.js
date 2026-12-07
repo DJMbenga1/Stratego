@@ -306,8 +306,8 @@
         const side = s.turn;
         if (side !== me) cur.replied = true;   // Combat rules (coord)
         // Combat rules (docs/COMBAT.md): a side holding Coordinated turns or Exploitation ends its turn, or declines a
-        // follow-up, where the horrors would (AI.skipAction); never asked without the switch. The scores it made (noise
-        // off, as the playouts' own) serve the move chosen after, on the same view.
+        // follow-up, where the horrors would (AI.skipAction); never asked without one of them. The scores it made
+        // (noise off, as the playouts' own) serve the move chosen after, on the same view.
         let v = null, pre = null;
         if (s.mods && s.mods[side] && (s.mods[side].coord || s.mods[side].exploit) && AI.skipAction) {
           const keep = {};

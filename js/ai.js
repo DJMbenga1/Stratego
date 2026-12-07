@@ -188,7 +188,7 @@
     }
     return out;
   }
-  // Combat rules (forward): the layout as it always was; chooseHorrorSetup (below, with the laboratory's block) wraps it.
+  // Combat rules (forward): the layout as it always was; chooseHorrorSetup (below, in the combat rules' block) wraps it.
   function horrorSetup0(s, side, rng, opts) {
     rng = rng || Math.random;
     opts = opts || {};
@@ -1689,9 +1689,9 @@
       const after = (m.r - fwdMe === p.r && m.c === p.c) ? false : backs(m.r, m.c);
       return ((after ? 1 : 0) - (backs(p.r, p.c) ? 1 : 0)) * TEMPER.cunning.bait;
     }
-    /* Combat rules (docs/COMBAT.md): the laboratory's rules in the one-ply score, each only while the side holds its
-     * switch (exp_<id>, public) and its public state is in the view's memo; with none held XQ and XA stay null and
-     * nothing below is asked. manuscript: ending a move on the unread Manuscript is worth an extra move, less the
+    /* Combat rules (docs/COMBAT.md): the rules' terms in the one-ply score, each only while the side holds its
+     * switch (the mod of its id, public) and its public state is in the view's memo; with none held XQ and XA stay null
+     * and nothing below is asked. manuscript: ending a move on the unread Manuscript is worth an extra move, less the
      * cover a hidden piece gives up and its danger once shown, and a mover near it closes in a little. pressure: once
      * quiet rounds have begun to narrow the Volumes, a fight or a mover reaching a row no moved piece of the side has
      * reached is preferred, the more the later the stage. intent (the horrors' own plan, profile only): a move that
@@ -1719,7 +1719,7 @@
       if (!m.attack) {
         const there = threatAt(m.r, m.c, p, p.revealed || (far && p.type === 'runner'), null);
         let q0 = positional(m.r, m.c, p) - H.pos + here - there + back + noise - eyeCost(m.r, m.c, p);
-        // Combat rules (docs/COMBAT.md): the laboratory's terms (XQ is null with no exp_ mod held).
+        // Combat rules (docs/COMBAT.md): the rules' terms (XQ is null with none of them held).
         if (XQ) q0 += XQ(p, m, there);
         if (!P) return q0;
         const st = stayCost(p);
@@ -1824,7 +1824,7 @@
       }
       const there = threatAt(m.r, m.c, p, true, q.id);
       s += survive * (here - there + positional(m.r, m.c, p, q.id) - H.pos);
-      // Combat rules (docs/COMBAT.md): the laboratory's terms (XA is null with no exp_ mod held).
+      // Combat rules (docs/COMBAT.md): the rules' terms (XA is null with none of them held).
       if (XA) s += XA(p, m, q, winTie, survive);
       if (!P) return s + noise;
       // Combat rules (the objectives, the pursuit): zero in classic play.
@@ -2144,7 +2144,7 @@
     if (stay) return stay;
     const sd = opts.standDown === false ? null : chooseStandDown(view, opts);
     if (sd) return sd;
-    // Combat rules (docs/COMBAT.md): Decline and Probe, each null at once with no exp_ switch held.
+    // Combat rules (docs/COMBAT.md): Decline and Probe, each null at once without its rule held (exploit, probe).
     const dc = opts.standDown === false ? null : chooseDecline(view, opts);
     if (dc) return dc;
     const pb = chooseProbe(view, opts);
@@ -2161,7 +2161,7 @@
     const fo = opts.fortify === false ? null : chooseFortify(view, opts);
     if (fo) return fo;
     // Combat rules (docs/COMBAT.md): after the Prodding Rod (as it always was), a tactical swap, then End turn; both
-    // null at once with no exp_ switch held.
+    // null at once without their rules held (swap, coord).
     return chooseProd(view, opts) || chooseSwap(view, opts) || chooseEndTurn(view, opts);
   }
   /* A turn-using action's targets the turn still allows (js/rules.js): its own canUse and targets (which leave out a piece
@@ -2517,12 +2517,14 @@
   }
 
   /* ======================================================================================================================
-   * Combat rules (docs/COMBAT.md): the horrors' use of the laboratory's rules.
-   * Each part is asked only while a side holds the rule's switch (exp_<id>: a public mod the Battle Laboratory sets on
-   * both sides, forward deployment and intentions on the horrors alone). With no exp_ mod held every function here
-   * returns at once, so a descent, and a lab fight with every switch off, play exactly as before. Everything reads the
-   * side's own view (positions, public fields, its own pencil marks and facts, the public memo) or the horrors' own plan
-   * (g.aiPlan, never in a view), and draws no dice but the setup's own stream: the choices are deterministic.
+   * Combat rules (docs/COMBAT.md): the horrors' use of the combat rules.
+   * Each part is asked only while a side holds the rule's switch: the public mod named by the rule's id (coord, probe
+   * and so on), which Engine.createGame sets from cfg.combat on both sides, forward deployment and intentions on the
+   * horrors alone. With no rule held every function here returns at once, so the classic rules (docs/COMBAT.md 18)
+   * play exactly as before.
+   * Everything reads the side's own view (positions, public fields, its own pencil marks and facts, the public memo) or
+   * the horrors' own plan (g.aiPlan, never in a view), and draws no dice but the setup's own stream: the choices are
+   * deterministic.
    * ==================================================================================================================== */
   const xon = (v, side, id) => !!(v && v.mods && v.mods[side] && v.mods[side][id]);
   const XP = {
@@ -2670,7 +2672,7 @@
     return null;
   }
 
-  /* The laboratory's terms in the one-ply score (scoreMoves' XQ and XA), or null when none applies.
+  /* The combat rules' terms in the one-ply score (scoreMoves' XQ and XA), or null when none applies.
    * manuscript: a mover ending a move on the unread Manuscript reads it, worth an extra move (read), less the cover a
    *   hidden reader gives up and the danger it then stands in shown; a mover within `near` steps of it closes in a little.
    * pressure: once quiet rounds near a stage, a fight, or a mover reaching a row no piece of the side has reached
@@ -2937,7 +2939,7 @@
     return { type: intent.type, side: x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : 'centre' };
   }
   /* The clue said at a scheduled round (clueDue), from public facts alone: the kind of intention their temperament forms
-   * (Fight rules prints the temperament), a cunning host's bait falling back to a probe once no 6 or 7 of theirs can
+   * (drawn from the fight's seed and not shown on screen, so the clue hints at it), a cunning host's bait falling back to a probe once no 6 or 7 of theirs can
    * still stand by the public count (their army less the 6s and 7s shown fallen); a press's side the third of the piece
    * of yours a press of theirs would take now (pressTarget: their marks of your pieces), the others 'wide'. Never the
    * intention in force: whether one is (and which piece a probe went for, and when it ended) turns on their hidden kinds
@@ -3060,7 +3062,7 @@
     };
   }
 
-  /* ---------- The turn's experimental actions (chooseAction) ----------
+  /* ---------- The combat rules' turn actions (chooseAction) ----------
    * The scores are scoreMoves' own, without the jitter, with the horrors' plan and memory when the caller passed them
    * (opts.plan or opts.expPlan; Run's thinkFromView passes exp*, which nothing but these choosers reads). */
   const xopts = opts => Object.assign({}, opts, { noise: false, plan: opts.plan || opts.expPlan || null, memo: opts.memo || opts.expMemo || null });
