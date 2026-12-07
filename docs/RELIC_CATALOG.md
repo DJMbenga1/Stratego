@@ -132,13 +132,18 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | The Order of No Retreat | Grand Army | **Built, batch E** | Name: the No Retreat ordeal |
 | The Surveyor's Journal | Dig | Planned | Overlap: the Excavator ability (a sanity a find) |
 | Surveyor's Compass | Dig | **Built, batch F** | Name: Surveyor's Chain, Whitlock's Surveyor's Pegs, the Surveyor ability |
-| The Black Auction | Burglars | Planned | Overlap: the Black Market (rare, every third relic fenced) |
+| The Black Auction | Burglars | **Built, batch I3** | Overlap: the Black Market (rare, every third relic fenced); the Auction's is a choice one rarity lower for every relic sold, and never sold again |
 | The Salvager's Patent | Works | Planned | Name: the Salvager's Pact |
 | The Breeding Cage, The Endless Litter | Kennel | **Built, batch I1** | Overlap: Den Mother and the Kennel's litters (after a master, at a rest site); the Cage's Terrier is for one fight, the Litter's after any win with three dogs standing |
 | The Alpha's Death | Kennel | **Built, batch I1** | apart from the Black Testament (any soldier, every ability) and the Broken Standard (a veteran, two, chosen) |
 | The Colonel's Epaulettes | Grand Army | **Built, batch I1** | the Veterans' milestones only, never the veteran mark Colours of the Old Regiment reads |
 | The Broken Standard | Grand Army | **Built, batch I1** | narrower than the Black Testament: a veteran, two abilities, the heir chosen among those that fought |
 | The Colonel's Will | Grand Army | **Built, batch I1** | the milestone abilities only (2nd, 5th, 8th kill), not the flagged Veterans' choice |
+| The Boston Calling Card | Burglars | **Built, batch I3** | beside the doctrine's three disguises (deploy only) and the Sleight: a disguise won back in the fight, put on free |
+| The Crooked Purse | Burglars | **Built, batch I3** | reads the bribe (Buy, 40 silver); the price is the run's, written while held |
+| The Crooked Contract | Burglars | **Built, batch I3** | beside the take's 25% off: a quarter more, one purchase at a time |
+| The Stolen Inheritance | Burglars | **Built, batch I3** | the Red Fuse's assassination; apart from the Alpha's Death and the Broken Standard (one's own fallen) |
+| The Price of Loyalty | Burglars | **Built, batch I3** | the bribe stays a fight's loan without it; the Last Page shuts it |
 
 ### Evolutions
 
@@ -571,6 +576,58 @@ Decisions:
   can take, drawn; a floor's turn is spent only when one learns.
 - **The Endless Litter's Terrier** is a recruit as the Kennel's litters are (`recruitUnit`), so the Last Page shuts it.
 
+### Batch I3: the Burglars' crew
+
+The second faction sub-batch built (section 2, faction relics), all six dealt only to the Burglars (`party`). Three play
+in the fight (js/catalog-relics.js): the Boston Calling Card, the Crooked Purse and the Stolen Inheritance's record.
+Three are the run's (js/run.js): the Crooked Contract at the trader, the Black Auction at the fence, and the Price of
+Loyalty and the Stolen Inheritance's lesson as a fight is won (`crewAfterFight`, called from `catalogDevelop`). Each
+in-fight count is kept in your memo and never in the horrors' view (`Engine.PRIVATE_MEMO`), and each firing is seen by
+its owner alone.
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Boston Calling Card (`boston_calling_card`) | common | The first attack of yours in each fight that wins as a backstab, or made in a disguise, gives back a disguise. In the fight, free of the turn, a hidden soldier of yours that moves may put it on: a face your army could show. | The first 2 such attacks in each fight each give back a disguise. |
+| The Crooked Purse (`crooked_purse`) | uncommon | The first horror destroyed by a horror you bribed, in each fight, gives back half that bribe in silver. | The first 2 horrors so destroyed in each fight. |
+| The Crooked Contract (`crooked_contract`) | uncommon | A relic bought at the trader takes a quarter off the next recruit you buy; a recruit bought takes a quarter off the next relic. Something bought at a discount gives none. | 2 quarters off the next one; all of it at four. |
+| The Black Auction (`black_auction`) | rare | Each relic you sell to the fence offers a choice of relics one rarity lower (none for a common). A relic won this way can never be sold. | 2 choices for each relic sold. |
+| The Stolen Inheritance (`stolen_inheritance`) | rare | The first time in each fight that your assassin attacks and destroys a horror already shown, above rank 1 and holding an ability, the assassin may learn one of its abilities for good when the fight is won. | The first 2 assassinations in each fight. |
+| The Price of Loyalty (`price_of_loyalty`) | legendary | A horror you bribed that stands when a fight is won may join your roster for good, keeping the abilities it can hold, for 40 silver more. | Each joins for 10 silver less a copy past the first, never under 10. |
+
+Decisions:
+- **The Boston Calling Card** counts an attack of yours (never a bribed horror's) that wins as a backstab (the
+  Burglars' own, from the horror's side) or that a disguised piece made. Its disguise is put on through a free action
+  (`bostonCallingCard`, key C, held only with the relic, and no counted use: the disguises waiting are the memo's) by a
+  hidden soldier of yours that moves, wears no face, was never bought and that no rule bars from a face
+  (`Engine.unmaskable`). The face is a moving rank other than its own that the army holds and has room to show
+  (`Engine.maskRoom`, the deploy's count); where faces do not hold (no `masksHold`), only a face that could have moved as
+  far as the piece has. The choice reads only what both sides can see (the army's counts, the piece's public steps),
+  never the horrors' private facts: a face the horrors have already disproved for that piece simply does not fool
+  them, as a deploy's would not. The engine gains one effect for it, `fx.mask` (a face put on in the fight), which
+  touches nothing else.
+- **The Crooked Purse** reads each bribe's price from your memo (`memo.bribes`, by the bought piece), written by the run
+  as the bribe is paid and only while the Purse is held; a bribe with no price written down (a built position, a
+  bribe paid before the Purse came) gives nothing back. Half is rounded down; the silver is paid by the catalog's payout
+  (`catalogPay`), on either side's move.
+- **The Crooked Contract** keeps the discounts waiting on the run (`run.contract`: one for the next recruit, one for the
+  next relic). A purchase at a discount spends its own and gives none, so the two never feed each other, and a second
+  full-price purchase does not raise a discount already waiting. The discount is on the shelf's price after the
+  Quartermaster's (`Run.shelfPrice`, which the shop shows), and the Treasury's sanity price reads it too.
+- **The Black Auction** draws each choice as an event's relic is drawn (never a legendary, never a Standing Order,
+  nothing toward pity) at exactly the rarity below, and only while a relic of that rarity is left to draw: the draw never
+  falls to another rarity. It uses the descent's random stream only while held. A relic taken from the auction is
+  marked (`run.auctioned`, copies by relic) and the fence refuses it, so the auction never feeds itself; a bought copy of
+  the same relic can still be sold.
+- **The Stolen Inheritance** counts the Red Fuse's assassination (an assassin attacks a horror above rank 1 and wins)
+  of a horror already shown before the attack, by an assassin of the roster (never a piece the fight made or a bought
+  one). The horror's abilities were the fight's to show (an attack shows them); what the assassin can learn is filtered
+  as the fight is won: an ordinary ability (earnable, common to rare, never a curse) it can hold, offered as a lesson
+  card, passed for nothing.
+- **The Price of Loyalty** offers each bribed horror standing as a won fight ends (never the Volume) as a recruit card
+  with its price on its head; the purse is checked as it is taken, and the card waits if it is short. It keeps the
+  ordinary abilities its role can hold. The Last Page shuts it: no card is offered. The bribe stays a fight's loan
+  without it, and the card shows the horror's role only after the fight is over.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -615,9 +672,18 @@ floor, not for one kill or a lost fight; the Cage's third dog, its shown Terrier
 counts, the Door and the horrors' view; the Litter's three dogs, its copies and the Last Page; the Alpha's highest dog,
 dogs only, once a floor; and that with the flags off nothing fires.
 
+`test/catalog-relics-i3.test.js` checks each batch I3 relic: the Calling Card's backstab and disguised wins, not a loss,
+a front attack, a bought horror's or a second win (with copies, two), its free action's soldiers and faces, the face the
+horrors see (shown at the start, no abilities) and what they never see; the Purse's half, once a copy, never for a bribe
+with no price or a soldier of your own, and the run writing the price only while it is held; the Contract's quarter
+each way, a discounted purchase giving none, its copies and its flag; the Auction's lower choices, the relic won never
+sold, nothing for a common and two cards for two copies; the Inheritance's record (shown horrors holding an ability,
+assassins of the roster, once a copy) and its lesson after a won fight, never a curse; the Price of Loyalty's card for
+a bought horror standing, its price, its copies and the Last Page; and that with the flags off nothing does anything.
+
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F, after batch G, after batch H1, after batch H2 and after batch I1: its hashes are of the whole game's JSON, which holds the catalog's mod
-defaults (0), fifty-six more of them since batch D. Before regenerating, every one of its 50 seeded
+after batch F, after batch G, after batch H1, after batch H2, after batch I1 and after batch I3: its hashes are of the whole game's JSON, which holds the catalog's mod
+defaults (0), fifty-nine more of them since batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.
 

@@ -5497,6 +5497,16 @@
             why: t ? `Your reserve ${nm('player', giveU ? giveU.type : 'runner')} leaves your roster for good; your fallen ${nm('player', fallen.type)} rises.${asking ? ' Press again to confirm.' : ''}` : 'No fallen soldier a reserve soldier can pay for.',
           }));
           if (ts.length > 1) acts.push(fightAction('exchange-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another fallen soldier, or another reserve soldier to give.' }));
+        } else if (A.id === 'bostonCallingCard') {
+          // The Boston Calling Card (the revised catalog): a disguise given back, put on a hidden soldier; Another cycles.
+          const ts = myTurn && Engine.canAction(g, 'player', A.id) ? Engine.ACTIONS.bostonCallingCard.targets(Engine.viewFor(g, 'player'), 'player') : [];
+          const t = ts.find(x => ui.facePick && x.at === ui.facePick.at && x.face === ui.facePick.face) || ts[0];
+          const who = t && byId(t.at), left = Engine.callingCardFaces(g, 'player');
+          acts.push(fightAction('callingcard', t ? `Disguise as ${nm('player', t.face)}` : 'Disguise', {
+            icon: C.RULE_ICON[A.id], key, disabled: !t, uses: left,
+            why: t ? `Your hidden ${nm('player', who.type)} shows the horrors a ${nm('player', t.face)}.` : left ? 'No hidden soldier can wear a face the army could show.' : 'No disguise to put on.',
+          }));
+          if (ts.length > 1) acts.push(fightAction('callingcard-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another soldier, or another face.' }));
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;
@@ -5871,7 +5881,7 @@
       extra = loreLine('player', o.type, o) + rulesList('player', o.type, o.quirks);
       const q = (o.quirks || []).find(q => !C.WATCH_TRAPS.includes(q));
       rarity = o.rarity || (q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
-      head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity);
+      head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity, o.loyalty ? o.loyalty + ' silver' : null);
       if (o.quirks && o.quirks.length) extra += quirkLines(o.quirks);
     }
     else if (o.kind === 'relic' && o.evolution) {
@@ -6091,7 +6101,7 @@
       .filter(([k]) => k !== 'cleanse' || run.army.some(u => u.quirks.indexOf('marked') >= 0))
       .filter(([k]) => k !== 'promote' || run.army.some(u => Run.canPromote(u, run)))
       .filter(([k]) => k !== 'teach' || run.army.some(u => !Run.studyWhy(run, u)));
-    const offers = (kind, list) => (list || []).map((o, i) => offerCard(o, `buy-${kind}`, i, kind === 'unit' ? Run.recruitPrice(run, o) : o.price, p.sold.includes(kind + i))).join('');
+    const offers = (kind, list) => (list || []).map((o, i) => offerCard(o, `buy-${kind}`, i, Run.shelfPrice(run, kind, o), p.sold.includes(kind + i))).join('');
     const serviceCards = services.map(([key, service]) => {
       const price = Run.servicePrice(run, key);
       const desc = key === 'rest' ? `Recover ${Run.innRestore(run)} sanity and lift all Haunts. Each night costs half as much again.` : service.text;
@@ -7253,6 +7263,21 @@
       case 'steel': {
         const before = snapshot(), ev = Run.useAction(run, 'steel', null);
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); return paceFree(ev, before); }
+        return render();
+      }
+      case 'callingcard-pick': {
+        const g = game(), ts = Engine.ACTIONS.bostonCallingCard.targets(Engine.viewFor(g, 'player'), 'player');
+        const i = ts.findIndex(x => ui.facePick && x.at === ui.facePick.at && x.face === ui.facePick.face);
+        ui.facePick = ts.length ? ts[(i + 1) % ts.length] : null;
+        return render();
+      }
+      case 'callingcard': {
+        const g = game(), ts = Engine.ACTIONS.bostonCallingCard.targets(Engine.viewFor(g, 'player'), 'player');
+        const t = ts.find(x => ui.facePick && x.at === ui.facePick.at && x.face === ui.facePick.face) || ts[0];
+        if (!t) return render();
+        ui.facePick = null;
+        const before = snapshot(), ev = Run.useAction(run, 'bostonCallingCard', t);
+        if (ev) { SND.play('select'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
         return render();
       }
       case 'exchange-pick': {
