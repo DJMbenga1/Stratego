@@ -464,6 +464,14 @@ function perRuleSection(rows, key, title, base) {
     for (const k of keys) { P.by[name][k] = {}; for (const a of others) P.by[name][k][a] = armVsBase(G[k], base, a, ['win', 'rounds', 'spent']); }
     tables.push(`\n#### Bot wins by ${name}: ${base}, and each arm's delta (95% interval)\n\n| arm | ` + keys.map(k => `${k} (${fmt(P.by[name][k][others[0]].win.base)}, n ${P.by[name][k][others[0]].win.n})`).join(' | ') + ' |\n|---|' + keys.map(() => '---').join('|') + '|');
     for (const a of others) tables.push(`| ${a} | ` + keys.map(k => cell(P.by[name][k][a].win)).join(' | ') + ' |');
+    // The same, each arm less the placebo (the rules' own effect by group).
+    if (base !== 'placebo' && arms.indexOf('placebo') >= 0) {
+      const rest = others.filter(a => a !== 'placebo');
+      P.by[name + 'VsPlacebo'] = {};
+      for (const k of keys) { P.by[name + 'VsPlacebo'][k] = {}; for (const a of rest) P.by[name + 'VsPlacebo'][k][a] = armVsBase(G[k], 'placebo', a, ['win', 'rounds', 'spent']); }
+      tables.push(`\n#### Bot wins by ${name}: placebo, and each arm less placebo (95% interval)\n\n| arm | ` + keys.map(k => `${k} (${fmt(P.by[name + 'VsPlacebo'][k][rest[0]].win.base)})`).join(' | ') + ' |\n|---|' + keys.map(() => '---').join('|') + '|');
+      for (const a of rest) tables.push(`| ${a} | ` + keys.map(k => cell(P.by[name + 'VsPlacebo'][k][a].win)).join(' | ') + ' |');
+    }
   }
   // Interactions. Two rules together against the sum of each alone (coord+exploit: (AB - base) - (A - base) - (B - base));
   // the game's own rules with and without a rule (its marginal effect among the rest, (default - default-X), against its
