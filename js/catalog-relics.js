@@ -101,6 +101,22 @@
     catalog('livingPerimeter', 'living_perimeter', 'The Living Perimeter', 'A horror the wire destroys keeps a free step for each trap holding the wire, once a round.', 'F');
     catalog('movingFortress', 'moving_fortress', 'The Moving Fortress', 'Once a turn, when a soldier of yours steps, a trap beside where it stood may step too.', 'F');
     catalog('greatLocomotive', 'great_locomotive', 'The Great Locomotive', 'Once a turn, the train’s lead engine may take three steam from the engines behind it for one more move or attack.', 'F');
+
+    // Batch G: what a fight leaves the army (the run's: js/run.js catalogDevelop, gainMutation, madmansTestament).
+    catalog('namelessDead', 'nameless_dead', 'The Nameless Dead', 'The first soldier of yours down as a won fight ends, each floor, leaves one of its abilities as a free lesson.', 'G');
+    catalog('lastTestament', 'last_testament', 'The Last Testament', 'Win a fight in which two of your soldiers fell, and a standing soldier learns an ability.', 'G');
+    catalog('inheritanceTax', 'inheritance_tax', 'The Inheritance Tax', 'Win, and your first soldier down pays 3 silver a rank and 2 an ability, at most 24.', 'G');
+    catalog('crackedMirror', 'cracked_mirror', 'The Cracked Mirror', 'Win under half your sanity, and a standing soldier may take a mutation, once a floor.', 'G');
+    catalog('madmansTestament', 'madmans_testament', 'The Madman’s Testament', 'The first time sanity falls under three quarters, a half and a quarter, a soldier learns an ability.', 'G');
+    catalog('unfinishedPrayer', 'unfinished_prayer', 'The Unfinished Prayer', 'The first mutation you take each floor keeps one more reading of a rite.', 'G');
+    catalog('unfinishedDuel', 'unfinished_duel', 'The Unfinished Duel', 'Win a fight with two ties or more, and a soldier that tied learns two abilities.', 'G');
+    catalog('humbleStandard', 'humble_standard', 'The Humble Standard', 'Win with no soldier fielded above rank 3 for a free lesson.', 'G');
+    catalog('lastCommunion', 'last_communion', 'The Last Communion', 'Win with one mover left standing, and it learns two abilities.', 'G');
+    catalog('ledgerDeparted', 'ledger_departed', 'The Ledger of the Departed', 'Every five of your soldiers that fall over the descent add a relic reward.', 'G');
+    catalog('wellOfMadness', 'well_of_madness', 'The Well of Madness', 'Sanity comes back at half; every 10 you spend offers a mutation.', 'G');
+    catalog('shatteredSelf', 'shattered_self', 'The Shattered Self', 'Each mutation a soldier takes teaches it an ability.', 'G');
+    catalog('feastOfVictory', 'feast_of_victory', 'The Feast of Victory', 'Every win teaches a standing soldier an ability; rest sites restore no sanity.', 'G');
+    catalog('blackTestament', 'black_testament', 'The Black Testament', 'The first soldier down as a won fight ends, each floor, passes its abilities to the soldiers standing.', 'G');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -1200,6 +1216,20 @@
       },
     });
     defineRule({ id: 'greatLocomotive', seen: 'all' });
+
+    /* ---------- Batch G: the one rule a fight keeps for the run ----------
+     * The Unfinished Duel counts the fight's ties (equal ranks, won or not, and the Great Leveller's), and the soldiers of
+     * yours in them; the run reads the count as a won fight ends (js/run.js catalogDevelop). */
+    defineRule({
+      id: 'unfinishedDuel', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const c = clashOf(ctx, side);
+        if (!c || (c.kind !== 'tie' && c.kind !== 'tieWon' && c.kind !== 'levelled')) return;
+        const m = memoOf(s, side).unfinishedDuel || { n: 0, ids: [] };
+        fx.memo(side, 'unfinishedDuel', { n: m.n + 1, ids: m.ids.indexOf(c.me.id) >= 0 ? m.ids : m.ids.concat([c.me.id]) });
+        if (m.n + 1 === 2) return { ids: [c.me.id], data: { n: 2 } };
+      } },
+    });
 
     // What a piece's catalog marks add to its rank as the board shows it (attack-only marks too): the marks of the rules
     // above, summed. The board's own badge reads this, never the clash.

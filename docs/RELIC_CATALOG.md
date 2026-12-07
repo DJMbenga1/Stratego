@@ -352,6 +352,45 @@ Decisions:
   its kept attack keeps no other (the event's spent extra move names its source).
 - **The General's Last Order** counts "highest" among the movers standing as it falls: a tie for highest counts.
 
+### Batch G: development and inheritance (the run's part)
+
+These act between fights, as a won fight ends (js/run.js `catalogDevelop`, after the lessons of batch B) or as sanity
+moves (`sanity()`), so a fight plays exactly as it did: only the Unfinished Duel counts anything in the fight, the ties
+of each soldier of yours (`memo.unfinishedDuel`, from the clash record). What a relic teaches is learned at once by a
+soldier that can hold it; what it offers waits behind the main reward as its own card (`run.catalogQueue`, shown by
+`nextQueuedCard`): a lesson (choose who learns it), a mutation (choose who takes it) or a relic reward. A lesson or a
+mutation card is passed for nothing (`passOnly`: no silver for passing it); the Ledger's relic card pays as a relic card
+always has.
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Nameless Dead (`nameless_dead`) | common | The first soldier of yours down as a won fight ends, each floor, leaves one of its abilities as a free lesson after the reward: a soldier that can learn it takes it. The fallen keeps its own. | 2 lessons a floor. |
+| The Last Testament (`last_testament`) | uncommon | Win a fight in which two or more of your soldiers fell (each counted once), and a soldier standing at its end learns an ability. | 2 abilities a fight. |
+| The Inheritance Tax (`inheritance_tax`) | uncommon | Win, and the first soldier of yours down as the fight ends pays 3 silver for each of its ranks and 2 for each ability it holds, at most 24. | paid 2 times, at most 48. |
+| The Cracked Mirror (`cracked_mirror`) | uncommon | Win a fight with less than half your most sanity left, and a soldier standing at its end may take a mutation, free, once a floor. | 2 mutations a floor. |
+| The Madman’s Testament (`madmans_testament`) | uncommon | The first time in the descent your sanity falls under three quarters of its most, under a half and under a quarter, a soldier of yours learns an ability each time. | 2 abilities at each mark. |
+| The Unfinished Prayer (`unfinished_prayer`) | uncommon, needs rites | The first mutation one of your soldiers takes each floor keeps one more reading of a rite: a fight that holds it has one more reading, which leaves the rite in your book. Each reading costs its sanity. | 2 readings kept. |
+| The Unfinished Duel (`unfinished_duel`) | rare | Win a fight with two ties or more in it (equal ranks, or a tie the Great Leveller made), and a soldier of yours that tied, if it stands at the end, learns two abilities. | 4 abilities a fight. |
+| The Humble Standard (`humble_standard`) | rare | Win with no soldier of yours above rank 3 in the fight (a reserve that came on counts), and a free lesson follows the reward. | 2 lessons a fight. |
+| The Last Communion (`last_communion`) | rare | Win with one mover of yours left standing, and it learns two abilities. | 4 abilities. |
+| The Ledger of the Departed (`ledger_departed`) | rare | Every five of your soldiers that fall over the descent (each counted once in each fight) add a relic reward after a won fight, at most one a floor. | at most 2 a floor. |
+| The Well of Madness (`well_of_madness`) | rare | Every sanity you recover comes back at half. Every 10 sanity you spend of your own will (Steel, rites, sightings you pay for, the Reading Room) offers a mutation to a standing soldier after a won fight, one a fight. | sanity still comes back at half; up to 2 mutations a fight. |
+| The Shattered Self (`shattered_self`) | rare | Each mutation one of your soldiers takes also teaches it an ability. | 2 abilities a mutation. |
+| The Feast of Victory (`feast_of_victory`) | legendary | Every win teaches a soldier standing at its end an ability. Resting at a rest site restores no sanity; nothing else changes. | 2 abilities a win. |
+| The Black Testament (`black_testament`) | legendary | The first soldier of yours down as a won fight ends, each floor, passes each of its abilities (once each) to a soldier standing that can take it. The fallen keeps its own. | 2 soldiers a floor. |
+
+Decisions:
+- **"The first soldier down"** is the first of yours to fall in the fight (`f.fellUnits`, in order); it is no lost
+  soldier, since pieces never die between fights. The Nameless Dead and the Black Testament count each floor
+  (`run.nameless`, `run.testament`), the Cracked Mirror each floor (`run.mirror`); copies add uses in the floor.
+- **Every mutation goes through one door** (`gainMutation`): the Reading Room, the Cracked Mirror and the Well's cards.
+  The Shattered Self and the Unfinished Prayer read it there, so no source of a mutation is missed.
+- **The Well of Madness** counts only sanity you spend of your own will (`wellSpend`: Steel, rites, paid sightings, the
+  Reading Room, the Other Voice), never a loss or a Haunt; what it halves is every gain, the rest sites' and the inns'
+  included.
+- **The Madman's Testament** fires once at each mark in the descent (`run.madman`), however often sanity crosses it.
+- **The Feast of Victory** leaves the rest site's other services as they were; only its sanity is gone.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -371,8 +410,12 @@ lapse), what drawing it does (a free step is no move of the turn's; a choice for
 attack goes only to a known horror), once in each fight or a round or a turn by copies, the parties and needs that deal
 it, the Other Voice's price, and that with no batch F relic held nothing fires and nothing is kept.
 
-`test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C and again
-after batch F: its hashes are of the whole game's JSON, which holds the catalog's mod defaults (0), fifty more of them
+`test/catalog-relics-g.test.js` checks each batch G relic through the run: who learns or takes what, once a floor or a
+fight or a mark by copies, the cards that follow the reward and that passing them pays nothing, the Well's halving and
+its count of spent sanity, and that with no batch G relic held a won fight ends as it did.
+
+`test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
+after batch F and after batch G: its hashes are of the whole game's JSON, which holds the catalog's mod defaults (0), fifty-one more of them
 since batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.
@@ -384,6 +427,6 @@ In order (the catalog's section 6):
 1. **The reward economy** under its own flag: ordinary wins without a relic card, elites a relic choice, masters by the
    master table, the Antiquary (five or six relics), the two rarity tables with the hard floor limits, and the
    seeded reward simulations of the catalog's section 11.
-2. The rest of the first batch: The Nameless Dead, Blood Tithe, The Cracked Mirror, The Unfinished Portrait, The Book of
-   Names, The School of the Unpromoted, then the legendaries.
+2. The rest of the first batch: Blood Tithe, The Unfinished Portrait, The Book of Names, The School of the Unpromoted,
+   then the legendaries.
 3. Temporary abilities and permanent sacrifice, then the inheritance and multi-wire effects, then the evolutions.

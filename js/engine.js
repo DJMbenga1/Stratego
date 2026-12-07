@@ -240,6 +240,7 @@
     thirteenthHour: 0, emptySheath: 0, poachersGlove: 0, deadMansWire: 0, unbrokenLine: 0, nestingInstinct: 0, falseRetreat: 0,
     locksmithsHand: 0, commonMan: 0, blackCommunion: 0, gnawedWhistle: 0, funeralProcession: 0, otherVoice: 0, generalsLastOrder: 0,
     surveyorsCompass: 0, livingPerimeter: 0, movingFortress: 0, greatLocomotive: 0,
+    unfinishedDuel: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------

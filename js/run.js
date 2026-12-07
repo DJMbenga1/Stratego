@@ -641,7 +641,10 @@
   }
   function sanity(run, d) {
     const before = run.sanity;
+    // The Well of Madness (the revised catalog, batch G): every recovery is halved, rounded down.
+    if (d > 0 && run.mode === 'run' && Array.isArray(run.relics) && effects(run).run.wellOfMadness) d = Math.floor(d / 2);
     run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d));
+    if (d < 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) madmansTestament(run, before);
     trackFightResource(run, 'sanity', run.sanity - before);
     const g = run.fight && run.fight.game;
     if (g) g.sanity = { n: run.sanity, max: run.maxSanity };
@@ -1334,9 +1337,9 @@
     if (card.kind === 'lore') {
       run.maxSanity -= price;
       sanity(run, 0);
-    } else sanity(run, -price);
+    } else { sanity(run, -price); wellSpend(run, price); }
     run.pending.sold[i] = true;
-    if (card.kind === 'mutation') run.army.find(u => u.uid === card.uid).quirks.push(card.id);
+    if (card.kind === 'mutation') gainMutation(run, run.army.find(u => u.uid === card.uid), card.id);
     else if (card.kind === 'changed') recruitUnit(run, card.type, 0).quirks.push(...card.quirks);
     else if (card.kind === 'lore') (run.lore ||= {})[card.id] = loreCount(run, card.id) + 1;
     else if (card.kind === 'pact') (run.pacts ||= []).push(card.id);
@@ -1935,7 +1938,8 @@
       if (f.soldHour) pmods.soldHour = true;
       if (f.kind === 'boss' && bargainCount(run, 'sellFace')) pmods.sellFace = bargainCount(run, 'sellFace');
       if (f.kind === 'boss' && bargainCount(run, 'nameFaces')) pmods.nameFaces = bargainCount(run, 'nameFaces');
-      if (run.ritebook && run.ritebook.length) pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite');
+      // The Unfinished Prayer (batch G): each prayer kept is one more reading, which leaves the rite in the book.
+      if (run.ritebook && run.ritebook.length) { pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite') + (run.prayers || 0); f.prayers = run.prayers || 0; }
     }
     const { initial, waiting } = deploymentUnits(run, units);
     if (waiting.length) pmods.kennel = waiting.map(u => ({ type: u.type, unit: u.uid, quirks: u.quirks.slice(), admitted: u.admitted }));
@@ -2447,6 +2451,173 @@
    * with a draw-back from a losing attack), the Children's Crusade (a won fight in which a rank 1 won by its rank) and
    * the Old Collar (a Kennel dog of rank 1 or 2 standing at the end of three won fights). Each soldier's counts are kept
    * on it (u.dev), so a milestone needs fights of its own. */
+  /* ---------- The revised catalog, batch G: what a fight leaves the army (docs/RELIC_CATALOG.md) ----------
+   * Permanent soldiers only: a unit of the roster, never a raised copy, a horror turned or a levy. A soldier "fallen" is
+   * one down as the fight ends (run.fight.down, in the order they fell); "standing" one alive at its end; "participating"
+   * one fielded in it. Cards built here wait in run.catalogQueue and follow the fight's reward (nextQueuedCard). */
+  const ordinaryOf = (run, u) => { const e = new Set(C.earnableFor(run.flags, run.start)); return [...new Set((u.quirks || []).filter(q => e.has(q)))]; };
+  function catalogNote(run, id, text, summary) {
+    const x = { relic: id, text };
+    if (summary) (summary.catalog ||= []).push(x); else (run.catalogNotes ||= []).push(x);
+  }
+  // One random ability (common to rare) for a soldier, named on the end card, or in the next one's notes.
+  function learnRandom(run, u, id, summary) {
+    const q = u ? rollAbility(run, u.type, u.quirks, 1, 3) : null;
+    if (!q) return null;
+    u.quirks.push(q);
+    if (summary) summary.quirks.push({ name: roleName(u), type: u.type, quirk: q, by: C.RELICS[id].flag });
+    else catalogNote(run, id, `${C.RELICS[id].name}: your ${C.label('player', u.type)} learns ${C.QUIRKS[q].name}.`);
+    return q;
+  }
+  // A mutation taken (a Reading Room card, a mutation card): the Shattered Self and the Unfinished Prayer read it.
+  function gainMutation(run, u, id, summary) {
+    if (!u || !C.MUTATIONS[id] || u.quirks.includes(id) || !C.MUTATIONS[id].fits(u.type)) return false;
+    u.quirks.push(id);
+    const fx = effects(run).run;
+    for (let i = 0; i < (fx.shatteredSelf || 0); i++) learnRandom(run, u, 'shattered_self', summary);
+    if (fx.unfinishedPrayer) {
+      const m = run.prayerFloor && run.prayerFloor.floor === run.act ? run.prayerFloor : { floor: run.act, n: 0 };
+      if (!m.n) { run.prayers = (run.prayers || 0) + fx.unfinishedPrayer; catalogNote(run, 'unfinished_prayer', `The Unfinished Prayer: ${fx.unfinishedPrayer === 1 ? 'one more reading' : fx.unfinishedPrayer + ' more readings'} of a rite kept.`, summary); }
+      run.prayerFloor = { floor: run.act, n: m.n + 1 };
+    }
+    return true;
+  }
+  // Sanity spent of your own will (an action's price, a rite, the Reading Room): the Well of Madness counts it.
+  function wellSpend(run, n) {
+    if (n > 0 && run.mode === 'run' && effects(run).run.wellOfMadness) run.wellSpent = (run.wellSpent || 0) + n;
+  }
+  // The Madman's Testament: the first time in a descent sanity falls under three quarters, a half and a quarter of the
+  // limit, a soldier learns an ability (one a copy each).
+  const MADMAN = [75, 50, 25];
+  function madmansTestament(run, before) {
+    const cross = MADMAN.filter(t => before * 100 >= t * run.maxSanity && run.sanity * 100 < t * run.maxSanity);
+    if (!cross.length) return;
+    const k = effects(run).run.madmansTestament || 0;
+    if (!k) return;
+    const done = run.madman ||= {};
+    for (const t of cross) {
+      if (done[t]) continue;
+      done[t] = true;
+      for (let i = 0; i < k; i++) learnRandom(run, randomUnit(run, u => !isLevy(u) && !teachWhy(run, u)), 'madmans_testament');
+    }
+  }
+  // A card built now, shown after the fight's reward (title: the relic's name).
+  // pass: passing takes nothing (a lesson, a mutation); otherwise, as the Benefactor's relic cards, it takes silver.
+  function queueCard(run, id, options, pass) {
+    if (options.length) (run.catalogQueue ||= []).push({ title: C.RELICS[id].name, options, pass: pass !== false });
+  }
+  function nextQueuedCard(run, pend) {
+    const q = run.catalogQueue;
+    if (!q || !q.length) { if (q) delete run.catalogQueue; return false; }
+    const c = q.shift();
+    run.pending = { options: c.options, boss: pend && pend.boss, elite: pend && pend.elite, catalogTitle: c.title, passOnly: !!c.pass };
+    return true;
+  }
+  // A free lesson: two soldiers, two abilities each (as the Clerk's Carbon's, without the fee).
+  function developCard(run) {
+    const can = run.army.filter(u => !isLevy(u) && !teachWhy(run, u));
+    const first = can.length ? drillPiece(run, can) : null, rest = can.filter(u => u !== first), second = rest.length ? drillPiece(run, rest) : null;
+    const choices = [first, second].filter(Boolean).flatMap(u => teachChoices(run, u).map(q => ({ uid: u.uid, q })));
+    return choices.length ? [{ kind: 'teach', lane: 'drill', targeted: true, choices }] : [];
+  }
+  // A mutation for one of these soldiers (up to three choices, each a soldier and a mutation that fits it).
+  function mutationCard(run, units) {
+    const pairs = units.flatMap(u => Object.keys(C.MUTATIONS).filter(id => C.MUTATIONS[id].fits(u.type) && !u.quirks.includes(id)).map(q => ({ uid: u.uid, q })));
+    const choices = [];
+    while (choices.length < 3 && pairs.length) choices.push(pairs.splice(Math.floor(rand(run) * pairs.length), 1)[0]);
+    return choices.length ? [{ kind: 'teach', lane: 'drill', targeted: true, mutation: true, advanced: true, choices }] : [];
+  }
+  // An inherited lesson: an ability a fallen soldier held, for a soldier that can learn it (up to three).
+  function lessonCard(run, q) {
+    const mult = abilityMultOf(run), can = run.army.filter(u => !isLevy(u) && !gainWhy(u.type, u.quirks, q, mult));
+    const choices = [];
+    while (choices.length < 3 && can.length) choices.push({ uid: can.splice(Math.floor(rand(run) * can.length), 1)[0].uid, q });
+    return choices.length ? [{ kind: 'teach', lane: 'drill', targeted: true, advanced: true, lesson: true, choices }] : [];
+  }
+  function catalogDevelop(run, g, won, summary) {
+    const fx = effects(run).run, f = run.fight;
+    if (run.catalogNotes && run.catalogNotes.length) { (summary.catalog ||= []).push(...run.catalogNotes); run.catalogNotes = []; }
+    if (!won || !f) return;
+    const unitOf = p => (p && p.unit && p.unit !== 'tome' ? run.army.find(u => u.uid === p.unit && !isLevy(u)) || null : null);
+    const fielded = g.pieces.filter(p => p.owner === 'player' && unitOf(p));
+    const fallen = (f.down || []).map(id => Engine.byId(g, id)).filter(p => p && !p.alive && unitOf(p)).map(unitOf);
+    const standing = fielded.filter(p => p.alive).map(unitOf);
+    const fell = [...new Set(f.fellUnits || [])].filter(uid => run.army.some(u => u.uid === uid && !isLevy(u)));
+    const pick = list => (list.length ? list[Math.floor(rand(run) * list.length)] : null);
+    const floorUse = (key, k) => { const m = run[key] && run[key].floor === run.act ? run[key] : (run[key] = { floor: run.act, n: 0 }); return m.n < k ? m : null; };
+    // The Nameless Dead: the first soldiers down as a won fight ends leave a lesson of theirs, one a floor a copy.
+    if (fx.namelessDead) for (const u of fallen) {
+      const m = floorUse('nameless', fx.namelessDead), q = m && pick(ordinaryOf(run, u));
+      if (!m) break;
+      if (!q) continue;
+      m.n++;
+      queueCard(run, 'nameless_dead', lessonCard(run, q));
+      catalogNote(run, 'nameless_dead', `The Nameless Dead: your fallen ${C.label('player', u.type)} leaves a lesson, ${C.QUIRKS[q].name}.`, summary);
+    }
+    // The Last Testament: two soldiers or more fell in the fight; a standing one learns an ability, one a copy.
+    if (fx.lastTestament && fell.length >= 2) for (let i = 0; i < fx.lastTestament; i++) learnRandom(run, pick(standing), 'last_testament', summary);
+    // The Inheritance Tax: the first soldier down as the fight ends pays 3 silver a rank and 2 an ability, at most 24 a copy.
+    if (fx.inheritanceTax && fallen.length) {
+      const u = fallen[0], one = Math.min(24, 3 * ((INFO[u.type] && INFO[u.type].rank) || 0) + 2 * ordinaryOf(run, u).length), pay = one * fx.inheritanceTax;
+      if (pay) { silver(run, pay); catalogNote(run, 'inheritance_tax', `The Inheritance Tax: +${pay} silver for your fallen ${C.label('player', u.type)}.`, summary); }
+    }
+    // The Cracked Mirror: a win under half the limit offers a mutation to a standing soldier, once a floor a copy.
+    if (fx.crackedMirror && run.sanity * 2 < run.maxSanity) {
+      const m = floorUse('mirror', fx.crackedMirror), card = m ? mutationCard(run, standing) : [];
+      if (card.length) { m.n++; queueCard(run, 'cracked_mirror', card); }
+    }
+    // The Unfinished Duel: two ties or more in the fight; one of the soldiers that tied, if it stands, learns two
+    // abilities (another standing soldier if none does), a copy each.
+    const duel = g.memo && g.memo.player && g.memo.player.unfinishedDuel;
+    if (fx.unfinishedDuel && duel && duel.n >= 2) for (let i = 0; i < fx.unfinishedDuel; i++) {
+      const tied = (duel.ids || []).map(id => Engine.byId(g, id)).filter(p => p && p.alive && unitOf(p)).map(unitOf);
+      const u = pick(tied.length ? tied : standing);
+      learnRandom(run, u, 'unfinished_duel', summary); learnRandom(run, u, 'unfinished_duel', summary);
+    }
+    // The Humble Standard: nothing of yours fielded above rank 3 (reserves that came on count): a free lesson, a copy each.
+    if (fx.humbleStandard && fielded.every(p => !INFO[p.type].mover || INFO[p.type].rank <= 3))
+      for (let i = 0; i < fx.humbleStandard; i++) queueCard(run, 'humble_standard', developCard(run));
+    // The Last Communion: one mover of yours left standing: it learns two abilities, a copy each.
+    const movers = g.pieces.filter(p => p.owner === 'player' && p.alive && INFO[p.type] && INFO[p.type].mover);
+    if (fx.lastCommunion && movers.length === 1 && unitOf(movers[0]))
+      for (let i = 0; i < 2 * fx.lastCommunion; i++) learnRandom(run, unitOf(movers[0]), 'last_communion', summary);
+    // The Ledger of the Departed: every five soldiers fallen over the descent (each once a fight) adds a relic reward,
+    // at most one a floor a copy; what is over carries.
+    if (fx.ledgerDeparted) {
+      const L = run.ledger = Object.assign({ n: 0, floor: run.act, given: 0 }, run.ledger);
+      if (L.floor !== run.act) { L.floor = run.act; L.given = 0; }
+      L.n += fell.length;
+      while (L.n >= 5 && L.given < fx.ledgerDeparted) {
+        L.n -= 5; L.given++;
+        const a = relicDraw(run, 'lane', {}), b = relicDraw(run, 'lane', { not: [a] });
+        queueCard(run, 'ledger_departed', [a, b].filter(Boolean).map(id => ({ kind: 'relic', id, lane: 'relic' })), false);
+      }
+    }
+    // The Well of Madness: every 10 sanity spent of your own will offers a mutation, one a fight a copy; the rest carries.
+    if (fx.wellOfMadness && (run.wellSpent || 0) >= 10) {
+      const n = Math.min(fx.wellOfMadness, Math.floor(run.wellSpent / 10));
+      for (let i = 0; i < n; i++) { const card = mutationCard(run, standing); if (!card.length) break; run.wellSpent -= 10; queueCard(run, 'well_of_madness', card); }
+    }
+    // The Feast of Victory: a standing soldier learns an ability, a copy each.
+    if (fx.feastOfVictory) for (let i = 0; i < fx.feastOfVictory; i++) learnRandom(run, pick(standing), 'feast_of_victory', summary);
+    // The Black Testament: the first soldier down as a won fight ends, once a floor a copy, passes each ability it holds
+    // (once each) to a standing soldier that can take it. It keeps its own.
+    if (fx.blackTestament) for (const u of fallen) {
+      const m = floorUse('testament', fx.blackTestament);
+      if (!m) break;
+      const qs = ordinaryOf(run, u), heirs = standing.filter(v => v !== u), mult = abilityMultOf(run), got = new Map();
+      if (!qs.length || !heirs.length) continue;
+      m.n++;
+      for (const q of qs) {
+        const can = heirs.filter(v => !gainWhy(v.type, v.quirks, q, mult)).sort((a, b) => (got.get(a) || 0) - (got.get(b) || 0));
+        if (!can.length) continue;
+        const v = can[0];
+        v.quirks.push(q);
+        got.set(v, (got.get(v) || 0) + 1);
+        summary.quirks.push({ name: roleName(v), type: v.type, quirk: q, by: 'blackTestament' });
+      }
+    }
+  }
   function catalogAfterFight(run, g, won, summary) {
     const fx = effects(run), m = fx.mods, memo = (g.memo && g.memo.player) || {};
     if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar && !m.anatomistsLens) return;
@@ -2753,11 +2924,13 @@
     if (!ev) return null;
     sanity(run, -cost);
     if (run.startId === 'order') (f.ritesUsed ||= []).push(id);
-    else run.ritebook.splice(run.ritebook.indexOf(id), 1);
+    // A prayer kept (the Unfinished Prayer) is read first: the rite stays in the book.
+    if (f.prayers > 0) { f.prayers--; run.prayers = Math.max(0, (run.prayers || 0) - 1); }
+    else if (run.startId !== 'order') run.ritebook.splice(run.ritebook.indexOf(id), 1);
     f.ritesRead = (f.ritesRead || 0) + 1;
     f.sanityLost += cost;
     ev.riteSanity = cost;
-    if (g.phase === 'deploy') f.ritePaidAtDeploy = cost;
+    if (g.phase === 'deploy') { f.ritePaidAtDeploy = cost; wellSpend(run, cost); }
     else actionCosts(run, ev, s0);
     return ev;
   }
@@ -2845,6 +3018,7 @@
     // report shows it); without the flag it is paid as before, unreported.
     const g = run.fight && run.fight.game, seize = g && Engine.flagOn(g, 'player', 'expeditionFixes') ? ev.seizeSanity || 0 : 0;
     const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + (ev.voiceSanity || 0) + seize };
+    wellSpend(run, (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + (ev.voiceSanity || 0) + (ev.seizeSanity || 0));
     applyRevealCosts(run, ev.reveals, res, ev.freeSights);
     ev.sanityLoss = res.sanityLoss;
     catalogPay(run, ev);
@@ -2948,6 +3122,9 @@
     const listen = fresh.length ? listenersOf(g) * C.SANITY.listener : 0;
     for (const p of fresh) {
       f.falls = (f.falls || 0) + 1;
+      // The soldiers of the roster that fell in this fight, each once (the revised catalog's Last Testament and Ledger).
+      const fp = Engine.byId(g, p.id);
+      if (fp && fp.unit && fp.unit !== 'tome' && !(f.fellUnits ||= []).includes(fp.unit)) f.fellUnits.push(fp.unit);
       // The Vessel (a flagged tide-mark, js/expansions.js): its first fall in a fight returns 2 sanity a copy.
       if (p.quirks && p.quirks.includes('theVessel') && !(f.vessels || []).includes(p.id)) {
         f.vessels = (f.vessels || []).concat([p.id]);
@@ -3304,6 +3481,7 @@
       }
     }
     catalogAfterFight(run, g, won, summary);
+    catalogDevelop(run, g, won, summary);
     let found = [];
     if (won) {
       const capture = g.lastMove;
@@ -3845,6 +4023,10 @@
     if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
     if (o.kind === 'promote') { const p = promote(run, o.uid, false, o.to); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
     if (o.kind === 'teach' && o.promote) { const p = promote(run, o.uid, true); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
+    if (o.kind === 'teach' && o.mutation) {
+      const u = run.army.find(x => x.uid === o.uid);
+      return gainMutation(run, u, o.q) ? `Your ${C.label('player', u.type)} takes ${C.QUIRKS[o.q].name}.` : null;
+    }
     if (o.kind === 'teach') {
       const cost = o.clerkCost || 0;
       if (run.silver < cost) return null;
@@ -3895,6 +4077,7 @@
     if (o.kind === 'promote') return u ? promoteWhy(u, run, o.to != null ? o.to : undefined) : GONE;
     if (o.kind === 'teach' && o.promote) return !u ? GONE : promoteWhy(u);
     if (o.kind === 'teach' && o.clerkCost && run.silver < o.clerkCost) return 'Needs ' + o.clerkCost + ' silver';
+    if (o.kind === 'teach' && o.mutation) return !u ? GONE : !C.MUTATIONS[o.q] || !C.MUTATIONS[o.q].fits(u.type) ? 'It does not fit this role.' : u.quirks.includes(o.q) ? 'It has this mutation already.' : null;
     if (o.kind === 'teach') return !u ? GONE : (C.QUIRKS[o.q] && (C.QUIRKS[o.q].tier || 1) > (o.targeted && o.advanced ? 3 : TEACH_MAX)) ? 'Teach gives common and uncommon abilities only' : gainWhy(u.type, u.quirks, o.q, abilityMultOf(run));
     if (o.kind === 'retrain') return retrainWhy(run, u);
     if (o.kind === 'refit') return refitWhy(run, o);
@@ -3909,6 +4092,7 @@
     if (idx == null) {
       if (pend.mixedReward) text = 'You leave the reward.';
       else if (pend.draft) text = 'You pass on recruitment and training.';
+      else if (pend.passOnly) text = 'You pass.';
       else { const n = takeSilver(run); silver(run, n); text = `You take ${n} silver and move on.`; }
     } else {
       const card = pend.options[idx];
@@ -3943,9 +4127,8 @@
   }
   function nextCatalogReward(run, pend) {
     const owed = run.catalogOwed;
-    if (!owed) return false;
-    const kind = ['assassin', 'specialist', 'engineer', 'relic', 'market', 'clerk'].find(key => owed[key] > 0);
-    if (!kind) return false;
+    const kind = owed && ['assassin', 'specialist', 'engineer', 'relic', 'market', 'clerk'].find(key => owed[key] > 0);
+    if (!kind) return nextQueuedCard(run, pend);
     owed[kind]--;
     let options, title;
     if (kind === 'clerk') {
@@ -4435,7 +4618,7 @@
     run.parts = (run.parts || 0) + SCRAP_PARTS;
     return `Your ${C.label('player', u.type)} goes into the furnace: ${SCRAP_PARTS} parts.`;
   }
-  function campRest(run) { const n = restAmount(run); sanity(run, n); run.haunts = 0; leave(run); return `You rest by the fire. (+${n} sanity)`; }
+  function campRest(run) { const n = effects(run).run.feastOfVictory ? 0 : restAmount(run); sanity(run, n); run.haunts = 0; leave(run); return `You rest by the fire. (+${n} sanity)`; }
   // Train: a promotion you choose, with its calling (`to`; the first open one when left out). The night's choice.
   function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; leave(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
   // Study: teach a piece one of its two abilities (studyChoices). The night's choice.
@@ -4588,7 +4771,7 @@
   return {
     setFlags, flagsOfRun,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogDevelop, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

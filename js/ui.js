@@ -5574,6 +5574,7 @@
     const gains = [];
     for (const q of s.quirks || []) if (C.QUIRKS[q.quirk]) gains.push(unitSpr('player', q.type) + '<span><b>' + esc(typeName(q.type)) + '</b> learned ' + abilityWord(C.QUIRKS[q.quirk].name, C.QUIRKS[q.quirk].text) + '</span>');
     for (const x of s.promoted || []) gains.push(unitSpr('player', x.to) + '<span><b>Promotion:</b> ' + esc(typeName(x.from)) + ' → ' + esc(typeName(x.to)) + esc(Run.changedText({changed: x.changed || []})) + '</span>');
+    for (const x of s.catalog || []) if (C.RELICS[x.relic]) gains.push(spr(C.RELICS[x.relic].icon, '', '') + '<span>' + esc(x.text) + '</span>');
     if (s.find) gains.push(spr('i_silver', '', '') + '<span>' + esc(s.find) + '</span>');
     for (const item of s.dug || []) gains.push(spr('i_silver', '', '') + '<span>Unearthed: ' + esc(item) + '</span>');
     if (s.rite) gains.push(spr('n_reading', '', '') + '<span>+' + s.rite + ' permanent raising' + (s.rite === 1 ? '' : 's') + ' per fight</span>');
@@ -5854,7 +5855,7 @@
       if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
     }
     else if (o.kind === 'teach' && o.targeted) {
-      art = spr('i_teach', '', '+'); title = o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
+      art = spr('i_teach', '', '+'); title = o.mutation ? 'Choose a soldier to mutate' : o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.lesson ? 'An inherited lesson' : o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
       if (o.fieldPromotion) text = 'Teach a soldier one ability at their current rank.';
       if (o.veteran) text = 'Promote, or keep the rank and learn an ability.';
       choices = o.choices.map((c, i) => {
@@ -5942,14 +5943,14 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.passOnly ? 'Take it, or pass.' : p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
       p.options.some(o => o.lane === 'drill') ? 'Recruit one soldier or train a member of your expedition.' : 'Recruit one soldier.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
       ${p.draft || p.mixedReward ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}
       ${p.victorySpoils && ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section><div class="spoils">
       ${dismissedNote()}<div class="cards">${cards}</div>
       ${admissionCards()}
-      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${p.draft || p.mixedReward ? 'Pass' : `${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver`}</button>${dismissBtn()}</div></div>`;
+      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${p.draft || p.mixedReward || p.passOnly ? 'Pass' : `${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver`}</button>${dismissBtn()}</div></div>`;
   }
   /* The stair after a master (docs/ROGUELIKE.md 6): take 2 of 4 who came down after you (3 of 5 from Floor V), or
    * spend one pick on the lesson. */
