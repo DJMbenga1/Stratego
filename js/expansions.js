@@ -514,6 +514,45 @@
       },
     });
 
+    /* ---------- The Kennel: numbers (the third addendum, section 5) ---------- */
+    party('whistleManeuver', 'kennel', { name: 'The Whistle: a maneuver', text: 'The Whistle no longer takes the turn: after the dogs step, you still make your move (under coordinated turns it is the maneuver). Choose a square once to see the steps, again to whistle.' });
+    party('burrower', 'kennel', { group: 'ability', name: 'Burrower', text: 'A pack ability: it may pass through a square holding a pile of your dogs, to the square beyond, as one step.' });
+    party('packGuard', 'kennel', { group: 'ability', name: 'Pack Guard', text: 'A pack ability: defends one rank higher while another dog stands beside it.' });
+    party('scentOfBlood', 'kennel', { group: 'ability', name: 'Scent of Blood', text: 'A pack ability: attacks one rank higher against a horror you have identified.' });
+    party('runt', 'kennel', { group: 'ability', name: 'Runt', text: 'A pack ability: defends one rank higher against a higher rank while a friend stands beside it.' });
+    party('denMother', 'kennel', { group: 'ability', name: 'Den Mother', text: 'A pack ability: once a fight, when it falls, the next piece in the kennel comes out at once as well.' });
+    party('packLeader', 'kennel', { group: 'ability', name: 'Pack Leader', text: 'A pack ability: once a fight, after it moves, each dog within two squares of it steps one square toward it.' });
+    // Den Mother: its fall calls one more out of the kennel, in the kennel rule's own call (js/rules.js), so the two
+    // never read the same count.
+    Engine.denMotherCall = function denMotherCall(s, side, p, fx) {
+      if (s.phase !== 'battle' || !p || p.owner !== side || !N(s, p, 'denMother') || count(s, side, pid('denMother', p)).fight >= N(s, p, 'denMother')) return 0;
+      counted(s, side, pid('denMother', p), fx);
+      return 1;
+    };
+    defineRule({
+      id: 'xKennel', always: true, seen: 'all',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          // Pack Leader: the dogs near it close on it.
+          const p = ctx.mover;
+          if (ctx.side !== side || !p || !p.alive || p.r < 0 || !N(s, p, 'packLeader') || count(s, side, pid('packLeader', p)).fight >= N(s, p, 'packLeader')) return;
+          const pk = s.mods[side].pack || [];
+          const near = mine(s, side).filter(q => q.id !== p.id && q.r >= 0 && pk.indexOf(q.type) >= 0 && dist(p, q) <= 2).map(q => q.id);
+          if (!near.length || !Engine.whistlePlan) return;
+          const plan = Engine.whistlePlan(s, side, p.r, p.c, near);
+          if (!plan.length) return;
+          const notDog = Engine.TYPES.filter(x => pk.indexOf(x) < 0);
+          for (const st of plan) {
+            if (st.pile) fx.pile(st.id, st.pile);
+            else fx.shift(st.id, st.r, st.c, 'whistle');
+            if (!s.mods[side].unreadable) fx.learn(opponent(side), st.id, notDog, 'packLeader');
+          }
+          counted(s, side, pid('packLeader', p), fx);
+          return { ids: [p.id].concat(plan.map(x => x.id)), data: { kind: 'packLeader', n: plan.length } };
+        },
+      },
+    });
+
     Object.assign(Engine, { EXPANSIONS });
     return Engine;
   };

@@ -2586,23 +2586,27 @@
     // The Whistle (the Kennel): instead of moving, the holder names a square and every dog of its pack steps one
     // square toward it, nearest first, where the way is open (never an attack). Each dog that steps is known, to the
     // other side, to be a dog.
-    const whistlePlan = (v, side, r, c) => {
+    // only (optional): the ids of the dogs that may answer (the Kennel's Pack Leader calls those near it).
+    const whistlePlan = (v, side, r, c, only) => {
       const pk = v.mods[side].pack || [], plan = [], max = v.mods[side].stackMax || 0;
       const occ = new Map();
       for (const q of v.pieces) if (q.alive && q.r >= 0) occ.set(q.r * v.cols + q.c, { id: q.id, n: 1 + ((q.under && q.under.length) || q.pile || 0), owner: q.owner, type: q.type });
       // Combat rules (coord): after the maneuver, a dog that has acted this turn stays where it is (the turn's second
       // action is by other pieces); it still stands in the others' way.
       const done = coordOn(v, side) ? actedThisTurn(v, side) : null;
-      const dogs = mine(v, side).filter(p => p.r >= 0 && pk.indexOf(p.type) >= 0 && !(done && done.indexOf(p.id) >= 0)).sort((a, b) => (Math.abs(a.r - r) + Math.abs(a.c - c)) - (Math.abs(b.r - r) + Math.abs(b.c - c)) || (a.id < b.id ? -1 : 1));
+      const dogs = mine(v, side).filter(p => p.r >= 0 && pk.indexOf(p.type) >= 0 && !(done && done.indexOf(p.id) >= 0) && (!only || only.indexOf(p.id) >= 0)).sort((a, b) => (Math.abs(a.r - r) + Math.abs(a.c - c)) - (Math.abs(b.r - r) + Math.abs(b.c - c)) || (a.id < b.id ? -1 : 1));
       for (const p of dogs) {
         const d0 = Math.abs(p.r - r) + Math.abs(p.c - c);
         if (!d0) continue;
+        const carried = (p.under && p.under.length) || p.pile || 0;
         const steps = Engine.DIRS.map(([dr, dc]) => [p.r + dr, p.c + dc])
           .filter(([r2, c2]) => {
             if (!Engine.inBounds(v, r2, c2) || Engine.isLake(v, r2, c2) || Math.abs(r2 - r) + Math.abs(c2 - c) >= d0) return false;
             const o = occ.get(r2 * v.cols + c2);
             if (!o) return true;
-            return max > 1 && o.owner === side && pk.indexOf(o.type) >= 0 && o.n < max;
+            // A dog that carries a pile moves it whole and never piles onto another (Engine.canPile); a pile has room
+            // for one more while it holds fewer than the stack.
+            return max > 1 && !carried && o.owner === side && pk.indexOf(o.type) >= 0 && o.n < max;
           })
           .sort((a, b) => Math.abs(b[0] - p.r) * Math.abs(r - p.r) + Math.abs(b[1] - p.c) * Math.abs(c - p.c) - (Math.abs(a[0] - p.r) * Math.abs(r - p.r) + Math.abs(a[1] - p.c) * Math.abs(c - p.c)));
         if (!steps.length) continue;
@@ -2610,13 +2614,17 @@
         const key = r2 * v.cols + c2, o = occ.get(key);
         occ.delete(p.r * v.cols + p.c);
         if (o) { o.n++; plan.push({ id: p.id, r: r2, c: c2, pile: o.id }); }
-        else { occ.set(key, { id: p.id, n: 1, owner: side, type: p.type }); plan.push({ id: p.id, r: r2, c: c2 }); }
+        else { occ.set(key, { id: p.id, n: 1 + carried, owner: side, type: p.type }); plan.push({ id: p.id, r: r2, c: c2 }); }
       }
       return plan;
     };
     Engine.whistlePlan = whistlePlan;
     defineAction({
       id: 'whistle', key: 'G', kind: 'turn', uses: m => (m.whistle ? 1 : 0),
+      // The Kennel's collective maneuver (a flag, js/expansions.js): the Whistle keeps the turn's move (under
+      // coordinated turns it is the maneuver; the dogs that stepped take no other action).
+      keepsTurn: (s, side) => Engine.flagOn(s, side, 'whistleManeuver'),
+      maneuverNames: true,
       // Combat rules (coord): the tactical action, first or after the maneuver (turnActionOpen); the dogs that step are its
       // pieces (whistlePlan leaves out one that has acted; js/engine.js useAction records those that step).
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].whistle || 0) > 0,
@@ -2735,12 +2743,15 @@
       if (out !== m.out || left !== m.owed) fx.memo(side, 'kennel', { out, owed: left });
       return ids;
     };
+    Engine.kennelOut = kennelOut;
     defineRule({
       id: 'kennel', seen: 'all', each: 'piece',
       on: {
         killed(s, ctx, side, fx) {
           if (!ctx.piece || ctx.piece.owner !== side || ctx.piece.type === 'banner' || s.phase !== 'battle') return;
-          const ids = kennelOut(s, side, fx, 1);
+          // The Kennel's Den Mother (a flagged ability, js/expansions.js) calls one more.
+          const more = Engine.denMotherCall ? Engine.denMotherCall(s, side, ctx.piece, fx) : 0;
+          const ids = kennelOut(s, side, fx, 1 + more);
           return ids.length ? { ids, data: { kind: 'kennel', n: ids.length } } : undefined;
         },
         turnEnd(s, ctx, side, fx) {

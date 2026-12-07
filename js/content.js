@@ -614,6 +614,26 @@
     joinedInPrayer: { name: 'Joined in Prayer', tier: 1, only: 'order', tags: ['fort', 'swarm'], flag: 'joinedInPrayer',
       text: 'Defends one rank higher beside another tide-marked soldier. With no friend beside it, it fights one rank lower.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Joined in Prayer x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside a tide-marked friend; alone, one rank lower.` } },
+    // The Kennel's pack abilities (js/expansions.js): only: 'kennel', each offered under its flag (the runts and
+    // newcomers draw them).
+    burrower: { name: 'Burrower', tier: 1, only: 'kennel', tags: ['swarm', 'flank'], flag: 'burrower',
+      text: 'It may pass through a square holding a pile of your dogs, to the square beyond, as one step.',
+      fits: t => I_(t).mover, stack: { kind: 'custom', max: 1, line: n => `Burrower x${n}: passes through a pile of your dogs to the square beyond. Further copies add nothing.` } },
+    packGuard: { name: 'Pack Guard', tier: 1, only: 'kennel', tags: ['swarm', 'fort'], flag: 'packGuard',
+      text: 'Defends one rank higher while another dog stands beside it.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Pack Guard x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside another dog.` } },
+    scentOfBlood: { name: 'Scent of Blood', tier: 2, only: 'kennel', tags: ['intel', 'elite'], flag: 'scentOfBlood',
+      text: 'Attacks one rank higher against a horror you have identified (seen, other than at the start, or narrowed to one kind).',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Scent of Blood x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher against an identified horror.` } },
+    runt: { name: 'Runt', tier: 1, only: 'kennel', tags: ['swarm', 'fort'], flag: 'runt',
+      text: 'Defends one rank higher against a higher rank while a friend stands beside it.',
+      fits: t => I_(t).mover && I_(t).rank <= 3, stack: { kind: 'add', line: n => `Runt x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher against a higher rank, with a friend beside it.` } },
+    denMother: { name: 'Den Mother', tier: 2, only: 'kennel', tags: ['swarm', 'attrition'], flag: 'denMother',
+      text: 'Once a fight, when it falls, the next piece in the kennel comes out at once as well.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Den Mother x${n}: ${timesCap(n)} a fight, its fall calls one more out of the kennel.` } },
+    packLeader: { name: 'Pack Leader', tier: 3, only: 'kennel', tags: ['swarm', 'tempo'], flag: 'packLeader',
+      text: 'Once a fight, after it moves, each dog within two squares of it steps one square toward it.',
+      fits: t => I_(t).mover && I_(t).rank >= 3, stack: { kind: 'add', line: n => `Pack Leader x${n}: ${timesCap(n)} a fight, the dogs near it close on it after it moves.` } },
     // The Burglars' abilities (js/expansions.js): only: 'burglars', each offered under its flag.
     catFooted: { name: 'Cat-footed', tier: 1, only: 'burglars', tags: ['deceive'], flag: 'catFooted',
       text: 'Once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden.',
@@ -3034,12 +3054,13 @@
     secondStory: y => `Second Story: ${y} burglar may move on.`,
     consecrated: y => `Consecrated: ${y} consecrated soldiers stand revealed.`,
     returned: y => `The Returned: ${y} risen soldier keeps an attack for later.`,
+    packLeader: y => `Pack Leader: ${y} dogs close on their leader.`,
   };
   const xFired = (e, o) => { const f = X_KINDS[e.data && e.data.kind]; return f ? f(e.side === o ? 'your' : 'their') : 'An earned action.'; };
-  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder']) FIRED[id] = xFired;
+  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel']) FIRED[id] = xFired;
   FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
   Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
-    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', seasoned: 'Seasoned' });
+    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', seasoned: 'Seasoned' });
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'Pinning Fire: a horror is held between two of your pieces.' : 'Pinning Fire: one of your pieces is held between two of theirs.';
   FIRED.breakthrough = (e, o) => e.side === o ? 'Breakthrough: your piece may step one square, or stay.' : 'Breakthrough: their piece may step one square.';

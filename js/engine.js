@@ -1495,7 +1495,10 @@
         if (endChecks(s, ev, side)) return ev;
         if (COMBAT_HOOKS.coordRecord && combatOn(s, side, 'coord')) {
           const by = target && typeof target === 'object' ? target.by : target;
-          COMBAT_HOOKS.coordRecord(s, side, typeof by === 'string' ? [by] : [], false);
+          // A collective maneuver (the Whistle under its flag) names its pieces in its entries.
+          const named = typeof by === 'string' ? [by] : [];
+          if (A.maneuverNames) for (const e of (Array.isArray(out) ? out : [out])) for (const x of (e && e.ids) || []) { const q = byId(s, x); if (q && q.owner === side && named.indexOf(x) < 0) named.push(x); }
+          COMBAT_HOOKS.coordRecord(s, side, named, false);
           ev.coordAct = true;
           if (COMBAT_HOOKS.coordContinues(s, side)) { ev.free = true; ev.coordNext = true; return ev; }
           checkEnd(s, ev);
@@ -2223,6 +2226,18 @@
         else if (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner')) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, tunnel: true });
       }
     }
+    // The Kennel's Burrower (a flagged ability, js/expansions.js): through a friendly pile, to the square beyond, as one
+    // square (a tunnel of dogs).
+    if (!brandT && INFO[p.type].mover && hasQuirk(p, 'burrower')) {
+      for (const [dr, dc] of DIRS) {
+        const r1 = p.r + dr, c1 = p.c + dc, r2 = r1 + dr, c2 = c1 + dc;
+        const host = inBounds(s, r1, c1) ? pieceAt(s, r1, c1) : null;
+        if (!host || host.owner !== p.owner || !pileCount(host) || !inBounds(s, r2, c2) || isLake(s, r2, c2)) continue;
+        const q = pieceAt(s, r2, c2);
+        if (!q) out.push({ pieceId: p.id, r: r2, c: c2, attack: null, through: true });
+        else if (attacks && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, through: true });
+      }
+    }
     // The Dig's burrow: step into a mouth and come out beside the other, still one square. Either army may.
     // A shelf keeps the way you walked in. The stone around the board puts you on the square just inside it.
     if (INFO[p.type].mover && burrowPair(s)) {
@@ -2749,6 +2764,23 @@
           if (!friends) n -= 1;
         }
       }
+      // The Kennel's flagged abilities (js/expansions.js): Pack Guard beside another dog and Runt against a higher rank
+      // while a friend stands beside it (in defence); Scent of Blood against an identified horror.
+      if (!offense && (counts.packGuard || counts.runt)) {
+        const [r, c] = hyp.defAt || [p.r, p.c];
+        const pk = mods.pack || [];
+        let dog = false, friend = false;
+        for (const [dr, dc] of DIRS) {
+          const q = pieceAt(s, r + dr, c + dc);
+          if (!q || q.owner !== p.owner || q.id === p.id || q.id === hyp.gone || !q.alive) continue;
+          friend = true;
+          if (pk.indexOf(q.type) >= 0) dog = true;
+        }
+        if (counts.packGuard && dog) n += counts.packGuard;
+        const foe = att && (INFO[hyp.attType || att.type]?.rank || 0);
+        if (counts.runt && friend && foe > (INFO[type]?.rank || 0)) n += counts.runt;
+      }
+      if (offense && counts.scentOfBlood && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += counts.scentOfBlood;
       // The Burglars' Inside Man (js/expansions.js): against a horror its side has identified.
       if (offense && counts.insideMan && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += counts.insideMan;
       // The Dig's abilities (js/expansions.js): Subterranean Hunter out of a tunnel or burrow; Shoring beside ground the
@@ -3051,10 +3083,10 @@
       // Where a side's pack walks two squares, any two-square step of that side reads the same way, runners'
       // included, or a runner going exactly two would give itself away against the dogs.
       const pk = s.mods[me].pack, span = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]);
-      const packStep = !legal.tunnel && !legal.burrow && !legal.diagonal && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
+      const packStep = !legal.tunnel && !legal.burrow && !legal.diagonal && !legal.through && ((legal.step2 && pk && pk.indexOf(p.type) >= 0) || (span === 2 && pk && pk.some(t => !INFO[t].far)));
       // The Watch's vault adds one square to the attack. Only the approach to the trap shows a mover's reach.
       const vault = legal.vault && !hit;
-      const dist = legal.tunnel || legal.burrow || legal.diagonal || packStep ? 1 : span - (vault ? 1 : 0);
+      const dist = legal.tunnel || legal.burrow || legal.diagonal || legal.through || packStep ? 1 : span - (vault ? 1 : 0);
       ev.far = dist > 1; ev.tunnel = !!legal.tunnel; ev.burrow = !!legal.burrow; ev.packStep = !!packStep;
       p.moved = true;
       const steamed = (p.steam || 0) >= STEAM_FULL && s.mods[me].steam && isEngine(s.mods[me], p.type, p.quirks);

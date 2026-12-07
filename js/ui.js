@@ -1250,6 +1250,14 @@
     drawBanked: ['Choose a soldier holding a kept action.', 'Choose its lit square, or the soldier again for a kept attack.'],
     overdrive: ['Overdrive: choose an engine at full steam. After your next move it moves or attacks again.'],
   };
+  // The prompts a flag changes (the action economy's second pass): the action keeps the turn's move.
+  const SIG_HINT_FLAGGED = {
+    demolish: ['digManeuvers', ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed; you still make your move.']],
+    burrow: ['digManeuvers', ['Burrow: choose the 3.', 'Burrow: choose the shelving, the water, or the stone around the board beside it. Your 3 is revealed; you still make your move. The second mouth joins the two. Either side may step through.']],
+    shaft: ['shaftStrike', ['Choose a piece next to a wall or water.', 'Choose a highlighted square to surface. It may then step or attack.']],
+    whistle: ['whistleManeuver', ['The Whistle: choose a square to see where every dog would step; choose it again to whistle. You still make your move.']],
+  };
+  const sigHint = (g, id) => { const f = SIG_HINT_FLAGGED[id]; return f && g.mods.player['xf_' + f[0]] ? f[1] : SIG_HINT[id] || []; };
   /* An earned action said on one line (docs/ACTION_ECONOMY.md section 7): its source, its kind (Step, Move, Strike, Act,
    * Command, Advance), who may take it, and how to pass it up. No dialog: the hint under the board carries it. */
   const grantName = x => `${C.RULE_NAMES[x.src] || 'An earned action'} (${((Engine.GRANT_TYPES || {})[x.type || ((Engine.GRANT_SOURCES || {})[x.src] || {}).type] || { name: 'Act' }).name})`;
@@ -1309,7 +1317,14 @@
     const id = ui.sigMode, g = game(), ts = sigTargets(id), p = Engine.pieceAt(g, r, c);
     if (!ts.length) { ui.sigMode = null; return render(); }
     if (typeof ts[0] === 'string') { if (p && ts.indexOf(p.id) >= 0) return sigUse(id, p.id); ui.sigMode = null; return render(); }
-    if (!sigHasBy(ts)) { const t = ts.find(x => x.r === r && x.c === c); if (t) return sigUse(id, t); ui.sigMode = null; return render(); }
+    if (!sigHasBy(ts)) {
+      const t = ts.find(x => x.r === r && x.c === c);
+      // The Whistle as a maneuver (a flag): the first choice of a square shows the steps, the second whistles.
+      if (t && id === 'whistle' && g.mods.player.xf_whistleManeuver && !(ui.whistleAt && ui.whistleAt.r === r && ui.whistleAt.c === c)) { ui.whistleAt = { r, c }; SND.play('tick'); return render(); }
+      ui.whistleAt = null;
+      if (t) return sigUse(id, t);
+      ui.sigMode = null; return render();
+    }
     const by = sigBy(ts);
     const t = by && ts.find(x => x.by === by && ((x.at && p && x.at === p.id) || (x.r === r && x.c === c)));
     if (t) return sigUse(id, t);
@@ -1322,7 +1337,12 @@
     const id = ui.sigMode, g = game(), ts = sigTargets(id), lit = {}, sq = {};
     if (!id || !ts.length) return null;
     if (typeof ts[0] === 'string') for (const x of ts) lit[x] = Engine.byId(g, x).owner === 'player' ? 'can-gaze' : 'can-attack';
-    else if (!sigHasBy(ts)) { const pk = g.mods.player.pack || []; for (const q of g.pieces) if (q.owner === 'player' && q.alive && pk.indexOf(q.type) >= 0) lit[q.id] = 'can-gaze'; }
+    else if (!sigHasBy(ts)) {
+      const pk = g.mods.player.pack || [];
+      const at = id === 'whistle' && ui.whistleAt, plan = at ? Engine.whistlePlan(Engine.viewFor(g, 'player'), 'player', at.r, at.c) : null;
+      if (plan) { sq[at.r + ',' + at.c] = 'cursor'; for (const st of plan) { lit[st.id] = 'cursor'; sq[st.r + ',' + st.c] = 'can-move'; } }
+      else for (const q of g.pieces) if (q.owner === 'player' && q.alive && pk.indexOf(q.type) >= 0) lit[q.id] = 'can-gaze';
+    }
     else {
       const by = sigBy(ts);
       if (!by) for (const x of ts) lit[x.by] = 'can-gaze';
@@ -4717,7 +4737,7 @@
         } else if (SIGS.indexOf(A.id) >= 0) {
           const can = myTurn && Engine.canAction(g, 'player', A.id) && !(A.id === 'overhaul' && run.mode === 'run' && Run.overhaulWhy(run));
           const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
-          const active = ui.sigMode === A.id, targets = active ? sigTargets(A.id) : [], prompts = SIG_HINT[A.id] || [];
+          const active = ui.sigMode === A.id, targets = active ? sigTargets(A.id) : [], prompts = sigHint(g, A.id);
           const prompt = active ? turnWords(g, prompts[sigHasBy(targets) && sigBy(targets) ? 1 : 0] || prompts[0] || '') : '';
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
           const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : '';
@@ -6410,6 +6430,7 @@
           if (typeof own[0] === 'string' && own.indexOf(mine) >= 0) { ui.sigMode = null; return sigUse(id, mine); }
         }
         ui.sigMode = ui.sigMode === id ? null : id;
+        ui.whistleAt = null;
         const ts = ui.sigMode ? sigTargets(id) : [];
         ui.sigBy = ui.sigMode && ui.sel && sigHasBy(ts) && ts.some(t => t.by === ui.sel) ? ui.sel : null;
         ui.sel = null; return render();

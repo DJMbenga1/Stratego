@@ -483,3 +483,67 @@ test('Order: the Raise takes the strongest by default; under raiseChoice another
   const on = pick(['raiseChoice']);
   assert.equal(on.out.raised, on.other.id);
 });
+
+/* ---------- The Kennel ---------- */
+test('Kennel: under whistleManeuver the Whistle keeps the turn for a move', () => {
+  const pos = () => [['runner', 5, 0], ['assassin', 5, 2], ['sapper', 5, 5]];
+  const mods = { whistle: 1, pack: ['runner', 'assassin'] };
+  let s = hand(pos(), [['seer', 0, 2]], mods);
+  Engine.fillUses(s);
+  Engine.useAction(s, 'player', 'whistle', { r: 0, c: 2 });
+  assert.equal(s.turn, 'enemy');
+  s = hand(pos(), [['seer', 0, 2]], Object.assign({ xf_whistleManeuver: 1 }, mods));
+  Engine.fillUses(s);
+  const ev = Engine.useAction(s, 'player', 'whistle', { r: 0, c: 2 });
+  assert.ok(ev.keptTurn);
+  assert.equal(s.turn, 'player');
+  assert.equal(s.pieces[0].r, 4, 'the dogs stepped');
+  go(s, 'p2', 4, 5);
+  assert.equal(s.turn, 'enemy');
+});
+
+test('Kennel: the Whistle never plans a pile onto a pile, and a pile moves whole', () => {
+  const s = hand([['runner', 4, 2], ['runner', 5, 2], ['runner', 4, 3]], [['seer', 0, 2]], { whistle: 1, pack: ['runner'], stackMax: 3 });
+  assert.ok(Engine.pileOnto(s, s.pieces[1], s.pieces[0]), 'p1 piles under p0');
+  // p0 (a pile of two) whistled toward p2's square: it may not pile onto p2.
+  const plan = Engine.whistlePlan(s, 'player', 4, 4);
+  const top = plan.find(x => x.id === 'p0');
+  assert.ok(!top || !top.pile, 'a pile never piles onto another');
+});
+
+test('Kennel: several falls in one turn bring as many out of the kennel; Den Mother calls one more', () => {
+  const mk = q => hand([['runner', 5, 0, Q(...q)], ['runner', 5, 1], ['runner', 4, 0]], [['warlord', 0, 0]], { kennel: [{ type: 'assassin' }, { type: 'runner' }, { type: 'seer' }, { type: 'runner' }] });
+  const s = mk([]);
+  Engine.withEvent(s, { fired: [], reveals: [], notes: [] }, () => {
+    for (const id of ['p0', 'p1']) { const p = Engine.byId(s, id); p.alive = false; Engine.fire(s, 'killed', { piece: p, killer: null, cause: 'test' }); }
+  });
+  assert.equal(s.memo.player.kennel.out, 2);
+  assert.equal(new Set(s.pieces.filter(p => /k/.test(p.id)).map(p => p.id)).size, 2);
+  const d = mk(['denMother']);
+  Engine.withEvent(d, { fired: [], reveals: [], notes: [] }, () => { const p = Engine.byId(d, 'p0'); p.alive = false; Engine.fire(d, 'killed', { piece: p, killer: null, cause: 'test' }); });
+  assert.equal(d.memo.player.kennel.out, 2, 'its fall called two');
+  assert.equal(new Set(d.pieces.filter(p => /k/.test(p.id)).map(p => p.id)).size, 2);
+});
+
+test('Kennel: Pack Guard, Runt and Scent of Blood; Burrower passes through a pile', () => {
+  const s = hand([['runner', 4, 2, Q('packGuard', 'runt')], ['assassin', 4, 3]], [['major', 3, 2]], { pack: ['runner', 'assassin'] });
+  s.turn = 'enemy';
+  assert.equal(Engine.fightOpts(s, 'e0', 'p0').defGrowth, 2, 'a dog beside, and a higher rank attacking with a friend beside');
+  const t = hand([['major', 4, 2, Q('scentOfBlood')]], [['major', 3, 2]]);
+  assert.equal(Engine.fightOpts(t, 'p0', 'e0').attGrowth, 1);
+  const b = hand([['runner', 5, 2, Q('burrower')], ['runner', 4, 2], ['runner', 4, 3]], [['seer', 0, 2]], { pack: ['runner'], stackMax: 3 });
+  assert.ok(Engine.pileOnto(b, b.pieces[2], b.pieces[1]));
+  const through = Engine.movesFor(b, b.pieces[0]).find(m => m.through);
+  assert.ok(through && through.r === 3 && through.c === 2);
+  const ev = go(b, 'p0', 3, 2);
+  assert.ok(!ev.far, 'one step, not a run');
+  assert.equal(b.pieces[0].r, 3);
+});
+
+test('Kennel: Pack Leader draws the dogs near it toward it', () => {
+  const s = hand([['major', 5, 2, Q('packLeader')], ['runner', 5, 1], ['runner', 2, 5]], [['seer', 0, 2]], { pack: ['runner', 'major'] });
+  go(s, 'p0', 4, 2);
+  const q = s.pieces[1];
+  assert.equal(Math.abs(q.r - 4) + Math.abs(q.c - 2), 1, 'the near dog stepped toward the leader');
+  assert.deepEqual([s.pieces[2].r, s.pieces[2].c], [2, 5], 'a far one did not');
+});
