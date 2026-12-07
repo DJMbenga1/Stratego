@@ -295,6 +295,145 @@ test('a relic that acts through a shared rule lights and is named as itself: Rol
   } finally { await browser.close(); }
 });
 
+/* The feats a fight seldom shows, each staged: its title card after the clash and the names, with its sound.
+ * - A Heroic Defence: their 5, boxed in, can only strike your 4, which fights as a 6 (the Gilded Standard twice).
+ * - Against the Odds: your 4, supported and in formation, takes their shown 6.
+ * - Two at a Stroke: your turn ends with two horrors each beside three of your 1s and 2s (the Kennel's Mob).
+ * - Risen: the Order raises a fallen soldier (its signature action). */
+const FEATS = {
+  heroic: () => {
+    const run = descentFight(5, { host: { colonel: 1, banner: 1 }, relics: ['gilded_standard', 'gilded_standard'] });
+    board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['four', 'player', q => q.type === 'major', 3, 3],
+      ['mate', 'player', mover(q => q.type !== 'major'), 6, 6],
+      ['five', 'enemy', q => q.type === 'colonel', 2, 3],
+    ], { turn: 'enemy', lakes: [[1, 3], [2, 2], [2, 4]] });
+    return { run, play: async () => {} };
+  },
+  odds: () => {
+    const run = descentFight(5, { host: { captain: 1, runner: 1, banner: 1 }, relics: ['spearhead'] });
+    board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['four', 'player', q => q.type === 'major', 5, 4],
+      ['beside', 'player', mover(q => q.type !== 'major'), 4, 5, { moved: true }],
+      ['behind', 'player', mover(q => q.type !== 'major'), 6, 4],
+      ['six', 'enemy', q => q.type === 'captain', 4, 4, { revealed: true }],
+      ['other', 'enemy', mover(q => q.type !== 'captain'), 1, 1],
+    ]);
+    return { run, play: async page => { await cell(page, 5, 4).click(); await cell(page, 4, 4).click(); } };
+  },
+  stroke: () => {
+    const run = descentFight(5, { units: ['runner', 'runner', 'runner', 'assassin', 'assassin'], host: { major: 2, runner: 1, banner: 1 } });
+    const low = q => Engine.INFO[q.type].mover && Engine.INFO[q.type].rank <= 2;
+    board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['d1', 'player', low, 1, 2], ['d2', 'player', low, 2, 1], ['d3', 'player', low, 1, 4], ['d4', 'player', low, 2, 5],
+      ['d5', 'player', low, 3, 3],
+      ['m1', 'enemy', q => q.type === 'major', 2, 2, { revealed: true }], ['m2', 'enemy', q => q.type === 'major', 2, 4, { revealed: true }],
+      ['other', 'enemy', q => q.type === 'runner', 0, 0],
+    ]);
+    run.fight.game.mods.player.mob = true;
+    return { run, play: async page => { await cell(page, 3, 3).click(); await cell(page, 2, 3).click(); await ready(page); await page.keyboard.press('f'); } };
+  },
+  risen: () => {
+    const run = Run.newRun({ seed: 5, start: 'order' });
+    const node = run.map.rows[0][0];
+    node.kind = 'fight';
+    Run.enterNode(run, node.id);
+    Run.lockLineup(run);
+    board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['mate', 'player', mover(), 5, 3],
+      ['other', 'enemy', mover(), 0, 0],
+    ]);
+    return { run, play: async page => { await page.keyboard.press('q'); } };
+  },
+};
+const FEAT_WANT = { heroic: 'A Heroic Defence', odds: 'Against the Odds', stroke: 'Two at a Stroke', risen: 'Risen' };
+
+test('the seldom feats have their cards: A Heroic Defence, Against the Odds, Two at a Stroke, Risen', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    for (const kind of Object.keys(FEATS)) {
+      const { run, play } = FEATS[kind]();
+      const { page, errors } = await open(browser, run);
+      if (kind !== 'heroic') await ready(page);
+      await play(page);
+      await page.waitForFunction(() => window.__beats.some(b => /\bfeat\b/.test(b.cls)), null, { timeout: 30000 });
+      const B = await beats(page), feat = B.find(b => /\bfeat\b/.test(b.cls));
+      assert.deepEqual([feat.cls, feat.text], [`feat you f-${kind}`, FEAT_WANT[kind]], kind);
+      // After whatever led to it: the clash's steps and the names over the soldiers come first.
+      assert.ok(B.filter(b => /fx-step|fx-verdict|ab-float/.test(b.cls)).every(b => b.t < feat.t), kind + ': the card comes last');
+      if (kind === 'risen') assert.ok(B.some(b => /ab-float/.test(b.cls) && /rare/.test(b.cls) && b.t < feat.t), 'the raise named before the card');
+      await page.waitForTimeout(100);
+      assert.ok((await page.evaluate(() => window.__snd.slice())).includes('feat-' + kind), kind + ': its sound');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
+// Your hidden 7 strikes their 6 where the horrors read it as one of your lesser soldiers (an ambush: they gave it 1 in
+// 5); the losses turn the tide (Floors III to VI, set here) and shift their hidden horrors (a master's twist, set here).
+function omenFight() {
+  const run = descentFight(5, { host: { captain: 2, runner: 2, banner: 1 } });
+  const lesser = q => ['runner', 'seer', 'assassin', 'martyr', 'sapper'].includes(q.type);
+  board(run, [
+    ['book', 'player', q => q.type === 'banner', 6, 0],
+    ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+    ['seven', 'player', q => q.type === 'warlord', 5, 3],
+    ['a', 'player', lesser, 6, 2], ['b', 'player', lesser, 6, 4], ['c', 'player', lesser, 6, 5],
+    ['six', 'enemy', q => q.type === 'captain', 4, 3],
+    ['x', 'enemy', q => q.type === 'runner', 1, 1], ['y', 'enemy', q => q.type === 'runner', 1, 4],
+  ]);
+  const g = run.fight.game;
+  Object.assign(g, { tide: true, tideTurned: false, twists: [{ kind: 'shuffle', every: 1 }] });
+  return run;
+}
+
+test('the old big words are beats: an ambush, the tide and a shift, each on its own card after the clash, one at a time', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    for (const anim of ['full', 'off']) {
+      const { page, errors } = await open(browser, omenFight(), { anim });
+      await ready(page);
+      // The most cards on the board at once, and any word put on the page outside the board's beats.
+      await page.evaluate(() => {
+        window.__most = 0; window.__loose = 0;
+        new MutationObserver(() => {
+          window.__most = Math.max(window.__most, document.querySelectorAll('.housing .feat').length);
+          if (document.querySelector('body > .bigtext')) window.__loose++;
+        }).observe(document.body, { subtree: true, childList: true });
+      });
+      await cell(page, 5, 3).click();
+      await cell(page, 4, 3).click();
+      if (anim === 'full') await page.waitForFunction(() => window.__beats.some(b => /f-shift/.test(b.cls)), null, { timeout: 15000 });
+      else await page.waitForFunction(() => window.__snd.includes('shuffle'), null, { timeout: 15000 });
+      await ready(page);
+      const B = await beats(page), omens = B.filter(b => /\bomen\b/.test(b.cls));
+      const snd = await page.evaluate(() => window.__snd.filter(n => ['ambush', 'reveal', 'shuffle'].includes(n)));
+      assert.deepEqual(snd, ['ambush', 'reveal', 'shuffle'], anim + ': each sounded once, in order');
+      assert.equal(await page.evaluate(() => window.__loose), 0, 'no word over the whole screen');
+      if (anim === 'full') {
+        assert.deepEqual(omens.map(b => [b.cls, b.text]), [['feat omen you f-ambush', 'Ambush!+6 silver'], ['feat omen foe f-tide', 'The tide turns'], ['feat omen foe f-shift', 'It shifts']]);
+        const scene = await page.evaluate(() => window.__pace.find(e => e.name === 'scene'));
+        assert.ok(scene && scene.t < omens[0].t, 'after the clash');
+        assert.ok(omens[0].t < omens[1].t && omens[1].t < omens[2].t, 'in order');
+        assert.equal(await page.evaluate(() => window.__most), 1, 'one card at a time');
+      } else assert.deepEqual(B, [], 'Instant: no card');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
 test('Cinematic plays the same clash half as long again as Normal', async t => {
   const browser = await launch(t);
   if (!browser) return;

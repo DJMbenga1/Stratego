@@ -122,6 +122,14 @@ heavier as it matters more (docs/COMBAT.md 15, "Significance"; the look in docs/
   `feat-foe`.
 - Tests: test/ui-significance.test.js (the beats, their order, Instant, a skip, hidden rules, Cinematic);
   test/ui-gratification.test.js and test/ui-pace.test.js follow the chain.
+- **Follow-ups** (same day): every combat relic lights when it acts (`sigEntryRelics`: by mod, by a shared rule's
+  `data.kind`, by icon; a walking trap's relic). The old big words (`bigText`: Ambush!, The tide turns, It shifts) are
+  gone; they are omens in the sequence after the feat (`sigOmens`, `sigOmenShow`: the feat's plaque, plainer), and a
+  card clears any word, name or fading clash word under it (`sigCardDodge`). The Order's raise (key Q) now goes
+  through `paceFree`, so it has its Raise name and its Risen card. The four feats nobody had seen are staged and tested
+  (A Heroic Defence, Against the Odds, Two at a Stroke by the Kennel's Mob, Risen), with the omens. The turn audit was
+  run again before and after (docs/COMBAT.md 15, "Again, with the beats"): ordinary turns unchanged, the busiest half
+  a second longer; nothing trimmed.
 
 ## UI pass: less on the screen (1 Dec 2026)
 The owner: tips kept resizing the screen and put too much text on it; the board was still too small; expeditions should be a wheel; less clutter, with learning on separate pages.

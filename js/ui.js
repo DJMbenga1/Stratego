@@ -2103,7 +2103,7 @@
     skipScene();
     document.querySelectorAll('.board .piece.slide').forEach(el => el.getAnimations().forEach(a => { try { a.finish(); } catch (e) { /* gone */ } }));
     clearLights();
-    document.querySelectorAll('#fx > *, body > .bigtext').forEach(el => el.remove());
+    document.querySelectorAll('#fx > *').forEach(el => el.remove());
     clearBanner();
     if (paceWait) paceWait();
     return true;
@@ -2496,7 +2496,7 @@
    * plays none of it (the report line says all of it); a click or a key skips it with the rest. Nothing here writes to
    * the game. Times are ms at Normal. */
   const SIG = { step: 300, stepMin: 170, stepFall: 30, steps: 5, verdict: 360, lead: 140, gap: { minor: 170, major: 280, rare: 420 },
-    life: { minor: 1000, major: 1300, rare: 1700 }, cards: 4, chainLife: 1600, extra: 1250, featLead: 220, feat: 1500, tail: 260 };
+    life: { minor: 1000, major: 1300, rare: 1700 }, cards: 4, chainLife: 1600, extra: 1250, featLead: 220, feat: 1500, omen: 1250, tail: 260 };
   // Short names for what decides a clash beyond rank (C.clashBy says each in full in the report).
   const SIG_WORDS = { combatGrowth: 'Rank bonus', support: 'Supported attack', exception: 'The strike', trueName: 'The true name', formation: 'Formation', rally: 'Rallying',
     pack: 'The pack', steady: 'Steady', tiesWin: 'Ties win', captainTies: 'Ties win', warlordTies: 'Ties win', iron: 'Ironclad', slayer: 'Giant-killer',
@@ -2679,7 +2679,7 @@
     }
     const added = links.filter(x => acts.indexOf(x) < 0).length;
     if (added && ui.paceTurn && ui.paceTurn.turn === before.turn) ui.paceTurn.mine += added;
-    const S = { ranks, verdict, clash, acts: links.concat(acts.filter(x => links.indexOf(x) < 0)), extra: sigExtra(ev, before, g), feats: sigFeats(ev, before, g), chainFrom };
+    const S = { ranks, verdict, clash, acts: links.concat(acts.filter(x => links.indexOf(x) < 0)), extra: sigExtra(ev, before, g), feats: sigFeats(ev, before, g), omens: sigOmens(ev), chainFrom };
     S.turn = before.turn;
     // The fight's record (the end card's "Longest chain") counts the links as the chain does.
     const total = chainFrom + S.acts.filter(x => x.chain).length, R = ui.grat;
@@ -2776,12 +2776,49 @@
     el.style.setProperty('--life', Math.round(SIG.feat * k) + 'ms');
     if (f.at) { el.style.setProperty('--r', f.at[0]); if (f.at[0] < 1) el.classList.add('low'); }
     housing.append(el);
+    sigCardDodge(housing, el);
     sigLater(SIG.feat * k, () => el.remove());
     const [b1, b2] = FEAT_BURST[f.kind] || ['brass', 'brass'];
     // Fewer at Fast, as every effect (no more at Cinematic: only longer).
     const m = Math.min(1, k);
     if (f.at && Engine.inBounds(g, f.at[0], f.at[1])) { burst(b1, f.at[0], f.at[1], Math.round(8 * m), { life: 1.1, up: true }); burst(b2, f.at[0], f.at[1], Math.round(6 * m), { life: 1 }); }
     fxShake(housing, f.kind === 'odds' || f.kind === 'risen' ? 2 : 3);
+  }
+  /* An omen: the big words the fight always had (an ambush sprung, the tide turned, a master's hidden horrors shifted),
+   * told in the sequence after the names and the feat, on a plainer card than a feat's: an ambush over its square with
+   * what it paid, the others over the middle of the board. A master's waking says its shift on its own banner. */
+  function sigOmens(ev) {
+    const out = [];
+    if (ev.ambush) {
+      const paid = run && run.mode === 'run' ? `+${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}` : '';
+      out.push({ kind: 'ambush', words: 'Ambush!', sub: paid, side: 'player', at: ev.to || null, sound: 'ambush' });
+    }
+    if (ev.tide) out.push({ kind: 'tide', words: 'The tide turns', side: 'enemy', at: null, sound: 'reveal' });
+    if (ev.shuffled && !ev.woke) out.push({ kind: 'shift', words: 'It shifts', side: 'enemy', at: null, sound: 'shuffle' });
+    return out;
+  }
+  function sigOmenShow(o, k) {
+    const housing = $('.housing'), g = game();
+    if (!housing || !g) return;
+    housing.querySelector('.feat')?.remove();
+    const el = document.createElement('div');
+    el.className = `feat omen ${o.side === 'enemy' ? 'foe' : 'you'} f-${o.kind}`;
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<span class="ft">${esc(o.words)}</span>${o.sub ? `<span class="fs">${esc(o.sub)}</span>` : ''}`;
+    el.style.setProperty('--life', Math.round(SIG.omen * k) + 'ms');
+    const r = o.at ? o.at[0] : Math.ceil(g.rows / 2);
+    el.style.setProperty('--r', r);
+    if (r < 1) el.classList.add('low');
+    housing.append(el);
+    sigCardDodge(housing, el);
+    sigLater(SIG.omen * k, () => el.remove());
+  }
+  // A word under a card as it lands goes (a later word finds its place round the card; the clash's own word, fading,
+  // ends there), so nothing is read under it.
+  function sigCardDodge(housing, el) {
+    const box = el.getBoundingClientRect();
+    housing.querySelectorAll('.grat-call, .ab-float').forEach(w => { if (boxesMeet(w.getBoundingClientRect(), box)) w.remove(); });
+    document.querySelectorAll('#fx .fx-word').forEach(w => { if (boxesMeet(w.getBoundingClientRect(), box)) w.remove(); });
   }
   // A beat's time before the next: its card's weight; a name sharing a card, or a link counted with no card, less.
   const sigGap = x => x.inClash ? 0 : !x.at || !x.name ? (x.chain ? SIG.gap.minor * .6 : 0) : x.card && x.card.first !== x ? SIG.gap.minor * .7 : SIG.gap[x.weight];
@@ -2799,14 +2836,15 @@
   // is only a word).
   function sigSpan(S, slide) {
     const R = ui.sigFeatSeen && ui.sigFeatSeen.game === game() ? ui.sigFeatSeen.seen : new Set();
-    const feat = S.feats.some(f => !R.has(f.kind + f.side));
-    if (!feat && !S.extra && !sigActsTold(S)) return { words: 0, end: 0 };
+    const feat = S.feats.some(f => !R.has(f.kind + f.side)), omens = (S.omens || []).length;
+    if (!feat && !omens && !S.extra && !sigActsTold(S)) return { words: 0, end: 0 };
     let t = (slide || 0) + SIG.lead;
     for (const x of S.acts) t += sigGap(x);
     if (S.extra) t += 420;
     const words = t;
-    if (feat) t += SIG.featLead + SIG.feat * .7;
-    return { words: Math.min(2600, words), end: Math.min(2600, t + SIG.tail) };
+    if (feat) t += SIG.featLead + SIG.feat * (omens ? .8 : .7);
+    if (omens) t += (feat ? 0 : SIG.featLead) + SIG.omen * (.75 * (omens - 1) + .7);
+    return { words: Math.min(2600, words), end: Math.min(3200, t + SIG.tail) };
   }
   /* The event's beats after its motion (the slide or the scene): the names, the relics, the chain, then an extra action
    * given and a feat. Lengthens the event's presentation to hold them, so the horrors' next action waits for them. */
@@ -2825,11 +2863,12 @@
       if (n >= 2) cheer('combo', { n });
       if (S.extra) cheer('extra');
       if (feats[0]) cheer(FEAT_SOUND[feats[0].kind], { lead: true });
+      S.omens.forEach((o, i) => setTimeout(() => cheer(o.sound, { again: true }), i * 160));
       S.wordsAt = 0;
       return;
     }
     // Nothing to tell (a plain move, a plain clash): no beat, and the presentation is as long as it was.
-    if (!sigActsTold(S) && !S.extra && !feats.length) { S.wordsAt = 0; return; }
+    if (!sigActsTold(S) && !S.extra && !feats.length && !S.omens.length) { S.wordsAt = 0; return; }
     // Wait for a slide to land.
     const slide = ui.slide;
     let t = (slide ? Math.max(0, (slide.start != null ? slide.start : performance.now()) + slide.duration - performance.now()) : 0) + SIG.lead * k;
@@ -2863,8 +2902,14 @@
     if (feats.length) {
       const f = feats[0], at = t + SIG.featLead * k;
       sigLater(at, () => { sigFeatShow(f, k); cheer(FEAT_SOUND[f.kind], { lead: true }); });
-      t = at + SIG.feat * .7 * k;
+      t = at + SIG.feat * (S.omens.length ? .8 : .7) * k;
     }
+    // The omens last, each on its own card: what the event set off, after what it was.
+    S.omens.forEach((o, i) => {
+      const at = t + (i || feats.length ? 0 : SIG.featLead * k);
+      sigLater(at, () => { sigOmenShow(o, k); cheer(o.sound, { again: true }); });
+      t = at + SIG.omen * (i < S.omens.length - 1 ? .75 : .7) * k;
+    });
     t += SIG.tail * k;
     // The event's presentation holds until its beats are told.
     const now = performance.now();
@@ -3012,10 +3057,8 @@
     else if (ev.attack) clashSound(ev);
     else SND.play(ev.action ? 'select' : 'move');
     if (ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('reveal'), 120);
-    if (ev.ambush) { bigText('Ambush!'); setTimeout(() => SND.play('ambush'), 250); }
     if (ev.called || ev.mended || ev.grief || ev.followed || ev.moths || ev.litCorner || (ev.lamped && ev.lamped.length) || (ev.eyeSeen && ev.eyeSeen.length)) setTimeout(() => SND.play('gaze'), 300);
-    if (ev.tide) { bigText('The tide turns', 'eld'); setTimeout(() => SND.play('reveal'), 200); }
-    if (ev.shuffled && !ev.woke) { bigText('It shifts', 'eld'); SND.play('shuffle'); }
+    // An ambush, the tide and a shift are told in the event's beats, after its names and its feat (sigBeats: omens).
     // A master wakes: the fight stops on its banner until it is read (Enter, or the button).
     if (ev.woke && run.fight && run.fight.boss) {
       ui.woke = { boss: run.fight.boss, burst: ev.woke.burst, lines: burst.map(it => it.text).slice(0, 3) };
@@ -3538,13 +3581,6 @@
     card.style.transform = `perspective(700px) translateY(-8px) rotateX(${(-y * 10).toFixed(1)}deg) rotateY(${(x * 12).toFixed(1)}deg)`;
   }
 
-  function bigText(t, cls) {
-    if (!presK()) return;
-    const el = document.createElement('div');
-    el.className = 'bigtext ' + (cls || ''); el.textContent = t;
-    document.body.append(el);
-    setTimeout(() => el.remove(), 1500);
-  }
   function floatSanity(d, anchor) {
     if (!d || !run || run.mode !== 'run') return;
     if (d < 0) SND.play('sanity');
@@ -7153,11 +7189,13 @@
         return render();
       }
       case 'raise': {
-        const out = Run.raise(run);
+        const before = snapshot(), out = Run.raise(run);
         if (out) {
           const p = byId(out.raised), fired = Engine.firedFor(out, 'player');
           const others = fired.filter(e => e.rule !== 'raise').map(e => firedLine(e));
           setReport([firedLine(fired.find(e => e.rule === 'raise'), `The tide gives back: your ${pl('player', p.type)} rises on your back row, face down.`), ...twistLines(out), ...others]); floatSanity(-out.sanityLoss); SND.play('gaze');
+          // Its beats, as any action's: the Raise named over the risen soldier, then the Risen card (Significance).
+          return paceFree(Object.assign({ side: 'player', action: 'raise' }, out), before);
         }
         return render();
       }
