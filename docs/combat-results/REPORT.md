@@ -2,6 +2,11 @@
 
 6 December 2026, branch `claude/youthful-maxwell-6wijen`. The data is in `results.json` beside this file. `tools/playbot/compare-report.js` regenerates every table from the raw records.
 
+**Measured before the final review's fixes** (7 December 2026): support by public facts alone, the Manuscript read by
+any piece and its follow-up declinable, the intention clue read from no hidden kind, and the `apart` end for a board cut
+in two. The support, Manuscript and intention numbers below describe those rules as they stood then (docs/COMBAT.md has
+them as they are).
+
 **Bot numbers say nothing about enjoyment.** They count what two programs did: how long fights ran, who won, what was shown, and what sanity was spent. Only people playing can judge whether a fight under the combat rules is more fun, tenser or clearer. Nothing below is evidence either way.
 
 ## 1. What was measured

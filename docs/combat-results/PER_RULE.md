@@ -2,6 +2,11 @@
 
 7 December 2026, branch `claude/youthful-maxwell-6wijen`, measured on commit fe23e5e. The data is in `per-rule.json` beside this file; `tools/playbot/compare-report.js --per-rule` regenerates every table from the raw records. REPORT.md, beside this file, compares the classic rules with the whole set; this pass takes the set apart, one rule at a time, on the same jobs.
 
+**Measured before the final review's fixes** (7 December 2026, after fe23e5e): support by public facts alone, the
+Manuscript read by any piece and its follow-up declinable, the intention clue read from no hidden kind, and the `apart`
+end for a board cut in two. The support, Manuscript and intention numbers below describe those rules as they stood
+then (docs/COMBAT.md has them as they are).
+
 **Bot numbers say nothing about enjoyment.** They count what two programs did: how long fights ran, who won, what was shown, what sanity was spent and how often each rule fired. Only people playing can say whether a rule makes a fight more fun, tenser or clearer.
 
 ## 1. What was measured

@@ -19,7 +19,7 @@ Lullaby on the screen. The code is in section 19.
 | Forward ranks | `forwardDeploy` | the horrors | |
 | Anti-stall pressure | `pressure` | both | |
 | Horror intentions | `intent` | the horrors | |
-| The Forbidden Manuscript (a battlefield condition) | `manuscript` | both, when dealt | |
+| The Forbidden Manuscript (a battlefield condition) | `manuscript` | both, when dealt | Decline Z |
 | The Shifting Shelves (a battlefield condition) | `shelves` | both, when dealt | |
 | The Breach (an objective) | `breach` | both, when dealt | |
 | The Breaking (an objective) | `rout` | both, when dealt | |
@@ -50,6 +50,10 @@ Lullaby on the screen. The code is in section 19.
   It is offered only once the side has acted this turn (a move, a swap or a turn action). A turn is never passed with
   no move.
 - End turn is no pass. It never counts toward "two passes in a row" (section 14).
+- **A turn that passes with an action left** (the side has acted, and no legal move is left for the other action) is
+  said as End turn is: "They end the turn.", and on your own side "Your turn ends.". A chosen End turn reads the same.
+  Whether a piece could still have acted may turn on hidden kinds (a mover boxed in by hidden traps), so the report
+  never tells the two apart.
 - A move is still one square, up, down, left or right; runners still run a straight line.
 - At most four moves a turn (three, as before, and one more for the second action). Chain of Command's copies and a
   counted Vengeance chain still go past it, as their cards say.
@@ -69,7 +73,8 @@ Fortify (J, Engineer's Kit), Pick and shovel (J, the Dig), Burrow (L), and the s
 **What takes no action.** The Probe, End turn, Decline, Stand down, Stay, Steel and the free signatures (the Jemmy, the
 Hymn, the Restraint, Overhaul, Draw the Wire), Sleight and the other trades, Raise, a rite, Last Dispatch and the
 like. Forward! and the Red Catalogue are free too: each primes a follow-up that arms after the turn's next move, and
-is used first, as before. The Asylum's seize moves a horror outside the two actions; it is no action of either side.
+is used first, as before. Forward! gives one extra move, so under two actions a turn its turn has three moves. The
+Asylum's seize moves a horror outside the two actions; it is no action of either side.
 
 **The tactical swap (C)** counts as the maneuver (section 8).
 
@@ -88,7 +93,7 @@ the Undertow or the Rider says what the move must be, the turn actions are shut.
 **When a turn passes:**
 - after its second action;
 - after its first, when no legal move is left for a second (for example under the Undertow after an attack: the
-  second may not attack, and the gate allows nothing else);
+  second may not attack, and the gate allows nothing else); this is said as End turn (section 2);
 - on End turn;
 - when a pinned side that has already acted passes (B): that ends its turn as End turn does, and is no pass of the
   count.
@@ -101,9 +106,14 @@ turn begins has lost (section 14).
 - Once a turn, when a piece of a side wins an attack on a piece that was already face up (truly shown, not a disguise
   it wore), **another piece of that side may step one square without attacking**.
 - It is an extra move: it uses neither of the turn's actions, and it waits behind any other extra move (section 5).
-- **Decline (Z)** passes it up. The turn then goes on to the action left, or passes.
+- **Decline (Z)** passes it up. The turn then goes on to the next extra move queued, then to the action left, or
+  passes.
 - A seized move (the Asylum moving a horror) never arms it.
-- The report says "Exploitation: another soldier may step one square (Z declines)."
+- The report says "Exploitation: another soldier may step one square (Z declines)." (theirs: "Exploitation: they
+  press on, one square.").
+- **A step with no legal move** when its turn in the queue comes is still said as offered, and then as passed up in
+  Decline's words ("They pass up the follow-up.", your own "You pass up the follow-up."). Whether a piece could step
+  may turn on hidden kinds, so the report reads the same either way.
 
 ## 5. Extra moves and the queue
 
@@ -113,8 +123,10 @@ turn begins has lost (section 14).
   Refusing or losing one (Stand down X, Stay Z, Broken Spring, Decline Z, or a lapse when nothing under its lock can
   move) leaves them as they were too.
 - The established extra moves keep their order and their own rules. An extra move of these rules never overwrites or
-  preempts one: it waits in a queue and is armed once no other extra move is armed or primed, in the same turn. One
-  that finds no legal move under its lock is dropped, unsaid.
+  preempts one: it waits in a queue and is armed once no other extra move is armed or primed, in the same turn.
+- One that finds no legal move under its lock is dropped, and said as offered and passed up (Decline's words), since
+  whether a piece could move may turn on hidden kinds. One past the turn's move limit is dropped unsaid: the moves
+  made are public.
 - After an extra move is spent, refused or lost, the turn goes on to the next one queued (if it has a move), then to
   the action left, and otherwise passes.
 - End turn clears the armed extra move and the queue at once.
@@ -141,11 +153,17 @@ turn begins has lost (section 14).
 - Only a mover attacking a mover: never against a trap or the Volume. Never through a strike (a 1 that strikes the 7
   first wins already). It lasts for that clash only.
 - The supporter is a piece of the attacker's side, not the attacker, orthogonally beside the defender's square, that
-  is a mover as the side reading the board knows it: by its kind when that is in view, otherwise because it has
-  moved. A trap or the Volume never supports.
+  **both sides know as a mover, by public facts alone** (`Engine.knownMover`):
+  - shown face up as a mover: its true kind, not a disguise, not a piece shown as the fight began (to the other side
+    it looks the same as a disguise), and not a bought piece only the side that sold it knows;
+  - or hidden and seen to move, where its side's traps cannot walk (no Walking Wards, no Chalk in the Pocket) and its
+    movement can be read (not the Asylum's).
+- So a moved hidden piece counts even when it is in fact a trap that creeps by an ability of its own (Creeping), as
+  the pencil marks read it. A trap or the Volume known as one never supports.
 - It adds to the Kennel's Underdogs (a flanked 1 or 2, one rank) and the Burglars' backstab (from behind, two ranks):
   a flanked Kennel 1 or 2 fights two ranks higher.
-- Positions are public, so the odds on screen and the horrors both count it. The clash names it.
+- It reads public facts only, so the clash, the odds on screen and the horrors' estimate (js/ai.js `fightFlags`) count
+  it alike, on every view. The clash names it.
 
 ## 8. The tactical swap (C)
 
@@ -211,15 +229,24 @@ turn begins has lost (section 14).
   - probe: cheap movers feel out a piece (6);
   - hold: two movers stay near their Volume (8);
   - bait: a middling piece out alone, a 6 or 7 behind it (8).
-- A press or probe that gains nothing for 3 turns ends. It is kept on their own plan, never in a view, and a save keeps
-  it.
-- **The clue.** When they form a new intention, the report may say one line of what their movement looks like, never
-  what it means or what to do ("Something gathers on your left.").
-- Only a press names a side: on your left, before you, or on your right, the third of the board its target (a piece of
-  yours, chosen from their marks of your pieces alone) stands in. Hold, probe and bait name no place. The side is never
-  read from their own pieces' squares, which were chosen by hidden kinds.
-- **The clue is said on a public schedule:** at most every third horror turn, and only when the intention has changed.
-  (The schedule was being finished in js/run.js as this was written.)
+- It ends at its time. A press or probe also ends when its target is shown, falls or changes sides; a hold when
+  their Volume is lost; a bait two rounds after it falls. A piece of it that falls or changes sides gives its place to
+  the next mover the same rule takes; with none left, a press, probe or bait ends. Progress ends nothing.
+- It is kept on their own plan, never in a view, and a save keeps it.
+- **The clue.** On a public schedule the report may say one line of what their movement looks like, never what it
+  means or what to do ("Something gathers on your left.").
+- **When:** at their first decision at or after every third turn of theirs (their public turn count: 0, 3, 6, ...),
+  and only when the clue differs from the last one said (`AI.clueDue`).
+- **What it says reads no hidden kind** (`AI.publicClue`): the kind of intention their temperament forms (hungry a
+  press, searching a probe, patient a hold, cunning a bait; no temperament a probe). The temperament is drawn for the
+  fight from its own seed (a master keeps its own) and is not shown on the screen (test/tempers.test.js), so the
+  clue's kind is a hint of it. A cunning host's bait turns to a probe once the public count leaves it no 6 or 7 (its
+  army less the 6s and 7s shown fallen).
+- Only a press names a side: on your left, before you, or on your right, the third of the board where the piece of
+  yours a press of theirs would take now stands (`AI.pressTarget`: the one their marks of your pieces hold likeliest
+  to be your Volume). Hold, probe and bait name no place.
+- The clue never reads the intention in force (whether there is one, which piece it went for, when it ended) nor their
+  own pieces' squares: all of those turn on their hidden kinds.
 
 ## 12. Battlefield conditions
 
@@ -231,9 +258,11 @@ from placement and named on the fight's plaque before it starts.
 - **Where it stands:** one open square of the middle rows that both sides can walk to. It is as near one side's front
   row as the other's (counted in steps around shelving), off both sides' forward rows where the board allows, and
   then the nearest the centre. One draw of the rules' dice settles a tie. Its mark is a violet book sealed in red wax.
-- **Reading it:** the first side to end a move there with a mover reads it, once. That piece is shown to both sides,
-  and the side moves again at once with another piece (an attack allowed). The move is an extra move, queued behind
-  any other (section 5). Then the Manuscript is spent, and its mark shows it read.
+- **Reading it:** the first piece to end a move there reads it, once, whatever it is: a trap that walks reads it too,
+  since a square that ignored one would tell the other side it is a trap. That piece is shown to both sides, and the
+  side may move again at once with another piece (an attack allowed). The move is an extra move, queued behind any
+  other (section 5). **Decline (Z)** passes it up, and one with no legal move is said as offered and passed up
+  (section 4). Then the Manuscript is spent, and its mark shows it read.
 - A seized move never reads it. A horror that reads it is shown, and a sighting costs sanity as ever.
 
 ### The Shifting Shelves
@@ -298,6 +327,10 @@ A fight won or lost by an objective gives its own reason (`C.END_REASONS`):
 
 A won objective is also an accolade ("Won by the Breach in 9 rounds").
 
+A fight ended because the two sides could not reach each other (`apart`, section 14; no objective) says "Neither side
+could reach the other for 12 rounds." and then, as two passes do, which side has more of its strength still standing
+(js/ui.js `endTitle`).
+
 ## 14. How a fight is won: the victory registry
 
 Every way a fight ends is one entry of `Engine.defineVictory({ id, order, mod?, at, check, announce? })` (js/engine.js).
@@ -314,9 +347,19 @@ Every way a fight ends is one entry of `Engine.defineVictory({ id, order, mod?, 
 | `breach` | at a turn's end | 5 | the Breach (section 13) |
 | `turns` | at a turn's end | 10 | two passes in a row (Pinning Fire's Pass): the larger share of opening strength still standing, higher ranks weighing more; equal shares a draw |
 | `stuck` | at a turn's end | 40 | the side whose turn begins has no legal move: the other side wins |
+| `apart` | at a turn's end | 50 | no mover of either side has been able to reach the other side for 12 rounds running (`APART_ROUNDS`): scored as two passes are |
 
 - **The classic wins** are the Volume, no movers, the two passes and stuck. They moved into the registry with their
   results, reasons and order as they always were (section 18).
+- **Apart** was added in the final review (7 December 2026), for a fight that could not end: a master's fight ran past
+  its 850th round on a board the Drowning Vault's floods had cut in two. It is asked once a turn has passed, last.
+  - The sides are apart when no mover of either side can reach a square the other side stands on or can reach, by
+    every way it moves (steps and runs; tunnels, Gills and Many-jointed where held). A standing burrow, or a piece off
+    the board that may yet stand up, keeps them together.
+  - The count starts when they are first apart and starts over whenever they can meet again (the Shaft, a pick, the
+    Shelves, a trade). Nothing is said before the end.
+  - It needs no mod, so it holds under the classic rules too. It can fire only on a board no mover can cross: among
+    the descent's boards, the Drowning Vault's two floods split d4a, d4c, d6a and d6c (and the medium board).
 - There is no turn limit. A free action that leaves its own side with no move at all still ends the fight, as it
   always has.
 - A lost or drawn fight ends the descent.
@@ -468,9 +511,12 @@ every word it says is said to both sides.
 - Two actions a turn. A turn's first decision draws on the stream it always did; the second on a stream of its own.
   They end a turn only when no move left scores above standing still, and never while a move of their hunt still
   closes on your Volume.
-- They decline Exploitation's step on the same test. They probe where the answer is worth most, less what the probe
-  tells you of their prober. They swap only when a swap beats their best move by a margin, which grows with each
-  swap of theirs in recent turns.
+- They decline a follow-up (Exploitation's step, the Manuscript's move) on the same test. They probe where the answer
+  is worth most, less what the probe tells you of their prober. They swap only when a swap beats their best move (and
+  standing still, when End turn is open) by a margin: 0.25, and 0.25 more for each swap of theirs in their last six
+  turns (`XP.swap`, `swapsLately`, counted from their own record of the turns they swapped on).
+- Supported attacks: their estimate counts a supporter as the engine does, by public facts alone (`fightFlags` reads
+  `Engine.knownMover`).
 - Forward ranks in the shape of their temperament (section 9); intentions, with the clue (section 11).
 - Pressure: they read the quiet count and the groups as you do. A group of two, a piece of yours that is your Volume at
   0.9 or more by their marks, or turn 40 starts their hunt; the hunter walks round or through your guards, and under
@@ -497,7 +543,23 @@ fights, 24 smart and 240 quick descents). In short:
   know. Descents show no clear change.
 - The horrors spend about a third more CPU a fight.
 
-docs/combat-results/PER_RULE.md takes the rules one at a time: each alone, and the game's own less each one.
+docs/combat-results/PER_RULE.md takes the rules one at a time: each alone, and the game's own less each one (7
+December 2026, 7,680 quick-bot fights, 384 jobs under 20 arms). In short:
+- The horrors' pursuit alone (their combat-rules play, which any rule turns on: the placebo arm) costs the quick bot
+  7 points of wins (0.53 to 0.46). Less the placebo, the game's own set costs it 2 points, within noise.
+- Less the placebo, only the Breach clearly costs wins (12 points, in every fight of its arm): the quick bot's scorer
+  does not know it.
+- Coordinated turns are what shortens fights (about 12 rounds fewer), and they carry the sanity saving (2.25 less a
+  fight: fewer turns, fewer stares).
+- Exploitation barely registers: 0.29 follow-ups a fight to the bot, and nothing measured moves.
+- The Probe is the one rule that adds deduction on its own (0.12 more horrors named a fight).
+- Support changes no measured outcome, but it costs the horrors the most thinking time of any rule alone (5.5 ms more
+  a decision).
+- The rules add up: on wins every interaction tested lies within 2 points.
+
+Both reports were measured before the final review's fixes (PER_RULE.md at commit fe23e5e, REPORT.md earlier):
+support by public facts, the Manuscript read by any piece and declinable, the public clue, and the `apart` end. Their
+support, Manuscript and intention numbers describe those rules as they stood then.
 
 **Bot numbers say nothing about enjoyment.** They count what two programs did. Only people playing can say whether a
 fight under these rules is more fun, tenser or clearer.
@@ -505,9 +567,9 @@ fight under these rules is more fun, tenser or clearer.
 ## 18. The classic rules
 
 - **For tests and bots only.** `Run.newRun({ combat: {} })` sets `run.combat`, and `Run.combatOf(run, f)` then names
-  the rules exactly: `{}` is the classic rules (one move a turn, nothing of this page), and `{ coord: 1 }` that rule
-  alone, with no condition and no objective. With `run.combat` unset, a fight plays the game's own: every rule, plus
-  the fight's dealt condition and objective. A player's game never sets it.
+  the rules exactly: `{}` is the classic rules (one move a turn, nothing of this page but the `apart` end of section
+  14), and `{ coord: 1 }` that rule alone, with no condition and no objective. With `run.combat` unset, a fight plays
+  the game's own: every rule, plus the fight's dealt condition and objective. A player's game never sets it.
 - `Engine.createGame` with no `cfg.combat` plays the classic rules, as the engine's own tests make games.
 - The bots: `node tools/playbot/batch.js ... --classic` (or `--cfg '{"combat":{"coord":1}}'` for named rules), and
   `tools/playbot/compare.js --arms classic,combat` (also `only:<rule>` and `default-<rule>` for PER_RULE.md).
@@ -528,11 +590,11 @@ fight under these rules is more fun, tenser or clearer.
 | Piece | File |
 | --- | --- |
 | The rules, the conditions and the objectives: two actions a turn, End turn, Decline, Exploitation, the Probe, the swap, pressure, the Manuscript, the Shelves, the Breach, the Breaking (`Engine.COMBAT_RULES`, `Engine.OBJECTIVES`) | `js/combat.js` |
-| The turn's hooks, the queue, supported attacks, forward squares, the swap's step, the victory registry (`Engine.defineVictory`, `checkEnd`) | `js/engine.js`, the "Combat rules" blocks |
+| The turn's hooks, the queue and its lapsed follow-ups (`expArmQueued`), a forced pass said as End turn (`coordPassSaid`), supported attacks (`supported`, `knownMover`), forward squares, the swap's step, the victory registry (`Engine.defineVictory`, `checkEnd`, `apart`: `apartNow`, `APART_ROUNDS`) | `js/engine.js`, the "Combat rules" blocks |
 | Turn actions as the turn's tactical action (`Engine.turnActionOpen`) | `js/rules.js` |
 | Which rules a fight plays (`Run.combatOf`, `conditionOf`, `objectiveOf`), the intention clue's event | `js/run.js` |
 | Names, tips, report lines, end reasons, clue words, gratification words and accolades (`RULE_NAMES`, `RULE_TIPS`, `FIRED`, `END_REASONS`, `INTENT_CLUES`, `GRAT_WORDS`, `accoladeLines`) | `js/content.js` |
-| The horrors' play (`chooseEndTurn`, `chooseDecline`, `chooseProbe`, `chooseSwap`, forward ranks, intentions, `OBJ`) | `js/ai.js`, `js/search.js` |
+| The horrors' play (`chooseEndTurn`, `chooseDecline`, `chooseProbe`, `chooseSwap`, `fightFlags`, forward ranks, intentions, the clue: `publicClue`, `pressTarget`, `clueDue`, `OBJ`) | `js/ai.js`, `js/search.js` |
 | The fight screen: buttons, marks, counts, plaques, How to play, Fight rules, pace, gratification | `js/ui.js`, `css/style.css`, `js/skin.js`, `js/audio.js` |
 | Tests | `test/combat.test.js`, `test/coord-actions.test.js`, `test/victory.test.js`, `test/ai-combat.test.js`, `test/ai-endgame.test.js`, `test/combat-compare.test.js`, `test/ui-combat.test.js`, `test/ui-objectives.test.js`, `test/ui-pace.test.js`, `test/ui-interaction.test.js`, `test/ui-gratification.test.js`; `test/combat-kit.js` builds fights for them |
 | Measurements | `docs/combat-results/`, `tools/playbot/compare.js`, `tools/playbot/compare-report.js`, `tools/pace-audit.js` |

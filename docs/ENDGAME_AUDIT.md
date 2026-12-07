@@ -483,6 +483,10 @@ fallen piece's place is refilled by the same rule, a press or probe keeps its ta
 rounds after its fall, and the clue is said on a public schedule; docs/AI.md 3.8 ("The intention's clue") has the rules
 and what remains. Tests: test/ai-endgame.test.js ("said on a public schedule", "over whole fights").
 
+Since the final review (7 December 2026) the clue reads no intention at all: its type is the one their temperament
+forms (a cunning host's bait a probe once the public count leaves no 6 or 7 of theirs), and a press's side is the third
+of the piece of yours a press would take now (`AI.publicClue`, `AI.pressTarget`). The schedule is unchanged.
+
 ### Sampled worlds and piles
 
 A sampled world (js/search.js `worldFromView`, and the bot's in tools/playbot/players.js) copied a view's pile count
@@ -493,3 +497,10 @@ under the combat rules, 2268 → 0 in four full-stage classic fights with the sm
 stands: of four classic Kennel fights replayed with the old and the new code, three play identically and the fourth
 first differs at a decision whose position (the same in both) holds a pile; test/ai-combat.test.js's recorded fixtures
 and its comparison with the committed AI, and test/ai-fast.test.js's reference scores, are unchanged.
+
+### A board cut in two (the final review, 7 December 2026)
+
+A master's fight could not end at all: the Drowning Vault's two floods had split the board so that neither side
+could reach the other, and it ran past its 850th round. A fight now ends once no mover of either side can reach the
+other for 12 rounds running, scored as two passes are (`apart`, docs/COMBAT.md 14). It applies under the classic rules
+too, and only on a board no mover can cross.

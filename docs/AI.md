@@ -446,7 +446,42 @@ Both lift if they would leave no legal move.
 - the Rout: a stroke that breaks you is a win (a sure one is valued as the Volume), one that breaks them alone a loss (an even trade they strike that breaks both wins: the striker wins), and one fall from their line every mover's exposure costs as a loss would; further from the lines a mover's worth in a fight grows as the gap narrows;
 - the search's leaf reads the same on its sampled worlds (a piece standing unanswerable on the row, the gaps to the lines).
 
-**The intention's clue** (combat rules, `intent`): on a public schedule the report carries one line (`AI.intentClue`: its type, and for a press alone the third of the board its target stands in, `left`, `centre` or `right`; hold, probe and bait say `wide`, and their words name no place; the words are js/content.js `INTENT_CLUES`, picked by a hash). The schedule (`AI.clueDue`, js/run.js sets `ev.clue`): at their first decision at or after every third turn of theirs (their public turn count: turns 0, 3, 6, ...) the intention then in force is read, and it is said only when it differs, by type or side, from the last clue said (`g.aiPlan.clued`, their own record, kept by a save). Until 7 December 2026 it was said on the event that formed a new intention, a round after the last one ended, and an intention ended when one of its pieces fell or changed sides, or when its pieces made no progress: the pieces are chosen by the horrors' hidden kinds (a hold's two movers nearest their Volume), so "a clue came the round after their piece fell" told that piece stood near the Volume. Now a piece of an intention that falls or changes sides gives its place to the next mover the same rule takes (`intentRefill`, `intentPool`; a press, probe or bait ends as lost only where none can), a press or probe without progress keeps its target till its time, and a bait ends `wait` rounds after its fall, struck or cold: the endings read their target, the time and the bait's fall alone. What remains: a press's target is drawn again only when one ends, and the bait's fall turns a cunning host's next intention into a probe, so a changed clue can follow a piece of theirs falling by some rounds (a fallen piece is face up), and an intention with no mover left to take a place ends as lost. The side is never read from the intention's own pieces: the horrors choose them by their hidden kinds (the two movers nearest their Volume for a hold), so their squares pointed at those kinds (review, 6 December 2026: a hold clue named the hidden Volume's third 53% of the time against 36% by chance). A press's target is a piece of yours chosen from their marks of your pieces alone; a probe's target is weighed by its distance from their cheap movers, so it is not used. Two deals of their hidden kinds that the player cannot tell apart give the same clue, and over whole fights say clues only on the scheduled rounds (test/ai-endgame.test.js). A save keeps an intention whose piece has changed sides, ended or not, so the decision after a reload is the same (`AI.sanitizeIntent`, test/ai-combat.test.js). Never under the classic rules.
+**The intention's clue** (combat rules, `intent`): on a public schedule the report carries one line, read from their
+temperament and public facts alone, never a hidden kind (`AI.publicClue`; the words are js/content.js `INTENT_CLUES`,
+picked by a hash):
+- its type is the kind of intention their temperament forms (`INTENT_OF`: hungry a press, searching a probe, patient a
+  hold, cunning a bait, none a probe; the temperament is drawn from the fight's seed, a master's is its own, and it is
+  not shown on the screen, test/tempers.test.js, so the type is a hint of it), and a cunning host's bait turns to a
+  probe once no 6 or 7 of theirs can still stand by the public count (their army less the 6s and 7s shown fallen);
+- a press names the third of the board (`left`, `centre` or `right`) of the piece of yours a press of theirs would
+  take now (`AI.pressTarget`, the target a fresh press takes: the piece their marks of your pieces hold likeliest your
+  Volume); hold, probe and bait say `wide`, and their words name no place;
+- the schedule (`AI.clueDue`; js/run.js sets `ev.clue`): at their first decision at or after every third turn of
+  theirs (their public turn count: turns 0, 3, 6, ...), said only when it differs, by type or side, from the last clue
+  said (`g.aiPlan.clued`, their own record, kept by a save).
+
+Until 7 December 2026 it was said on the event that formed a new intention, a round after the last one ended, and an
+intention ended when one of its pieces fell or changed sides, or when its pieces made no progress: the pieces are
+chosen by the horrors' hidden kinds (a hold's two movers nearest their Volume), so "a clue came the round after their
+piece fell" told that piece stood near the Volume. Now a piece of an intention that falls or changes sides gives its
+place to the next mover the same rule takes (`intentRefill`, `intentPool`; a press, probe or bait ends as lost only
+where none can), a press or probe without progress keeps its target till its time, and a bait ends `wait` rounds after
+its fall, struck or cold: the endings read their target, the time and the bait's fall alone. For a while the clue then
+read the intention in force at each scheduled round. The final review (7 December 2026) found that still told too
+much: whether an intention was in force, which piece a probe went for and when it ended turn on their hidden kinds (a
+probe whose target was just shown left a scheduled round silent in one world and said in another the player could not
+tell from it). Since then the clue reads no intention at all, only the facts above; `AI.intentClue`, the old
+reading, is kept for its tests. The side is never read from the intention's own pieces: the horrors choose them by
+their hidden kinds, so their squares pointed at those kinds (review, 6 December 2026: a hold clue named the hidden
+Volume's third 53% of the time against 36% by chance). Deals of their hidden kinds that the player cannot tell apart
+give the same clue, the whole way through `Run.enemyMove`, and over whole fights say clues only on the scheduled rounds
+(test/ai-endgame.test.js). A save keeps an intention whose piece has changed sides, ended or not, so the decision
+after a reload is the same (`AI.sanitizeIntent`, test/ai-combat.test.js). Never under the classic rules.
+
+**Supported attacks** (combat rules, `support`): the fight table (`fightFlags`) counts a supporter as the engine does,
+by public facts alone (`Engine.knownMover`): a piece shown as a mover (a true face, not a disguise or a piece shown as
+the fight began), or a hidden piece seen to move where its side's traps cannot walk and its movement can be read. So
+the horrors' estimate, the odds on your screen and the clash agree, on the state and on every view.
 
 **Twists** (every master from skill 2), from public counters (`view.twists`, `view.moves`, `view.wake`):
 - the turn before the master's own shuffle (the Lodger, the Sleeper, the Mare): hide cost 0, and +0.3 for using pieces the player already knows;
