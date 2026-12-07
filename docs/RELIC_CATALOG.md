@@ -155,6 +155,13 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | Gospel of the Returned | Order | **Built, batch I4** | apart from the Gospel of Rebirth (a rank a rising): a mutation |
 | The Flesh of Many | Order | **Built, batch I4** | Overlap: the Hymn itself joins both pieces' abilities in the one that stays; the Flesh gives them to the one sung away |
 | The Drowned Kingdom | Order | **Built, batch I4** | apart from the tide's spread (Lucid): a ring a horror drowned |
+| The Unfinished Casebook | Asylum | **Built, batch I5** | reads the Restraint and the Delusion; the horrors it shows count for Clinical Insight |
+| The Admission Ledger | Asylum | **Built, batch I5** | Overlap: the Empty Ward (consolidated into it by the catalog); admission's price given back |
+| The Leather Restraints | Asylum | **Built, batch I5** | one more Restraint (G) a copy |
+| The Lucid Interval | Asylum | **Built, batch I5** | one more Seize (H) a copy; the Seize is under half sanity already, so it adds no baseline action |
+| The Doctor's Thesis | Asylum | **Built, batch I5** | the catalog's identifications (batch D); its credit comes off the Seize, Committal and the Delusion |
+| The Reversal of Diagnosis | Asylum | **Built, batch I5** | admitted horrors only; development on the soldier's record, as the Coward's Medal's |
+| The Collective Delusion | Asylum | **Built, batch I5** | a counted action (W); the Restraint's own hold, for every shown horror two of yours stand beside |
 
 ### Evolutions
 
@@ -733,6 +740,64 @@ Decisions:
   steps; never water, a piece, a flood or an Eye; never the square itself), once a horror. Its floods are ordinary
   floods of yours, public, and spread only as floods spread (the Lucid tide) or by another horror drowned.
 
+### Batch I5: the Alienist's Asylum's restraints, admissions and diagnoses
+
+The fifth faction sub-batch, dealt only to the Asylum (`party: 'asylum'`). The **Restraint** (G) straps a shown horror
+down until its army loses another piece; the run charges the **Seize** (H, under half sanity) and **Committal** (a
+restrained horror turning) in sanity, and **admission** (after a master) takes a horror into the roster for good. The
+Restraint's hold is now one function, `Engine.restrainOne` (js/rules.js), which the Restraint and the Collective
+Delusion both call; its record for Committal is unchanged. Five play in the fight (js/catalog-relics.js); the run
+(js/run.js) charges the Delusion, takes the Thesis's credit off its prices (`thesisPrice`, `thesisTake`), gives back
+admission's price (`admit`), writes the former horrors as each fight starts (`catalogStart`) and develops them after it
+(`catalogAfterFight`).
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Unfinished Casebook (`unfinished_casebook`) | common | The first horror you restrain in each fight shows the two hidden horrors that move nearest it. | The first 2 horrors restrained in each fight, two shown for each. |
+| The Admission Ledger (`admission_ledger`) | uncommon | A horror admitted for good gives back the sanity it cost, and 2 more. | The price back, and 4 sanity more. |
+| The Leather Restraints (`leather_restraints`) | uncommon | One more Restraint in each fight. | 2 more Restraints in each fight. |
+| The Lucid Interval (`lucid_interval`) | uncommon | Under half your sanity, one more Seize in each fight. | 2 more Seizes in each fight. |
+| The Doctor's Thesis (`doctors_thesis`) | rare | Every two horrors you identify take 2 sanity off your next Seize, Committal or Delusion. | 4 sanity off for every two. |
+| The Reversal of Diagnosis (`reversal_diagnosis`) | rare | A former horror of yours restores 3 sanity at its first kill in each fight, and learns at every third kill. | 6 sanity at its first kill; 2 abilities at every third. |
+| The Collective Delusion (`collective_delusion`) | legendary | Under half your sanity, the first time in each fight (key W), pay 6 sanity to restrain every shown horror with two of your soldiers beside it. | The first 2 times in each fight. |
+
+Decisions:
+- **The Casebook's two horrors** are the hidden horror movers nearest the one restrained (orthogonal steps), ties broken
+  by the rules' own dice (`nearestHidden`, as David's Stone and Pavlov's Bell), never the run's random stream. They are
+  shown inside the action itself, so they are known when the action is read: every identification rule (the Thesis,
+  batch D's counts) sees them, and Clinical Insight (js/expansions.js) treats a restraint whose Casebook showed a horror
+  as reconnaissance (`Engine.casebookRead`). A restraint that showed none is not. The count (`memo.casebook`) and the
+  marker (`memo.casebookShown`) are yours alone; the horrors shown are public, as any shown horror is. The Delusion's
+  restraints count: its first restrained horror (in id order) is read as the Restraint's would be.
+- **The Admission Ledger** does not charge the price at all (the purse must still hold it, as before: admission is
+  refused at or under the price), so nothing counts it as spent or lost (the Well of Madness, the Madman's Testament,
+  the Laughing Saint see nothing); the 2 sanity a copy are a recovery, halved under the Well like any other. The
+  ability Admission keeps (the admissionAbility flag) is part of the price given back.
+- **The Leather Restraints and the Lucid Interval** add uses through the actions' own counts (`uses`): nothing without
+  the Restraint or the Seize, and the horrors' turn is untouched. The Seize still needs half your sanity or less, so the
+  Interval adds no action above it. The Seize's price is charged for each use, as before.
+- **The Doctor's Thesis** counts horrors newly identified in the catalog's terms (batch D: shown by the fight, a rule or
+  an act, or narrowed to one kind; each horror once a fight; never one known as the fight began) and writes 2 sanity of
+  credit a copy for every second one (`memo.doctorsThesis`, yours alone). The run takes the credit off the next price it
+  charges among the Seize, Committal and the Delusion, never under nothing, and spends from the credit only what it took
+  (a `doctorsThesis` entry, kind `spent`); what is left waits for the next. The price an action pays is read before the
+  action, so credit its own identifications write goes to the next one; Committal is charged after the move that turned
+  the horror, so credit that move wrote counts. The sanity saved is never counted as spent. Treatment costs nothing (it
+  pays back), so the Thesis has nothing to take there. The credit lasts the fight.
+- **The Reversal of Diagnosis** reads soldiers admitted for good (`unit.admitted`); the run writes their units as the
+  fight starts (`memo.reversal.former`, yours alone). Every kill one makes is counted (a strike, a kept attack and an
+  earned action's kill alike: the engine's `killed` event); its first in each fight pays 3 sanity a copy. After the
+  fight, won or lost, its kills are added to its own record (`u.dev.reversal`) and every third teaches it an ability a
+  copy, as the Coward's Medal teaches.
+- **The Collective Delusion** is an action (W, a counted action: `uses` one a copy, declared in test/nocaps.test.js),
+  usable under half your sanity on your turn when a target exists. Its targets are the shown horrors that move, not
+  already held, with two or more of your soldiers that move orthogonally beside them: shown only, as the Restraint's
+  are, so a hidden horror's place never tells whether it moves. Each is held by the Restraint's own rule for as long
+  (until its army loses another piece). Without the committalRecords flag the Restraint keeps one Committal record, the
+  last written, and so does the Delusion. It is one action: Compulsion (read on the Restraint and the Seize) gives
+  nothing for it. The run charges 6 sanity (less the Thesis's credit), refused when the purse cannot pay it and keep
+  some; it is sanity lost and spent (the Well counts it).
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -803,9 +868,21 @@ with no soldier, the clash won, the roster untouched in the fight and the mutati
 copy); the Flesh's lent abilities, a raised vessel holding both, a second Hymn of the same two that changes nothing,
 and an ability the vessel cannot hold; and that the horrors' view holds none of the Order's memo.
 
+`test/catalog-relics-i5.test.js` checks each batch I5 relic: the Casebook's two nearest hidden horrors that move (not a
+trap, not the far one), the first restraint only (two with two copies), nothing without it, and Clinical Insight's step
+for a restraint that showed horrors and none for one that did not; the Restraints' and the Interval's uses, nothing
+without their action and the Seize still shut at half sanity; the Thesis's credit for every pair identified, each once,
+its copies, and in a descent its credit off the Delusion, the Seize and a real Committal, spent and never under nothing;
+the Ledger's price given back and 2 more (4 with two copies), never counted as spent, the price still needed and the
+flag; the Reversal's first kill, its copies, a soldier that was never a horror, the run's record of the admitted as the
+fight starts and its lesson at every third kill across fights; the Delusion's targets (shown, moving, two beside, not
+held), its sanity gate, its copies, its hold and its loss, the Casebook read through it, and its price, refusals and
+sanity lost in a descent; the report lines with entries missing their fields; and that the horrors' view holds none of
+the Asylum's memo.
+
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2, after batch I3 and after batch I4: its hashes are of the whole game's JSON, which holds the catalog's mod
-defaults (0), sixty-three more of them than at batch D. Before regenerating, every one of its 50 seeded
+after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2, after batch I3, after batch I4 and after batch I5: its hashes are of the whole game's JSON, which holds the catalog's mod
+defaults (0), sixty-nine more of them than at batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.
 

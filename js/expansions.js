@@ -612,7 +612,9 @@
           // Clinical Insight: a reconnaissance that identified a horror never identified before.
           if (Engine.flagOn(s, side, 'clinicalInsight')) {
             const fresh = noteSeen(s, side, fx);
-            if (fresh.length && RECON_ACTS.indexOf(ctx.action) >= 0 && count(s, side, 'clinicalInsight').turn < 1) {
+            // A restraint whose Unfinished Casebook showed horrors (batch I5) is reconnaissance too.
+            const recon = RECON_ACTS.indexOf(ctx.action) >= 0 || !!(Engine.casebookRead && Engine.casebookRead(s, side, ctx.action));
+            if (fresh.length && recon && count(s, side, 'clinicalInsight').turn < 1) {
               const h = Engine.byId(s, fresh[0]), q = h && nearestMover(s, side, h, null);
               if (q) {
                 bankIt(s, side, fx, { src: 'clinicalInsight', type: 'step', by: q.id, free: true });

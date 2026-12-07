@@ -2667,16 +2667,28 @@
     // The Restraint (the Asylum): free of the turn, a revealed piece of the other side's that moves is strapped down:
     // it cannot move or attack for its next three turns.
     const RESTRAINT_LOSSES = 1;
+    // One horror strapped down, as the Restraint does it (the Collective Delusion of the revised catalog restrains by
+    // the same hand: js/catalog-relics.js). `records` carries the committal records written in the same action.
+    function restrainOne(s, side, id, fx, records) {
+      fx.hold(id, RESTRAINT_LOSSES);
+      // A record of the committal for each horror strapped down (the committalRecords flag): a second Restraint never
+      // overwrites the first. Without it, the one slot.
+      if (s.mods[side].committal && Engine.flagOn(s, side, 'committalRecords')) {
+        const was = (records && records.committals) || (s.memo[side] && s.memo[side].committals) || {};
+        const now = Object.assign({}, was, { [id]: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES });
+        if (records) records.committals = now;
+        fx.memo(side, 'committals', now);
+      } else if (s.mods[side].committal) fx.memo(side, 'committal', { id, loss: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES });
+    }
+    Engine.restrainOne = restrainOne;
+    Engine.RESTRAINT_LOSSES = RESTRAINT_LOSSES;
     defineAction({
-      id: 'restraint', key: 'G', kind: 'free', uses: m => (m.restraint ? 1 : 0),
+      // The Leather Restraints (the revised catalog, batch I5): one more use a copy.
+      id: 'restraint', key: 'G', kind: 'free', uses: m => (m.restraint ? 1 + Engine.copies(m, 'leatherRestraints') : 0),
       canUse: (view, side) => myTurn(view, side) && (view.uses[side].restraint || 0) > 0,
       targets: (view, side) => view.pieces.filter(q => q.owner === opponent(side) && q.alive && q.revealed && q.type && INFO[q.type].mover).map(q => q.id).sort(),
       apply(s, side, id, fx) {
-        fx.hold(id, RESTRAINT_LOSSES);
-        // A record of the committal for each horror strapped down (the committalRecords flag): a second Restraint never
-        // overwrites the first. Without it, the one slot.
-        if (s.mods[side].committal && Engine.flagOn(s, side, 'committalRecords')) fx.memo(side, 'committals', Object.assign({}, (s.memo[side] && s.memo[side].committals) || {}, { [id]: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES }));
-        else if (s.mods[side].committal) fx.memo(side, 'committal', { id, loss: Engine.armyLoss(s, opponent(side)) + RESTRAINT_LOSSES });
+        restrainOne(s, side, id, fx);
         fx.spend(side, 'restraint');
         return { ids: [id], data: { kind: 'restraint', losses: RESTRAINT_LOSSES } };
       },
@@ -3622,7 +3634,8 @@
     };
     // The Asylum, under half sanity: once a fight, move one horror, even into its own side. Not either Volume.
     defineAction({
-      id: 'seize', key: 'H', kind: 'free', uses: m => (m.seize ? 1 : 0),
+      // The Lucid Interval (the revised catalog, batch I5): one more use a copy (the Seize is only under half sanity).
+      id: 'seize', key: 'H', kind: 'free', uses: m => (m.seize ? 1 + Engine.copies(m, 'lucidInterval') : 0),
       canUse: (view, side) => myTurn(view, side) && Engine.mindLow(view) && (view.uses[side].seize || 0) > 0,
       targets: view => view.seizable || [],
       apply(s, side, t, fx) {

@@ -5503,6 +5503,13 @@
           const why = run.mode === 'run' ? Run.omniscientWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
             cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Show every hidden horror mover.' }));
+        } else if (A.id === 'collectiveDelusion') {
+          // The Collective Delusion (the revised catalog, batch I5): every shown horror two of yours stand beside, strapped
+          // down at once, for its sanity.
+          const why = run.mode === 'run' ? Run.delusionWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
+          acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
+            uses: Engine.usesLeft(g, 'player', A.id), cost: run.mode === 'run' ? `${Run.delusionPrice(run)} sanity` : '',
+            why: why || 'Strap down every shown horror with two of your soldiers beside it, until its army loses another piece.' }));
         } else if (A.id === 'otherVoice') {
           // The Other Voice (the revised catalog): one more move or attack, for its sanity.
           const why = run.mode === 'run' ? Run.otherVoiceWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');

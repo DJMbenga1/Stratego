@@ -2548,6 +2548,8 @@
       const u = p.owner === 'player' && p.unit ? run.army.find(x => x.uid === p.unit) : null;
       if (u && (u.kills || 0) >= VETERAN_AT[0][0]) p.combatMark = Object.assign({}, p.combatMark, { veteran: 1 });
     }
+    // The Reversal of Diagnosis: the former horrors of yours (admitted), by unit, written as the fight starts (memo, yours).
+    if (pm.reversalDiagnosis) g.memo.player.reversal = { former: run.army.filter(u => u.admitted).map(u => u.uid), kills: {} };
     musterToll(run, g, sev);
     const k = effects(run).run.forgottenRegiment || 0;
     if (!k) return;
@@ -2943,7 +2945,7 @@
   }
   function catalogAfterFight(run, g, won, summary) {
     const fx = effects(run), m = fx.mods, memo = (g.memo && g.memo.player) || {};
-    if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar && !m.anatomistsLens) return;
+    if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar && !m.anatomistsLens && !m.reversalDiagnosis) return;
     const unitOf = id => { const p = Engine.byId(g, id); return p && p.unit && p.unit !== 'tome' ? run.army.find(u => u.uid === p.unit) : null; };
     const teach = (u, n, why) => {
       for (let i = 0; i < n; i++) {
@@ -2969,6 +2971,15 @@
       if (!u) continue;
       u.dev = Object.assign({}, u.dev, { lens: ((u.dev && u.dev.lens) || 0) + 1 });
       if (u.dev.lens >= 3) { u.dev.lens = 0; teach(u, Engine.copies(m, 'anatomistsLens'), 'anatomistsLens'); }
+    }
+    // The Reversal of Diagnosis (batch I5): a former horror of yours (admitted) learns an ability a copy at every third
+    // kill it makes, counted across fights on its own record (u.dev.reversal), won or lost.
+    if (m.reversalDiagnosis) for (const id of Object.keys((memo.reversal && memo.reversal.kills) || {}).sort()) {
+      const u = unitOf(id);
+      if (!u || !u.admitted) continue;
+      const total = ((u.dev && u.dev.reversal) || 0) + memo.reversal.kills[id];
+      u.dev = Object.assign({}, u.dev, { reversal: total % 3 });
+      for (let i = 0; i < Math.floor(total / 3); i++) teach(u, Engine.copies(m, 'reversalDiagnosis'), 'reversalDiagnosis');
     }
     if (won && fx.run.oldCollar && run.startId === 'kennel') for (const p of g.pieces) {
       if (p.owner !== 'player' || !p.alive || !INFO[p.type] || !INFO[p.type].mover || INFO[p.type].rank > 2) continue;
@@ -3189,10 +3200,37 @@
     return null;
   }
   const BUYOFF = 40, BUYOFF_TWICE = 100;
-  function seizeCost(run) {
+  function seizeBase(run) {
     if (!run || run.mode !== 'run') return 0;
     if (run.sanity * 4 < run.maxSanity) return 0;
     return C.SANITY.seize;
+  }
+  function seizeCost(run) { return thesisPrice(run, seizeBase(run)); }
+  /* The Doctor's Thesis (batch I5): the credit its identifications wrote (memo.doctorsThesis, yours alone) comes off the
+   * next manipulation the run charges (the Seize, Committal, the Collective Delusion), never under nothing. What it took
+   * is spent from the credit; the sanity it saved is never counted as spent (the Well of Madness reads the price paid). */
+  function thesisCredit(run) {
+    const g = run && run.mode === 'run' && run.fight && run.fight.game, t = g && g.memo && g.memo.player && g.memo.player.doctorsThesis;
+    return t && g.mods.player.doctorsThesis ? t.credit || 0 : 0;
+  }
+  function thesisPrice(run, base) { return Math.max(0, base - thesisCredit(run)); }
+  function thesisTake(run, cut, ev) {
+    if (!(cut > 0)) return;
+    const mm = run.fight.game.memo.player;
+    mm.doctorsThesis = Object.assign({}, mm.doctorsThesis, { credit: Math.max(0, (mm.doctorsThesis.credit || 0) - cut) });
+    (ev.fired = ev.fired || []).push({ rule: 'doctorsThesis', side: 'player', ids: [], data: { kind: 'spent', cut, paid: true }, seen: 'owner' });
+  }
+  /* The Collective Delusion (batch I5): 6 sanity a use, refused when the purse cannot pay it and keep some. */
+  const DELUSION = 6;
+  function delusionPrice(run) { return run && run.mode === 'run' ? thesisPrice(run, DELUSION) : 0; }
+  function delusionWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !g.mods.player.collectiveDelusion) return 'No Collective Delusion in this fight.';
+    if (!(Engine.usesLeft(g, 'player', 'collectiveDelusion') > 0)) return 'Spent in this fight.';
+    if (!Engine.mindLow(g)) return 'Only under half your sanity.';
+    if (run.mode === 'run' && run.sanity <= delusionPrice(run)) return `It takes more than ${delusionPrice(run)} sanity.`;
+    if (!Engine.canAction(g, 'player', 'collectiveDelusion')) return 'No shown horror has two of your soldiers beside it.';
+    return null;
   }
   function seizeWhy(run) {
     const g = run.fight && run.fight.game;
@@ -3319,6 +3357,10 @@
     if (id === 'buyoff' && buyoffWhy(run)) return null;
     if (id === 'omniscientEye' && omniscientWhy(run)) return null;
     if (id === 'otherVoice' && otherVoiceWhy(run)) return null;
+    if (id === 'collectiveDelusion' && delusionWhy(run)) return null;
+    // The prices are read before the action: credit the Thesis writes from what the action shows is for the next one.
+    const seize0 = id === 'seize' ? [seizeBase(run), seizeCost(run)] : null;
+    const delusion0 = id === 'collectiveDelusion' ? delusionPrice(run) : 0;
     const steeled = Engine.steeled(g, 'player'), s0 = run.sanity;
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
@@ -3337,9 +3379,15 @@
       run.fight.dispatches = (run.fight.dispatches || 0) + 1; run.fight.sightPaid = (run.fight.sightPaid || 0) + cost;
     }
     if (id === 'seize' && run.mode === 'run') {
-      const cost = seizeCost(run);
+      const cost = seize0[1];
+      thesisTake(run, seize0[0] - cost, ev);
       if (cost) sanity(run, -cost);
       ev.seizeSanity = cost;
+    }
+    if (id === 'collectiveDelusion' && run.mode === 'run') {
+      thesisTake(run, DELUSION - delusion0, ev);
+      if (delusion0) sanity(run, -delusion0);
+      ev.delusionSanity = delusion0; run.fight.sanityLost = (run.fight.sanityLost || 0) + delusion0;
     }
     if (id === 'buyoff' && run.mode === 'run') { silver(run, -BUYOFF); ev.silverSpent = BUYOFF; }
     // The Crooked Purse (batch I3) reads what each bribe cost, by the bought piece (memo.bribes, yours alone).
@@ -3366,8 +3414,8 @@
     // Seize's price is a loss of sanity like Steel's (the expedition corrections' flag: the grief masters feel it, and the
     // report shows it); without the flag it is paid as before, unreported.
     const g = run.fight && run.fight.game, seize = g && Engine.flagOn(g, 'player', 'expeditionFixes') ? ev.seizeSanity || 0 : 0;
-    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + (ev.voiceSanity || 0) + seize };
-    wellSpend(run, (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + (ev.voiceSanity || 0) + (ev.seizeSanity || 0));
+    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + (ev.voiceSanity || 0) + (ev.delusionSanity || 0) + seize };
+    wellSpend(run, (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + (ev.voiceSanity || 0) + (ev.delusionSanity || 0) + (ev.seizeSanity || 0));
     applyRevealCosts(run, ev.reveals, res, ev.freeSights);
     ev.sanityLoss = res.sanityLoss;
     catalogPay(run, ev);
@@ -3419,7 +3467,10 @@
     if (run.mode !== 'run') return;
     const n = (ev.fired || []).filter(e => e.rule === 'committal' && e.side === 'player').length;
     if (!n) return;
-    const cost = n * C.SANITY.committal;
+    // The Doctor's Thesis takes its credit off the price (batch I5).
+    const base = n * C.SANITY.committal, cost = thesisPrice(run, base);
+    thesisTake(run, base - cost, ev);
+    if (!cost) return;
     sanity(run, -cost); ev.sanityLoss = (ev.sanityLoss || 0) + cost; run.fight.sanityLost += cost;
   }
   /* Treatment (the Asylum's track): each horror destroyed while held returns C.SANITY.treatment. */
@@ -5334,7 +5385,15 @@
     const price = i < 0 ? 0 : admissionPrice(list[i].type) + (q ? C.ADMIT_ABILITY : 0);
     if (i < 0 || (keep && !q) || run.sanity <= price) return null;
     const [{ type }] = list.splice(i, 1), unit = addUnit(run, type);
-    sanity(run, -price);
+    // The Admission Ledger (batch I5): the price is given back as it is paid (never counted as spent or lost), and 2
+    // sanity more a copy, recovered.
+    const ledger = effects(run).run.admissionLedger || 0;
+    if (!ledger) sanity(run, -price);
+    else {
+      const before = run.sanity;
+      sanity(run, Math.min(Engine.MANY, 2 * ledger));
+      catalogNote(run, 'admission_ledger', `The Admission Ledger: the ${C.label('player', type)}’s admission gives back its ${price} sanity, and ${run.sanity - before} more.`);
+    }
     unit.admitted = type;
     unit.quirks.push('relapsing');
     if (q) unit.quirks.push(q);
@@ -5454,7 +5513,7 @@
     setFlags, flagsOfRun,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

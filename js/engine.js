@@ -252,6 +252,8 @@
     saltAltar: 0, blackEstuary: 0, drownedRosary: 0, gospelReturned: 0, fleshOfMany: 0, drownedKingdom: 0,
     // Batch I3: the Burglars' faction relics in the fight (the rest are the run's).
     bostonCallingCard: 0, crookedPurse: 0, stolenInheritance: 0,
+    // Batch I5: the Asylum's faction relics in the fight (the Admission Ledger is the run's).
+    unfinishedCasebook: 0, leatherRestraints: 0, lucidInterval: 0, doctorsThesis: 0, reversalDiagnosis: 0, collectiveDelusion: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------

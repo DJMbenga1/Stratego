@@ -182,6 +182,14 @@
     catalog('blackAuction', 'black_auction', 'The Black Auction', 'A relic sold to the fence offers a relic one rarity lower, never to be sold.', 'I3');
     catalog('stolenInheritance', 'stolen_inheritance', 'The Stolen Inheritance', 'The first assassination of a shown horror in each fight lets the assassin learn one of its abilities.', 'I3');
     catalog('priceOfLoyalty', 'price_of_loyalty', 'The Price of Loyalty', 'A horror you bribed that stands as a fight is won may join you for good, for silver.', 'I3');
+    // Batch I5: the Alienist's Asylum (party asylum).
+    catalog('unfinishedCasebook', 'unfinished_casebook', 'The Unfinished Casebook', 'The first horror you restrain in each fight shows the two hidden horrors that move nearest it.', 'I5');
+    catalog('admissionLedger', 'admission_ledger', 'The Admission Ledger', 'A horror admitted for good gives back the sanity it cost, and 2 more.', 'I5');
+    catalog('leatherRestraints', 'leather_restraints', 'The Leather Restraints', 'One more Restraint in each fight.', 'I5');
+    catalog('lucidInterval', 'lucid_interval', 'The Lucid Interval', 'Under half your sanity, one more Seize in each fight.', 'I5');
+    catalog('doctorsThesis', 'doctors_thesis', 'The Doctor’s Thesis', 'Every two horrors you identify take 2 sanity off your next Seize, Committal or Delusion.', 'I5');
+    catalog('reversalDiagnosis', 'reversal_diagnosis', 'The Reversal of Diagnosis', 'A former horror of yours restores 3 sanity at its first kill in each fight, and learns at every third kill.', 'I5');
+    catalog('collectiveDelusion', 'collective_delusion', 'The Collective Delusion', 'Under half your sanity, the first time in each fight, pay 6 sanity to restrain every shown horror with two of your soldiers beside it.', 'I5');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -1911,6 +1919,89 @@
       } },
     });
     Engine.PRIVATE_MEMO.push('saltAltar', 'blackEstuary', 'estuaryOwed', 'drownedRosary', 'rosaryOwed', 'orderNews', 'returned', 'fleshOfMany');
+
+    /* ---------- Batch I5: the Alienist's Asylum ----------
+     * The Restraint and the Collective Delusion strap a horror down by one hand (js/rules.js Engine.restrainOne). The
+     * Unfinished Casebook reads either inside the action itself, so the horrors it shows are known when the action is
+     * read (Clinical Insight, js/expansions.js, and every rule that counts identifications). */
+    // The Unfinished Casebook: the first horror restrained in each fight (the first n, a copy each) shows the two hidden
+    // horror movers nearest it (nearest first, ties by the rules' own dice: nearestHidden, as David's Stone's).
+    function casebook(s, side, held, fx, action) {
+      const k = n(s, side, 'unfinishedCasebook'), used = memoOf(s, side).casebook || 0;
+      if (!k || used >= k || !held.length) return null;
+      const take = held.slice(0, k - used), ids = [];
+      fx.memo(side, 'casebook', used + take.length);
+      for (const id of take) {
+        const h = byId(s, id);
+        if (h) for (const x of nearestHidden(s, side, [h.r, h.c], 2, fx, fx.pending())) ids.push(x);
+      }
+      if (ids.length) fx.memo(side, 'casebookShown', { turn: s.turnCount, action });
+      return { rule: 'unfinishedCasebook', ids: take.concat(ids), data: { kind: 'shown', n: ids.length } };
+    }
+    Engine.casebookRead = (s, side, action) => { const m = memoOf(s, side).casebookShown; return !!(m && m.turn === s.turnCount && m.action === action); };
+    defineRule({ id: 'unfinishedCasebook', seen: 'all' });
+    {
+      const R0 = Engine.ACTIONS.restraint, apply0 = R0.apply;
+      R0.apply = function (s, side, id, fx) {
+        const out = apply0.call(this, s, side, id, fx);
+        if (!out) return out;
+        const cb = casebook(s, side, [id], fx, 'restraint');
+        return cb ? [out, cb] : out;
+      };
+    }
+    /* The Collective Delusion (key W): under half your sanity, the first use in each fight a copy (a counted action, as
+     * the Cursed Exchange is), 6 sanity (the run's price, js/run.js useAction) restrains every shown horror that moves
+     * with two or more of your movers beside it, not one already held: each as the Restraint would, for as long. It is
+     * one action: Compulsion (read on the Restraint and the Seize) gives nothing for it. */
+    const delusionTargets = (v, side) => v.pieces.filter(q => q.owner !== side && q.alive && q.revealed && isMover(q) && !Engine.heldNow(v, q) &&
+      Engine.DIRS.filter(([dr, dc]) => { const x = Engine.inBounds(v, q.r + dr, q.c + dc) && Engine.pieceAt(v, q.r + dr, q.c + dc); return !!(x && x.owner === side && x.alive && isMover(x)); }).length >= 2)
+      .map(q => q.id).sort();
+    Engine.delusionTargets = delusionTargets;
+    Engine.defineAction({
+      id: 'collectiveDelusion', key: 'W', kind: 'free', uses: m => copies(m, 'collectiveDelusion'),
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && Engine.mindLow(v) && (v.uses[side].collectiveDelusion || 0) > 0 && delusionTargets(v, side).length > 0,
+      targets: () => [null],
+      apply(s, side, t, fx) {
+        const ids = delusionTargets(s, side);
+        if (!ids.length) return false;
+        const records = {};
+        for (const id of ids) Engine.restrainOne(s, side, id, fx, records);
+        fx.spend(side, 'collectiveDelusion');
+        const out = [{ rule: 'collectiveDelusion', ids, data: { kind: 'restrained', n: ids.length, losses: Engine.RESTRAINT_LOSSES } }];
+        const cb = casebook(s, side, ids, fx, 'collectiveDelusion');
+        return cb ? out.concat([cb]) : out;
+      },
+    });
+    defineRule({ id: 'collectiveDelusion', seen: 'all' });
+    // The Doctor's Thesis: every two horrors newly identified (a horror counted once) write 2 sanity of credit a copy (the
+    // memo, yours alone); the run takes it off the next manipulation it charges (the Seize, Committal, the Delusion) and
+    // spends what it takes (js/run.js thesisTake).
+    defineRule({
+      id: 'doctorsThesis', seen: 'owner',
+      on: onIdent((s, side, fx) => {
+        const k = n(s, side, 'doctorsThesis'), fresh = k ? freshIds(s, side, 'doctorsThesis') : [];
+        if (!fresh.length) return;
+        const old = memoOf(s, side).doctorsThesis || { ids: [], credit: 0 };
+        const ids = old.ids.concat(fresh), pairs = Math.floor(ids.length / 2) - Math.floor(old.ids.length / 2);
+        const credit = Math.min(Engine.MANY, (old.credit || 0) + 2 * k * pairs);
+        fx.memo(side, 'doctorsThesis', { ids, credit });
+        if (pairs) return { ids: [], data: { kind: 'credit', credit } };
+      }),
+    });
+    // The Reversal of Diagnosis: a former horror of yours (a soldier admitted for good: memo.reversal.former, its units,
+    // written by the run as the fight starts) restores 3 sanity a copy at its first kill in each fight; every kill it
+    // makes is counted (memo.reversal.kills) for the run's development after the fight (js/run.js catalogAfterFight).
+    defineRule({
+      id: 'reversalDiagnosis', seen: 'owner',
+      on: { killed(s, ctx, side, fx) {
+        const k = ctx.killer, p = ctx.piece, m = memoOf(s, side).reversal;
+        if (!k || k.owner !== side || !p || p.owner === side || s.phase !== 'battle' || !m || !k.unit || (m.former || []).indexOf(k.unit) < 0) return;
+        const was = (m.kills && m.kills[k.id]) || 0;
+        fx.memo(side, 'reversal', Object.assign({}, m, { kills: Object.assign({}, m.kills, { [k.id]: was + 1 }) }));
+        if (!was) return { ids: [k.id], data: { kind: 'first', sanity: Math.min(Engine.MANY, 3 * n(s, side, 'reversalDiagnosis')) } };
+      } },
+    });
+    Engine.PRIVATE_MEMO.push('casebook', 'casebookShown', 'doctorsThesis', 'reversal');
 
     const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };
