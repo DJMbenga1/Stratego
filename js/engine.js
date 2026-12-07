@@ -250,6 +250,8 @@
     buriedHoard: 0, endlessPick: 0, movingEarth: 0, libraryBeneath: 0,
     // Batch I3: the Burglars' faction relics in the fight (the rest are the run's).
     bostonCallingCard: 0, crookedPurse: 0, stolenInheritance: 0,
+    // The evolutions, part E1 (js/catalog-relics.js, docs/RELIC_CATALOG.md, Evolutions).
+    bookOfPardons: 0, bookOfCowards: 0, listeningWire: 0, wiremansPurse: 0, peoplesMuster: 0, chosenMuster: 0, wanderingBastion: 0, ironBastion: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -994,6 +996,9 @@
       unmask: (id, why) => q('unmask', id, why),
       // A hidden piece puts on a face in the fight (the Boston Calling Card): what the other side's view shows of it from now.
       mask: (id, type) => q('mask', id, type),
+      // A piece holds an ability for the rest of the fight (the Chosen Muster): on its own list, never its unit's, so it
+      // is gone after the fight; written in its side's memo.lent (private) for the piece's card.
+      lend: (id, quirk) => q('lend', id, quirk),
       // A piece is carried to an empty square (the Drowning Vault's float): not a move, so it is not marked.
       place: (id, r, c) => q('place', id, r, c),
       // The sea takes whole rows (the Drowning Vault): see floodRows.
@@ -1109,6 +1114,7 @@
       else if (k === 'swap') { const x = byId(s, a), y = byId(s, b); if (x && y && x !== y && x.alive && y.alive) { const r0 = x.r, c0 = x.c; x.r = y.r; x.c = y.c; y.r = r0; y.c = c0; } }
       else if (k === 'unmask') { const p = byId(s, a); if (p && p.alive && p.mask) { p.mask = null; ev.notes.push({ kind: 'maskBroken', id: p.id, why: b || 'rule' }); } }
       else if (k === 'mask') { const p = byId(s, a); if (p && p.alive && !p.revealed && !p.mask && b && INFO[b]) p.mask = b; }
+      else if (k === 'lend') { const p = byId(s, a); if (p && typeof b === 'string') { p.quirks = (p.quirks || []).concat([b]); const L = s.memo[p.owner].lent = Object.assign({}, s.memo[p.owner].lent); L[p.id] = (L[p.id] || []).concat([b]); } }
       else if (k === 'flood') floodRows(s, a, depth, ev);
       else if (k === 'place') { const x = byId(s, a); if (x && x.alive && inBounds(s, b, c) && !isLake(s, b, c) && !pieceAt(s, b, c)) { x.r = b; x.c = c; } }
       else if (k === 'fuse') fusePieces(s, a, b, c, depth, ev);
