@@ -1917,13 +1917,18 @@
     for (const ru of RANK_RULES) if (heldBy(m, ru)) return true;
     return false;
   }
-  function rankOf(s, p, type, at, fightAt) {
+  function rankOf(s, p, type, at, fightAt, steps) {
     const t = type || (p && p.type);
     if (!t || !INFO[t] || !INFO[t].mover) return 0;
     let r = INFO[t].rank;
     const m = p && s && s.mods && s.mods[p.owner];
     // fightAt: the square the fight is fought on (the defender's: Out of Place reads it); its own square by default.
-    if (m) for (const ru of RANK_RULES) if (heldBy(m, ru)) { const a = at || [p.r, p.c]; r = ru.rank(s, p, t, r, a, fightAt || a); }
+    // steps (the clash on the screen, Engine.present): each rule that bent it, { by, n }.
+    if (m) for (const ru of RANK_RULES) if (heldBy(m, ru)) {
+      const a = at || [p.r, p.c], was = r;
+      r = ru.rank(s, p, t, r, a, fightAt || a);
+      if (steps && r !== was) steps.push({ by: ru.id, n: r - was });
+    }
     return Math.max(1, r);
   }
   /* Whether a side's rank rules read the square a fight is fought on (Out of Place): then a piece's half alone cannot
@@ -2364,9 +2369,39 @@
    * barbed, salt). */
   // Registry rules with a combat stage, by stage name (filled by defineRule; empty for the shipped rules).
   const COMBAT_STAGES = {};
+  // The fight being explained for the game on the screen (TRACE_NEXT), and the ranks it was fought at (FOUGHT).
+  let TRACE_NEXT = false, FOUGHT = null;
   function explain(att, def, o) {
     const by = [];
+    FOUGHT = null;
     return { result: decide(att, def, o, by), by };
+  }
+  /* The game on the screen (js/ui.js marks it): its clashes record the ranks they were fought at and every named step
+   * that raised or lowered them (ev.attack.ranks), for the clash to show. Copies of it (the horrors' search, a view)
+   * are other objects, so they never pay for it. */
+  const PRESENT = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function present(s) { if (PRESENT && s && typeof s === 'object') PRESENT.add(s); return s; }
+  /* The ranks a clash was fought at, by side ('a' the attacker, 'd' the defender): { base, rank, steps: [{ by, n }] }, a
+   * step for each rule that bent the rank (an ordeal's rank rule, the Gilded Standard, Underdogs, a backstab, support,
+   * each named rank bonus). Whatever the named steps do not add up to is one 'combatGrowth' step, so the steps always
+   * reach the rank that was fought at. Null for a piece that never moves, and for a fight decided by its true name. */
+  function foughtRanks(s, p, q, F, trace) {
+    if (!F) return null;
+    const side = (piece, type, at, fightAt, base, rank, extra, who) => {
+      if (!INFO[type] || !INFO[type].mover) return null;
+      const steps = [];
+      rankOf(s, piece, type, at, fightAt, steps);
+      for (const [by, n] of extra) if (n) steps.push({ by, n });
+      for (const x of trace) if (x.side === who) steps.push({ by: x.by, n: x.n });
+      const sum = steps.reduce((t, x) => t + x.n, base);
+      if (sum !== rank) steps.push({ by: 'combatGrowth', n: rank - sum });
+      return { base, rank, steps };
+    };
+    const at = [p.r, p.c], dAt = [q.r, q.c];
+    return {
+      a: side(p, p.type, at, dAt, INFO[p.type].rank, F.ra, [['gildedStandard', F.gildedA], ['underdogs', F.under], ['backstab', F.stab], ['support', F.sup]], 'a'),
+      d: side(q, q.type, dAt, dAt, INFO[q.type].rank, F.rd, [['gildedStandard', F.gildedD]], 'd'),
+    };
   }
   /* The one combat pipeline. by: an array to name the deciding stages in, or null (outcome: the AI calls this
    * millions of times, so it builds nothing it does not need). */
@@ -2456,6 +2491,8 @@
     // The attacker's rank as it fights: Underdogs and a backstab raise it (Ironclad and a strike read it, as the plain
     // comparison above does).
     const ra = RA + boost + attGrowth, rd = RD + defGrowth, dMover = INFO[def].mover;
+    // The clash on the screen (Engine.present): the ranks the two fight at and what raised them (never in the search).
+    if (by && TRACE_NEXT) FOUGHT = { RA, RD, under, stab, sup, attGrowth, defGrowth, ra, rd, gildedA: o.attRanks ? 0 : gildedA, gildedD: o.defRanks ? 0 : gildedD, strike: strikeHit };
     // The level of a strike by a lower rank that won (7.3): a 1's (the exception, Dynamite) is 1, a Giant-killer's S.
     let strike = 1;
     if (def === 'banner' && att === 'assassin' && dm.tomeWarded) set('defender', 'tomeWarded');
@@ -2613,6 +2650,7 @@
     return out;
   }
   const NO_TIE = Object.freeze({ n: 0, by: null });
+  const NO_ADD = (by, k) => k;   // growth's recorder when nothing is traced: the bonus as it is
   function fightOpts(s, att, def, hyp) {
     hyp = hyp || {};
     if (typeof att === 'string') att = byId(s, att);
@@ -2633,20 +2671,24 @@
     hyp = hyp || {};
     const attM = pieceMods(s, att), defM = def ? pieceMods(s, def) : MOD_DEFAULTS;
     const uses = side => (s.uses && s.uses[side]) || {};
+    // The trace (the game on the screen only, never the horrors' search): each named source of a rank bonus, as
+    // { side: 'a' | 'd', by, n }, for the clash to show (Engine.present).
+    const T = hyp.trace;
     const growth = (p, counts, offense, mods, type) => {
       if (branded(mods, type)) return 0;
+      const add = T ? (by, k) => { if (k) T.push({ side: offense ? 'a' : 'd', by, n: k }); return k; } : NO_ADD;
       const ledger = s.memo?.[p.owner]?.catalogBattle || {};
       const mark = p.combatMark;
-      let n = (counts.boilerAttachment || 0) * (p.steam || 0)
-        + (counts.blooded || 0) * (mark?.wins || 0)
-        + (mods.xf_battleRhythm ? 0 : (counts.battleRhythm || 0) * (mark?.streak || 0))
-        + (mods.xf_brotherhood ? 0 : (counts.brotherhood || 0) * (mark?.friends || 0));
+      let n = add('boilerAttachment', (counts.boilerAttachment || 0) * (p.steam || 0))
+        + add('blooded', (counts.blooded || 0) * (mark?.wins || 0))
+        + add('battleRhythm', mods.xf_battleRhythm ? 0 : (counts.battleRhythm || 0) * (mark?.streak || 0))
+        + add('brotherhood', mods.xf_brotherhood ? 0 : (counts.brotherhood || 0) * (mark?.friends || 0));
       // The action economy's revisions (js/revisions.js): a relic whose flag is on gives an action instead of a rank.
       if (mods.perfectReading && !mods.xf_perfectReading) {
         const foe = opponent(p.owner);
         const movers = MOVER_TYPES.reduce((total, t) => total + (s.armies?.[foe]?.[t] || 0), 0);
         const read = s.pieces.filter(q => q.owner === foe && q.revealed && q.seen !== 'start' && INFO[q.type]?.mover);
-        if (movers && read.length === movers) n += copies(mods, 'perfectReading');
+        if (movers && read.length === movers) n += add('perfectReading', copies(mods, 'perfectReading'));
       }
       if (mods.spearhead || mods.shieldWall || mods.killingField || mods.officersGuard) {
         const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
@@ -2656,47 +2698,47 @@
           return q && q.owner === p.owner && q.id !== p.id && q.id !== hyp.gone ? q : null;
         };
         if (offense && mods.spearhead && !mods.xf_spearhead && def && (tr === r || tc === c)) {
-          if (ally(r - Math.sign(tr - r), c - Math.sign(tc - c))) n += copies(mods, 'spearhead');
+          if (ally(r - Math.sign(tr - r), c - Math.sign(tc - c))) n += add('spearhead', copies(mods, 'spearhead'));
         }
         if (!offense && mods.shieldWall &&
             ((ally(r - 1, c) && ally(r + 1, c)) || (ally(r, c - 1) && ally(r, c + 1)))) {
-          n += copies(mods, 'shieldWall');
+          n += add('shieldWall', copies(mods, 'shieldWall'));
         }
         if (offense && mods.killingField && !mods.xf_killingField && def) {
           const surrounded = DIRS.filter(([dr, dc]) => ally(tr + dr, tc + dc)).length
             + (Math.abs(tr - r) + Math.abs(tc - c) === 1 ? 1 : 0);
-          if (surrounded >= 3) n += copies(mods, 'killingField');
+          if (surrounded >= 3) n += add('killingField', copies(mods, 'killingField'));
         }
         if (mods.officersGuard && !mods.xf_officersGuard && INFO[type]?.rank <= 3 && DIRS.some(([dr, dc]) => {
           const q = ally(r + dr, c + dc);
           return q?.revealed && q.seen === 'fight' && INFO[q.type]?.rank >= 6;
-        })) n += copies(mods, 'officersGuard');
+        })) n += add('officersGuard', copies(mods, 'officersGuard'));
       }
       if (offense) {
-        n += (mods.xf_lastWill ? 0 : mark?.lastWill || 0) + (mods.secondMuster && !mods.xf_secondMuster ? mark?.secondMuster || 0 : 0) + (mods.watchChalk && !mods.xf_watchChalk ? mark?.watchChalk || 0 : 0);
+        n += add('lastWill', mods.xf_lastWill ? 0 : mark?.lastWill || 0) + add('secondMuster', mods.secondMuster && !mods.xf_secondMuster ? mark?.secondMuster || 0 : 0) + add('watchChalk', mods.watchChalk && !mods.xf_watchChalk ? mark?.watchChalk || 0 : 0);
         const [r, c] = hyp.attAt || [p.r, p.c];
         if (mods.hasStandardBearer) for (const [dr, dc] of DIRS) {
           const ally = pieceAt(s, r + dr, c + dc);
           if (ally?.owner === p.owner && ally.id !== p.id && ally.id !== hyp.gone &&
               ally.revealed && ally.seen === 'fight') {
-            n += quirkN(s, ally, 'standardBearer');
+            n += add('standardBearer', quirkN(s, ally, 'standardBearer'));
           }
         }
-        if (type === 'assassin') n += mark?.assassinOrder || 0;
+        if (type === 'assassin') n += add('assassinOrder', mark?.assassinOrder || 0);
         // Blood on the Bayonet: the bonus is each soldier's own (ledger.bayonets, by id), so another soldier's attack never
         // takes it away (docs/ACTION_ECONOMY.md section 5); ledger.bayonet is the one-slot ledger of older saves.
         const bay = (ledger.bayonets && ledger.bayonets[p.id]) || (ledger.bayonet?.id === p.id ? ledger.bayonet.turn : null);
-        if (mods.bloodOnBayonet && bay === s.turnCount && s.turn === p.owner) n += copies(mods, 'bloodOnBayonet');
+        if (mods.bloodOnBayonet && bay === s.turnCount && s.turn === p.owner) n += add('bloodOnBayonet', copies(mods, 'bloodOnBayonet'));
         if (def?.revealed && !def.mask && def.seen !== 'start') {
-          n += counts.executioner || 0;
-          if (type === 'assassin') n += copies(mods, 'anatomicalStudies');
-          if (def.seen === 'fight' && !ledger.hunted?.[def.id]) n += copies(mods, 'huntingLedger');
-          if (ledger.familiar != null && INFO[hyp.defType || def.type]?.rank === ledger.familiar) n += copies(mods, 'familiarFace');
+          n += add('executioner', counts.executioner || 0);
+          if (type === 'assassin') n += add('anatomicalStudies', copies(mods, 'anatomicalStudies'));
+          if (def.seen === 'fight' && !ledger.hunted?.[def.id]) n += add('huntingLedger', copies(mods, 'huntingLedger'));
+          if (ledger.familiar != null && INFO[hyp.defType || def.type]?.rank === ledger.familiar) n += add('familiarFace', copies(mods, 'familiarFace'));
         }
-        if (counts.patientHunter) n += counts.patientHunter * Math.floor(Math.max(0, armyLoss(s, opponent(p.owner)) - (mark?.huntLoss || 0)) / 2);
+        if (counts.patientHunter) n += add('patientHunter', counts.patientHunter * Math.floor(Math.max(0, armyLoss(s, opponent(p.owner)) - (mark?.huntLoss || 0)) / 2));
       } else if (counts.lastStand) {
         const falls = Object.values(s.falls?.[p.owner] || {}).reduce((sum, x) => sum + x, 0);
-        n += counts.lastStand * Math.floor(falls / 3);
+        n += add('lastStand', counts.lastStand * Math.floor(falls / 3));
       }
       return n;
     };
@@ -3033,11 +3075,16 @@
         const body = bodyguardSwap(s, p, q, ev);
         if (body) defender = body.defender;
         const namedFight = named && !defender.revealed && defender.type !== 'banner';
-        const fx = explain(p.type, defender.type, fightOpts(s, p, defender));
+        const traced = !!(PRESENT && PRESENT.has(s)), trace = traced ? [] : null;
+        TRACE_NEXT = traced;
+        const fx = explain(p.type, defender.type, fightOpts(s, p, defender, traced ? { trace } : undefined));
+        TRACE_NEXT = false;
+        const fought = traced && !namedFight ? foughtRanks(s, p, defender, FOUGHT, trace) : null;
         if (p.steam) p.steam = 0;
         if (namedFight) delete s.memo[me].trueName;
         let result = fx.result;
         ev.attack = { defenderId: defender.id, defType: defender.type, defWasRevealed: defender.revealed, defMask: defender.mask, result, by: fx.by, bodyguard: body ? body.guard.id : null };
+        if (fought) ev.attack.ranks = fought;
         if (p.mask) ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'fight' });
         if (defender.revealed || defender !== q || !body) {
           if (q.mask && (!body || defender === q)) ev.notes.push({ kind: 'maskBroken', id: q.id, why: 'fight' });
@@ -3852,7 +3899,7 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,

@@ -548,6 +548,43 @@
   });
   A['turn-slot-you'] = turnSlot(M.brass);
   A['turn-slot-foe'] = turnSlot(M.violet);
+  /* Significance (owner, 7 Dec 2026; js/ui.js, "Significance"). An ability's name as it acts, over the soldier: the
+   * catalogue card (grat-card, grat-card-brass for a major one) for yours, a violet card for theirs, and violet outside
+   * brass for a rare one. */
+  A['float-foe'] = frame({
+    t: 3, r: 2, b: 3, l: 2, e: 4, shadow: 1, fill: M.violet.d,
+    p: { top: [M.violet.o, M.violet.l, M.violet.m], left: [M.violet.o, M.violet.l], bottom: [M.violet.o, M.violet.o, '#2c1236'], right: [M.violet.o, M.violet.m] },
+  });
+  A['float-rare'] = frame({
+    t: 4, r: 3, b: 4, l: 3, e: 4, shadow: 1, fill: M.paper.l,
+    p: {
+      top: [M.violet.o, M.violet.l, M.brass.h, M.brass.l], left: [M.violet.o, M.violet.l, M.brass.l],
+      bottom: [M.violet.o, M.violet.o, M.violet.m, M.brass.d], right: [M.violet.o, M.violet.m, M.brass.m],
+    },
+  });
+  // An extra action given: the turn's bevelled plate, amber for yours and blood for theirs, so it is never read as a turn.
+  A['extra-you'] = turnBanner(M.amber);
+  A['extra-foe'] = turnBanner(M.blood);
+  // The chain's count at five and more: a violet plaque (four is amber, plq-combo).
+  A['plq-chain'] = plaque(M.violet);
+  /* A feat (an assassination, a heroic defence, the fallen risen...): a title card over the board, a double rule round
+   * a dark field, its corners cut. Brass for yours, violet for theirs. */
+  function featPlaque(m, field) {
+    return frame({
+      t: 6, r: 6, b: 7, l: 6, e: 8, shadow: 1, fill: field,
+      p: {
+        top: [m.o, m.h, m.l, m.o, m.l, m.o], left: [m.o, m.h, m.l, m.o, m.l, m.o],
+        right: [m.o, m.m, m.d, m.o, m.d, m.o], bottom: [m.o, m.o, m.m, m.d, m.o, m.d, m.o],
+      },
+      post: g => {
+        notch(g, 3, [[0, 0], [1, 0], [0, 1], [1, 1]], m.o, g.w - 1, g.h - 1);
+        // A stud inside each cut corner.
+        for (const [x, y] of [[4, 4], [g.w - 6, 4], [4, g.h - 7], [g.w - 6, g.h - 7]]) put(g, x, y, m.h);
+      },
+    });
+  }
+  A['feat-you'] = featPlaque(M.brass, '#140e09');
+  A['feat-foe'] = featPlaque(M.violet, '#130a17');
 
   /* ---------- Plain images ---------- */
   const I = {};

@@ -130,6 +130,20 @@ function upsetFight() {
   return { run, P };
 }
 
+// Your 7 strikes their shown lesser horror: first blood, and no upset (no feat: its word shows beside the square).
+function bloodFight() {
+  const run = descentFight(5);
+  board(run, [
+    ['book', 'player', q => q.type === 'banner', 6, 0],
+    ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+    ['striker', 'player', q => q.type === 'warlord', 4, 3],
+    ['weak', 'enemy', weak, 3, 3, { revealed: true }],
+    ['other', 'enemy', mover(), 0, 0],
+    ['mate', 'player', mover(q => q.type !== 'warlord'), 6, 6],
+  ]);
+  return run;
+}
+
 test('a fall throws paper, ink and brass over the board, and they go; its word shows, takes no click, and goes; the board keeps its size', async t => {
   const browser = await launch(t);
   if (!browser) return;
@@ -140,29 +154,30 @@ test('a fall throws paper, ink and brass over the board, and they go; its word s
     const before = await boardBox(page);
     await cell(page, 4, 3).click();
     await cell(page, 3, 3).click();
-    // The clash plays, then the fall: particles on the layer, and the word beside the square.
+    // The clash plays, then the fall: particles on the layer; and, the 1 having struck the 7 down, the feat's title card
+    // over the board (Significance), which says what the upset's word would (so no word repeats it).
     await page.waitForFunction(() => +(document.querySelector('canvas.fx-parts')?.dataset.live || 0) > 0, null, { timeout: 10000, polling: 10 });
+    await page.waitForFunction(() => document.querySelector('.housing .feat'), null, { timeout: 10000, polling: 10 });
     const shown = await page.evaluate(() => {
-      const el = document.querySelector('.grat-call'), cv = document.querySelector('canvas.fx-parts');
-      if (!el) return null;
+      const el = document.querySelector('.housing .feat'), cv = document.querySelector('canvas.fx-parts');
       const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return { text: el.textContent, at: el.dataset.at, events: getComputedStyle(el).pointerEvents, hit: hit === el || el.contains(hit),
+      return { text: el.querySelector('.ft').textContent, cls: el.className, events: getComputedStyle(el).pointerEvents, hit: hit === el || el.contains(hit),
         layer: getComputedStyle(cv).pointerEvents, layerZ: getComputedStyle(cv).zIndex, pixelated: getComputedStyle(cv).imageRendering,
         scale: cv.getBoundingClientRect().width / cv.width };
     });
-    assert.ok(shown, 'a word beside the square');
-    assert.equal(shown.text, C.GRAT_WORDS.upset);
-    assert.equal(shown.at, '3,3');
-    assert.equal(shown.events, 'none', 'the word takes no click');
+    assert.equal(shown.text, 'Assassination');
+    assert.equal(shown.cls, 'feat you f-assassin');
+    assert.equal(shown.events, 'none', 'the card takes no click');
     assert.equal(shown.hit, false, 'a click there goes to the board');
+    assert.ok(!(await page.evaluate(() => window.__calls)).includes(C.GRAT_WORDS.upset), 'no upset word beside the card');
     assert.equal(shown.layer, 'none', 'the particles take no click');
     assert.equal(shown.pixelated, 'pixelated');
     assert.equal(shown.scale, 2, 'a canvas pixel is a skin pixel: 2 CSS px');
     // The board's size (where it stands may shake for a moment with the clash, and the rails beside it may settle).
     assert.deepEqual((await boardBox(page)).slice(2), before.slice(2), 'the board keeps its size');
-    await heard(page, ['upset', 'blood-yours']);
-    // They go on their own: the layer empties, the word goes.
-    await page.waitForFunction(() => document.querySelector('canvas.fx-parts').dataset.live === '0' && !document.querySelector('.grat-call'), null, { timeout: 10000 });
+    await heard(page, ['upset', 'blood-yours', 'feat-assassin']);
+    // They go on their own: the layer empties, the card goes.
+    await page.waitForFunction(() => document.querySelector('canvas.fx-parts').dataset.live === '0' && !document.querySelector('.grat-call, .housing .feat'), null, { timeout: 10000 });
     assert.ok(await page.evaluate(() => window.__live) >= 8, 'paper, ink and brass: a handful at least');
     assert.deepEqual((await boardBox(page)).slice(2), before.slice(2), 'and as they go');
     assert.deepEqual(errors, []);
@@ -229,10 +244,12 @@ test('a skip clears the particles and the words at once', async t => {
     await ready(page);
     await cell(page, 5, 4).click();
     await cell(page, 4, 4).click();
-    await page.waitForFunction(() => +(document.querySelector('canvas.fx-parts')?.dataset.live || 0) > 0 && document.querySelector('.grat-call'), null, { timeout: 10000, polling: 10 });
+    // The fall's particles, then (after the names of the rules that acted) its word.
+    await page.waitForFunction(() => +(document.querySelector('canvas.fx-parts')?.dataset.live || 0) > 0, null, { timeout: 10000, polling: 10 });
+    await page.waitForFunction(() => document.querySelector('.grat-call'), null, { timeout: 10000, polling: 10 });
     // Decline (the turn passes) and, in the same breath, a key while the horrors play: everything goes.
     const after = await page.evaluate(() => {
-      const was = +document.querySelector('canvas.fx-parts').dataset.live;
+      const was = document.querySelectorAll('.grat-call, .housing .ab-float, .housing .extra-notice').length + +document.querySelector('canvas.fx-parts').dataset.live;
       // (Your 7's strike was the turn's first action: decline the step, then end the turn.)
       for (const id of ['decline', 'endTurn']) {
         if (document.querySelector('.fight-id .st').dataset.ready === 'false') break;
@@ -240,7 +257,7 @@ test('a skip clears the particles and the words at once', async t => {
       }
       const theirs = document.querySelector('.fight-id .st').dataset.ready === 'false';
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', code: 'ShiftLeft', bubbles: true }));
-      return { was, theirs, live: +document.querySelector('canvas.fx-parts').dataset.live, words: document.querySelectorAll('.grat-call').length };
+      return { was, theirs, live: +document.querySelector('canvas.fx-parts').dataset.live, words: document.querySelectorAll('.grat-call, .housing .ab-float, .housing .extra-notice, .housing .feat, .housing .combo-chip').length };
     });
     assert.ok(after.was > 0);
     assert.ok(after.theirs, 'their turn');
@@ -272,42 +289,52 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     ]);
     const { page, errors } = await open(browser, run);
     await ready(page);
-    const chipNow = () => page.evaluate(() => { const c = document.querySelector('.combo-chip'); return c ? { text: c.textContent, cls: c.className } : null; });
+    const chipNow = () => page.evaluate(() => { const c = document.querySelector('.combo-chip'); return c ? { n: c.querySelector('.cc-n').textContent, cls: c.className } : null; });
     // The probe: its knock; one rule, no count.
     await page.keyboard.press('O');
     await cell(page, 3, 1).click();
     await heard(page, ['probe']);
     assert.equal(await chipNow(), null);
-    // The swap: its slide, and the second rule of the turn: Combo 2, its bell, the plaque as it was.
+    // The swap: its slide, and the second rule of the turn: the chain at 2 (Significance, at the board's corner), its
+    // bell, the plaque as it was.
     await page.keyboard.press('C');
     await cell(page, 4, 1).click();
-    const two = await page.evaluate(() => {
-      document.querySelector('.cell[data-r="4"][data-c="2"]').click();
-      const c = document.querySelector('.combo-chip');
-      return c ? { text: c.textContent, cls: c.className } : null;
-    });
-    assert.deepEqual(two, { text: 'Combo 2', cls: 'combo-chip' });
+    await cell(page, 4, 2).click();
+    await page.waitForFunction(() => document.querySelector('.combo-chip .cc-n')?.textContent === '2', null, { timeout: 5000, polling: 10 });
+    assert.deepEqual(await chipNow(), { n: '2', cls: 'combo-chip' });
+    assert.equal(await page.locator('.combo-chip .cc-l').textContent(), 'Chain');
     await heard(page, ['swap', 'combo:2']);
-    // The supported attack: support and Exploitation, Combo 4 on the amber plaque, its squares ringed more strongly.
-    await page.evaluate(() => { window.__chips = []; new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('combo-chip')) window.__chips.push({ text: n.textContent, cls: n.className, ring: document.querySelectorAll('.board .hl.combo').length }); }).observe(document.querySelector('.housing'), { childList: true }); });
+    // The supported attack: its +1 told in the clash under your rank, then Exploitation over the striker; the chain
+    // counts each in turn, 3 and then 4 on the amber plaque, its squares ringed more strongly.
+    await page.evaluate(() => {
+      window.__chips = []; window.__steps = [];
+      const look = () => {
+        const c = document.querySelector('.combo-chip'), n = c && c.querySelector('.cc-n').textContent, last = window.__chips[window.__chips.length - 1];
+        if (c && !(last && last.n === n && last.cls === c.className)) window.__chips.push({ n, cls: c.className, ring: document.querySelectorAll('.board .hl.combo').length });
+      };
+      new MutationObserver(look).observe(document.querySelector('.housing'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+      new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('fx-step')) window.__steps.push(n.textContent); }).observe(document.body, { subtree: true, childList: true });
+    });
     await cell(page, 5, 4).click();
     await cell(page, 4, 4).click();
-    await page.waitForFunction(() => window.__chips.length > 0, null, { timeout: 10000 });
-    const four = (await page.evaluate(() => window.__chips))[0];
-    assert.equal(four.text, 'Combo 4');
-    assert.equal(four.cls, 'combo-chip c4');
-    assert.ok(four.ring >= 1, 'a combo of 4 rings its squares amber and brass');
+    await page.waitForFunction(() => window.__chips.some(c => c.n === '4'), null, { timeout: 10000 });
+    const chips = await page.evaluate(() => window.__chips), at = n => chips.find(c => c.n === n);
+    assert.ok(at('3'), 'the chain counts the support (3)');
+    assert.equal(at('3').cls, 'combo-chip c3');
+    assert.equal(at('4').cls, 'combo-chip c4', 'and Exploitation: 4, on the amber plaque');
+    assert.ok(chips.some(c => c.ring >= 1), 'a combo of 3 or more rings its squares amber and brass');
+    assert.deepEqual(await page.evaluate(() => window.__steps), ['+1Supported attack'], 'the clash names the support under your rank');
     await heard(page, ['combo:4', 'support', 'blood-yours']);
-    assert.ok((await page.evaluate(() => window.__calls)).indexOf(C.GRAT_WORDS.supported) >= 0, 'the word beside the square: Supported');
+    assert.ok(!(await page.evaluate(() => window.__calls)).includes(C.GRAT_WORDS.supported), 'the clash said it: no word repeats it');
     // Decline: its step down.
     await page.locator('[data-act="action"][data-id="decline"]').click();
     await heard(page, ['decline']);
-    // The bell rises with the count.
-    assert.deepEqual((await snd(page)).filter(n => /^combo/.test(n)), ['combo:2', 'combo:4']);
+    // The bell rises with the count, a link at a time.
+    assert.deepEqual((await snd(page)).filter(n => /^combo/.test(n)), ['combo:2', 'combo:3', 'combo:4']);
     assert.deepEqual(errors, []);
     await page.close();
 
-    // Three rules (Probe, the swap, Exploitation): Combo 3, a step larger, and its word beside the square.
+    // Three rules (Probe, the swap, Exploitation): the chain at 3, a step larger; the count is the chain's alone (no word).
     const run3 = descentFight(5);
     board(run3, [
       ['book', 'player', q => q.type === 'banner', 6, 0],
@@ -327,13 +354,13 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     await p3.keyboard.press('C');
     await cell(p3, 4, 1).click();
     await cell(p3, 4, 2).click();
-    await p3.evaluate(() => { window.__chips = []; new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('combo-chip')) window.__chips.push({ text: n.textContent, cls: n.className, size: parseFloat(getComputedStyle(n).fontSize) }); }).observe(document.querySelector('.housing'), { childList: true }); });
     await cell(p3, 5, 4).click();
     await cell(p3, 4, 4).click();
-    await p3.waitForFunction(() => window.__chips.length > 0, null, { timeout: 10000 });
-    assert.deepEqual((await p3.evaluate(() => window.__chips))[0], { text: 'Combo 3', cls: 'combo-chip c3', size: 20 });
+    await p3.waitForFunction(() => document.querySelector('.combo-chip .cc-n')?.textContent === '3', null, { timeout: 10000, polling: 10 });
+    assert.deepEqual(await p3.evaluate(() => { const c = document.querySelector('.combo-chip'); return { cls: c.className, size: parseFloat(getComputedStyle(c).fontSize) }; }),
+      { cls: 'combo-chip c3', size: 20 });
     await heard(p3, ['combo:3', 'blood-yours']);
-    assert.ok((await p3.evaluate(() => window.__calls)).indexOf(C.GRAT_WORDS.combo(3)) >= 0, 'Combo 3 beside the square');
+    assert.ok(!(await p3.evaluate(() => window.__calls)).includes(C.GRAT_WORDS.combo(3)), 'no word repeats the count');
     assert.deepEqual(second.errors, []);
   } finally { await browser.close(); }
 });
@@ -423,7 +450,7 @@ test('accolades: the end card says what happened worth remembering, the same whe
     assert.deepEqual(b.errors, []);
     assert.equal(a.title, 'Victory');
     const want = C.accoladeLines({ won: true, flawless: true, rounds: 1, upsets: [{ mine: '1', theirs: '7' }], best: 2, first: { by: 'yours', round: 1 } });
-    assert.deepEqual(want, ['Flawless: none of yours fell', 'An upset: your 1 over their 7', 'Longest combo: 2', 'First blood: yours, round 1']);
+    assert.deepEqual(want, ['Flawless: none of yours fell', 'An upset: your 1 over their 7', 'Longest chain: 2', 'First blood: yours, round 1']);
     assert.deepEqual(a.lines, want, 'at most four lines, the rarest first');
     // The same lines, words and sounds whatever the hidden soldier was.
     assert.deepEqual(b.lines, a.lines);
@@ -774,7 +801,7 @@ test('a word pops in without scaling its card: the frame stays at 2 CSS px a pix
   const browser = await launch(t);
   if (!browser) return;
   try {
-    const { page, errors } = await open(browser, upsetFight().run, { sound: false });
+    const { page, errors } = await open(browser, bloodFight(), { sound: false });
     await ready(page);
     await cell(page, 4, 3).click();
     await cell(page, 3, 3).click();

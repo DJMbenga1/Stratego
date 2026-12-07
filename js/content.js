@@ -3475,7 +3475,7 @@
    * The short words that show beside a square for a moment, and the end card's accolades: what happened in the fight
    * worth remembering, in words only (no rating, no advice, no reward). js/ui.js keeps the fight's record of what the
    * player saw and hands it here: rec = { won, master, objective ('breach' | 'rout' | null), flawless, rounds,
-   * upsets: [{ mine, theirs }] (ranks as said: '2', 'trap'), best (the longest combo), first: { by: 'yours' | 'theirs',
+   * upsets: [{ mine, theirs }] (ranks as said: '2', 'trap'), best (the longest chain), first: { by: 'yours' | 'theirs',
    * round } }. At most four lines, the rarest first; none when there is nothing to say. */
   const GRAT_WORDS = {
     upset: 'Upset', firstBlood: 'First blood', supported: 'Supported', combo: n => `Combo ${n}`,
@@ -3491,7 +3491,7 @@
     const ups = rec.upsets || [];
     if (ups.length === 1) out.push(ups[0].mine === 'trap' ? `Your trap held their ${ups[0].theirs}` : `An upset: your ${ups[0].mine} over their ${ups[0].theirs}`);
     else if (ups.length > 1) out.push(`${ups.length} upsets won`);
-    if (rec.best >= 2) out.push(`Longest combo: ${rec.best}`);
+    if (rec.best >= 2) out.push(`Longest chain: ${rec.best}`);
     if (rec.first && rec.first.by) out.push(`First blood: ${rec.first.by === 'yours' ? 'yours' : 'theirs'}${rec.first.round ? `, round ${rec.first.round}` : ''}`);
     return out.slice(0, 4);
   }

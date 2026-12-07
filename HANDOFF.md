@@ -97,6 +97,32 @@ screen. What changed (docs/COMBAT.md section 15 has the times):
   `slot-{m,t,x}-{you,foe,ink,lit}`.
 - Tests: test/ui-pace.test.js (the staged turn's timeline), test/ui-combat.test.js (the plate through a turn).
 
+## Significance: combat that shows what the army did (7 Dec 2026, later)
+
+The owner's presentation and gratification pass: the faster combat resolved too quickly to appreciate. The simulation
+is not slowed and the action economy is untouched; the screen tells each event in beats, cause before consequence,
+heavier as it matters more (docs/COMBAT.md 15, "Significance"; the look in docs/ART_DIRECTION.md, Motion):
+- **The engine records the ranks a clash was fought at** for the game on the screen only (`Engine.present(g)`,
+  `ev.attack.ranks = { a, d }`, each `{ base, rank, steps: [{ by, n }] }`): rank rules, the Gilded Standard,
+  underdogs, backstab, support and every combat-growth bonus by name. A cloned state (the horrors' search) never
+  traces; `test/presentation.test.js` checks it.
+- **In the clash** each step ticks its side's number with its name under it, then what decided it (`clashStep`,
+  `clashVerdict`); your relics behind a step light on the bar (`sigGlint`), and your chain climbs with your steps.
+- **After the motion** (`sigBeats`): the rules' names over their soldiers (`sigFloat`), the chain at the board's corner
+  (`sigChain`, which replaced "Combo n"), an extra move's amber plate (`sigExtraShow`), and a feat's title card
+  (`sigFeatShow`: Assassination, A Heroic Defence, Against the Odds, n at a Stroke, Risen), then the words. The event's
+  presentation is lengthened to hold them; the horrors' next action (`paceAt`) and the end card wait for them.
+- **Hidden things stay hidden:** names only over soldiers you may see; a horror's rank step by a rule only it sees is
+  a plain "Combat rank bonus".
+- **Presentation speed** (Settings): Instant, Fast, Normal, Cinematic (`fightK`: half as long again). Instant and
+  reduced motion draw none of it (the chain, an extra move and a feat still sound once). A click or a key while the
+  board is not yours clears it all; an action of yours clears the last one's beats still to come.
+- New sounds (js/audio.js): `ability`, `ability-major`, `ability-rare`, `rank-up`, `rank-down`, `verdict`, `extra`,
+  `feat-*`. New skin art (js/skin.js): `float-foe`, `float-rare`, `extra-you`, `extra-foe`, `plq-chain`, `feat-you`,
+  `feat-foe`.
+- Tests: test/ui-significance.test.js (the beats, their order, Instant, a skip, hidden rules, Cinematic);
+  test/ui-gratification.test.js and test/ui-pace.test.js follow the chain.
+
 ## UI pass: less on the screen (1 Dec 2026)
 The owner: tips kept resizing the screen and put too much text on it; the board was still too small; expeditions should be a wheel; less clutter, with learning on separate pages.
 - **No coach.** `tip()`, `coachBox`, the setting and its key are gone. The `TIPS` texts stay and fill the **Tips** page (How to play has two tabs, Rules R and Tips T; `TIP_GROUPS`, `ruleTipList`, `tipsPage`).

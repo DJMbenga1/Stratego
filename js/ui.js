@@ -53,7 +53,9 @@
   // Deduction help is off by default (owner, 2 Dec 2026: trust the players; pencil marks and odds are options).
   // A setting saved before then (v < 2) had marks on by default, so it starts off once.
   const savedSettings = store.get('facedown.settings', null);
-  // anim: 'full' | 'quick' | 'off' (fight scenes, slides, the map's travel, a taken card); frames: pieces on their old
+  // anim, the presentation speed (owner, 7 Dec 2026): 'off' Instant (results at once), 'quick' Fast, 'full' Normal,
+  // 'cinema' Cinematic (a fight's presentation half again as long; the rest of the game moves as at Normal). It sets
+  // fight scenes, slides, the map's travel and a taken card. frames: pieces on their old
   // framed tiles instead of standing figures; lamp: the lantern's light over the board (owner, 2 Dec 2026).
   // experimental: the action economy's flags (docs/ACTION_ECONOMY.md), off until the owner approves them: 'off', 'grants'
   // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
@@ -302,6 +304,8 @@
   const deduceMode = () => mad() ? 'off' : settings.deduce;
   // How long the game's motion takes, as a share of full (0: none, the result at once).
   const animK = () => reduced || settings.anim === 'off' ? 0 : settings.anim === 'quick' ? 0.5 : 1;
+  // A fight's presentation (Presentation pace): as animK, and half again as long at Cinematic.
+  const fightK = () => animK() * (settings.anim === 'cinema' ? 1.5 : 1);
 
   function playerBelief() {
     const g = game();
@@ -1696,7 +1700,7 @@
         updateFightStatus();
       };
       if (!F.pending) hand();
-      else (slide ? slide.painted : Promise.resolve()).then(() => setTimeout(hand, Math.max(0, base() + PACE.handoverWait * presK() - performance.now())));
+      else (slide ? slide.painted : Promise.resolve()).then(() => paceAt(base(), hand, PACE.handoverWait * presK(), true));
     }
     const hint = setTimeout(() => {
       if (live()) { ui.thinking = true; updateFightStatus(); }
@@ -1717,13 +1721,8 @@
       paceMark('thought', { ms: performance.now() - t0, worker: !!onWorker, pause });
       if (slide) await slide.painted;
       if (!live()) return;
-      // A skip (skipPresentation) plays their action at once, waiting or not.
-      const wait = ui.paceSkip ? 0 : base() + lead - performance.now();
-      if (wait > 0) {
-        const go = () => { clearTimeout(timer); if (paceWait === go) paceWait = null; foeCue(t, thought); };
-        const timer = setTimeout(go, wait);
-        paceWait = go;
-      } else foeCue(t, thought);
+      // Once the last action has played (its beats too), and the lead. A skip (skipPresentation) plays it at once.
+      paceAt(base(), () => foeCue(t, thought), lead);
     }
     const onWorker = !workerFailed && thinkOnWorker(Run.enemyInput(run), finish, () => setTimeout(slice, 0));
     if (!onWorker) setTimeout(slice, 0);
@@ -1774,8 +1773,6 @@
     if (F.slots) for (const k of ['maneuver', 'tactical']) if (F.slots[k] !== 'done') F.slots[k] = 'skip';
     if (F.slots && F.slots.extra) F.slots.extra = F.slots.extra === 'now' ? 'done' : F.slots.extra;
     const go = () => {
-      clearTimeout(timer);
-      if (paceWait === go) paceWait = null;
       if (ui.scene) { ui.scene.then(go); return; }
       if (ui.foeTurn !== F || game() !== g) return;
       ui.foeTurn = null;
@@ -1784,10 +1781,7 @@
       if (g.turn === 'player' && !ui.woke && presK()) showBanner('you', 'Your turn', PACE.banner);
       render(false);
     };
-    const wait = ui.paceSkip ? 0 : presLeft() + PACE.settle * presK();
-    const timer = wait > 0 ? setTimeout(go, wait) : null;
-    paceWait = go;
-    if (!timer) go();
+    paceAt(performance.now(), go, PACE.settle * presK());
   }
 
   /* ---------- The turn on the screen (owner, 7 Dec 2026) ----------
@@ -1869,8 +1863,12 @@
 
   function snapshot() {
     const g = game();
+    // Significance: the game on the screen records the ranks its clashes are fought at (never a copy of it).
+    Engine.present(g);
     // turn: whose turn it was, and which of theirs (a turn's later actions add to its report, its trails stay drawn).
     return { revealed: new Set(g.pieces.filter(p => p.revealed).map(p => p.id)), alive: new Set(g.pieces.filter(p => p.alive).map(p => p.id)),
+      // Significance: the fallen (to see one rise) and each side's extra move as it stood (to see one given).
+      dead: new Set(g.pieces.filter(p => !p.alive).map(p => p.id)), extra: { player: (g.extra && g.extra.player) || null, enemy: (g.extra && g.extra.enemy) || null },
       turn: g.phase === 'battle' ? `${g.turn}:${(g.moves && g.moves[g.turn]) || 0}:${g.turnCount || 0}` : null, round: g.turnCount || 0,
       // The turn on the screen: the actions of the side to move so far (public), to tell which one the event was.
       side: g.phase === 'battle' ? g.turn : null, coord: g.phase === 'battle' ? coordNow(g, g.turn) : null,
@@ -1971,7 +1969,7 @@
     attack: 650, reveal: 850, upset: 1000, combo: 1050, master: 1500, masterScene: 1000,
     handoverWait: 350, handover: 550, cue: 420, foeHold: 450, settle: 300, banner: 1100, bannerYou: 900,
     light: 900, rareLight: 1500, chip: 1300, comboLight: 1200 };
-  const presK = () => (ui.paceSkip ? 0 : animK());
+  const presK = () => (ui.paceSkip ? 0 : fightK());
   const paceRank = t => (INFO[t] && INFO[t].mover ? INFO[t].rank : 0);
   // What the rest of the last event's presentation needs (ms from now).
   const presLeft = () => { const P = ui.pres; return P && !P.skipped ? Math.max(0, P.at + P.ms * P.k - performance.now()) : 0; };
@@ -2014,6 +2012,8 @@
       : won && g.phase === 'over' && g.winner === 'player' && probed.indexOf(a.defenderId) >= 0 ? 'probe' : null;
     const pres = { tier, ms: tier === 'quiet' ? slide || PACE.quiet : PACE[tier], slide, k: presK(), acts, mine: T.mine, rare, at: performance.now() };
     pres.grat = gratNote(ev, before, pres);   // Gratification: what the event gives to see and hear, and the fight's record
+    pres.sig = sigOf(ev, before, pres);       // Significance: its rank steps, the rules that acted, an extra move, a feat
+    if (pres.sig && ev.attack) pres.ms += pres.sig.clash;
     return pres;
   }
 
@@ -2023,6 +2023,7 @@
   function clearLights() {
     document.querySelectorAll('.board .hl, .housing .combo-chip, .housing .grat-call').forEach(el => el.remove());
     clearParticles();   // Gratification: the particles go with the rest
+    sigClear();         // Significance: the names, the plates, the feat and their timers
   }
   function paceLights(ev, pres) {
     const board = $('.board'), g = game();
@@ -2052,16 +2053,7 @@
     const mine3 = pres.mine >= 3 && pres.acts.some(e => e.side === 'player');
     for (const [key, x] of spots) put('hl' + (x.rare ? ' rare' : mine3 ? ' combo' : ''), key, `--r:${x.r};--c:${x.c}`, x.rare ? PACE.rareLight : mine3 ? PACE.comboLight : PACE.light);
     if (pres.rare === 'master') put('hl rare all', 'all', '', PACE.rareLight);
-    const housing = $('.housing');
-    if (housing && pres.mine >= 2 && pres.acts.some(e => e.side === 'player')) {
-      housing.querySelector('.combo-chip')?.remove();
-      const chip = document.createElement('span');
-      // Gratification: the plaque grows a step at 3, and again (amber) at 4 and more.
-      chip.className = 'combo-chip' + (pres.mine >= 4 ? ' c4' : pres.mine >= 3 ? ' c3' : ''); chip.setAttribute('aria-hidden', 'true');
-      chip.textContent = `Combo ${pres.mine}`;
-      housing.append(chip);
-      setTimeout(() => chip.remove(), PACE.chip * pres.k);
-    }
+    // The turn's chain of your rules is counted rule by rule with their names (Significance, sigChain).
   }
 
   /* Skipping. While the board is not yours (the horrors' turn, a clash), a click or a key skips the rest of the turn's
@@ -2074,6 +2066,26 @@
     return !!(g && page === 'run' && !ui.lastFight && g.phase === 'battle' && !inLineup() && !ui.woke && (ui.busy || g.turn !== 'player'));
   };
   let paceWait = null;   // the horrors' next action, waiting for the last one's presentation to end
+  // When the presentation on the screen ends (its beats lengthen it as they are told: sigBeats).
+  const presEnd = () => { const P = ui.pres; return P && !P.skipped ? P.at + P.ms * P.k : 0; };
+  /* fn, once the moment at has come and the presentation on the screen has ended (a scene, then its beats), and lead
+   * after that. It looks again when the time comes, since a clash's beats are only told when its scene ends. A skip
+   * calls it at once (the one kept as paceWait, unless loose; a loose one finds the skip when it next looks). */
+  function paceAt(at, fn, lead, loose) {
+    let timer = null, done = false;
+    const go = () => { if (done) return; done = true; clearTimeout(timer); if (paceWait === go) paceWait = null; fn(); };
+    const look = () => {
+      if (done) return;
+      if (ui.paceSkip) return go();
+      if (ui.scene) { ui.scene.then(() => setTimeout(look, 0)); return; }
+      const wait = Math.max(at, presEnd()) + (lead || 0) - performance.now();
+      if (wait <= 0) return go();
+      clearTimeout(timer);
+      timer = setTimeout(look, wait);
+    };
+    if (!loose) paceWait = go;
+    look();
+  }
   // Whether a key is a control's own (as onKey finds it); look: only one that opens something to read, never one that acts.
   const LOOK_ACTS = ['rulesin', 'howto', 'menu', 'report-more'];
   const commandKey = (e, look) => {
@@ -2129,6 +2141,7 @@
     const pres = ui.pres = presOf(ev, before);
     render();
     paceLights(ev, pres);
+    sigBeats(ev, pres);
     gratTell(ev, pres);
   }
 
@@ -2188,7 +2201,7 @@
     const g = run && run.fight && run.fight.game, R = ui.grat;
     if (g && R && R.game === g && g.phase === 'battle') store.set('facedown.grat', { key: gratKey(g), first: R.first, upsets: R.upsets, best: R.best });
   }
-  /* The fight's record of what you saw (first blood, your upsets, your longest combo), kept with its game. A fight
+  /* The fight's record of what you saw (first blood, your upsets, your longest chain), kept with its game. A fight
    * opened part-way (a reload) takes its kept record back when it was kept at this very point (before: the event now
    * told had not happened yet). Else it reads the start again from the game's own record of its clashes, all but the
    * clash being told now (ev: its entry holds the same attack), and says only what that record holds for sure: a fall
@@ -2269,10 +2282,7 @@
     if (G.flawless) add(at, W.flawless, 7, true);
     if (G.upset === 'player') add(ev.to, W.upset, 5);
     if (G.supported === 'player') add(ev.to, W.supported, 4);
-    if (G.combo >= 3) {
-      const mine = pres.acts.find(e => e.side === 'player') || {}, q = mine.ids && mine.ids[0] && byId(mine.ids[0]);
-      add(ev.to || (q && q.alive && q.r >= 0 ? [q.r, q.c] : mine.data && mine.data.at) || at, W.combo(G.combo), 3);
-    }
+    // A combo has no word: the chain's count says it (Significance).
     if (G.first === 'yours') add((G.falls.find(x => x.at && !x.book) || {}).at || at, W.firstBlood, 2);
     const best = new Map();
     for (const x of out) { const k = x.r + ',' + x.c, was = best.get(k); if (!was || x.pri > was.pri) best.set(k, x); }
@@ -2286,7 +2296,7 @@
     if (G.master) add('master-fall', 10, { lead: true });
     if (G.upset === 'player') add('upset', 9);   // your upset only: the brass stab is no sound for your own piece's fall
     if (G.first) add(G.first === 'yours' ? 'blood-yours' : 'blood-theirs', 8);
-    if (G.combo >= 2) add('combo', 7, { n: G.combo });
+    // A combo's bell rings with each count of the chain (Significance).
     for (const e of G.fired) {
       const d = e.data || {};
       if (e.rule === 'breach' && d.kind === 'breach') add(d.side === 'player' ? 'breach-yours' : 'breach-theirs', 6);
@@ -2423,7 +2433,7 @@
     el.style.setProperty('--r', x.r); el.style.setProperty('--c', x.c);
     el.textContent = x.text;
     housing.append(el);
-    const blocks = [...housing.querySelectorAll('.ctx-acts, .callout, .grat-call, .combo-chip')].filter(b => b !== el).map(b => b.getBoundingClientRect());
+    const blocks = [...housing.querySelectorAll('.ctx-acts, .callout, .grat-call, .combo-chip, .ab-float, .extra-notice, .feat')].filter(b => b !== el).map(b => b.getBoundingClientRect());
     const edge = x.c === 0 ? ' l' : x.c === g.cols - 1 ? ' r' : '';
     const spots = (x.r === 0 ? ['down', 'up'] : ['up', 'down']).concat(x.c < g.cols - 1 ? ['side-r'] : [], x.c > 0 ? ['side-l'] : []);
     const spot = spots.find(s => {
@@ -2450,14 +2460,396 @@
     gratSounds(ev, G);
     if (!pres.k || pres.skipped || ui.paceSkip || !$('.housing')) { ui.routeDone = null; return; }
     gratParticles(ev, pres, G);
-    const life = Math.round(GRAT.call * pres.k);
-    for (const x of G.calls) gratCallout(x, life);
+    const life = Math.round(GRAT.call * pres.k), S = pres.sig;
+    // Significance: a feat's title card says what an upset's word would, and the clash's own step what "Supported"
+    // would; a feat seen before in this fight is a word.
+    const said = S && S.ranks && S.ranks.you ? S.ranks.you.steps.some(st => st.by === 'support') : false;
+    const calls = G.calls.filter(x => !(S && S.featShown && x.text === C.GRAT_WORDS.upset) && !(said && x.text === C.GRAT_WORDS.supported));
+    if (S) for (const f of S.repeats || []) if (f.at && f.side === 'player') calls.push({ r: f.at[0], c: f.at[1], text: f.words, pri: 6, rare: false });
+    const words = () => { for (const x of calls) gratCallout(x, life); };
+    if (S && S.wordsAt > 0) sigLater(S.wordsAt, words); else words();
   }
   // The end card's accolades, from the fight's record.
   function accoladesOf(g, f) {
     const R = gratRec(g), won = g.winner === 'player';
     return C.accoladeLines ? C.accoladeLines({ won, master: won && !!(f && f.boss), objective: won && (g.reason === 'breach' || g.reason === 'rout') ? g.reason : null,
       flawless: won && !fellAny(g), rounds: g.turnCount || 0, upsets: R.upsets, best: R.best, first: R.first }) : [];
+  }
+
+  /* ---------- Significance (owner, 7 Dec 2026) ----------
+   * Each event told in the order it happened, cause before consequence, every beat as long as it matters (ordinary
+   * moves stay quick; the rarer the moment, the more it is given):
+   * 1. In a clash, once both ranks are up: each named step that raised or lowered a rank (Supported attack +1, the
+   *    Spearhead +1, the Lesser Hand -2...) ticks its number with its name under it, quicker as they come; then a tag for
+   *    what decided it beyond rank (Ironclad, a tie won, the strike); then the result.
+   * 2. Each rule that acted: its name rises over the soldier it acted through, a relic of yours behind it lights on the
+   *    bar above, and your turn's chain counts it (from 2, at the board's corner: a step larger at 3, amber at 4, violet
+   *    at 5 and more, its bell climbing with the count).
+   * 3. An extra action given: an amber plate names it (theirs blood-red), never the turn's own banner.
+   * 4. A feat (an assassination, a heroic defence, the fallen risen, a win against the odds, two or more at a stroke): a
+   *    title card over the board, its sound, a burst at the square and a restrained shake; the first of each kind in a
+   *    fight. Later ones are a word beside the square, so nothing is said the same way twice.
+   * All of it is read from the event's own record: Engine.firedFor(ev, 'player') (the rules as you see them), the ranks
+   * the clash was fought at (ev.attack.ranks, recorded only for the game on the screen: Engine.present) for a piece you
+   * see once it has played, the falls and risings on the board, and the extra move armed. A horror still hidden is never
+   * named and has no name put over it. Minor names on one soldier share one card; at most four cards an event. Instant
+   * plays none of it (the report line says all of it); a click or a key skips it with the rest. Nothing here writes to
+   * the game. Times are ms at Normal. */
+  const SIG = { step: 300, stepMin: 170, stepFall: 30, steps: 5, verdict: 360, lead: 140, gap: { minor: 170, major: 280, rare: 420 },
+    life: { minor: 1000, major: 1300, rare: 1700 }, cards: 4, chainLife: 1600, extra: 1250, featLead: 220, feat: 1500, tail: 260 };
+  // Short names for what decides a clash beyond rank (C.clashBy says each in full in the report).
+  const SIG_WORDS = { combatGrowth: 'Rank bonus', support: 'Supported attack', exception: 'The strike', trueName: 'The true name', formation: 'Formation', rally: 'Rallying',
+    pack: 'The pack', steady: 'Steady', tiesWin: 'Ties win', captainTies: 'Ties win', warlordTies: 'Ties win', iron: 'Ironclad', slayer: 'Giant-killer',
+    grudge: 'Grudge', barbed: 'Barbed', engineFive: 'The Walking Engine', tomeWarded: 'Warded book', wardsHold: 'Lit Corners', saltCircle: 'Salt Circle',
+    sense: 'Forgery-sense', assassinKillsCaptain: 'The 1 strikes first', hold: 'Hold the line', barnacled: 'Barnacled', hollow: 'Hollow', martyr: 'The martyr',
+    closeQuarters: 'Close quarters', lesserHand: 'The lesser hand', wetPowder: 'Wet powder', firstStitch: 'The First Stitch', pincer: 'Pincer', brand: 'The Brand' };
+  // The clash's own stages that are the clash itself, not a rule acting on it.
+  const SIG_PLAIN = ['capture', 'sapper', 'support', 'underdogs', 'backstab', 'combatGrowth'];
+  // The rules that bring the fallen back or spend a life: always the rarest card.
+  const SIG_RARE = ['raise', 'hymn', 'firstStitch', 'hollowReturn', 'candles', 'skinForSkin', 'turncoats', 'twinGlass', 'copyingPress'];
+  const SIG_STRIKE = ['exception', 'assassinKillsCaptain', 'slayer'];
+  const sigKey = id => { const R = Engine.RULES[id] || Engine.ACTIONS[id]; return R ? (R.mod || R.id) : id; };
+  // Your relics that carry a rule or a rank's step (by its engine mod).
+  function sigRelics(key) {
+    const out = [];
+    if (!run || !key) return out;
+    for (const id of new Set(run.relics || [])) { const r = C.RELICS[id]; if (r && r.mods && r.mods[key] != null) out.push(id); }
+    return out;
+  }
+  function sigName(id, side) {
+    if (C.RULE_NAMES[id]) return C.RULE_NAMES[id];
+    if (SIG_WORDS[id]) return SIG_WORDS[id];
+    if (C.QUIRKS[id]) return C.QUIRKS[id].name;
+    const rel = side === 'player' ? sigRelics(id)[0] : null;
+    return rel ? C.RELICS[rel].name : null;
+  }
+  function sigIcon(id, side) {
+    const rel = side === 'player' ? sigRelics(sigKey(id))[0] : null;
+    if (rel) return C.RELICS[rel].icon;
+    if (C.QUIRKS[id]) return quirkIcon(id);
+    return C.ruleIcon(id, side, run && run.relics) || null;
+  }
+  // Whether a piece may be named: yours, or one of theirs that is face up (or lies fallen, face up).
+  const sigSeen = q => !!q && (q.owner === 'player' || q.revealed || !q.alive);
+  // The ranks a clash was fought at, by your side and theirs, for the pieces you may see; the steps that bent them, the
+  // first few one by one and the rest together.
+  function sigRanks(ev, g) {
+    const R = ev.attack && ev.attack.ranks;
+    if (!R) return null;
+    const att = byId(ev.pieceId), def = byId(ev.attack.defenderId);
+    // A horror's step by a rule only its owner sees is not named: its steps join one unnamed "Rank bonus".
+    const open = (by, owner) => owner === 'player' || !by || !(Engine.RULES[by] && Engine.RULES[by].seen === 'owner');
+    const side = (x, q, owner) => {
+      if (!x || !q || !sigSeen(q)) return null;
+      let steps = x.steps.filter(st => st.n && open(st.by, owner));
+      const hid = x.steps.filter(st => st.n && !open(st.by, owner)).reduce((t, st) => t + st.n, 0);
+      if (hid) steps.push({ by: 'combatGrowth', n: hid });
+      if (steps.length > SIG.steps) {
+        const rest = steps.slice(SIG.steps - 1);
+        steps = steps.slice(0, SIG.steps - 1).concat([{ by: null, n: rest.reduce((t, st) => t + st.n, 0), more: rest.length }]);
+      }
+      return { base: x.base, rank: x.rank, owner, steps: steps.map(st => ({ n: st.n, by: st.by, more: st.more || 0,
+        name: st.by ? sigName(st.by, owner) || 'Rank bonus' : 'and others', icon: st.by ? sigIcon(st.by, owner) : null,
+        relics: st.by && owner === 'player' ? sigRelics(st.by) : [] })) };
+    };
+    const a = side(R.a, att, ev.side), d = side(R.d, def, ev.side === 'player' ? 'enemy' : 'player');
+    if (!(a && a.steps.length) && !(d && d.steps.length)) return null;
+    return ev.side === 'player' ? { you: a, foe: d, first: 'you' } : { you: d, foe: a, first: 'foe' };
+  }
+  // What decided a clash beyond rank, as tags: the rule's short name, and whose it was.
+  function sigVerdict(ev) {
+    const a = ev.attack;
+    if (!a || a.result === 'withdrew') return [];
+    const BY_OWNER = { att: ev.side, def: ev.side === 'player' ? 'enemy' : 'player' };
+    const won = a.result === 'attacker' || a.result === 'capture' ? ev.side : a.result === 'defender' ? BY_OWNER.def : null;
+    const out = [];
+    for (const id of a.by || []) {
+      if (SIG_PLAIN.indexOf(id) >= 0 || out.some(x => x.id === id)) continue;
+      const owner = SIG_STRIKE.indexOf(id) >= 0 || id === 'lesserHand' ? BY_OWNER.att : ['iron', 'tomeWarded', 'wardsHold', 'barbed', 'engineFive', 'saltCircle', 'wetPowder', 'brand'].indexOf(id) >= 0 ? BY_OWNER.def : won;
+      const name = sigName(id, owner);
+      if (name) out.push({ id, name, owner: owner || null, relics: owner === 'player' ? sigRelics(id) : [] });
+    }
+    return out.slice(0, 2);
+  }
+  // A rule's weight: rare (a raising, a doubler, a legendary relic), major (it shows a horror, someone falls by it, it
+  // gives an extra move), minor (the rest).
+  function sigWeight(e, before) {
+    if (SIG_RARE.indexOf(e.rule) >= 0) return 'rare';
+    if (e.side === 'player' && sigRelics(sigKey(e.rule)).some(id => C.RELICS[id].rarity === 'legendary')) return 'rare';
+    const d = e.data || {};
+    if (C.firedKind(e) === 'reveal' || d.kind === 'followUp') return 'major';
+    if ((e.ids || []).some(id => before.alive && before.alive.has(id) && !(byId(id) || {}).alive)) return 'major';
+    return 'minor';
+  }
+  // Where a rule's name rises: over the first soldier it names that may be named, else the square it names.
+  function sigAnchor(e) {
+    for (const id of e.ids || []) {
+      const q = byId(id);
+      if (!q || q.r == null || q.r < 0) continue;
+      if (!sigSeen(q)) continue;
+      return [q.r, q.c];
+    }
+    const at = e.data && e.data.at;
+    return Array.isArray(at) && at.length === 2 ? at : null;
+  }
+  // The rules that acted, each a beat: its name, where, how heavy, the relics behind it, and whether your chain counts it.
+  function sigActs(ev, before, pres, ranks) {
+    const stepped = new Set();
+    if (ranks) for (const x of [ranks.you, ranks.foe]) if (x) for (const st of x.steps) if (st.by) stepped.add(st.by);
+    // A rule the clash already named (a rank's step) gets no card, and counts first: it acted first.
+    const out = pres.acts.map(e => {
+      const inClash = stepped.has(e.rule);
+      return { rule: e.rule, side: e.side, at: inClash ? null : sigAnchor(e), name: sigName(e.rule, e.side), icon: sigIcon(e.rule, e.side), inClash,
+        weight: sigWeight(e, before), relics: e.side === 'player' && !inClash ? sigRelics(sigKey(e.rule)) : [], chain: e.side === 'player' };
+    });
+    return out.filter(x => x.inClash).concat(out.filter(x => !x.inClash));
+  }
+  // An extra move armed by this event: whose, and its name when you may know it (yours, or one a rule you saw gave).
+  function sigExtra(ev, before, g) {
+    const side = g.turn;
+    const ex = g.extra && g.extra[side], was = before.extra && before.extra[side];
+    if (g.phase !== 'battle' || !ex || !ex.armed || ex === was) return null;
+    const src = ex.src && typeof ex.src === 'string' ? ex.src : null;
+    const said = src && (side === 'player' || Engine.firedFor(ev, 'player').some(e => e.rule === src));
+    return { side, name: said ? sigName(src, side) : null };
+  }
+  // A rank's step in the clash: quicker as they come, and a step of more than one held a little longer.
+  const sigStep = (i, st) => Math.max(SIG.stepMin, SIG.step - SIG.stepFall * i) + (Math.abs(st.n) > 1 ? 60 : 0);
+  const SIG_COUNT = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
+  // The feats an event holds, rarest first.
+  function sigFeats(ev, before, g) {
+    const out = [], a = ev.attack, by = (a && a.by) || [];
+    const A = paceRank(ev.type), D = a ? paceRank(a.defType) : 0;
+    if (a && a.result === 'attacker' && by.some(x => SIG_STRIKE.indexOf(x) >= 0)) out.push({ kind: 'assassin', side: ev.side, at: ev.to, words: 'Assassination' });
+    else if (a && ev.side === 'enemy' && a.result === 'defender' && A && D && D < A) out.push({ kind: 'heroic', side: 'player', at: ev.to, words: 'A Heroic Defence' });
+    else if (a && ev.side === 'player' && a.result === 'attacker' && A && D && D - A >= 2) out.push({ kind: 'odds', side: 'player', at: ev.to, words: 'Against the Odds' });
+    const fell = g.pieces.filter(p => before.alive.has(p.id) && !p.alive && p.owner === 'enemy' && p.type !== 'banner');
+    if (ev.side === 'player' && fell.length >= 2) {
+      const q = fell.find(p => p.r >= 0);
+      out.push({ kind: 'stroke', side: 'player', at: ev.to || (q ? [q.r, q.c] : null), words: `${SIG_COUNT[fell.length] || fell.length} at a Stroke` });
+    }
+    // The fallen risen: a piece that lay fallen before the event and stands now. Theirs comes back face down: the square
+    // is public, its kind is not said.
+    const risen = before.dead ? g.pieces.filter(p => before.dead.has(p.id) && p.alive && p.r >= 0) : [];
+    for (const side of ['player', 'enemy']) {
+      const mine = risen.filter(p => p.owner === side);
+      if (!mine.length) continue;
+      const T = ui.sigRisen && ui.sigRisen.turn === before.turn ? ui.sigRisen : (ui.sigRisen = { turn: before.turn, n: { player: 0, enemy: 0 } });
+      T.n[side] += mine.length;
+      out.push({ kind: 'risen', side, at: [mine[0].r, mine[0].c], words: T.n[side] > 1 ? 'Risen Again' : 'Risen', n: T.n[side] > 1 ? T.n[side] : 0 });
+    }
+    return out;
+  }
+  // The significance of an event, worked out as it is played (before its scene: the clash takes its rank steps).
+  function sigOf(ev, before, pres) {
+    const g = game();
+    if (!g || !ev || !before || inLineup()) return null;
+    const ranks = ev.attack && !ev.action ? sigRanks(ev, g) : null;
+    const verdict = ev.attack && !ev.action ? sigVerdict(ev) : [];
+    let clash = 0, i = 0;
+    if (ranks) for (const x of [ranks.you, ranks.foe]) if (x) for (const st of x.steps) clash += sigStep(i++, st);
+    clash += verdict.length * SIG.verdict;
+    const acts = sigActs(ev, before, pres, ranks);
+    // The chain: your rules this turn before this event, and after it. Each step of your rank in the clash is a link
+    // (a relic's or a doctrine's as much as a rule's), counted in the order the clash names them, as it names them.
+    const chainFrom = Math.max(0, pres.mine - acts.filter(x => x.chain).length);
+    const links = [];
+    if (ranks && ranks.you) for (const st of ranks.you.steps) {
+      const named = st.by && acts.find(x => x.rule === st.by && x.side === 'player');
+      if (named) { links.push(named); continue; }
+      for (let i = 0; i < (st.by ? 1 : st.more || 1); i++) links.push({ rule: st.by, side: 'player', at: null, inClash: true, chain: true, relics: [], weight: 'minor', name: st.name });
+    }
+    const added = links.filter(x => acts.indexOf(x) < 0).length;
+    if (added && ui.paceTurn && ui.paceTurn.turn === before.turn) ui.paceTurn.mine += added;
+    const S = { ranks, verdict, clash, acts: links.concat(acts.filter(x => links.indexOf(x) < 0)), extra: sigExtra(ev, before, g), feats: sigFeats(ev, before, g), chainFrom };
+    S.turn = before.turn;
+    // The fight's record (the end card's "Longest chain") counts the links as the chain does.
+    const total = chainFrom + S.acts.filter(x => x.chain).length, R = ui.grat;
+    if (R && R.game === g && total >= 2 && total > R.best) R.best = total;
+    return S;
+  }
+
+  /* The beats on the screen. Each timer is kept, so a skip or the fight's end takes them all. */
+  const sigTimers = new Set();
+  function sigLater(ms, fn) {
+    const t = setTimeout(() => { sigTimers.delete(t); fn(); }, ms);
+    sigTimers.add(t);
+  }
+  function sigClear() {
+    for (const t of sigTimers) clearTimeout(t);
+    sigTimers.clear();
+    document.querySelectorAll('.housing .ab-float, .housing .feat, .housing .extra-notice, .hud .relic-btn.glint').forEach(el => el.classList.contains('relic-btn') ? el.classList.remove('glint') : el.remove());
+  }
+  // A relic of yours lights on the bar above as its rule acts.
+  function sigGlint(ids, k) {
+    for (const id of ids || []) {
+      const el = document.querySelector(`.hud .relic-btn[data-id="${CSS.escape(id)}"]`);
+      if (!el) continue;
+      el.classList.remove('glint'); void el.offsetWidth; el.classList.add('glint');
+      el.style.setProperty('--glint', `${Math.round(900 * k)}ms`);
+      sigLater(900 * k, () => el.classList.remove('glint'));
+    }
+  }
+  // A name over a soldier: a card that rises a step and goes. Names that act together on one soldier share a card.
+  function sigFloat(x, k) {
+    const housing = $('.housing'), g = game();
+    if (!housing || !g || !x.at || !Engine.inBounds(g, x.at[0], x.at[1])) return;
+    const key = x.at[0] + ',' + x.at[1];
+    const stack = housing.querySelectorAll(`.ab-float[data-at="${key}"]`).length;
+    const el = document.createElement('span');
+    el.className = `ab-float ${x.side === 'enemy' ? 'foe' : 'you'} ${x.weight}${x.at[0] === 0 ? ' low' : ''}`;
+    el.dataset.at = key;
+    el.setAttribute('aria-hidden', 'true');
+    el.style.setProperty('--r', x.at[0]); el.style.setProperty('--c', x.at[1]); el.style.setProperty('--n', stack);
+    const life = Math.round(SIG.life[x.weight] * k);
+    el.style.setProperty('--life', life + 'ms');
+    el.innerHTML = (x.icon ? spr(x.icon, '', '') : '') + `<span class="nm">${esc(x.names.slice(0, 2).join(' · '))}${x.names.length > 2 ? ` <i>+${x.names.length - 2}</i>` : ''}</span>`;
+    housing.append(el);
+    sigLater(life, () => el.remove());
+    if (x.weight === 'rare' && x.at) burst(x.side === 'enemy' ? 'mote' : 'brass', x.at[0], x.at[1], 5, { life: 1, up: true });
+  }
+  // The chain's count at the board's corner: it appears at 2 and steps up with each rule, its bell climbing.
+  function sigChain(n, turn, k) {
+    const housing = $('.housing');
+    if (!housing) return;
+    let el = housing.querySelector('.combo-chip');
+    if (el && el.dataset.turn !== String(turn)) { el.remove(); el = null; }
+    if (!el) {
+      el = document.createElement('span');
+      el.setAttribute('aria-hidden', 'true');
+      el.dataset.turn = String(turn);
+      el.innerHTML = '<span class="cc-l">Chain</span><span class="cc-n"></span>';
+      housing.append(el);
+    }
+    el.className = 'combo-chip' + (n >= 5 ? ' c5' : n >= 4 ? ' c4' : n >= 3 ? ' c3' : '');
+    el.dataset.n = String(n);
+    const num = el.querySelector('.cc-n');
+    num.textContent = String(n);
+    num.animate([{ translate: '0 -6px' }, { translate: '0 -2px', offset: .5 }, { translate: '0 0' }], { duration: 160 * k, easing: 'steps(3)' });
+    clearTimeout(el.__gone);
+    el.__gone = setTimeout(() => el.remove(), SIG.chainLife * k);
+    if (n >= 5) { const r = el.getBoundingClientRect(); fxPixels(r.left + r.width / 2, r.top + r.height / 2, ['#ffd27a', '#e0a0e8', '#f0d98c'], 4 + Math.min(6, n - 5), 22); }
+  }
+  // An extra action given: an amber plate at the head of the board (blood-red for theirs), the slot's plus beside it.
+  function sigExtraShow(x, k) {
+    const housing = $('.housing');
+    if (!housing) return;
+    housing.querySelector('.turn-banner')?.remove();
+    housing.querySelector('.extra-notice')?.remove();
+    const el = document.createElement('div');
+    el.className = `extra-notice ${x.side === 'enemy' ? 'foe' : 'you'}`;
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<i class="ic x"></i><b>${x.side === 'enemy' ? 'Their extra move' : 'Extra move'}</b>${x.name ? `<small>${esc(x.name)}</small>` : ''}`;
+    el.style.setProperty('--life', Math.round(SIG.extra * k) + 'ms');
+    housing.append(el);
+    sigLater(SIG.extra * k, () => el.remove());
+  }
+  // A feat: the title card over the board, its sound, a burst at its square and a restrained shake.
+  const FEAT_SOUND = { assassin: 'feat-assassin', heroic: 'feat-heroic', odds: 'feat-odds', stroke: 'feat-stroke', risen: 'feat-risen' };
+  const FEAT_BURST = { assassin: ['ink', 'brass'], heroic: ['brass', 'dust'], odds: ['brass', 'brass'], stroke: ['scrap', 'ink'], risen: ['mote', 'mote'] };
+  function sigFeatShow(f, k) {
+    const housing = $('.housing'), g = game();
+    if (!housing || !g) return;
+    housing.querySelector('.feat')?.remove();
+    const el = document.createElement('div');
+    el.className = `feat ${f.side === 'enemy' ? 'foe' : 'you'} f-${f.kind}`;
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<span class="ft">${esc(f.words)}</span>${f.n ? `<span class="fn">x${f.n}</span>` : ''}<span class="orn"></span>`;
+    el.style.setProperty('--life', Math.round(SIG.feat * k) + 'ms');
+    if (f.at) { el.style.setProperty('--r', f.at[0]); if (f.at[0] < 1) el.classList.add('low'); }
+    housing.append(el);
+    sigLater(SIG.feat * k, () => el.remove());
+    const [b1, b2] = FEAT_BURST[f.kind] || ['brass', 'brass'];
+    if (f.at && Engine.inBounds(g, f.at[0], f.at[1])) { burst(b1, f.at[0], f.at[1], 8, { life: 1.1, up: true }); burst(b2, f.at[0], f.at[1], 6, { life: 1 }); }
+    fxShake(housing, f.kind === 'odds' || f.kind === 'risen' ? 2 : 3);
+  }
+  // A beat's time before the next: its card's weight; a name sharing a card, or a link counted with no card, less.
+  const sigGap = x => x.inClash ? 0 : !x.at || !x.name ? (x.chain ? SIG.gap.minor * .6 : 0) : x.card && x.card.first !== x ? SIG.gap.minor * .7 : SIG.gap[x.weight];
+  // Whether any rule that acted has something to show: a card, a link of a chain of two or more, a relic lit.
+  function sigActsTold(S) {
+    let n = S.chainFrom;
+    for (const x of S.acts) {
+      if (x.chain) n++;
+      if (x.inClash && S.scene) continue;
+      if ((x.at && x.name) || (x.chain && n >= 2) || x.relics.length) return true;
+    }
+    return false;
+  }
+  // How long an event's beats take after its motion, at Normal (as sigBeats tells them; a feat already seen this fight
+  // is only a word).
+  function sigSpan(S, slide) {
+    const R = ui.sigFeatSeen && ui.sigFeatSeen.game === game() ? ui.sigFeatSeen.seen : new Set();
+    const feat = S.feats.some(f => !R.has(f.kind + f.side));
+    if (!feat && !S.extra && !sigActsTold(S)) return { words: 0, end: 0 };
+    let t = (slide || 0) + SIG.lead;
+    for (const x of S.acts) t += sigGap(x);
+    if (S.extra) t += 420;
+    const words = t;
+    if (feat) t += SIG.featLead + SIG.feat * .7;
+    return { words: Math.min(2600, words), end: Math.min(2600, t + SIG.tail) };
+  }
+  /* The event's beats after its motion (the slide or the scene): the names, the relics, the chain, then an extra action
+   * given and a feat. Lengthens the event's presentation to hold them, so the horrors' next action waits for them. */
+  function sigBeats(ev, pres) {
+    const S = pres && pres.sig;
+    if (!S) return;
+    const k = pres.k && !pres.skipped && !ui.paceSkip && $('.housing') ? pres.k : 0;
+    const g = game(), R = ui.sigFeatSeen && ui.sigFeatSeen.game === g ? ui.sigFeatSeen : (ui.sigFeatSeen = { game: g, seen: new Set() });
+    const feats = S.feats.filter(f => !R.seen.has(f.kind + f.side));
+    for (const f of S.feats) R.seen.add(f.kind + f.side);
+    S.featShown = feats.length > 0;
+    S.repeats = S.feats.filter(f => feats.indexOf(f) < 0);
+    if (!k) {
+      // Instant: the report says it all; the sounds still say it, once.
+      const n = S.chainFrom + S.acts.filter(x => x.chain).length;
+      if (n >= 2) cheer('combo', { n });
+      if (S.extra) cheer('extra');
+      if (feats[0]) cheer(FEAT_SOUND[feats[0].kind], { lead: true });
+      S.wordsAt = 0;
+      return;
+    }
+    // Nothing to tell (a plain move, a plain clash): no beat, and the presentation is as long as it was.
+    if (!sigActsTold(S) && !S.extra && !feats.length) { S.wordsAt = 0; return; }
+    // Wait for a slide to land.
+    const slide = ui.slide;
+    let t = (slide ? Math.max(0, (slide.start != null ? slide.start : performance.now()) + slide.duration - performance.now()) : 0) + SIG.lead * k;
+    // The cards: consecutive minor names on one soldier, of one side, share a card.
+    const cards = [];
+    for (const x of S.acts) {
+      const last = cards[cards.length - 1];
+      if (x.at && last && last.weight === 'minor' && x.weight === 'minor' && last.side === x.side && last.at && last.at[0] === x.at[0] && last.at[1] === x.at[1]) { last.names.push(x.name); x.card = last; continue; }
+      if (x.at && x.name && cards.length < SIG.cards) { x.card = { at: x.at, side: x.side, weight: x.weight, names: [x.name], icon: x.icon, first: x }; cards.push(x.card); }
+    }
+    let n = S.chainFrom;
+    for (const x of S.acts) {
+      const at = t, card = x.card && x.card.first === x ? x.card : null, step = x.chain ? ++n : 0;
+      if (x.inClash && S.scene) continue;   // counted in the clash, as it was named
+      sigLater(at, () => {
+        if (card) {
+          sigFloat(card, k);
+          cheer(card.weight === 'rare' ? 'ability-rare' : card.weight === 'major' ? 'ability-major' : 'ability', { again: true });
+        }
+        sigGlint(x.relics, k);
+        if (step >= 2) { sigChain(step, S.turn, k); cheer('combo', { n: step, again: true }); }
+      });
+      t += sigGap(x) * k;
+    }
+    if (S.extra) {
+      const at = t;
+      sigLater(at, () => { sigExtraShow(S.extra, k); cheer('extra'); });
+      t += 420 * k;
+    }
+    S.wordsAt = t;
+    if (feats.length) {
+      const f = feats[0], at = t + SIG.featLead * k;
+      sigLater(at, () => { sigFeatShow(f, k); cheer(FEAT_SOUND[f.kind], { lead: true }); });
+      t = at + SIG.feat * .7 * k;
+    }
+    t += SIG.tail * k;
+    // The event's presentation holds until its beats are told.
+    const now = performance.now();
+    pres.ms = Math.max(pres.ms, (now - pres.at) / pres.k + t / k);
+    if (pres.mark) pres.mark.ms = pres.ms * pres.k;   // the presentation audit: the event's whole length
   }
 
   /* ---------- Presentation audit (docs/COMBAT.md 15, "Presentation audit (main game)") ----------
@@ -2468,7 +2860,10 @@
   let paceWasReady = false;
   function paceMark(name, extra) {
     const L = window.__pace;
-    if (Array.isArray(L)) L.push(Object.assign({ name, t: performance.now() }, extra));
+    if (!Array.isArray(L)) return null;
+    const e = Object.assign({ name, t: performance.now() }, extra);
+    L.push(e);
+    return e;
   }
   function paceNoteReady() {
     const g = run && run.fight && run.fight.game, now = !!(page === 'run' && g && fightReady(g));
@@ -2486,11 +2881,13 @@
    * anything else is told at once. While a scene plays the board does not redraw, and a click or a key skips it. */
   function handleEvent(ev, before, note) {
     const after = ui.busy;
+    sigClear();   // Significance: the last event's beats still to come give way to this one (the chain stays)
     const pres = ui.pres = presOf(ev, before);
     pres.slot = slotOf(ev, before);
     yourActionTold(ev, before, pres);
     const scene = ev.attack && !ev.action ? playClash(ev, pres) : null;
-    paceMark('event', { side: ev.side, attack: !!ev.attack, action: ev.action || null, scene: !!scene, tier: pres.tier, ms: pres.ms * pres.k });
+    if (pres.sig) pres.sig.scene = !!scene;   // Significance: your rank's steps were counted in the scene
+    pres.mark = paceMark('event', { side: ev.side, attack: !!ev.attack, action: ev.action || null, scene: !!scene, tier: pres.tier, ms: pres.ms * pres.k });
     paceWasReady = false;   // the next time the board is found open counts from this event
     if (!scene) return tellEvent(ev, before, note, null, pres);
     ui.busy = true;
@@ -2614,7 +3011,9 @@
       const masterLate = pres.tier === 'master' && pres.k && !pres.skipped ? (scened ? PACE.master - PACE.masterScene : PACE.master) : 0;
       // Gratification: a win's last word ("Master felled", "They break", "Flawless") is seen a moment before the card.
       const wordLate = pres.grat && pres.grat.won && pres.grat.calls.length && pres.k && !pres.skipped ? GRAT.hold : 0;
-      ui.endLate = Math.round(Math.max(masterLate, wordLate) * (pres.k || 0));
+      // Significance: a last blow's names and feat are told before the card too, and its words come after them.
+      const B = pres.sig && pres.k && !pres.skipped ? sigSpan(pres.sig, ev.attack ? 0 : pres.slide) : null;
+      ui.endLate = Math.round(Math.max(masterLate, (B ? B.words : 0) + wordLate, B ? B.end : 0) * (pres.k || 0));
     }
     if (g.phase === 'over') finishFight();
     settleSel();   // Interaction: the kept soldier, chosen again once the board is yours (or parked until it is)
@@ -2643,8 +3042,9 @@
     ui.flips = []; ui.ghosts = []; ui.clashAt = null; ui.arrive = null;
     if (!sprite) ui.fresh = false;
     showCallouts(before);   // Interaction (Deduction help on): what a hidden horror can be, where it narrowed
-    paceLights(ev, pres);   // Presentation pace: the squares its rules acted on, a rare moment, your combo count
-    gratTell(ev, pres);     // Gratification: its sounds, particles and words
+    paceLights(ev, pres);   // Presentation pace: the squares its rules acted on, a rare moment
+    sigBeats(ev, pres);     // Significance: the names of the rules that acted, your chain, an extra move, a feat
+    gratTell(ev, pres);     // Gratification: its sounds, particles and words (the words after the names)
   }
 
   // A long, quiet move can use the piece that is already on screen. Let it start before repainting the rails,
@@ -2924,6 +3324,34 @@
     ], { duration: 150 * animK(), easing: 'ease-out' });
   }
   const rankWord = t => INFO[t].mover ? String(INFO[t].rank) : t === 'mine' ? 'Trap' : 'Book';
+  // A rank's step in the clash: the number turns to the new rank (a pop), and the step's name hangs under it, the last
+  // one replacing the one before.
+  function clashStep(vs, b, st, rank, who) {
+    if (!b) return;
+    b.textContent = String(rank);
+    b.classList.toggle('up', rank > (+b.dataset.base || 0));
+    b.classList.toggle('down', rank < (+b.dataset.base || 0));
+    b.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(.92)', offset: .5 }, { transform: 'scale(1)' }], { duration: 150 * SCENE.k, easing: 'steps(3)' });
+    vs.querySelector(`.fx-step.${who}`)?.remove();
+    const tag = document.createElement('span');
+    tag.className = `fx-step ${who} ${st.n > 0 ? 'plus' : 'minus'}`;
+    tag.innerHTML = `<b>${st.n > 0 ? '+' : '−'}${Math.abs(st.n)}</b>${st.icon ? spr(st.icon, '', '') : ''}<span>${esc(st.name)}${st.more ? ` <i>x${st.more}</i>` : ''}</span>`;
+    const r = b.getBoundingClientRect(), v = vs.getBoundingClientRect();
+    tag.style.left = Math.round(r.left + r.width / 2 - v.left) + 'px';
+    vs.append(tag);
+    tag.animate([{ translate: '-50% -8px', opacity: 0 }, { translate: '-50% 0', opacity: 1 }], { duration: 90 * SCENE.k, easing: 'steps(2)', fill: 'backwards' });
+  }
+  // What decided a clash beyond rank: a tag under the two ranks, in its owner's colour.
+  function clashVerdict(vs, v) {
+    vs.querySelector('.fx-step.you')?.remove(); vs.querySelector('.fx-step.foe')?.remove();
+    const tag = document.createElement('span');
+    tag.className = `fx-verdict ${v.owner === 'enemy' ? 'foe' : v.owner === 'player' ? 'you' : ''}`;
+    tag.textContent = v.name;
+    const n = vs.querySelectorAll('.fx-verdict').length;
+    tag.style.setProperty('--n', n);
+    vs.append(tag);
+    tag.animate([{ scale: '1.6', opacity: 0 }, { scale: '.94', opacity: 1, offset: .6 }, { scale: '1' }], { duration: 120 * SCENE.k, easing: 'steps(3)', fill: 'backwards' });
+  }
 
   // The scene's own steps at full speed (lunge, contact, a hidden piece turning, the ranks, the hold, the landing).
   function sceneLength(ev, dragged) {
@@ -2944,11 +3372,13 @@
     // Presentation pace: the scene plays in its tier's time (a master's fall in 1000 ms, then a moment before the end
     // card). The motion keeps near its own speed (at most a third slower); the rest of the time is the hold on both
     // ranks, so a longer clash is one that can be read, not one that drags.
-    const want = pres ? (pres.tier === 'master' ? PACE.masterScene : pres.ms) : 0, base = sceneLength(ev, A.classList.contains('carried'));
+    // The ranks' steps and what decided it (sigOf) are told at their own pace, inside the scene's time and on top of it.
+    const S = pres && pres.sig, told = S ? S.clash : 0;
+    const want = pres ? (pres.tier === 'master' ? PACE.masterScene : pres.ms - told) : 0, base = sceneLength(ev, A.classList.contains('carried'));
     const scale = want ? Math.min(want / base, 1.35) : 1, hold = want ? Math.max(0, want - base * scale) / scale : 0, t0 = performance.now();
     return (async () => {
       SCENE.skip = false; SCENE.k = k * scale;
-      SCENE.deadline = want ? t0 + want * k : Infinity;
+      SCENE.deadline = want ? t0 + (want + told) * k : Infinity;
       const done = { ids: [att.id, def.id] };
       const skipped = () => { clashSound(ev); return done; };
       const res = ev.attack.result, s = cd.offsetWidth;
@@ -2973,8 +3403,10 @@
       await sWait(25);
       sprites.forEach(e => { e.style.filter = ''; });
       if (SCENE.skip) return skipped();
-      fxShake(housing, 5);
-      fxPixels(mx, my, ['#ece3c8', '#ffd27a', '#c8741f'], 7, s * .5);
+      // A feat lands harder (a little); an ordinary contact only nudges the board.
+      const feat = S && S.feats.length ? S.feats[0].kind : null;
+      fxShake(housing, feat ? 4 : 3);
+      fxPixels(mx, my, ['#ece3c8', '#ffd27a', '#c8741f'], feat ? 10 : 7, s * .5);
       // A hidden piece turns over.
       const turn = async (el, p, type) => {
         await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 36, 'ease-in');
@@ -2990,16 +3422,46 @@
       // Both ranks, large: yours on the left, theirs on the right.
       const mine = ev.side === 'player', yT = mine ? ev.type : ev.attack.defType, tT = mine ? ev.attack.defType : ev.type;
       const vs = document.createElement('div'); vs.className = 'fx-vs';
-      vs.innerHTML = `<b class="you">${rankWord(yT)}</b><i>vs</i><b class="foe">${rankWord(tT)}</b>`;
+      vs.innerHTML = `<b class="you" data-base="${INFO[yT].mover ? INFO[yT].rank : 0}">${rankWord(yT)}</b><i>vs</i><b class="foe" data-base="${INFO[tT].mover ? INFO[tT].rank : 0}">${rankWord(tT)}</b>`;
       const top = Math.min(ra.top, ra.top - uy * s);
       vs.style.left = Math.round(Math.min(innerWidth - 110, Math.max(110, mx))) + 'px'; vs.style.top = Math.round(Math.max(40, top - 6)) + 'px';
       fxLayer().append(vs);
       await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 65, 'ease-out');
-      await sWait((unseen ? 110 : 72) + hold);
+      await sWait(unseen ? 110 : 72);
+      if (SCENE.skip) { vs.remove(); return skipped(); }
+      // The ranks it was fought at: each named step ticks its side's number, its name under it, quicker as they come;
+      // then what decided it beyond rank. Each relic of yours behind a step lights on the bar above as it is named.
+      const bs = vs.querySelectorAll(':scope > b');
+      if (S && S.ranks) {
+        let i = 0, link = S.chainFrom;
+        for (const who of S.ranks.first === 'you' ? ['you', 'foe'] : ['foe', 'you']) {
+          const x = S.ranks[who];
+          if (!x) continue;
+          let r = x.base;
+          for (let j = 0; j < x.steps.length; j++) {
+            const st = x.steps[j];
+            r = j === x.steps.length - 1 ? x.rank : Math.max(1, r + st.n);
+            clashStep(vs, bs[who === 'you' ? 0 : 1], st, r, who);
+            cheer(st.n > 0 ? 'rank-up' : 'rank-down', { n: i + 1, again: true });
+            sigGlint(st.relics, SCENE.k);
+            // Your chain climbs with it (its bell is the step's own tick here).
+            if (who === 'you') { link += st.by ? 1 : st.more || 1; if (link >= 2) sigChain(link, S.turn, SCENE.k); }
+            await sWait(sigStep(i++, st) / scale);
+            if (SCENE.skip) { vs.remove(); return skipped(); }
+          }
+        }
+      }
+      for (const v of (S && S.verdict) || []) {
+        clashVerdict(vs, v);
+        cheer('verdict', { again: true });
+        sigGlint(v.relics, SCENE.k);
+        await sWait(SIG.verdict / scale);
+        if (SCENE.skip) { vs.remove(); return skipped(); }
+      }
+      await sWait(hold);
       if (SCENE.skip) { vs.remove(); return skipped(); }
       const yLost = mine ? (res === 'defender' || res === 'both') : (res === 'attacker' || res === 'capture' || res === 'both');
       const tLost = mine ? (res === 'attacker' || res === 'capture' || res === 'both') : (res === 'defender' || res === 'both');
-      const bs = vs.querySelectorAll('b');
       if (yLost) bs[0].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 150 * SCENE.k, fill: 'forwards' });
       if (tLost) bs[1].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 150 * SCENE.k, fill: 'forwards' });
       vs.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 145 * SCENE.k, duration: 120 * SCENE.k, fill: 'forwards' })
@@ -3011,7 +3473,7 @@
       clashSound(ev);
       const { word, cls } = clashWord(ev);
       fxWord(mx, my, word, cls);
-      fxShake(housing, 4);
+      fxShake(housing, feat ? 3 : 2);
       if (res === 'attacker' || res === 'capture') {
         await sAnim(A, [{ transform: p3, easing: 'cubic-bezier(.3,.8,.5,1)' }, { transform: `translate(${dx}px,${dy - 6}px)`, offset: .45, easing: 'ease-in' },
           { transform: `translate(${dx}px,${dy}px) scale(1.1,.88)`, offset: .75, easing: 'ease-out' }, { transform: `translate(${dx}px,${dy}px)` }], 115);
@@ -3283,6 +3745,7 @@
     drawLamp();
     document.body.classList.toggle('anim-quick', settings.anim === 'quick');
     document.body.classList.toggle('anim-off', settings.anim === 'off');
+    document.body.classList.toggle('anim-cinema', settings.anim === 'cinema');
     document.body.classList.toggle('madness', mad());
     document.body.classList.toggle('infight', page === 'run' && !!run && tab === 'game' && (!!ui.lastFight || run.screen === 'fight'));
     // The map and the board fill the window; the other panels fit round them.
@@ -5782,10 +6245,11 @@
           <option value="off" ${settings.deduce === 'off' ? 'selected' : ''}>Off</option>
           <option value="marks" ${settings.deduce === 'marks' ? 'selected' : ''}>Pencil marks</option>
           <option value="odds" ${settings.deduce === 'odds' ? 'selected' : ''}>Pencil marks and odds</option></select></label>
-        <label class="field" for="opt-anim"><span>Animations</span><select id="opt-anim" data-set="anim">
-          <option value="full" ${settings.anim === 'full' ? 'selected' : ''}>Full</option>
-          <option value="quick" ${settings.anim === 'quick' ? 'selected' : ''}>Quick</option>
-          <option value="off" ${settings.anim === 'off' ? 'selected' : ''}>Off: results at once</option></select></label>
+        <label class="field" for="opt-anim"><span>Presentation speed</span><select id="opt-anim" data-set="anim">
+          <option value="off" ${settings.anim === 'off' ? 'selected' : ''}>Instant: results at once</option>
+          <option value="quick" ${settings.anim === 'quick' ? 'selected' : ''}>Fast</option>
+          <option value="full" ${settings.anim === 'full' ? 'selected' : ''}>Normal</option>
+          <option value="cinema" ${settings.anim === 'cinema' ? 'selected' : ''}>Cinematic</option></select></label>
         <label class="check" for="opt-frames"><input type="checkbox" id="opt-frames" data-set="frames" ${settings.frames ? 'checked' : ''}><span>Pieces on framed tiles</span></label>
         <label class="check" for="opt-lamp"><input type="checkbox" id="opt-lamp" data-set="lamp" ${settings.lamp ? 'checked' : ''}><span>Lantern light on the board</span></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
@@ -5907,8 +6371,8 @@
           ${ordealHowto()}</ul>
         <h3>Controls</h3>
         <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, click one piece and then another, or drag one onto another, to swap them). The piece you choose stays chosen after it moves and through the horrors’ turn. With nothing chosen, an empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. With a piece chosen, an empty square it cannot reach in one move sets a <b>route</b>: <b>Follow route</b> (R) takes one step along it each time you press it, and it stops when anything changes round the piece. The small buttons under a chosen piece are what it can do now. Every action has a button. Arrange opens with this board’s remembered setup; <b>Last setup</b> (Y) and <b>Quick start</b> (Q) bring back this expedition’s last setup on this board, from this descent or an earlier one; <b>Setups</b> (B) keeps arrangements under names of your own, for each expedition and board shape, to choose, rename or delete. Press <b>Start fight</b> (F) when ready. Right-click the board, or click outside a box, to cancel.</li>
-          <li><b>The horrors’ turn.</b> Their moves and clashes play in a moment, longer when something new or rare happens. A click or a key while they play finishes it at once; nothing is missed, and the line above the board tells all of it. Meanwhile you can point at any piece, and choose one of yours and an empty square: that move, marked with a ring, is made as the board comes back if it still can be. A square a rule acted on lights for a moment. The Animations setting makes it all quicker, or turns it off.</li>
-          <li><b>Effects.</b> The sparks, scraps and short words over the board follow the Animations setting (fewer at Quick, none at Off), and their sounds the Sound setting.</li>
+          <li><b>The horrors’ turn.</b> Their moves and clashes play in a moment, longer when something new or rare happens. A click or a key while they play finishes it at once; nothing is missed, and the line above the board tells all of it. Meanwhile you can point at any piece, and choose one of yours and an empty square: that move, marked with a ring, is made as the board comes back if it still can be. A square a rule acted on lights for a moment. The Presentation speed setting makes it all quicker or slower, or shows results at once (Instant).</li>
+          <li><b>Effects.</b> In a clash each bonus to a rank is named as it counts. The abilities and relics that act are named over their soldiers or lit on the bar above, your chain of them this turn is counted in the board's corner, and a rare feat has its title. All of it, and the sparks, scraps and short words, follow the Presentation speed setting (none at Instant), and their sounds the Sound setting.</li>
           <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
           <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; F ends the turn, Z declines, O probes, C swaps, R follows a route; Esc cancels. Every button shows its key.</li>
           <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>

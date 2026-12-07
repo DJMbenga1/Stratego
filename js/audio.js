@@ -114,14 +114,38 @@
     flawless: () => { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.18, { type: 'sine', vol: 0.07, delay: i * 0.06 })); },
     // The fight's end: a heavy book shut.
     'fight-end': () => { noise(0.09, { cut: 600, vol: 0.22 }); tone(110, 0.22, { type: 'sine', vol: 0.22, to: 65 }); },
+
+    /* Significance (owner, 7 Dec 2026; js/ui.js, "Significance"): an ability's name as it acts, a rank stepping in a
+     * clash, an extra action given, and the rare feats. Quieter still; each under half a second but the feats. */
+    // An ability or a relic acts: a soft chime (minor), two brass notes (major), a shimmer over a low note (rare).
+    ability: () => { tone(784, 0.1, { type: 'sine', vol: 0.06 }); tone(1175, 0.14, { type: 'sine', vol: 0.045, delay: 0.04 }); },
+    'ability-major': () => { tone(523, 0.1, { type: 'triangle', vol: 0.09 }); tone(784, 0.18, { type: 'triangle', vol: 0.08, delay: 0.06 }); },
+    'ability-rare': () => { [659, 988, 1319].forEach((f, i) => tone(f, 0.2, { type: 'sine', vol: 0.055, delay: i * 0.05 })); tone(196, 0.36, { type: 'triangle', vol: 0.08 }); },
+    // A rank steps up in a clash (a tick that climbs with each step, o.n), or down.
+    'rank-up': o => { const f = Math.min(1397, 440 * Math.pow(2, (((o && o.n) || 1) - 1) / 4)); tone(f, 0.08, { vol: 0.05, to: f * 1.12 }); },
+    'rank-down': () => { tone(392, 0.12, { type: 'triangle', vol: 0.07, to: 294 }); },
+    // A tag in the clash that decides it (Ironclad, a tie won, the strike): a struck plate.
+    verdict: () => { tone(330, 0.05, { vol: 0.07 }); tone(659, 0.16, { type: 'triangle', vol: 0.07, delay: 0.03 }); },
+    // An extra action given: a short bugle call.
+    extra: () => { [392, 523, 659].forEach((f, i) => tone(f, i === 2 ? 0.2 : 0.08, { type: 'triangle', vol: 0.08, delay: i * 0.07 })); },
+    // The feats: an assassination (a blade's whisper and a fall), a heroic defence (a held brass chord), the fallen
+    // risen (a rising, unquiet organ), a win against the odds (a climbing call), two or more at a stroke (two heavy blows).
+    'feat-assassin': () => { noise(0.06, { cut: 4200, vol: 0.1 }); tone(1760, 0.24, { type: 'sine', vol: 0.06, to: 880 }); tone(110, 0.32, { type: 'triangle', vol: 0.12, delay: 0.08, to: 82 }); },
+    'feat-heroic': () => { [196, 247, 294].forEach(f => tone(f, 0.55, { type: 'sawtooth', vol: 0.035 })); [392, 494, 587].forEach((f, i) => tone(f, 0.5, { type: 'triangle', vol: 0.06, delay: 0.06 + i * 0.03 })); },
+    'feat-risen': () => { tone(220, 0.6, { type: 'sine', vol: 0.08, to: 440 }); tone(223, 0.6, { type: 'sine', vol: 0.06, to: 446 }); tone(659, 0.45, { type: 'triangle', vol: 0.045, delay: 0.2 }); },
+    'feat-odds': () => { [392, 494, 587, 784].forEach((f, i) => tone(f, i === 3 ? 0.3 : 0.1, { type: 'triangle', vol: 0.08, delay: i * 0.06 })); },
+    'feat-stroke': () => { noise(0.1, { cut: 700, vol: 0.16 }); noise(0.1, { cut: 600, vol: 0.14, delay: 0.13 }); tone(98, 0.34, { type: 'sine', vol: 0.16, to: 65, delay: 0.02 }); },
   };
   // How long each sound rings (s), for the voices below; a sound not listed counts as 0.3 s.
   const LEN = { tick: 0.05, select: 0.07, move: 0.1, reveal: 0.5, win: 0.22, lose: 0.3, trade: 0.35, boom: 0.7, gaze: 0.6, lantern: 0.5,
     sanity: 0.8, ambush: 0.4, victory: 0.66, defeat: 0.88, coin: 0.17, shuffle: 0.4,
     upset: 0.23, 'blood-yours': 0.25, 'blood-theirs': 0.24, support: 0.24, probe: 0.16, swap: 0.14, decline: 0.21,
     'pressure-1': 0.22, 'pressure-2': 0.33, 'pressure-3': 0.41, 'pressure-4': 0.5, manuscript: 0.45, shelves: 0.3,
-    'breach-yours': 0.32, 'breach-theirs': 0.32, 'breaking-near': 0.31, combo: 0.26, 'master-fall': 1.15, flawless: 0.36, 'fight-end': 0.22 };
-  // Never more than three sounds at once: a fourth is dropped, and one already ringing is not started again (merged).
+    'breach-yours': 0.32, 'breach-theirs': 0.32, 'breaking-near': 0.31, combo: 0.26, 'master-fall': 1.15, flawless: 0.36, 'fight-end': 0.22,
+    ability: 0.18, 'ability-major': 0.24, 'ability-rare': 0.36, 'rank-up': 0.08, 'rank-down': 0.12, verdict: 0.19, extra: 0.34,
+    'feat-assassin': 0.4, 'feat-heroic': 0.62, 'feat-risen': 0.65, 'feat-odds': 0.48, 'feat-stroke': 0.36 };
+  // Never more than three sounds at once: a fourth is dropped, and one already ringing is not started again (merged),
+  // unless it is asked again on purpose (opt.again: a chain's count, a rank's steps, each a beat after the last).
   // A lead sound (a fight's fanfare) is not dropped: the voice that began first, not itself a lead, is hushed for it.
   const VOICES = 3;
   let voices = [];
@@ -165,7 +189,7 @@
       if (!ensure()) return false;
       const now = ctx.currentTime, lead = !!(opt && opt.lead);
       voices = voices.filter(v => v.end > now);
-      if (voices.some(v => v.name === name)) return false;
+      if (voices.some(v => v.name === name) && !(opt && opt.again)) return false;
       if (voices.length >= VOICES) {
         const i = lead ? voices.findIndex(v => !v.lead) : -1;
         if (i < 0) return false;

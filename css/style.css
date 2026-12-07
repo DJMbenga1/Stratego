@@ -2125,13 +2125,7 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .board .hl.rare { border-width: var(--sk-hl-rare-bw); border-image: var(--sk-hl-rare); animation-duration: calc(1500ms * var(--motion)); }
 .board .hl.all { left: 0; top: 0; width: 100%; height: 100%; }
 @keyframes hl-blink { 0% { opacity: 1; } 22% { opacity: .5; } 44% { opacity: 1; } 78% { opacity: .5; } 100% { opacity: 0; } }
-/* Two or more of your rules in one turn: a small count on a brass plaque at the head of the board. */
-.housing .combo-chip {
-  position: absolute; z-index: 9; top: 22px; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
-  padding: 0 6px; font: 400 16px/14px var(--px); letter-spacing: 0; color: #f0d98c;
-  border-style: solid; border-width: var(--sk-plq-count-bw); border-image: var(--sk-plq-count);
-  animation: callout calc(1300ms * var(--motion)) steps(10) forwards;
-}
+/* Two or more of your rules in one turn: your chain's count (Significance, below). */
 /* ---------- Gratification (js/ui.js): particles, words beside a square, the combo's steps, the end card's accolades ----------
  * Purely presentational: over the board, never taking a click, gone with a skip and drawn not at all with animation off
  * or reduced motion. The particles are one canvas, a canvas pixel to a skin pixel (2 CSS px), under the plates, the
@@ -2161,8 +2155,6 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 @media (prefers-reduced-motion: reduce) { .grat-call, .housing > canvas.fx-parts { display: none; } }
 /* The combo's count grows a step at 3, and again at 4 and more on an amber plaque (js/skin.js plq-combo); a combo of 3
  * or more rings its squares amber and brass (hl-combo). */
-.housing .combo-chip.c3 { font-size: 20px; line-height: 18px; padding: 0 8px; }
-.housing .combo-chip.c4 { font-size: 24px; line-height: 20px; padding: 0 8px; color: #2a1404; border-width: var(--sk-plq-combo-bw); border-image: var(--sk-plq-combo); }
 .board .hl.combo { border-width: var(--sk-hl-combo-bw); border-image: var(--sk-hl-combo); animation-duration: calc(1200ms * var(--motion)); }
 /* The end card's accolades: at most four short lines after the Silver and Sanity panels (the purse first), two to a
  * row, each with a brass pip. On a short card (a phone, a laptop's 800 px window) only the first two show, the rarest,
@@ -2179,6 +2171,113 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 /* After a master's fall the end card waits a moment more (ui.endLate), hidden and not taking a click until it shows. */
 .endcard.late { animation: endlate calc(150ms * var(--motion)) ease-out var(--end-late, 0ms) both; }
 @keyframes endlate { from { opacity: 0; visibility: hidden; } }
+
+/* ---------- Significance (owner, 7 Dec 2026; js/ui.js "Significance", docs/COMBAT.md 15) ----------
+ * What an event did, told in beats after its motion, heavier for what matters more. Purely presentational: over the
+ * board, never taking a click, gone with a skip, drawn not at all at Instant, and still (no motion) under reduced motion.
+ * A rule's name over the soldier it acted through: yours on the catalogue card, a major one brass-rimmed, theirs violet,
+ * a rare one (a raising, a doubler, a legendary relic) violet outside brass. Names on one soldier stack upward. */
+.housing .ab-float {
+  position: absolute; z-index: 10; pointer-events: none; white-space: nowrap;
+  left: calc((var(--c) + .5) * 100% / var(--cols)); top: calc(var(--r) * 100% / var(--rows));
+  transform: translate(-50%, calc(-70% - var(--n, 0) * 100%));
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 4px 0 2px;
+  font: 400 15px/14px var(--px); color: #23160a;
+  border-style: solid; border-width: var(--sk-grat-card-bw); border-image: var(--sk-grat-card);
+  animation: ab-float var(--life, 1000ms) steps(12) forwards;
+}
+.housing .ab-float .spr { flex: none; width: 16px; height: 16px; }
+.housing .ab-float .nm i { font-style: normal; color: #6b5a3c; }
+.housing .ab-float.major { border-width: var(--sk-grat-card-brass-bw); border-image: var(--sk-grat-card-brass); font-size: 17px; line-height: 16px; }
+.housing .ab-float.foe { color: #fbf2fc; border-width: var(--sk-float-foe-bw); border-image: var(--sk-float-foe); }
+.housing .ab-float.foe .nm i { color: #c9a8d0; }
+.housing .ab-float.rare { color: #23160a; border-width: var(--sk-float-rare-bw); border-image: var(--sk-float-rare); font-size: 18px; line-height: 16px; }
+.housing .ab-float.rare .spr { width: 20px; height: 20px; }
+.housing .ab-float.low { top: calc((var(--r) + 1) * 100% / var(--rows)); transform: translate(-50%, calc(-30% + var(--n, 0) * 100%)); }
+@keyframes ab-float { 0% { opacity: 0; translate: 0 4px; } 8% { opacity: 1; translate: 0 0; } 70% { opacity: 1; translate: 0 -2px; } 100% { opacity: 0; translate: 0 -6px; } }
+/* Your chain: the count of your rules this turn, from two, at the board's top-left corner; a step larger at three,
+ * amber at four (plq-combo), violet at five and more (plq-chain). The numeral drops in a step at each new link. */
+.housing .combo-chip {
+  position: absolute; z-index: 9; left: 6px; top: 6px; pointer-events: none; white-space: nowrap;
+  display: inline-flex; align-items: baseline; gap: 5px; padding: 0 6px;
+  font: 400 16px/14px var(--px); color: #f0d98c;
+  border-style: solid; border-width: var(--sk-plq-count-bw); border-image: var(--sk-plq-count);
+  animation: chain-in calc(160ms * var(--motion)) steps(3) both;
+}
+.housing .combo-chip .cc-l { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+.housing .combo-chip .cc-n { display: inline-block; }
+.housing .combo-chip.c3 { font-size: 20px; line-height: 18px; padding: 0 8px; }
+.housing .combo-chip.c4 { font-size: 24px; line-height: 20px; padding: 0 8px; color: #2a1404; border-width: var(--sk-plq-combo-bw); border-image: var(--sk-plq-combo); }
+.housing .combo-chip.c5 { font-size: 28px; line-height: 24px; padding: 0 10px; color: #fbf2fc; border-width: var(--sk-plq-chain-bw); border-image: var(--sk-plq-chain); }
+@keyframes chain-in { from { opacity: 0; translate: 0 -4px; } }
+/* An extra action given: the turn banner's place and shape, in amber for yours and blood for theirs, with the slot's
+ * plus and what gave it. It never reads as a turn. */
+.housing .extra-notice {
+  position: absolute; z-index: 11; left: 50%; top: 0; transform: translate(-50%, -58%); pointer-events: none; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 8px;
+  font: 400 20px/26px var(--px); letter-spacing: .06em; text-transform: uppercase; color: #2a1404;
+  border-style: solid; border-width: var(--sk-extra-you-bw); border-image: var(--sk-extra-you);
+  animation: banner-in calc(200ms * var(--motion)) steps(4) both, banner-out var(--life, 1250ms) steps(12) forwards;
+}
+.housing .extra-notice .ic { flex: none; width: 20px; height: 20px; background: var(--sk-slot-x-you) 50% 50% / var(--sk-slot-x-you-size) no-repeat; image-rendering: pixelated; }
+.housing .extra-notice small { font-size: 14px; letter-spacing: .04em; text-transform: none; opacity: .85; }
+.housing .extra-notice small::before { content: '·'; margin-right: 6px; }
+.housing .extra-notice.foe { color: #fbeee6; border-width: var(--sk-extra-foe-bw); border-image: var(--sk-extra-foe); }
+.housing .extra-notice.foe .ic { background-image: var(--sk-slot-x-lit); background-size: var(--sk-slot-x-lit-size); }
+@media (max-width: 699px) { .housing .extra-notice { font-size: 16px; line-height: 22px; padding: 0 8px 0 6px; } .housing .extra-notice small { font-size: 12px; } }
+/* A feat: a title card across the board, on the row above the one it happened on (below, on the top row), so the
+ * soldier who did it stays in sight; in the title face, with the ornament under it. It steps in, holds and goes. Brass for yours, violet for theirs. */
+.housing .feat {
+  position: absolute; z-index: 12; left: 50%; top: calc((var(--r, 3) - .5) * 100% / var(--rows));
+  transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+  display: grid; justify-items: center; gap: 2px; padding: 6px 22px 8px;
+  border-style: solid; border-width: var(--sk-feat-you-bw); border-image: var(--sk-feat-you);
+  animation: feat-in calc(180ms * var(--motion)) steps(4) both, banner-out var(--life, 1500ms) steps(15) forwards;
+}
+.housing .feat.low { top: calc((var(--r, 0) + 1.5) * 100% / var(--rows)); }
+.housing .feat .ft { font: 400 34px/1 var(--title); color: var(--amber-l); text-shadow: 0 3px 0 #2a1a08, 3px 0 0 var(--void), -3px 0 0 var(--void), 0 -3px 0 var(--void); }
+.housing .feat .fn { position: absolute; right: 8px; top: 4px; font: 400 16px/1 var(--px); color: #f0d98c; }
+.housing .feat .orn { width: 46px; height: 18px; background: var(--sk-ornament) 0 0 / 46px 18px no-repeat; image-rendering: pixelated; }
+.housing .feat.foe { border-width: var(--sk-feat-foe-bw); border-image: var(--sk-feat-foe); }
+.housing .feat.foe .ft { color: var(--glow); text-shadow: 0 3px 0 #3e1c4a, 3px 0 0 var(--void), -3px 0 0 var(--void), 0 -3px 0 var(--void); }
+.housing .feat.foe .fn { color: #e0c8e6; }
+.housing .feat.f-assassin .ft, .housing .feat.f-stroke .ft { color: #f0e4c8; }
+@keyframes feat-in { 0% { opacity: 0; clip-path: inset(0 50%); } 100% { opacity: 1; clip-path: inset(0 0); } }
+@media (max-width: 699px) { .housing .feat .ft { font-size: 24px; } .housing .feat { padding: 4px 14px 6px; } }
+/* A relic of yours lights on the bar above as its rule acts: the brass ring blinks round it. */
+.hud .relic-btn.glint::after {
+  content: ''; position: absolute; inset: -4px; z-index: 2; pointer-events: none;
+  border-style: solid; border-width: var(--sk-hl-rule-bw); border-image: var(--sk-hl-rule);
+  animation: hl-blink var(--glint, 900ms) steps(1) forwards;
+}
+.hud .relic-btn.glint .spr { translate: 0 -2px; }
+/* In the clash: under a rank, the step that turned it (+1 and its name), the last one replacing the one before; then
+ * what decided it beyond rank, on a tag under the two ranks. A rank raised is lit, one lowered is ash. */
+.fx-vs b.up { color: #fff0b8; }
+.fx-vs b.foe.up { color: #fbe2ff; }
+.fx-vs b.down { color: #a89a86; }
+.fx-step, .fx-verdict {
+  position: absolute; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
+  padding: 0 5px 0 3px; font: 400 16px/14px var(--px); color: #23160a;
+  border-style: solid; border-width: var(--sk-grat-card-bw); border-image: var(--sk-grat-card);
+}
+.fx-step { top: calc(100% + 4px); translate: -50% 0; }
+.fx-step b { font: 400 18px/14px var(--px); color: #2c5a22; text-shadow: none; }
+.fx-step.minus b { color: #7a1a14; }
+.fx-step .spr { flex: none; width: 16px; height: 16px; }
+.fx-step i { font-style: normal; color: #6b5a3c; }
+.fx-step.foe { color: #fbf2fc; border-width: var(--sk-float-foe-bw); border-image: var(--sk-float-foe); }
+.fx-step.foe b { color: #c8f0a8; } .fx-step.foe.minus b { color: #ffb0a0; }
+.fx-verdict { left: 50%; top: calc(100% + 34px + var(--n, 0) * 28px); translate: -50% 0; padding: 0 6px; font-size: 18px; line-height: 16px;
+  border-width: var(--sk-grat-card-brass-bw); border-image: var(--sk-grat-card-brass); }
+.fx-verdict.foe { color: #fbf2fc; border-width: var(--sk-float-foe-bw); border-image: var(--sk-float-foe); }
+@media (prefers-reduced-motion: reduce) {
+  .housing .ab-float, .housing .combo-chip, .housing .extra-notice, .housing .feat { animation: none; }
+  .housing .ab-float, .housing .feat { display: none; }
+  .hud .relic-btn.glint::after { animation: none; opacity: .8; }
+}
+/* Cinematic: the same beats, half as long again (js/ui.js fightK), and the board's own motion with them. */
+body.anim-cinema.infight { --motion: 1.5; }
 
 /* ---------- The turn on the screen (owner, 7 Dec 2026; js/ui.js turnPlate, showBanner, foeCue) ----------
  * The turn plate: whose turn it is, on a plate in the side's colour (brass yours, violet theirs), and its two actions.

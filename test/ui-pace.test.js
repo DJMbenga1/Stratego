@@ -323,7 +323,7 @@ test('the squares a rule acted on light and go, two of your rules show a count, 
     // What lights at the moment a press is told (read in the same breath, so a slow machine cannot miss it).
     const pressNow = (r, c) => page.evaluate(([r, c]) => {
       document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`).click();
-      return { lit: [...document.querySelectorAll('.board .hl')].map(e => e.dataset.at).sort(), chip: document.querySelector('.combo-chip')?.textContent || null };
+      return { lit: [...document.querySelectorAll('.board .hl')].map(e => e.dataset.at).sort(), chip: document.querySelector('.combo-chip .cc-n')?.textContent || null };
     }, [r, c]);
     // Probe: the soldier and the horror it felt out light, and go.
     await page.keyboard.press('O');
@@ -331,12 +331,12 @@ test('the squares a rule acted on light and go, two of your rules show a count, 
     assert.deepEqual(now.lit, ['3,1', '4,1'], 'the soldier that probed and the horror it probed light');
     assert.equal(now.chip, null, 'one rule: no count');
     await page.waitForFunction(() => !document.querySelector('.board .hl'), null, { timeout: 5000 });
-    // The swap: the second of your rules this turn. Both soldiers light, and the count says so.
+    // The swap: the second of your rules this turn. Both soldiers light at once, and a beat later the chain counts 2.
     await page.keyboard.press('C');
     await cell(page, 4, 1).click();
     now = await pressNow(4, 2);
     assert.deepEqual(now.lit, ['4,1', '4,2']);
-    assert.equal(now.chip, 'Combo 2');
+    await page.waitForFunction(() => document.querySelector('.combo-chip .cc-n')?.textContent === '2', null, { timeout: 5000, polling: 10 });
     const log = await pace(page);
     assert.equal(log.filter(e => e.name === 'event').pop().tier, 'combo', 'two rules in one turn play as a combo');
     await page.waitForFunction(() => !document.querySelector('.board .hl, .combo-chip'), null, { timeout: 5000 });
