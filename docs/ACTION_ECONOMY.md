@@ -246,6 +246,14 @@ lost every fight both ways, seven of eight by the Volume taken: walking traps le
 archetype-protection finding to act on next (the playbot's placement, or a Watch rule that keeps a trap beside the
 Volume); the action economy does not cause it.
 
+The reward mix (the second addendum's support, complement and wildcard draws) is in the game in part, unchanged by
+this work: every relic card on a reward screen, the master's card and the Dig's first find are drawn with affinity
+(`relicDraw` with `affinity`: a relic weighs 1 + 0.33 for each tag it shares with what you hold, up to 2, and a little
+more when its formation matches the pieces you field), which is the support draw; the trader's first two relics and
+the Dig's second find are drawn plain, which is the wildcard. A complement draw (a relic for a power dimension you do
+not have yet, from the power audit's dimensions) is not built: it would change every seeded draw, so it waits for the
+owner. No card names an archetype.
+
 Earned power versus exploits: every chain is finite (section 10); the self-trigger ban stopped the doubled Bayonet at one
 strike; nothing in the lab reached the turn's ceiling.
 
@@ -264,5 +272,6 @@ strike; nothing in the lab reached the turn's ceiling.
 - The owner's approval of each flag (all are off in the shipped game).
 - The horrors do not hold grants; their search reads the player's armed grant through the legal moves, but not the
   pending list or the bank (owner-only by design).
+- The complement draw of section 9 (a reward weighed toward a power dimension you lack).
 - The "not built" items of sections 4 and 6, the convertible abilities, the mutation action forms, the trap build's
   defeat, and a larger lab (the smart playbot, more seeds, every floor).
