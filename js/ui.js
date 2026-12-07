@@ -61,8 +61,10 @@
   // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
   // play takes it from its next fight.
   const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'off' }, savedSettings || {}, { v: 2 });
-  // 'catalog': the revised relic catalog's flags (docs/RELIC_CATALOG.md) and the grant system they lean on.
-  const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : settings.experimental === 'catalog' ? ['group:catalog'] : [];
+  // 'catalog': the revised relic catalog's flags (docs/RELIC_CATALOG.md) and the grant system they lean on;
+  // 'catalogRewards': those and the revised reward economy (docs/REWARD_ECONOMY.md).
+  const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : settings.experimental === 'catalog' ? ['group:catalog']
+    : settings.experimental === 'catalogRewards' ? ['group:catalog', 'rewardEconomy'] : [];
   if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
@@ -6131,7 +6133,7 @@
         <button type="button" class="btn offer-action" data-act="service" data-id="${key}" aria-label="${esc(`${service.name} for ${price} silver`)}" ${short > 0 ? 'disabled' : ''}>Select${offerPrice(price)}</button></div></article>`;
     }).join('');
     const shelf = (name, cards) => cards ? `<section><h2 class="section">${name}</h2><div class="cards">${cards}</div></section>` : '';
-    return `<section class="screen-head"><h1>The trader</h1>${ui.outcome ? `<p class="good" role="status">${esc(ui.outcome)}</p>` : ''}</section>
+    return `<section class="screen-head"><h1>${p.antiquary ? 'The Antiquary' : 'The trader'}</h1>${ui.outcome ? `<p class="good" role="status">${esc(ui.outcome)}</p>` : ''}</section>
       ${dismissedNote()}<div class="shop-stock">
         ${shelf('Relics', offers('relic', p.relics))}
         ${shelf('Recruits', offers('unit', p.units))}
@@ -6402,6 +6404,7 @@
           <option value="off" ${settings.experimental === 'off' ? 'selected' : ''}>Off</option>
           <option value="grants" ${settings.experimental === 'grants' ? 'selected' : ''}>Earned actions wait their turn</option>
           <option value="catalog" ${settings.experimental === 'catalog' ? 'selected' : ''}>New relics from the catalog</option>
+          <option value="catalogRewards" ${settings.experimental === 'catalogRewards' ? 'selected' : ''}>New relics and the revised rewards</option>
           <option value="all" ${settings.experimental === 'all' ? 'selected' : ''}>Every revised relic, ability and expedition rule</option></select></label>
         <p class="dim">Experimental rules take effect from the next fight.</p>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>

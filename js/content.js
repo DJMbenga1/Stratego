@@ -2437,6 +2437,20 @@
     elite: [[0, 75, 25, 0], [0, 65, 25, 10], [0, 62, 28, 10], [0, 62, 35, 3], [0, 55, 40, 5], [0, 55, 40, 5]],
     master1: [[0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0]],
   };
+  /* The revised reward economy (the flag rewardEconomy, docs/REWARD_ECONOMY.md): rarity weights by floor, common /
+   * uncommon / rare / legendary (index 0 is Floor I). 'ordinary' deals an elite's relic choice and the Antiquary's
+   * shelf, 'master' a master's relic choice and an unknown encounter's curio. A 0 is a hard limit: under the flag no
+   * draw on that floor deals that rarity by its odds, by pity or by an empty rarity's fallback (Run.relicDraw); only a
+   * rarity a relic or a rule names (the fence's rare, the Monstrous Patron's) is dealt as named. */
+  const ECONOMY_ODDS = {
+    ordinary: [[80, 20, 0, 0], [65, 30, 5, 0], [50, 37, 12, 1], [40, 40, 18, 2], [30, 42, 24, 4], [20, 42, 32, 6]],
+    master: [[45, 55, 0, 0], [30, 60, 10, 0], [15, 50, 30, 5], [10, 45, 35, 10], [5, 35, 45, 15], [0, 25, 50, 25]],
+  };
+  /* The economy's screens: an elite's and a master's relic choice (take one of three, or silver), the Antiquary's shelf
+   * by floor (five, six from Floor IV), and the curio: from Floor II, one unknown encounter in six (seeded by the
+   * descent, the floor and the room) leaves a choice of two relics at the master's odds, shown after the room. */
+  const ECONOMY = { eliteChoice: 3, masterChoice: 3, antiquary: [5, 5, 5, 6, 6, 6], curioFrom: 2, curioEvery: 6, curioChoice: 2,
+    curioTitle: 'Something Left Behind' };
   // A master's third card: a legendary this often, else a rare (Floors I to V; Floor VI's masters give no screen).
   const MASTER_LEGENDARY = [0, 0.25, 0.35, 0.35, 0.45, 0.45];
   const RARITIES = ['common', 'uncommon', 'rare', 'legendary'];
@@ -4657,7 +4671,7 @@
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

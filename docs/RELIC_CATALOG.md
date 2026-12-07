@@ -35,7 +35,7 @@ catalog's 54 rare concepts would take the rare pool past 100. So:
 | Faction-only relics | `R.party` read by `relicOpen`, never used | used by the faction relics (`party`) |
 | Mechanic eligibility (never offer a relic the army cannot use) | none | `R.needs`, read by `relicOpen` (section 3) |
 | Relic flags | flags for revisions and abilities only | group `catalog`; `relicOpen` and `relicEffects` read them |
-| Revised reward economy (no relic for an ordinary win, elites a relic, Antiquary shops, the two rarity tables) | **not built**: every win deals a relic card by `C.RELIC_ODDS` | **not built yet**: the next infrastructure batch (section 5) |
+| Revised reward economy (no relic for an ordinary win, elites a relic, Antiquary shops, the two rarity tables) | **not built**: every win deals a relic card by `C.RELIC_ODDS` | **built, behind the flag `rewardEconomy`** ([REWARD_ECONOMY.md](REWARD_ECONOMY.md); simulations in [REWARD_SIM.md](REWARD_SIM.md)) |
 | Evolutions | one architecture: the Dynamite's two branches on a master's screen | unchanged; the catalog's 16 branches wait for their base relics' revisions |
 | Temporary abilities (Company of One, Assembly of Misfits) | none (a held ability is permanent) | **built, batch H1** (`lendAbilities`) |
 | Explicit permanent sacrifice (Cursed Exchange, Laughing Saint) | none | **built, batch H2** (`useAction`'s exchange, `offerToSaint`; the soldier leaves the roster for good, after you confirm) |
@@ -685,7 +685,8 @@ fights and 10 built positions was replayed with those keys left out of the JSON 
 
 In order (the catalog's section 6):
 
-1. **The reward economy** under its own flag: ordinary wins without a relic card, elites a relic choice, masters by the
-   master table, the Antiquary (five or six relics), the two rarity tables with the hard floor limits, and the
-   seeded reward simulations of the catalog's section 11.
+1. **The reward economy** is built behind its own flag, `rewardEconomy` ([REWARD_ECONOMY.md](REWARD_ECONOMY.md)): ordinary
+   wins without a relic card, elites a choice of three, masters by the master table, the Antiquary (five or six
+   relics), the curio, the two rarity tables with their hard floor limits; `node tools/reward-sim.js` writes the
+   seeded simulations of the catalog's section 11 ([REWARD_SIM.md](REWARD_SIM.md)). It waits for the owner's approval.
 2. The faction relics still planned, then the evolutions.
