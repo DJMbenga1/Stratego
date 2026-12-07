@@ -1,0 +1,79 @@
+# The revised reward economy
+
+The relic catalog's section 8 ("Rarity and acquisition requirements"), built behind one flag, **`rewardEconomy`**
+(group `reward`, js/catalog-relics.js). It is off until the owner approves it. Settings, Experimental rules: **New relics
+and the revised rewards** switches on the catalog's relics and this economy; **Every revised relic, ability and
+expedition rule** (`all`) holds it too. **New relics from the catalog** (`group:catalog`) leaves it off.
+
+With the flag off every draw is the one it was: the same cards, the same stock and the same run stream after them
+(test/reward-economy.test.js replays `test/fixtures/rewards-classic.json`, 360 seeded cases of every expedition on
+Floors I to V, taken before this change; `node test/fixtures/mk-rewards.js` takes a new baseline, only on purpose).
+
+## The rules (flag on)
+
+1. **An ordinary victory develops the army.** Its screen holds recruits, a training or refit card and no routine relic
+   card (js/run.js `battleRewardOptions`). Relics that deal cards keep them: the Monstrous Patron's rares, the Ledger of
+   the Departed, the Dig's finds, the Quartermaster, every faction's own acquisition.
+2. **An elite adds a relic choice.** After its reward screen (development, as an ordinary victory's) comes a second
+   screen of three different relics drawn by the **ordinary** table (`economySpoils`, kept as `pending.spoils` and shown
+   by `chooseReward` as its own screen): take one, or take half the silver a declined reward pays. The first is drawn
+   with affinity, the second complements what you hold where the complement draw is on.
+3. **A master adds an exceptional choice.** The same second screen, three cards by the **master's** table, the first
+   relic drawn with affinity. On Floor III, while no legendary has been offered, the first relic is a legendary (legendary
+   pity, `C.LEGEND_PITY_FLOOR`). The Dynamite's evolution card, when due (from Floor III, one master in three by the
+   descent's seed, Dynamite held with no evolution), takes the first of the three places; under the economy legendary
+   pity never holds it back. The Floor VI master still ends the descent with no screen.
+4. **The trader is the Antiquary.** Its relic shelf holds **five relics on Floors I to III and six from Floor IV**
+   (`C.ECONOMY.antiquary`), all different, every one on display, by the ordinary table (the first with affinity, the
+   second complementing). Prices are each relic's own; the Burglars' fence adds its stolen rare as before. The recruits,
+   provisions and services are stocked as the trader's are. The screen is titled the Antiquary.
+5. **Unknown encounters sometimes leave a curio.** From Floor II, one room in six (a hash of the descent's seed, the
+   floor, the room and the rooms seen: never the run's stream, so seeing it changes no other draw) leaves a choice of
+   **two relics by the master's table**, never a Standing Order. The card waits until the room is left (the catalog's
+   card queue), is titled *Something Left Behind*, and passing it takes nothing.
+6. **Hard floor limits.** A rarity a table holds at 0 on a floor is never dealt there: not by its odds, not by rare
+   pity, not by an empty rarity's fallback, whatever affinity, the complement draw or copies held (`STACK_FADE`) would
+   weigh (js/run.js `relicDraw`). The limits hold for every draw under the flag, the old sources included (the Dig's
+   finds, the Quartermaster and the Ledger keep their own odds, clipped to the ordinary table's limits). An empty rarity
+   falls down first, then up, only to rarities the floor allows; with none left the draw deals nothing (a lack of
+   commons never makes a rare). Only a rarity a rule names stands as named: the fence's rare, the Monstrous Patron's
+   rare, an event's named relic. Relic `floorMin`, `party` and `needs` apply as ever.
+
+Rare pity (`C.PITY_RARE`, eight reward cards below rare) is counted under the economy only by draws that could deal a
+rare and fires only where the floor allows one, so Floor I neither counts nor fires it. At most one legendary stands on
+a screen or shelf. Pity counts the elite's and master's cards, never the Antiquary's or a curio's.
+
+## The tables (`C.ECONOMY_ODDS`, weights by floor)
+
+| Floor | Ordinary: elite's choice, Antiquary | Master's choice, curio |
+| --- | --- | --- |
+| I | 80 / 20 / 0 / 0 | 45 / 55 / 0 / 0 |
+| II | 65 / 30 / 5 / 0 | 30 / 60 / 10 / 0 |
+| III | 50 / 37 / 12 / 1 | 15 / 50 / 30 / 5 |
+| IV | 40 / 40 / 18 / 2 | 10 / 45 / 35 / 10 |
+| V | 30 / 42 / 24 / 4 | 5 / 35 / 45 / 15 |
+| VI | 20 / 42 / 32 / 6 | 0 / 25 / 50 / 25 (no master screen on Floor VI; the curio uses it) |
+
+Common / uncommon / rare / legendary. These are per-draw weights, not the chance of a rarity on a whole screen; each is
+weighed by its rarity's share (copies held fade a relic by a fifth, `C.STACK_FADE`, and a legendary by half again while
+another is held, `C.LEGEND_TAKEN`).
+
+## Saves and the screens
+
+`pending.spoils` (the relic choice) is kept and cleaned by `sanitize` as a draft's spoils always were; a curio waits in
+`run.catalogQueue`; the Antiquary's shelf is the shop's `pending.relics` with `pending.antiquary`. The screens are the
+existing card screens: the reward screen, then "Elite spoils" or the master's ("It is dead"), take one card or silver;
+the Antiquary's shelf in the shop's relic row; the curio as a queued card ("Take it, or pass."). Nothing new is shown in
+play.
+
+## Simulations
+
+`node tools/reward-sim.js` writes [REWARD_SIM.md](REWARD_SIM.md): eligible pools by expedition and floor, rarity
+frequencies against these tables, repeats, unusable cards, the Antiquary's stock, relics acquired per floor, faction
+relics, floor-limit violations (0 with the economy on), pity, early action generation, strength and intelligence, and
+evolutions, with the economy on and off on the same seeds.
+
+## What the tests do not prove
+
+test/reward-economy.test.js shows the rules do what this page prints and that nothing changes with the flag off. Neither
+it nor the simulation says the economy is fun or balanced: that needs play with the flag on.

@@ -2206,6 +2206,44 @@
       stack: { kind: 'add', line: n => `The Drowned Kingdom x${n}: every empty square within ${n} steps.` },
       works: 'Floods laid in the horrors’ lanes.', against: 'Fights under half your sanity, when no flood is laid.',
       links: { with: ['p:order', 'black_estuary'], against: [] } },
+    // Batch I3 (docs/RELIC_CATALOG.md): the Burglars' crew. A bribe is the Burglars' Buy (S, its price paid in silver); an
+    // assassination is your assassin's won attack on a horror above rank 1 (as for the Red Fuse).
+    boston_calling_card: { name: 'The Boston Calling Card', lore: 'A gentleman’s card left on the pillow of every house the crew robbed. The name engraved on it is never the same twice.', icon: 'r_boston_calling_card', rarity: 'common', price: 55, flag: 'bostonCallingCard', party: 'burglars',
+      tags: ['deceive'], mods: { bostonCallingCard: 1 },
+      text: 'The first attack of yours in each fight that wins as a backstab, or made in a disguise, gives back a disguise. In the fight, free of the turn, a hidden soldier of yours that moves may put it on: a face your army could show.',
+      stack: { kind: 'add', line: n => `The Boston Calling Card x${n}: the first ${n} such attacks in each fight each give back a disguise.` },
+      works: 'Backstabs and soldiers in disguise.', against: 'An army that never attacks from hiding.',
+      links: { with: ['p:burglars'], against: [] } },
+    crooked_purse: { name: 'The Crooked Purse', lore: 'A purse with two necks. Whatever goes in one comes half out of the other.', icon: 'r_crooked_purse', rarity: 'uncommon', price: 85, flag: 'crookedPurse', party: 'burglars',
+      tags: ['deceive'], mods: { crookedPurse: 1 },
+      text: 'The first horror destroyed by a horror you bribed, in each fight, gives back half that bribe in silver.',
+      stack: { kind: 'add', line: n => `The Crooked Purse x${n}: the first ${n} horrors so destroyed in each fight.` },
+      works: 'Bribing a horror that fights.', against: 'Bribes that never meet a horror.',
+      links: { with: ['p:burglars'], against: [] } },
+    crooked_contract: { name: 'The Crooked Contract', lore: 'A bill of sale in two hands. The second clause cancels the first, and both are binding.', icon: 'r_crooked_contract', rarity: 'uncommon', price: 85, flag: 'crookedContract', party: 'burglars',
+      tags: ['deceive'], run: { crookedContract: 1 },
+      text: 'A relic bought at the trader takes a quarter off the next recruit you buy; a recruit bought takes a quarter off the next relic. Something bought at a discount gives none.',
+      stack: { kind: 'add', max: 4, line: n => `The Crooked Contract x${n}: ${n >= 4 ? 'the next one is free' : n + ' quarters off the next one'}.` },
+      works: 'Buying relics and recruits in turn.', against: 'A purse spent on one shelf.',
+      links: { with: ['p:burglars'], against: [] } },
+    black_auction: { name: 'The Black Auction', lore: 'A catalogue of lots with no prices and no addresses, delivered by a boy who will not give his name.', icon: 'r_black_auction', rarity: 'rare', floorMin: 3, price: 120, flag: 'blackAuction', party: 'burglars',
+      tags: ['deceive'], run: { blackAuction: 1 },
+      text: 'Each relic you sell to the fence offers a choice of relics one rarity lower (none for a common). A relic won this way can never be sold.',
+      stack: { kind: 'add', line: n => `The Black Auction x${n}: ${n} choices for each relic sold.` },
+      works: 'Selling relics you have outgrown.', against: 'A crew that keeps every relic.',
+      links: { with: ['p:burglars', 'black_market'], against: [] } },
+    stolen_inheritance: { name: 'The Stolen Inheritance', lore: 'A family signet worn on the wrong hand. It fits better every time it changes owner.', icon: 'r_stolen_inheritance', rarity: 'rare', floorMin: 3, price: 120, flag: 'stolenInheritance', party: 'burglars',
+      tags: ['elite', 'deceive'], mods: { stolenInheritance: 1 },
+      text: 'The first time in each fight that your assassin attacks and destroys a horror already shown, above rank 1 and holding an ability, the assassin may learn one of its abilities for good when the fight is won.',
+      stack: { kind: 'add', line: n => `The Stolen Inheritance x${n}: the first ${n} assassinations in each fight.` },
+      works: 'Showing a horror before your assassin reaches it.', against: 'Horrors with no abilities.',
+      links: { with: ['p:burglars', 'u:assassin'], against: [] } },
+    price_of_loyalty: { name: 'The Price of Loyalty', lore: 'A ledger of men bought twice: once for the night, once for good. The second price is in a different ink.', icon: 'r_price_of_loyalty', rarity: 'legendary', price: 190, flag: 'priceOfLoyalty', party: 'burglars',
+      tags: ['deceive', 'elite'], run: { priceOfLoyalty: 1 },
+      text: 'A horror you bribed that stands when a fight is won may join your roster for good, keeping the abilities it can hold, for 40 silver more.',
+      stack: { kind: 'custom', max: 4, line: n => `The Price of Loyalty x${n}: each joins for ${Math.max(10, 40 - 10 * (n - 1))} silver.` },
+      works: 'Bribes that survive the fight.', against: 'Bribes spent in the front line.',
+      links: { with: ['p:burglars'], against: [] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -2478,6 +2516,20 @@
     elite: [[0, 75, 25, 0], [0, 65, 25, 10], [0, 62, 28, 10], [0, 62, 35, 3], [0, 55, 40, 5], [0, 55, 40, 5]],
     master1: [[0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0], [0, 50, 50, 0]],
   };
+  /* The revised reward economy (the flag rewardEconomy, docs/REWARD_ECONOMY.md): rarity weights by floor, common /
+   * uncommon / rare / legendary (index 0 is Floor I). 'ordinary' deals an elite's relic choice and the Antiquary's
+   * shelf, 'master' a master's relic choice and an unknown encounter's curio. A 0 is a hard limit: under the flag no
+   * draw on that floor deals that rarity by its odds, by pity or by an empty rarity's fallback (Run.relicDraw); only a
+   * rarity a relic or a rule names (the fence's rare, the Monstrous Patron's) is dealt as named. */
+  const ECONOMY_ODDS = {
+    ordinary: [[80, 20, 0, 0], [65, 30, 5, 0], [50, 37, 12, 1], [40, 40, 18, 2], [30, 42, 24, 4], [20, 42, 32, 6]],
+    master: [[45, 55, 0, 0], [30, 60, 10, 0], [15, 50, 30, 5], [10, 45, 35, 10], [5, 35, 45, 15], [0, 25, 50, 25]],
+  };
+  /* The economy's screens: an elite's and a master's relic choice (take one of three, or silver), the Antiquary's shelf
+   * by floor (five, six from Floor IV), and the curio: from Floor II, one unknown encounter in six (seeded by the
+   * descent, the floor and the room) leaves a choice of two relics at the master's odds, shown after the room. */
+  const ECONOMY = { eliteChoice: 3, masterChoice: 3, antiquary: [5, 5, 5, 6, 6, 6], curioFrom: 2, curioEvery: 6, curioChoice: 2,
+    curioTitle: 'Something Left Behind' };
   // A master's third card: a legendary this often, else a rare (Floors I to V; Floor VI's masters give no screen).
   const MASTER_LEGENDARY = [0, 0.25, 0.35, 0.35, 0.45, 0.45];
   const RARITIES = ['common', 'uncommon', 'rare', 'legendary'];
@@ -4184,6 +4236,9 @@
     endlessPick: e => `The Endless Pick: ${e.data.n === 1 ? 'a use' : (e.data.n || 0) + ' uses'} of Pick and shovel back.`,
     movingEarth: (e, o, g) => e.data.kind === 'kept' ? 'The Moving Earth: a move of the earth is kept for a later turn.'
       : `${e.side === o ? 'The Moving Earth: your' : 'The earth moves: their'} shelf moves from ${g ? Engine.squareName(g, e.data.from[0], e.data.from[1]) : 'its place'} to ${g ? Engine.squareName(g, e.data.to[0], e.data.to[1]) : 'another'}.`,
+    bostonCallingCard: e => e.data.kind === 'face' ? `The Boston Calling Card: your soldier puts on the face of a ${label('player', e.data.face)}.` : 'The Boston Calling Card: a disguise comes back to you, to put on in this fight.',
+    crookedPurse: e => `The Crooked Purse: half the bribe comes back (+${e.data.silver || 0} silver).`,
+    stolenInheritance: () => 'The Stolen Inheritance: your assassin may take one of its abilities when the fight is won.',
     cursedExchange: (e, o) => e.side === o ? 'The Cursed Exchange: your fallen soldier rises; the reserve soldier is gone for good.' : 'The Cursed Exchange: their fallen soldier rises.',
     mirrorBattalion: e => `The Mirror Battalion: ${e.data.n === 1 ? 'a copy of your soldier stands' : (e.data.n || 0) + ' copies stand'} with you for this fight.`,
     companyOfOne: e => `The Company of One: ${e.data.n === 1 ? 'your champion holds' : (e.data.n || 0) + ' champions hold'} an ability from every soldier left behind, for this fight.`,
@@ -4704,7 +4759,7 @@
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

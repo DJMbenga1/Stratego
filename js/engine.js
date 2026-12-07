@@ -250,6 +250,8 @@
     buriedHoard: 0, endlessPick: 0, movingEarth: 0, libraryBeneath: 0,
     // Batch I4: the Order's faction relics.
     saltAltar: 0, blackEstuary: 0, drownedRosary: 0, gospelReturned: 0, fleshOfMany: 0, drownedKingdom: 0,
+    // Batch I3: the Burglars' faction relics in the fight (the rest are the run's).
+    bostonCallingCard: 0, crookedPurse: 0, stolenInheritance: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -992,6 +994,8 @@
       swap: (aId, bId) => q('swap', aId, bId),
       // Combat rules: a face a piece wears comes off, with a maskBroken note (why: 'move', 'pressure'...).
       unmask: (id, why) => q('unmask', id, why),
+      // A hidden piece puts on a face in the fight (the Boston Calling Card): what the other side's view shows of it from now.
+      mask: (id, type) => q('mask', id, type),
       // A piece is carried to an empty square (the Drowning Vault's float): not a move, so it is not marked.
       place: (id, r, c) => q('place', id, r, c),
       // The sea takes whole rows (the Drowning Vault): see floodRows.
@@ -1109,6 +1113,7 @@
       else if (k === 'shift') shiftPiece(s, a, b, c, d, depth, ev);
       else if (k === 'swap') { const x = byId(s, a), y = byId(s, b); if (x && y && x !== y && x.alive && y.alive) { const r0 = x.r, c0 = x.c; x.r = y.r; x.c = y.c; y.r = r0; y.c = c0; } }
       else if (k === 'unmask') { const p = byId(s, a); if (p && p.alive && p.mask) { p.mask = null; ev.notes.push({ kind: 'maskBroken', id: p.id, why: b || 'rule' }); } }
+      else if (k === 'mask') { const p = byId(s, a); if (p && p.alive && !p.revealed && !p.mask && b && INFO[b]) p.mask = b; }
       else if (k === 'flood') floodRows(s, a, depth, ev);
       else if (k === 'place') { const x = byId(s, a); if (x && x.alive && inBounds(s, b, c) && !isLake(s, b, c) && !pieceAt(s, b, c)) { x.r = b; x.c = c; } }
       else if (k === 'fuse') fusePieces(s, a, b, c, depth, ev);

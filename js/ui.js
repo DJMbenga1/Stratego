@@ -61,8 +61,10 @@
   // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
   // play takes it from its next fight.
   const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'off' }, savedSettings || {}, { v: 2 });
-  // 'catalog': the revised relic catalog's flags (docs/RELIC_CATALOG.md) and the grant system they lean on.
-  const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : settings.experimental === 'catalog' ? ['group:catalog'] : [];
+  // 'catalog': the revised relic catalog's flags (docs/RELIC_CATALOG.md) and the grant system they lean on;
+  // 'catalogRewards': those and the revised reward economy (docs/REWARD_ECONOMY.md).
+  const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : settings.experimental === 'catalog' ? ['group:catalog']
+    : settings.experimental === 'catalogRewards' ? ['group:catalog', 'rewardEconomy'] : [];
   if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
@@ -5525,6 +5527,16 @@
             why: t ? `Your reserve ${nm('player', giveU ? giveU.type : 'runner')} leaves your roster for good; your fallen ${nm('player', fallen.type)} rises.${asking ? ' Press again to confirm.' : ''}` : 'No fallen soldier a reserve soldier can pay for.',
           }));
           if (ts.length > 1) acts.push(fightAction('exchange-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another fallen soldier, or another reserve soldier to give.' }));
+        } else if (A.id === 'bostonCallingCard') {
+          // The Boston Calling Card (the revised catalog): a disguise given back, put on a hidden soldier; Another cycles.
+          const ts = myTurn && Engine.canAction(g, 'player', A.id) ? Engine.ACTIONS.bostonCallingCard.targets(Engine.viewFor(g, 'player'), 'player') : [];
+          const t = ts.find(x => ui.facePick && x.at === ui.facePick.at && x.face === ui.facePick.face) || ts[0];
+          const who = t && byId(t.at), left = Engine.callingCardFaces(g, 'player');
+          acts.push(fightAction('callingcard', t ? `Disguise as ${nm('player', t.face)}` : 'Disguise', {
+            icon: C.RULE_ICON[A.id], key, disabled: !t, uses: left,
+            why: t ? `Your hidden ${nm('player', who.type)} shows the horrors a ${nm('player', t.face)}.` : left ? 'No hidden soldier can wear a face the army could show.' : 'No disguise to put on.',
+          }));
+          if (ts.length > 1) acts.push(fightAction('callingcard-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another soldier, or another face.' }));
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;
@@ -5901,7 +5913,7 @@
       extra = loreLine('player', o.type, o) + rulesList('player', o.type, o.quirks);
       const q = (o.quirks || []).find(q => !C.WATCH_TRAPS.includes(q));
       rarity = o.rarity || (q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
-      head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity);
+      head = cardHead(o.slot === 'specialist' ? 'specialist' : 'piece', rarity, o.loyalty ? o.loyalty + ' silver' : null);
       if (o.quirks && o.quirks.length) extra += quirkLines(o.quirks);
     }
     else if (o.kind === 'relic' && o.evolution) {
@@ -6121,7 +6133,7 @@
       .filter(([k]) => k !== 'cleanse' || run.army.some(u => u.quirks.indexOf('marked') >= 0))
       .filter(([k]) => k !== 'promote' || run.army.some(u => Run.canPromote(u, run)))
       .filter(([k]) => k !== 'teach' || run.army.some(u => !Run.studyWhy(run, u)));
-    const offers = (kind, list) => (list || []).map((o, i) => offerCard(o, `buy-${kind}`, i, kind === 'unit' ? Run.recruitPrice(run, o) : o.price, p.sold.includes(kind + i))).join('');
+    const offers = (kind, list) => (list || []).map((o, i) => offerCard(o, `buy-${kind}`, i, Run.shelfPrice(run, kind, o), p.sold.includes(kind + i))).join('');
     const serviceCards = services.map(([key, service]) => {
       const price = Run.servicePrice(run, key);
       const desc = key === 'rest' ? `Recover ${Run.innRestore(run)} sanity and lift all Haunts. Each night costs half as much again.` : service.text;
@@ -6131,7 +6143,7 @@
         <button type="button" class="btn offer-action" data-act="service" data-id="${key}" aria-label="${esc(`${service.name} for ${price} silver`)}" ${short > 0 ? 'disabled' : ''}>Select${offerPrice(price)}</button></div></article>`;
     }).join('');
     const shelf = (name, cards) => cards ? `<section><h2 class="section">${name}</h2><div class="cards">${cards}</div></section>` : '';
-    return `<section class="screen-head"><h1>The trader</h1>${ui.outcome ? `<p class="good" role="status">${esc(ui.outcome)}</p>` : ''}</section>
+    return `<section class="screen-head"><h1>${p.antiquary ? 'The Antiquary' : 'The trader'}</h1>${ui.outcome ? `<p class="good" role="status">${esc(ui.outcome)}</p>` : ''}</section>
       ${dismissedNote()}<div class="shop-stock">
         ${shelf('Relics', offers('relic', p.relics))}
         ${shelf('Recruits', offers('unit', p.units))}
@@ -6402,6 +6414,7 @@
           <option value="off" ${settings.experimental === 'off' ? 'selected' : ''}>Off</option>
           <option value="grants" ${settings.experimental === 'grants' ? 'selected' : ''}>Earned actions wait their turn</option>
           <option value="catalog" ${settings.experimental === 'catalog' ? 'selected' : ''}>New relics from the catalog</option>
+          <option value="catalogRewards" ${settings.experimental === 'catalogRewards' ? 'selected' : ''}>New relics and the revised rewards</option>
           <option value="all" ${settings.experimental === 'all' ? 'selected' : ''}>Every revised relic, ability and expedition rule</option></select></label>
         <p class="dim">Experimental rules take effect from the next fight.</p>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
@@ -7286,6 +7299,21 @@
         return render();
       }
       case 'earth': ui.earthMode = !ui.earthMode; ui.earthFrom = null; ui.sel = null; return render();
+      case 'callingcard-pick': {
+        const g = game(), ts = Engine.ACTIONS.bostonCallingCard.targets(Engine.viewFor(g, 'player'), 'player');
+        const i = ts.findIndex(x => ui.facePick && x.at === ui.facePick.at && x.face === ui.facePick.face);
+        ui.facePick = ts.length ? ts[(i + 1) % ts.length] : null;
+        return render();
+      }
+      case 'callingcard': {
+        const g = game(), ts = Engine.ACTIONS.bostonCallingCard.targets(Engine.viewFor(g, 'player'), 'player');
+        const t = ts.find(x => ui.facePick && x.at === ui.facePick.at && x.face === ui.facePick.face) || ts[0];
+        if (!t) return render();
+        ui.facePick = null;
+        const before = snapshot(), ev = Run.useAction(run, 'bostonCallingCard', t);
+        if (ev) { SND.play('select'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
+        return render();
+      }
       case 'exchange-pick': {
         const g = game(), ts = Engine.ACTIONS.cursedExchange.targets(Engine.viewFor(g, 'player'), 'player');
         const i = ts.findIndex(x => ui.exchangePick && x.at === ui.exchangePick.at && x.give === ui.exchangePick.give);
