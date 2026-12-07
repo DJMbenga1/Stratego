@@ -60,10 +60,14 @@
   // experimental: the action economy's flags (docs/ACTION_ECONOMY.md), off until the owner approves them: 'off', 'grants'
   // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
   // play takes it from its next fight. The standard rules (flags the owner approved, Engine.standardFlags) play in every
-  // descent whatever this says. The revised relic catalog is on by default (owner, 7 Dec 2026): the setting starts at
-  // 'catalog', and a setting saved before (v 2) at 'off' is moved to it once; 'off' plays the classic relics.
-  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'catalog' }, savedSettings || {}, { v: 3 });
-  if (savedSettings && !(savedSettings.v >= 3) && (savedSettings.experimental || 'off') === 'off') settings.experimental = 'catalog';
+  // descent whatever this says. Every new rule is on by default (owner, 7 Dec 2026: "I want all new features on for
+  // default"): the setting starts at 'all', and a setting saved at the default it had before ('off' before v 3, the
+  // catalog's 'catalog' at v 3) is moved to it once; 'off' chosen since plays the classic rules and relics.
+  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'all' }, savedSettings || {}, { v: 4 });
+  if (savedSettings && !(savedSettings.v >= 4)) {
+    const was = savedSettings.experimental || 'off';
+    if (savedSettings.v >= 3 ? was === 'catalog' : was === 'off') settings.experimental = 'all';
+  }
   // 'catalog': the revised relic catalog's flags (docs/RELIC_CATALOG.md) and the grant system they lean on;
   // 'catalogRewards': those and the revised reward economy (docs/REWARD_ECONOMY.md).
   const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : settings.experimental === 'catalog' ? ['group:catalog']
@@ -71,7 +75,7 @@
   // The standard rules are the game's own: the rules pages read them before any descent is begun or loaded.
   if (C.applyRevisions) C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
   if (savedSettings && !(savedSettings.v >= 2)) settings.deduce = 'off';
-  if (savedSettings && !(savedSettings.v >= 3)) store.set('facedown.settings', settings);
+  if (savedSettings && !(savedSettings.v >= 4)) store.set('facedown.settings', settings);
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
   const saveSettings = () => store.set('facedown.settings', settings);
@@ -6494,11 +6498,11 @@
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
         <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
         <label class="field" for="opt-experimental"><span>Experimental rules</span><select id="opt-experimental" data-set="experimental">
-          <option value="off" ${settings.experimental === 'off' ? 'selected' : ''}>Off (the classic relics)</option>
+          <option value="off" ${settings.experimental === 'off' ? 'selected' : ''}>Off (the classic rules and relics)</option>
           <option value="grants" ${settings.experimental === 'grants' ? 'selected' : ''}>Earned actions wait their turn</option>
           <option value="catalog" ${settings.experimental === 'catalog' ? 'selected' : ''}>New relics from the catalog</option>
           <option value="catalogRewards" ${settings.experimental === 'catalogRewards' ? 'selected' : ''}>New relics and the revised rewards</option>
-          <option value="all" ${settings.experimental === 'all' ? 'selected' : ''}>Every revised relic, ability and expedition rule</option></select></label>
+          <option value="all" ${settings.experimental === 'all' ? 'selected' : ''}>Every new rule, relic and reward (the default)</option></select></label>
         <p class="dim">Experimental rules take effect from the next fight.</p>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
           ${run.mode === 'run' ? '<p class="dim">The descent is saved in this browser. Resume it from the title screen.</p>' : ''}` : ''}`;

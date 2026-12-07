@@ -9,10 +9,10 @@ Everything here is **behind a flag**, as the action economy is (docs/ACTION_ECON
 flag of its own in the group `catalog` (`js/catalog-relics.js`, `Engine.XFLAGS`), is dealt only while its flag is on, and plays
 only while its flag is on (a held catalog relic whose flag is off gives nothing: `Content.relicEffects` reads the run's
 flags). A descent with no flag plays exactly as before. Settings, Experimental rules, has **New relics from the catalog**
-(every catalog flag, and the grant system they lean on) beside Off, Earned actions and Every revised rule. The owner
-turned the catalog on by default (7 Dec 2026): the setting starts at New relics from the catalog, and a setting saved
-before at Off is moved to it once (js/ui.js, settings v 3); Off plays the classic relics. The flags stay flags: the
-tests, the bots and a descent begun without them play as before.
+(every catalog flag, and the grant system they lean on) beside Off, Earned actions and Every new rule. The owner
+turned every new rule on by default (7 Dec 2026): the setting starts at Every new rule, relic and reward (`all`, which
+holds the catalog), and a setting saved at an earlier default is moved to it once (js/ui.js, settings v 4); Off plays
+the classic relics. The flags stay flags: the tests, the bots and a descent begun without them play as before.
 
 ## 1. What the repository held
 
@@ -222,7 +222,7 @@ part E2 the other four's (section 4): every branch is built.
 - **The level stage.** `decide` runs a combat stage `level` (registered only by the Wrenhaven Spirit Level) after the plain
   comparison and every growth, before the strikes, Ironclad, the tie claims and the revenges.
 - **The Settings option.** Experimental rules has **New relics from the catalog** (`group:catalog`: every catalog
-  flag and `grants`), the default since 7 Dec 2026. Every revised rule (`all`) holds them too.
+  flag and `grants`). Every new rule (`all`), the default since 7 Dec 2026, holds them too.
 - **Soldier development.** `u.dev[key]` on a roster soldier: counts and the fights they came from, written after a fight
   (`Run.catalogAfterFight`), so a milestone needs new fights (the Coward's Medal counts distinct fights).
 - **Payouts.** A catalog rule's entry carries `data.silver` or `data.sanity`; the run pays it (`Run.act`), and the entry

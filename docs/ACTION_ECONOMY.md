@@ -217,8 +217,10 @@ Each expedition's audit and its prototype (flag group `faction`), by its own roa
 No dialog per grant (the owner's "little on the screen"). The hint under the board says the armed grant on one line:
 its source, its kind, who may take it, and how to pass it up; the grants waiting are named after it ("Then: ..."). The
 actions panel shows Take another first, Decline all, Draw and the prototypes' actions only while they may be used, with
-the keys the engine gives them. Settings has **Experimental rules**: Off, Earned actions wait their turn (`grants`), or
-Every revised relic, ability and expedition rule (`all`); a new descent takes it, a descent in play from its next fight.
+the keys the engine gives them. Settings has **Experimental rules**: Off, Earned actions wait their turn (`grants`), the
+catalog's options, or Every new rule, relic and reward (`all`), the default since 7 Dec 2026 (the owner: "I want all new
+features on for default"; a setting saved at an earlier default moves to it once); a new descent takes it, a descent in
+play from its next fight.
 
 ## 8. The power audit
 
