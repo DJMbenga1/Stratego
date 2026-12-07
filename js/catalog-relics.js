@@ -1,8 +1,9 @@
 /* None of Us May Wake: the revised relic catalog (docs/RELIC_CATALOG.md), built in batches.
  *
- * Every relic here has a flag of its own in the group 'catalog' (Settings, Experimental rules: New relics from the
- * catalog). A relic is dealt only while its flag is on (js/run.js relicOpen) and plays only while its flag is on
- * (js/content.js relicEffects reads the run's flags), so a descent with no flag never meets one and plays as before.
+ * Every relic here has a flag of its own in the group 'catalog', a base rule on in every descent (js/grants.js
+ * standardFlags). A relic is dealt only while its flag is on (js/run.js relicOpen) and plays only while its flag is on
+ * (js/content.js relicEffects reads the run's flags), so a descent under the classic rules (flags 'classic', for a test
+ * that compares) never meets one and plays as before.
  *
  * The rules read the clash record (Engine.explain's clash: the ranks the two fought at after every growth, and what
  * decided it), passed with attackResolved as ctx.clash and kept nowhere else: no view or save holds it. A payout is an

@@ -111,19 +111,29 @@ test('the Binding keeps every copy of both pieces’ abilities, and a held tide-
   const k = run.army.find(u => u.uid === a.uid);
   assert.equal(k.quirks.filter(q => q === 'steady').length >= 3, true, 'three Steady');
   assert.ok(k.quirks.indexOf('wary') >= 0);
-  assert.ok(k.quirks.some(q => C.TIDE_MARKS.indexOf(q) >= 0), 'a tide-mark');
-  // A piece that holds all three marks is still marked by the tide (a copy), never handed a common ability instead.
-  let marked = 0;
-  for (let seed = 1; seed <= 6; seed++) {
-    const r = Run.newRun({ seed, start: 'order' });
-    r.act = 1; r.newFloor = false; r.screen = 'camp'; r.pending = {};
-    const [x, y] = r.army.filter(u => Engine.INFO[u.type].mover && u.type !== 'warlord').slice(0, 2);
-    x.quirks = ['drowned', 'barnacled', 'hollow']; y.quirks = [];
-    Run.bind(r, x.uid, y.uid);
-    const kk = r.army.find(u => u.uid === x.uid);
-    if (kk.quirks.filter(q => C.TIDE_MARKS.indexOf(q) >= 0).length === 4) marked++;
+  // The tide's marks: the Order's three, and the five more the base rules add (C.tideMarksFor, js/expansions.js).
+  const tide = C.tideMarksFor(run.flags);
+  assert.deepEqual(tide.slice(0, 3), C.TIDE_MARKS);
+  assert.equal(tide.length, 8);
+  assert.ok(k.quirks.some(q => tide.indexOf(q) >= 0), 'a tide-mark');
+  // A piece that holds every mark that fits it is still marked by the tide (a copy), never handed a common ability
+  // instead; under the classic rules, the Order's three.
+  for (const flags of [undefined, ['classic']]) {
+    let marked = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = Run.newRun({ seed, start: 'order', flags });
+      r.act = 1; r.newFloor = false; r.screen = 'camp'; r.pending = {};
+      const marks = C.tideMarksFor(r.flags);
+      const [x, y] = r.army.filter(u => Engine.INFO[u.type].mover && u.type !== 'warlord').slice(0, 2);
+      x.quirks = marks.filter(q => C.QUIRKS[q].fits(x.type)); y.quirks = [];
+      const held = x.quirks.length;
+      assert.ok(held >= 3, x.type + ' holds the marks');
+      Run.bind(r, x.uid, y.uid);
+      const kk = r.army.find(u => u.uid === x.uid);
+      if (kk.quirks.filter(q => marks.indexOf(q) >= 0).length === held + 1) marked++;
+    }
+    assert.equal(marked, 6, flags ? 'classic' : 'the base rules');
   }
-  assert.equal(marked, 6);
 });
 
 test('the Workshop: a second Boiler adds nothing and is refused; armour is fitted again as a copy', () => {

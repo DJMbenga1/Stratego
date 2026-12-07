@@ -243,12 +243,23 @@ test('Steel is the Grand Army’s alone; the signatures are each expedition’s 
 });
 
 test('Veterans: the Grand Army’s kills teach abilities again (2nd common, 5th uncommon) and every 3rd raises a rank', () => {
+  // The base rules hold the Veterans' choice (js/expansions.js veteranChoice): the rank earned waits for the player
+  // after the reward (promote, or keep the rank and learn an ability), never taken unasked.
   const run = fresh(3, 'grandarmy');
   const sum = winFight(run, 'fight', g => { const p = g.pieces.find(x => x.owner === 'player' && x.type === 'major'); p.kills = 5; });
   const u = run.army.find(x => x.kills === 5);
   assert.ok(u);
   assert.ok(sum.quirks.length >= 2, 'two lessons');
-  assert.ok(sum.promoted && sum.promoted.length === 1);
+  assert.ok(!sum.promoted, 'no rank taken unasked');
+  assert.deepEqual(sum.veteranChoice.map(x => x.n), [1], 'one promotion owed');
+  assert.deepEqual(run.veteranOwed, [u.uid]);
+  // The choice's flag named off: the third kill raises a rank at once.
+  const old = fresh(3, 'grandarmy');
+  Run.setFlags(old, ['-veteranChoice']);
+  const s1 = winFight(old, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 5; });
+  assert.ok(s1.quirks.length >= 2, 'two lessons');
+  assert.ok(s1.promoted && s1.promoted.length === 1);
+  assert.ok(!s1.veteranChoice);
   const other = fresh(3, 'dig');
   const s2 = winFight(other, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 5; });
   assert.equal(s2.quirks.length, 0, 'not for the others');
@@ -580,8 +591,14 @@ test('The Binding marks with the Order’s own tide-marks, which no one else is 
   const rs = run.army.filter(u => u.type === 'martyr');
   Run.bind(run, rs[0].uid, rs[1].uid);
   const k = run.army.find(u => u.uid === rs[0].uid);
-  assert.ok(k.quirks.some(q => C.TIDE_MARKS.indexOf(q) >= 0));
-  for (const q of ['drowned', 'barnacled', 'hollow', 'boiler']) assert.ok(C.EARNABLE.indexOf(q) < 0, q);
+  // The tide's marks: the Order's three and, under the base rules, the five more of js/expansions.js (tideMarks).
+  const tide = C.tideMarksFor(run.flags);
+  assert.deepEqual(tide.slice(0, 3), C.TIDE_MARKS);
+  assert.ok(k.quirks.some(q => tide.indexOf(q) >= 0));
+  for (const q of tide.concat(['boiler'])) {
+    assert.ok(C.EARNABLE.indexOf(q) < 0, q);
+    for (const party of Object.keys(C.STARTS)) assert.ok(C.earnableFor(run.flags, party).indexOf(q) < 0, party + ': ' + q);
+  }
 });
 
 test('Underfoot: the horrors weigh the Kennel’s 1s and 2s at half', () => {

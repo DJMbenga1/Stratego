@@ -14,7 +14,8 @@ const Players = require('../tools/playbot/players.js');
 const sideSum = (c, k) => c.side.player[k] + c.side.enemy[k];
 
 test('under the classic rules the record holds no combat rule and one move a turn', () => {
-  const t = playFloorFight(3, 2, 'basic', { start: 'grandarmy', combat: {} }, 'elite');
+  // The classic combat rules (combat: {}) and the classic flags: the base rules' grants would give a turn extra moves.
+  const t = playFloorFight(3, 2, 'basic', { start: 'grandarmy', combat: {}, flags: ['classic'] }, 'elite');
   const c = t.cmb;
   assert.deepEqual(c.rules, []);
   assert.equal(c.condition, null);

@@ -1,6 +1,6 @@
 'use strict';
 /* Significance (owner, 7 Dec 2026; js/ui.js "Significance", docs/COMBAT.md 15), in the browser:
- * - a clash ticks each side's rank a step at a time, each step named under it (Supported attack, the Column Drill-Book), a relic
+ * - a clash ticks each side's rank a step at a time, each step named under it (Supported attack, the Ratcatcher’s Hunting Ledger), a relic
  *   of yours behind a step lit on the bar above as it is named; then the rules that acted are named over their soldiers,
  *   your chain counts them, and an extra move given has its own plate, in that order (cause before consequence);
  * - a horror's step by a rule only its owner sees is never named (it is a "Combat rank bonus");
@@ -89,18 +89,19 @@ const ready = page => page.locator('.fight-id .st[data-ready="true"]').waitFor({
 const beats = page => page.evaluate(() => window.__beats.slice());
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight);
 
-// Your 4 strikes their shown 4: a soldier of yours beside it (Supported attack) and one behind yours, in line (the
-// Column Drill-Book): 4, then 5, then 6, and the 4 falls; Exploitation gives an extra move.
+// Your 4 strikes their 4, revealed in the fight: a soldier of yours beside it (Supported attack) and the first attack on a
+// horror revealed in combat (the Ratcatcher’s Hunting Ledger): 4, then 5, then 6, and the 4 falls; Exploitation gives an
+// extra move. (The Column Drill-Book once gave this step; under the base rules its column follows instead, an extra move
+// and no rank: js/revisions.js.)
 function spearFight() {
-  const run = descentFight(5, { host: { major: 2, captain: 1, banner: 1 }, relics: ['spearhead'] });
+  const run = descentFight(5, { host: { major: 2, captain: 1, banner: 1 }, relics: ['hunting_ledger'] });
   const P = board(run, [
     ['book', 'player', q => q.type === 'banner', 6, 0],
     ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
     ['four', 'player', q => q.type === 'major', 5, 4],
     // A soldier that has moved: both sides know it as a mover, so it supports (Engine.knownMover).
     ['beside', 'player', mover(q => q.type !== 'major'), 4, 5, { moved: true }],
-    ['behind', 'player', mover(q => q.type !== 'major'), 6, 4],
-    ['theirFour', 'enemy', q => q.type === 'major', 4, 4, { revealed: true }],
+    ['theirFour', 'enemy', q => q.type === 'major', 4, 4, { revealed: true, seen: 'fight' }],
     ['other', 'enemy', mover(), 1, 1],
   ]);
   return { run, P };
@@ -126,14 +127,14 @@ test('a clash ticks your rank a step at a time, each named, its relic lit; then 
     await cell(page, 4, 4).click();
     await page.waitForFunction(() => window.__beats.some(b => /extra-notice/.test(b.cls)), null, { timeout: 15000 });
     const B = await beats(page), first = re => B.find(b => re.test(b.cls));
-    // The clash: your 4, then 5 with "Supported attack" under it, then 6 with "The Column Drill-Book".
+    // The clash: your 4, then 5 with "Supported attack" under it, then 6 with "The Ratcatcher’s Hunting Ledger".
     assert.deepEqual(await page.evaluate(() => window.__ranks), ['4 you', '5 you up', '6 you up']);
-    assert.deepEqual(B.filter(b => /fx-step/.test(b.cls)).map(b => [b.cls, b.text]), [['fx-step you plus', '+1Supported attack'], ['fx-step you plus', '+1The Column Drill-Book']]);
-    // The Column Drill-Book’s relic lights on the bar above as its step is named, and not before.
+    assert.deepEqual(B.filter(b => /fx-step/.test(b.cls)).map(b => [b.cls, b.text]), [['fx-step you plus', '+1Supported attack'], ['fx-step you plus', '+1The Ratcatcher’s Hunting Ledger']]);
+    // The Hunting Ledger lights on the bar above as its step is named, and not before.
     const glints = await page.evaluate(() => window.__glints.slice()), spear = B.filter(b => /fx-step/.test(b.cls))[1];
-    assert.ok(glints.length >= 1 && glints.every(g => g.id === 'spearhead'), 'only the relic that acted lights');
+    assert.ok(glints.length >= 1 && glints.every(g => g.id === 'hunting_ledger'), 'only the relic that acted lights');
     assert.ok(Math.abs(glints[0].t - spear.t) < 50, 'as its step is named');
-    // Your chain counts each step as the clash names it: 2 at the Column Drill-Book (the support was the first link). Then
+    // Your chain counts each step as the clash names it: 2 at the Hunting Ledger (the support was the first link). Then
     // Exploitation over the striker, where it now stands, the third link; then the extra move's plate, naming what
     // gave it.
     const ex = first(/ab-float/), chain = first(/combo-chip/), plate = first(/extra-notice/);
@@ -362,7 +363,9 @@ test('the catalog\'s relics light as they act: at the fight\'s start, a kept act
 
 /* The feats a fight seldom shows, each staged: its title card after the clash and the names, with its sound.
  * - A Heroic Defence: their 5, boxed in, can only strike your 4, which fights as a 6 (the Old Post’s Standard twice).
- * - Against the Odds: your 4, supported and in formation, takes their shown 6.
+ * - Against the Odds: your 4, supported and on its first attack on a horror revealed in combat (the Ratcatcher’s Hunting
+ *   Ledger), ties their 6 and, in formation, takes it. (The Column Drill-Book once gave the second step; under the base
+ *   rules its column follows instead.)
  * - Two at a Stroke: your turn ends with two horrors each beside three of your 1s and 2s (the Kennel's Mob).
  * - Risen: the Order raises a fallen soldier (its signature action). */
 const FEATS = {
@@ -378,14 +381,14 @@ const FEATS = {
     return { run, play: async () => {} };
   },
   odds: () => {
-    const run = descentFight(5, { host: { captain: 1, runner: 1, banner: 1 }, relics: ['spearhead'] });
+    const run = descentFight(5, { host: { captain: 1, runner: 1, banner: 1 }, relics: ['hunting_ledger'] });
     board(run, [
       ['book', 'player', q => q.type === 'banner', 6, 0],
       ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
       ['four', 'player', q => q.type === 'major', 5, 4],
       ['beside', 'player', mover(q => q.type !== 'major'), 4, 5, { moved: true }],
       ['behind', 'player', mover(q => q.type !== 'major'), 6, 4],
-      ['six', 'enemy', q => q.type === 'captain', 4, 4, { revealed: true }],
+      ['six', 'enemy', q => q.type === 'captain', 4, 4, { revealed: true, seen: 'fight' }],
       ['other', 'enemy', mover(q => q.type !== 'captain'), 1, 1],
     ]);
     return { run, play: async page => { await cell(page, 5, 4).click(); await cell(page, 4, 4).click(); } };

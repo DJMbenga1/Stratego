@@ -43,7 +43,13 @@ test('batch G: every relic has its flag, icon and stack line, and is dealt only 
   const pool = Run.relicPool(descent([]));
   for (const id of BATCH.filter(x => x !== 'unfinished_prayer')) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
   assert.ok(pool.indexOf('unfinished_prayer') < 0, 'the Unfinished Breviary waits for a rite');
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), []);
+  for (const id of BATCH) {
+    const off = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['-' + C.RELICS[id].flag] });
+    off.act = 3;
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 test('The Mass Grave Register: the first soldier down as a won fight ends leaves a free lesson, once a floor', () => {

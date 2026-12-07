@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Seeded reward-generation simulations (the revised relic catalog's section 11; docs/REWARD_ECONOMY.md): what the relic
- * screens deal over whole descents, with the revised reward economy on (every catalog flag and rewardEconomy) and off
- * (every catalog flag), on the same seeds. Writes docs/REWARD_SIM.md.
+ * screens deal over whole descents, with the revised reward economy on (the base rules, every flag) and off (the base
+ * rules with rewardEconomy named off), on the same seeds. Writes docs/REWARD_SIM.md.
  *
  *   node tools/reward-sim.js [--descents 40] [--out docs/REWARD_SIM.md]
  *
@@ -23,8 +23,9 @@ const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 && argv[
 const DESCENTS = Math.max(1, +arg('descents', 40) | 0);
 const OUT = path.resolve(arg('out', path.join(__dirname, '..', 'docs', 'REWARD_SIM.md')));
 const ARMS = [
-  { key: 'on', name: 'Economy on', flags: ['group:catalog', 'rewardEconomy'] },
-  { key: 'off', name: 'Economy off', flags: ['group:catalog'] },
+  // The base rules, and the same with only the reward economy named off (every flag is a base rule: js/grants.js).
+  { key: 'on', name: 'Economy on', flags: undefined },
+  { key: 'off', name: 'Economy off', flags: ['-rewardEconomy'] },
 ];
 // The expeditions a descent may start with (the Library is the Grand Army's tutorial copy, left out as test/rewards.test.js does).
 const STARTS = Object.keys(C.STARTS).filter(id => id !== 'library');
@@ -206,8 +207,8 @@ function main() {
   L.push('# Reward-generation simulations');
   L.push('');
   L.push('Written by `node tools/reward-sim.js` (deterministic; the revised relic catalog\'s section 11). What the relic screens');
-  L.push('deal over whole descents, with the revised reward economy on (every catalog flag and `rewardEconomy`) and off (every');
-  L.push('catalog flag), on the same seeds. The rules are in [REWARD_ECONOMY.md](REWARD_ECONOMY.md).');
+  L.push('deal over whole descents, with the revised reward economy on (the base rules, every flag) and off (the base rules');
+  L.push('with `rewardEconomy` named off), on the same seeds. The rules are in [REWARD_ECONOMY.md](REWARD_ECONOMY.md).');
   L.push('');
   L.push(`**The run.** ${DESCENTS} descents for each of the ${STARTS.length} expeditions in each arm (${DESCENTS * STARTS.length} a arm), Floors I to VI. Each floor's real map is walked by a seeded path and each room's relic screens are dealt by the run's own functions; every fight is won, no fight is played, and the Dig's finds (dug in a fight) and the events' own relic options are not dealt. The taking is a fixed policy and an upper bound: the first card of every relic choice, the relic card of an old-economy screen, and the cheapest relic at every trader or Antiquary.`);
   L.push('');

@@ -247,39 +247,46 @@ test('Turncoats: the bench\'s strongest (abilities aside, then rank, then the ne
 });
 
 test('Turncoats: in the fight they are pieces of the horrors\' kind, counted, without abilities, in no view, and no kill is credited for one', () => {
-  const run = K.fightRun(22, { floor: 5, kind: 'boss', boss: 'climber', ordeal: 'turncoats' });
-  for (const t of ['warlord', 'captain', 'colonel']) Run.addUnit(run, t);
-  const cap = run.army.find(u => u.type === 'captain' && run.fight.lineup.indexOf(u.uid) < 0);
-  cap.quirks.push('wary');
-  const before = run.army.map(u => u.uid).sort();
-  const g = K.begin(run);
-  const ids = Object.keys(g.turned.ids);
-  assert.equal(ids.length, 3);
-  for (const id of ids) {
-    const p = Engine.byId(g, id);
-    assert.equal(p.owner, 'enemy');
-    assert.deepEqual(p.quirks || [], [], 'stripped of its abilities');
-    assert.equal(p.type, run.army.find(u => u.uid === g.turned.ids[id]).type);
+  for (const grants of [true, false]) {
+    const run = K.fightRun(22, { floor: 5, kind: 'boss', boss: 'climber', ordeal: 'turncoats' });
+    if (!grants) Run.setFlags(run, ['-horrorGrants']);
+    for (const t of ['warlord', 'captain', 'colonel']) Run.addUnit(run, t);
+    const cap = run.army.find(u => u.type === 'captain' && run.fight.lineup.indexOf(u.uid) < 0);
+    cap.quirks.push('wary');
+    const before = run.army.map(u => u.uid).sort();
+    const g = K.begin(run);
+    const ids = Object.keys(g.turned.ids);
+    assert.equal(ids.length, 3);
+    for (const id of ids) {
+      const p = Engine.byId(g, id);
+      assert.equal(p.owner, 'enemy');
+      // Stripped of its own abilities. Under the base rules the horrors' grants (horrorGrants, js/expansions.js) give a
+      // master's strongest horror Relentless and its next Readied Blade, and a turncoat may be one of them: it fights as
+      // its kind fights for anyone (docs/ORDEALS.md 3.20), and both are printed rules. With that flag off, nothing.
+      const own = (p.quirks || []).filter(q => !(grants && (q === 'relentless' || q === 'readiedBlade')));
+      assert.deepEqual(own, [], 'stripped of its abilities');
+      assert.equal(p.type, run.army.find(u => u.uid === g.turned.ids[id]).type);
+    }
+    // The army list is exact: every horror on the board is counted.
+    const count = {};
+    for (const p of g.pieces.filter(q => q.owner === 'enemy')) count[p.type] = (count[p.type] || 0) + 1;
+    assert.deepEqual(count, Object.fromEntries(Object.entries(g.armies.enemy).filter(([, n]) => n > 0)));
+    for (const side of ['player', 'enemy']) assert.ok(!('turned' in Engine.viewFor(g, side)), 'in no view');
+    assert.ok(g.mods.enemy.ord_turncoats, 'held by the horrors');
+    // The battle begins with the log naming them, to you in your own words.
+    assert.equal(run.fight.fired['turncoats|enemy'], 1);
+    assert.match(C.firedText({ rule: 'turncoats', side: 'enemy', ids: [], data: { kind: 'turned', types: ['warlord', 'captain'] } }, 'player', g), /^Turncoats: your .+ and your .+ fight for the horrors\.$/);
+    // Destroying one earns no kill: one of yours "took" a turncoat; the fight ends; the kill is not credited.
+    const q = Engine.byId(g, ids[0]), k = g.pieces.find(p => p.owner === 'player' && p.alive && p.unit && p.unit !== 'tome' && INFO[p.type].mover);
+    const u = run.army.find(x => x.uid === k.unit), k0 = u.kills;
+    // (The kill is counted as the engine counts one, Engine.credit: a turncoat's apart, so a later trade cannot hide it.)
+    q.alive = false; q.killerId = k.id; q.killedBy = k.type; Engine.credit(g, k, q);
+    g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
+    Run.endFight(run);
+    assert.equal(u.kills, k0, 'no kill for one of your own');
+    // They come back to your roster: nothing left it.
+    assert.deepEqual(run.army.map(x => x.uid).sort(), before);
   }
-  // The army list is exact: every horror on the board is counted.
-  const count = {};
-  for (const p of g.pieces.filter(q => q.owner === 'enemy')) count[p.type] = (count[p.type] || 0) + 1;
-  assert.deepEqual(count, Object.fromEntries(Object.entries(g.armies.enemy).filter(([, n]) => n > 0)));
-  for (const side of ['player', 'enemy']) assert.ok(!('turned' in Engine.viewFor(g, side)), 'in no view');
-  assert.ok(g.mods.enemy.ord_turncoats, 'held by the horrors');
-  // The battle begins with the log naming them, to you in your own words.
-  assert.equal(run.fight.fired['turncoats|enemy'], 1);
-  assert.match(C.firedText({ rule: 'turncoats', side: 'enemy', ids: [], data: { kind: 'turned', types: ['warlord', 'captain'] } }, 'player', g), /^Turncoats: your .+ and your .+ fight for the horrors\.$/);
-  // Destroying one earns no kill: one of yours "took" a turncoat; the fight ends; the kill is not credited.
-  const q = Engine.byId(g, ids[0]), k = g.pieces.find(p => p.owner === 'player' && p.alive && p.unit && p.unit !== 'tome' && INFO[p.type].mover);
-  const u = run.army.find(x => x.uid === k.unit), k0 = u.kills;
-  // (The kill is counted as the engine counts one, Engine.credit: a turncoat's apart, so a later trade cannot hide it.)
-  q.alive = false; q.killerId = k.id; q.killedBy = k.type; Engine.credit(g, k, q);
-  g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
-  Run.endFight(run);
-  assert.equal(u.kills, k0, 'no kill for one of your own');
-  // They come back to your roster: nothing left it.
-  assert.deepEqual(run.army.map(x => x.uid).sort(), before);
 });
 
 test('Turncoats: the harsh form turns five, with their abilities (data for the Terrors)', () => {

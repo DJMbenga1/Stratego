@@ -1,9 +1,10 @@
 'use strict';
-/* The revised reward economy (the catalog's section 8, the flag rewardEconomy, docs/REWARD_ECONOMY.md): with the flag
- * off every draw is the one it was (test/fixtures/rewards-classic.json, taken before it); with it on an ordinary
+/* The revised reward economy (the catalog's section 8, the flag rewardEconomy, docs/REWARD_ECONOMY.md), a base rule of
+ * the game (the owner, 7 Dec 2026: every flag is a standard rule, played in every descent). In the base game an ordinary
  * victory deals no relic card, an elite and a master add a choice of three relics by their tables, the trader is the
  * Antiquary with five or six relics, an unknown encounter sometimes leaves a curio, and no floor deals a rarity its
- * table holds at nothing, whatever pity, affinity, copies held or an empty pool would do. Saves keep the choices. */
+ * table holds at nothing, whatever pity, affinity, copies held or an empty pool would do. Saves keep the choices.
+ * Under the classic rules (the flag named off) every draw is the one it was (test/fixtures/rewards-classic.json). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,10 +14,10 @@ const C = require('../js/content.js');
 const Run = require('../js/run.js');
 const MK = require('./fixtures/mk-rewards.js');
 
-const ECO = ['group:catalog', 'rewardEconomy'];
 const PARTIES = Object.keys(C.STARTS);
+// A descent of the base game (every flag), or with the flags given ('-rewardEconomy' names the economy off).
 const fresh = (seed, start, act, flags) => {
-  const r = Run.newRun({ seed, start: start || 'grandarmy', flags: flags === undefined ? ECO : flags });
+  const r = Run.newRun({ seed, start: start || 'grandarmy', flags });
   r.act = act || 1; r.newFloor = false; r.pos = 'r' + (act || 1) + 'c' + (seed % 4);
   return r;
 };
@@ -33,23 +34,38 @@ function winFight(run, kind) {
 }
 const relicCards = list => (list || []).filter(o => o.kind === 'relic');
 
-test('with the flag off every reward draw, the trader\'s stock and an event\'s room are what they were', () => {
+test('under the classic rules every reward draw, the trader\'s stock and an event\'s room are what they were', () => {
   const F = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'rewards-classic.json'), 'utf8'));
-  const now = MK.record();
+  // The fixture's rules: the classic rules with the first three made standard (sanityRebalance, committalConsent,
+  // wireSegments: it was retaken when they were), every other flag, the economy's included, named off.
+  const first = Object.keys(Engine.XFLAGS).filter(k => Engine.XFLAGS[k].standard);
+  const classic = Object.assign({}, Run, { newRun: o => Run.newRun(Object.assign({}, o, { flags: ['classic'].concat(first) })) });
+  const now = [];
+  for (const start of Object.keys(C.STARTS)) for (const seed of MK.SEEDS) for (const act of MK.ACTS) now.push(MK.play(classic, C, seed, start, act));
   assert.equal(now.length, F.cases.length);
   let bad = 0;
   now.forEach((c, i) => { if (c.hash !== F.cases[i].hash) { bad++; if (bad < 4) console.log('changed:', JSON.stringify(F.cases[i]), JSON.stringify(c.relics)); } });
   assert.equal(bad, 0, 'every case draws the same cards and leaves the run stream where it was');
 });
 
-test('the flag is its own: the catalog\'s group leaves it off; its id, \'all\' and the Settings option switch it on', () => {
+test('the economy is a base rule: every descent plays it; it is off only by name, and the catalog\'s group is not it', () => {
   assert.equal(Engine.XFLAGS.rewardEconomy.group, 'reward');
-  assert.ok(!Run.newRun({ seed: 1, start: 'grandarmy', flags: ['group:catalog'] }).flags.rewardEconomy);
-  assert.ok(Run.newRun({ seed: 1, start: 'grandarmy', flags: ['rewardEconomy'] }).flags.rewardEconomy);
-  assert.ok(Run.newRun({ seed: 1, start: 'grandarmy', flags: ['all'] }).flags.rewardEconomy);
+  assert.ok(Engine.standardFlags().includes('rewardEconomy'));
+  for (const start of PARTIES) assert.equal(Run.newRun({ seed: 1, start }).flags.rewardEconomy, 1, start);
+  assert.equal(Run.newRun({ seed: 1, start: 'grandarmy', flags: ['all'] }).flags.rewardEconomy, 1);
+  // Off only by name: '-rewardEconomy', { rewardEconomy: 0 } (kept through a save), or the classic rules.
+  assert.equal(Run.newRun({ seed: 1, start: 'grandarmy', flags: ['-rewardEconomy'] }).flags.rewardEconomy, 0);
+  const named = Run.newRun({ seed: 1, start: 'grandarmy', flags: { rewardEconomy: 0 } });
+  assert.equal(named.flags.rewardEconomy, 0);
+  assert.equal(Run.sanitize(JSON.parse(JSON.stringify(named))).flags.rewardEconomy, 0);
+  assert.equal(Run.newRun({ seed: 1, start: 'grandarmy', flags: ['classic'] }).flags.rewardEconomy, 0);
+  // The flag is its own: the catalog's group, under the classic rules, leaves it off; its id switches it on.
+  assert.equal(Run.newRun({ seed: 1, start: 'grandarmy', flags: ['classic', 'group:catalog'] }).flags.rewardEconomy, 0);
+  assert.equal(Run.newRun({ seed: 1, start: 'grandarmy', flags: ['classic', 'rewardEconomy'] }).flags.rewardEconomy, 1);
+  // Settings holds no option for it (there are no experimental rules); the shop's title names the Antiquary.
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  assert.match(ui, /'catalogRewards' \? \['group:catalog', 'rewardEconomy'\]/);
-  assert.match(ui, /value="catalogRewards"/);
+  assert.doesNotMatch(ui, /value="catalogRewards"/);
+  assert.doesNotMatch(ui, /opt-experimental/);
   assert.match(ui, /p\.antiquary \? 'The Antiquary' : 'The trader'/);
 });
 
@@ -121,7 +137,7 @@ test('a master deals three cards by the master\'s table, its evolution card amon
   }
   assert.ok(evo > 0 && evoAtThree > 0 && pityLegend > 0, `evolutions ${evo} of ${dyn}, on Floor III ${evoAtThree}, pity ${pityLegend}`);
   // With the flag off a master's evolution still waits while legendary pity is owed (as it always did).
-  const off = fresh(3, 'grandarmy', 3, []);
+  const off = fresh(3, 'grandarmy', 3, ['-rewardEconomy']);
   assert.equal(Run.evolutionCard(off, true), null);
   // Through a won master: the reward screen, then the relic choice, then the next floor.
   const run = fresh(12, 'grandarmy', 2);
@@ -195,7 +211,7 @@ test('the Antiquary: five relics on its shelf, six from Floor IV, all different,
     assert.ok(Array.isArray(p.units) && Array.isArray(p.services));
   }
   // The flag off: the trader's three-relic draw, as ever.
-  const off = fresh(2, 'grandarmy', 4, []);
+  const off = fresh(2, 'grandarmy', 4, ['-rewardEconomy']);
   Run.openShop(off);
   assert.ok(!off.pending.antiquary && off.pending.relics.length <= 3);
 });
@@ -227,7 +243,7 @@ test('the curio: from Floor II, one unknown encounter in six leaves a choice of 
   assert.equal(hits[0], 0, 'none on Floor I');
   for (let a = 1; a < 6; a++) assert.ok(hits[a] > tries / 6 * 0.5 && hits[a] < tries / 6 * 1.6, `Floor ${a + 1}: ${hits[a]} of ${tries}`);
   // The flag off: no curio.
-  const off = fresh(6, 'grandarmy', 3, []);
+  const off = fresh(6, 'grandarmy', 3, ['-rewardEconomy']);
   Run.openEvent(off);
   assert.ok(!(off.catalogQueue || []).length);
 });

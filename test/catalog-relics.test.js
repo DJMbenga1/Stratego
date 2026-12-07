@@ -82,8 +82,13 @@ test('every catalog relic has a flag of its own, is dealt only while it is on, a
     assert.ok(R.stack && R.stack.kind && typeof R.stack.line(2) === 'string', id + ' says how copies stack');
     assert.ok(R.icon && R.icon !== 'r_unknown', id);
   }
-  const plain = Run.newRun({ seed: 4, start: 'grandarmy' });
-  assert.deepEqual(Run.relicPool(plain).filter(id => C.RELICS[id].flag), [], 'no flag, no catalog relic dealt');
+  // Under the classic rules no catalog relic is dealt; in the base game each waits for its own flag.
+  const plain = Run.newRun({ seed: 4, start: 'grandarmy', flags: ['classic'] });
+  assert.deepEqual(Run.relicPool(plain).filter(id => C.RELICS[id].flag), [], 'the classic rules: no catalog relic dealt');
+  const base = Run.newRun({ seed: 4, start: 'grandarmy' });
+  assert.ok(Run.relicPool(base).indexOf('twin_graves') >= 0, 'the base game deals the catalog');
+  const noGraves = Run.newRun({ seed: 4, start: 'grandarmy', flags: ['-twinGraves'] });
+  assert.ok(Run.relicPool(noGraves).indexOf('twin_graves') < 0, 'its own flag named off, it is not dealt');
   const on = Run.newRun({ seed: 4, start: 'grandarmy', flags: ['group:catalog'] });
   assert.equal(on.flags.grants, 1, 'the catalog leans on the grant system');
   for (const id of CATALOG) assert.equal(on.flags[C.RELICS[id].flag], 1, id);
@@ -98,6 +103,8 @@ test('every catalog relic has a flag of its own, is dealt only while it is on, a
   assert.equal(C.relicEffects(['twin_graves', 'twin_graves']).mods.twinGraves, 2);
   plain.relics.push('twin_graves');
   assert.equal(Run.effects(plain).mods.twinGraves, undefined);
+  noGraves.relics.push('twin_graves');
+  assert.equal(Run.effects(noGraves).mods.twinGraves, undefined);
   on.relics.push('twin_graves');
   assert.equal(Run.effects(on).mods.twinGraves, 1);
 });
@@ -278,12 +285,14 @@ test('The Orphanage Banner and the Coward’s Medal record a soldier’s fight; 
   Run.catalogAfterFight(run, { pieces: g.pieces, memo: { player: { childrensCrusade: { p0: 1 } } } }, true, summary);
   assert.equal(u.quirks.length, before + 2, 'a won fight teaches the Banner’s');
   assert.ok(summary.quirks.every(x => x.quirk && C.QUIRKS[x.quirk]));
-  // Without the flags nothing is taught.
-  const plain = Run.newRun({ seed: 8, start: 'grandarmy' });
-  plain.relics.push('childrens_crusade');
-  const v = plain.army[0], n0 = v.quirks.length;
-  Run.catalogAfterFight(plain, { pieces: [{ id: 'p0', owner: 'player', unit: v.uid, type: v.type, alive: true }], memo: { player: { childrensCrusade: { p0: 1 } } } }, true, { quirks: [] });
-  assert.equal(v.quirks.length, n0);
+  // Without the flags nothing is taught: the classic rules, and the base game with only its own flag named off.
+  for (const flags of [['classic'], ['-childrensCrusade']]) {
+    const plain = Run.newRun({ seed: 8, start: 'grandarmy', flags });
+    plain.relics.push('childrens_crusade');
+    const v = plain.army[0], n0 = v.quirks.length;
+    Run.catalogAfterFight(plain, { pieces: [{ id: 'p0', owner: 'player', unit: v.uid, type: v.type, alive: true }], memo: { player: { childrensCrusade: { p0: 1 } } } }, true, { quirks: [] });
+    assert.equal(v.quirks.length, n0, flags.join());
+  }
   // A save keeps the counts.
   const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
   assert.deepEqual(back.army.find(x => x.uid === u.uid).dev, u.dev);

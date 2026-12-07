@@ -37,7 +37,13 @@ test('batch G2: every relic has its flag, icon and stack line, and is dealt only
   }
   const pool = Run.relicPool(descent([]));
   for (const id of BATCH) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), []);
+  for (const id of BATCH) {
+    const off = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['-' + C.RELICS[id].flag] });
+    off.act = 3;
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 test('the Museum’s Bell Jar and the Regimental History’s Last Page: copies held, never effective ones, and never the multipliers', () => {

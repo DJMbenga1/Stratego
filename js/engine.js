@@ -288,9 +288,9 @@
     for (let i = 0; i < l.length; i++) if (l[i] === q) n++;
     return n;
   }
-  /* Abilities that exist only behind an experimental flag (docs/ACTION_ECONOMY.md; content.js sets them from
-   * QUIRKS[q].flag at load): a piece holding one plays it only while its side has that flag on, so a fight with the
-   * flag off is the fight it was, whatever a piece carries. */
+  /* Abilities made behind a flag (docs/ACTION_ECONOMY.md; content.js sets them from QUIRKS[q].flag at load; every flag
+   * is now a base rule): a piece holding one plays it only while its side has that flag on, so a fight under the classic
+   * rules is the fight it was, whatever a piece carries. */
   const FLAGGED_Q = new Map();
   function setFlaggedQuirks(map) { FLAGGED_Q.clear(); for (const q in map || {}) FLAGGED_Q.set(q, 'xf_' + map[q]); }
   // What the rules read of ability q on a piece: its copies times its side's abilityMult (never a curse's), saturated.

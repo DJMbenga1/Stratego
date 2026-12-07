@@ -55,7 +55,13 @@ test('batch I7: every relic has its flag, icon, stack line and mod defaults, and
   }
   const w = Run.relicPool(descent([])), ga = Run.relicPool(descent([], 'grandarmy'));
   for (const id of BATCH) assert.ok(w.indexOf(id) >= 0 && ga.indexOf(id) < 0, id);
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'watch' })).filter(id => BATCH.indexOf(id) >= 0), [], 'no flag, none dealt');
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'watch', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), [], 'the classic rules: none dealt');
+  for (const id of BATCH) {
+    const off = descent([], C.RELICS[id].party);
+    Run.setFlags(off, ['-' + C.RELICS[id].flag]);
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
   // Flags off: the records give nothing.
   const off = C.relicEffects(BATCH, 'watch', {});
   for (const k of KEYS) assert.ok(!off.mods[k], k);

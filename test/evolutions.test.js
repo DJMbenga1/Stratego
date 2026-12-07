@@ -66,7 +66,7 @@ test('E1: each branch has its base, its flag in the catalog group, an icon, a st
 });
 
 test('E1: a branch is never dealt by a pool, a trader, the fence, the Antiquary or an event, flags on or off', () => {
-  for (const flags of [[], ['group:catalog']]) {
+  for (const flags of [['classic'], ['group:catalog']]) {
     const run = descent(Object.values(E1).map(x => x[0]), { flags });
     run.act = 5;
     const pool = Run.relicPool(run);
@@ -81,7 +81,8 @@ test('E1: a branch is never dealt by a pool, a trader, the fence, the Antiquary 
 
 /* ---------- The offer ---------- */
 test('E1: with every flag off, the card is the Quarrymen’s Dynamite’s on exactly the rooms it was, and no other base evolves', () => {
-  const run = Run.newRun({ seed: 12, start: 'grandarmy' });
+  // The classic rules (every flag off: they are base rules now, so the test names them off).
+  const run = Run.newRun({ seed: 12, start: 'grandarmy', flags: ['classic'] });
   run.act = 4;
   for (const id of ['silver_dagger', 'mercy_ledger', 'tripwire', 'conscription', 'engineers_kit']) Run.giveRelic(run, id);
   // The rule as it was before part E1: one master in three by the seed, while the Quarrymen’s Dynamite is held unevolved.
@@ -94,7 +95,7 @@ test('E1: with every flag off, the card is the Quarrymen’s Dynamite’s on exa
   }
   assert.ok(due > 5, 'the card falls due');
   // Without the Quarrymen’s Dynamite, the flags off: never a card.
-  const bare = Run.newRun({ seed: 12, start: 'grandarmy' });
+  const bare = Run.newRun({ seed: 12, start: 'grandarmy', flags: ['classic'] });
   bare.act = 4;
   for (const id of ['mercy_ledger', 'tripwire', 'conscription', 'engineers_kit']) Run.giveRelic(bare, id);
   assert.ok(cards(bare).every(c => c === null));
@@ -113,7 +114,7 @@ test('E1: a held base offers its two branches on the same rooms; with several ba
     assert.ok(got.length > 5, base + ': the card falls due');
     for (const c of got) { assert.equal(c.evolution, true); assert.equal(c.kind, 'relic'); assert.deepEqual(ids(c), branches); }
     // Each branch's own flag: one flag off leaves the other alone on the card.
-    const one = descent([base], { start, flags: [C.RELICS[branches[0]].flag] });
+    const one = descent([base], { start, flags: ['-' + C.RELICS[branches[1]].flag] });
     assert.ok(cards(one).filter(Boolean).every(c => ids(c).join() === branches[0]));
   }
   // Several bases held: the same rooms as with one, a base chosen by a hash of the seed, the floor and the room, never

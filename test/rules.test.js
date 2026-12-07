@@ -1115,7 +1115,17 @@ test('telemetry: a played fight and descent record firings, held rules, reveals,
   assert.ok(r.offers.some(o => o.mixedReward));
   for (const o of r.offers) {
     assert.ok(['draft', 'draft-elite', 'draft-master', 'reward', 'reward-elite', 'reward-master', 'stair', 'recruit', 'shop'].includes(o.screen), o.screen);
-    if (o.mixedReward) assert.deepEqual(o.cards.map(c => c.lane), ['recruit', 'relic', 'drill']);
+    // The base rules' reward economy (docs/REWARD_ECONOMY.md): a victory's screen is the army's development alone (a
+    // recruit first, the upgrade when one is offered, recruits to three); an elite's or master's relics follow on a
+    // screen of their own (recorded as reward-elite or reward-master). A relic after the three is the Patron's Engraved
+    // Card's (Floor III on).
+    if (o.mixedReward) {
+      const lanes = o.cards.map(c => c.lane);
+      assert.equal(lanes[0], 'recruit', lanes.join());
+      assert.ok(lanes.length >= 3 && lanes.slice(0, 3).every(l => l === 'recruit' || l === 'drill'), lanes.join());
+      assert.ok(lanes.filter(l => l === 'drill').length <= 1, lanes.join());
+      assert.ok(lanes.slice(3).every(l => l === 'relic'), lanes.join());
+    }
     assert.ok(o.cards.length > 0 && o.cards.every(c => c.kind));
     for (const i of o.pick) assert.ok(i >= 0 && i < o.cards.length);
   }

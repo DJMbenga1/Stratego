@@ -48,7 +48,13 @@ test('batch I2: every relic has its flag, icon, stack line and mod defaults, and
   }
   const d = Run.relicPool(descent([])), ga = Run.relicPool(descent([], 'grandarmy'));
   for (const id of BATCH) assert.ok(d.indexOf(id) >= 0 && ga.indexOf(id) < 0, id);
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'dig' })).filter(id => BATCH.indexOf(id) >= 0), [], 'no flag, none dealt');
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'dig', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), [], 'the classic rules: none dealt');
+  for (const id of BATCH) {
+    const off = descent([], C.RELICS[id].party);
+    Run.setFlags(off, ['-' + C.RELICS[id].flag]);
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 /* ---------- Digging in the fight ---------- */
@@ -236,9 +242,12 @@ test('batch I2 with the flags off: nothing digs, keeps or burrows differently', 
   const ev = dig(s, 'p0', 2, 1);
   for (const rule of ['buriedHoard', 'endlessPick', 'movingEarth']) assert.equal(fired(ev, rule).length, 0, rule);
   assert.equal(s.uses.player.burrow, 2);
-  const run = Run.newRun({ seed: 33, start: 'dig' });
-  run.act = 3; run.newFloor = false;
-  for (const id of BATCH) run.relics.push(id);
-  const fx = Run.effects ? Run.effects(run) : null;
-  if (fx) for (const k of ['surveyorsJournal', 'archaeologistsFolly']) assert.ok(!fx.run[k], k + ' off without its flag');
+  // The classic rules, and the base game with only these relics' own flags named off.
+  for (const flags of [['classic'], BATCH.map(id => '-' + C.RELICS[id].flag)]) {
+    const run = Run.newRun({ seed: 33, start: 'dig', flags });
+    run.act = 3; run.newFloor = false;
+    for (const id of BATCH) run.relics.push(id);
+    const fx = Run.effects ? Run.effects(run) : null;
+    if (fx) for (const k of ['surveyorsJournal', 'archaeologistsFolly']) assert.ok(!fx.run[k], k + ' off without its flag (' + flags.join() + ')');
+  }
 });

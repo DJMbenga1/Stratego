@@ -4,8 +4,10 @@
  * node tools/playbot/batch.js --mode fight --floor 3 --node fight --kind smart --runs 60 --out f3.json
  * node tools/playbot/batch.js ... --horrors legacy   (the horrors on the reference scorer; --skill N forces their skill;
  *   --search X scales their look-ahead's playouts, 0 for none)
- * node tools/playbot/batch.js ... --classic (or --combat classic)   (the classic rules; or --cfg '{"combat":{"coord":1}}' for named rules;
- *   by default every fight plays the game's combat rules, Run.combatOf)
+ * node tools/playbot/batch.js ... --classic (or --combat classic)   (the classic combat rules; or --cfg '{"combat":{"coord":1}}' for named
+ *   rules; by default every fight plays the game's combat rules, Run.combatOf)
+ * node tools/playbot/batch.js ... --flags classic   (the rules' flags, Run.setFlags, a comma list: every flag is a base rule, so
+ *   by default a descent plays them all; 'classic' plays none, '-rewardEconomy' names one off, 'classic,grants' only that one)
  */
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const os = require('os');
@@ -28,7 +30,8 @@ if (isMainThread) {
   if (args.temper) cfg.temper = args.temper;   // --temper hungry|patient|searching|cunning: every fight's temperament, masters' too (P8)
   if (args.terror != null) cfg.terror = +args.terror;   // --terror n: the descent sets out at Terror n
   if (args['terror-only'] != null) cfg.terrorSet = [+args['terror-only']];   // --terror-only n: that rule alone
-  if (args.combat === 'classic' || args.classic) cfg.combat = {};   // --combat classic (or --classic): the fights play the classic rules
+  if (args.combat === 'classic' || args.classic) cfg.combat = {};   // --combat classic (or --classic): the fights play the classic combat rules
+  if (args.flags) cfg.flags = String(args.flags).split(',').filter(Boolean);   // --flags classic: the classic rules' flags (none)
   const jobs = Array.from({ length: runs }, (_, i) => seed0 + i);
   const results = [];
   let next = 0, done = 0;

@@ -385,8 +385,8 @@
     run.ordeals = dealOrdeals(run);
     // The combat rules a test or a bot plays instead of the game's (combatOf): {} for the classic rules.
     if (opts.combat && typeof opts.combat === 'object') run.combat = Object.assign({}, opts.combat);
-    // The action economy's feature flags (docs/ACTION_ECONOMY.md, js/grants.js): the experimental rules this descent
-    // plays, from the settings page or a test. None by default: the game as it was.
+    // The rules' flags (docs/ACTION_ECONOMY.md, js/grants.js): every flag is a base rule, played by default; a test may
+    // name one off ('-id') or play the classic rules ('classic').
     setFlags(run, opts.flags);
     // The bot's "one Terror alone", and a reserve switched on for a measurement. A player's save drops both.
     if (opts.bot && Array.isArray(opts.terrorSet)) run.terrorSet = opts.terrorSet.map(n => n | 0);
@@ -396,17 +396,19 @@
     return run;
   }
   function terror(run) { return run ? (run.terror != null ? run.terror | 0 : (run.depth | 0)) : 0; }
-  /* The action economy's flags (js/grants.js, Engine.XFLAGS): run.flags is { id: 1 } for each flag the descent plays,
-   * read by fightGame into the player's mods (xf_<id>). An unknown id is dropped; 'all' switches on every flag. The
-   * standard rules (Engine.standardFlags: the owner approved them, 7 Dec 2026) play in every descent unless named off:
-   * { id: 0 } in an object or '-id' in a list, kept as 0 so a save remembers it (the tests and the bot use it). */
+  /* The rules' flags (js/grants.js, Engine.XFLAGS): run.flags is { id: 1 } for each flag the descent plays, read by
+   * fightGame into the player's mods (xf_<id>). Every flag is a base rule (Engine.standardFlags, the owner, 7 Dec 2026)
+   * and plays in every descent unless named off: { id: 0 } in an object or '-id' in a list, kept as 0 so a save
+   * remembers it. 'classic' in a list names every flag off but those the list names (the classic rules, for a test or
+   * a fixture that compares with them); 'all' switches on every flag. An unknown id is dropped. */
   function setFlags(run, flags) {
     if (!run) return {};
     const out = {}, off = {};
     const obj = flags && typeof flags === 'object' && !Array.isArray(flags);
     const list = Array.isArray(flags) ? flags : obj ? Object.keys(flags).filter(k => flags[k]) : [];
+    const classic = list.indexOf('classic') >= 0;
     if (obj) for (const k of Object.keys(flags)) if (!flags[k] && Engine.XFLAGS[k]) off[k] = 1;
-    for (const id of Engine.standardFlags()) out[id] = 1;
+    if (!classic) for (const id of Engine.standardFlags()) out[id] = 1;
     for (const id of list) {
       if (id === 'all') { for (const k of Object.keys(Engine.XFLAGS)) out[k] = 1; continue; }
       // A group of flags (group:catalog, the revised relic catalog), with the grant system they lean on.
@@ -420,13 +422,17 @@
       if (Engine.XFLAGS[id]) out[id] = 1;
     }
     for (const id of Object.keys(off)) out[id] = 0;
+    if (classic) for (const k of Object.keys(Engine.XFLAGS)) if (!(k in out)) out[k] = 0;
     if (Object.keys(out).length) run.flags = out; else delete run.flags;
     // The revised relics read their flagged text while this run is in play (js/content.js applyRevisions).
     if (C.applyRevisions) C.applyRevisions(run.flags);
     return out;
   }
   const flagsOfRun = run => Object.keys((run && run.flags) || {}).filter(k => run.flags[k] && Engine.XFLAGS[k]);
-  // Does the descent play any flag that is not a standard rule (Settings, Experimental rules)?
+  // Whether a flag may play in this descent's fights: an expedition's own rule (group faction, with a party) only
+  // for that expedition (run.startId: the Library is the Grand Army's).
+  const factionFlagOpen = (run, id) => { const F = Engine.XFLAGS[id]; return !(F && F.group === 'faction' && F.party && F.party !== run.startId); };
+  // Does the descent play any flag but the first three made standard (which bank no action: js/grants.js)?
   const experimentalOf = run => flagsOfRun(run).some(k => !Engine.XFLAGS[k].standard);
   function hasTerror(run, n) {
     if (!run) return false;
@@ -926,8 +932,8 @@
     return rules.length > 0 && rules.every(([k, key]) => P[k] && P[k][key] != null && P[k][key] !== false && P[k][key] !== 0) ? 1 : 0;
   }
   // Whether a relic may be offered to this run (docs/ROGUELIKE.md 5 and 6): it may wait for a floor (floorMin),
-  // belong to one expedition (party), wait for VARIETY's Nerve (nerve), or for its experimental rule (flag, Settings:
-  // Experimental rules). Holding it never keeps it back.
+  // belong to one expedition (party), wait for VARIETY's Nerve (nerve), or for its rule's flag (flag, a base rule on in
+  // every descent unless a test names it off). Holding it never keeps it back.
   // A relic of the revised catalog is dealt only while its flag is on, and one with `needs` only to an army that can
   // use it (needsMet).
   const relicOpen = (run, R) => !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE) &&
@@ -1414,11 +1420,11 @@
   const changedCost = (run, rec) => C.changedPrice(rec) + (run.act >= 4 ? C.MUTATION.deep : 0);
   // The roles the Changed come from, by how often: never a trap or the Volume, never one of the Works' machines.
   const CHANGED_ROLES = { assassin: 3, runner: 3, seer: 3, martyr: 2, sapper: 3, major: 3, colonel: 2, captain: 1.5, warlord: 0.5 };
-  function changedRecruit(run, rng, lucid) {
+  function changedRecruit(run, rng, lucid, avoid) {
     const machines = (C.STARTS[run.startId] && C.STARTS[run.startId].machines) || [];
     const pickW = w => { const keys = Object.keys(w); let t = rng() * keys.reduce((n, k) => n + w[k], 0); return keys.find(k => (t -= w[k]) < 0) || keys[keys.length - 1]; };
     const roles = {};
-    for (const [t, w] of Object.entries(CHANGED_ROLES)) if (!machines.includes(t) && INFO[t] && INFO[t].mover) roles[t] = w;
+    for (const [t, w] of Object.entries(CHANGED_ROLES)) if (!machines.includes(t) && INFO[t] && INFO[t].mover && !(avoid || []).includes(t)) roles[t] = w;
     const type = pickW(roles), deep = Math.max(0, run.act - 1);
     // A second mutation grows likelier floor by floor (and is not unheard of on the first); a third only on the deep
     // floors. A second learned ability likewise, and more often while Lucid.
@@ -1446,7 +1452,9 @@
     if (shelf === 'extra') shelf = rng() < 0.5 ? 'changed' : 'mutation';
     if (shelf === 'changed') {
       if (recruitBlocked(run)) return null;
-      return { kind: 'changed', draft: Array.from({ length: lucid ? 3 : 2 }, () => changedRecruit(run, rng, lucid)) };
+      const draft = [];
+      for (let i = 0; i < (lucid ? 3 : 2); i++) draft.push(changedRecruit(run, rng, lucid, draft.map(r => r.type)));
+      return { kind: 'changed', draft };
     }
     if (shelf === 'mutation') {
       const ids = Object.keys(C.MUTATIONS).filter(id => mutationRecipients(run, id).length);
@@ -2193,8 +2201,11 @@
     // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
     // the Order's raises (sanity paid by the run) and the Asylum's Case files (a fightStart rule in js/rules.js).
     const pmods = Object.assign({}, fx.mods);
-    // The action economy (docs/ACTION_ECONOMY.md): each flag the descent plays is a public mod of the player's side.
-    for (const id of flagsOfRun(run)) pmods[Engine.flagKey(id)] = 1;
+    // The action economy (docs/ACTION_ECONOMY.md): each flag the descent plays is a public mod of the player's side,
+    // but an expedition's own rule (a faction flag naming its party) only in a descent of that expedition, as its
+    // doctrine is: with every flag a base rule, the Burglars' Clean Getaway or the Asylum's Clinical Insight would
+    // otherwise play for every army. An ability's flag (and the Spare Spool's) stays on: holding it is the gate.
+    for (const id of flagsOfRun(run)) if (factionFlagOpen(run, id)) pmods[Engine.flagKey(id)] = 1;
     // The Unblinking keeps its Recon in the bank: the J key is the player's while one is fielded (js/occult.js).
     if (units.some(u => u.quirks.includes('unblinking'))) pmods.keptLooks = 1;
     // The Regulars’ Manual: the pool exists only when the locked lineup is 10 or fewer besides the Lullaby.
@@ -4826,7 +4837,8 @@
     if (!flagOn(run, 'rewardEconomy') || run.mode !== 'run' || run.act < 2 || !CHANGED_SPOIL[kind] || recruitBlocked(run) || draft.length < 3) return draft;
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'changed spoil', run.act, run.pos, kind));
     if (rng() >= CHANGED_SPOIL[kind]) return draft;
-    const rec = changedRecruit(run, rng, mindOf(run) === 'lucid');
+    // A different role from the draft's other two recruits, so the three stay three choices.
+    const rec = changedRecruit(run, rng, mindOf(run) === 'lucid', draft.slice(1, 3).map(o => o.type));
     draft[0] = { kind: 'unit', type: rec.type, quirks: rec.quirks, changed: true, sanity: changedCost(run, rec), rarity: 'rare', lane: 'recruit' };
     return draft;
   }
@@ -5965,7 +5977,7 @@
   }
 
   return {
-    setFlags, flagsOfRun, experimentalOf,
+    setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,

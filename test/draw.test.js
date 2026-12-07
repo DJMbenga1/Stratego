@@ -3,7 +3,11 @@
  * at 8 on reward screens, the rare rotation, the legendary cadence and caps, one relicDraw for every caller (reward
  * screens, the trader, the Dig's finds, events), affinity capped at x2 with the doctrine's tags left out, the
  * exclusions, Works-with and Works-against lines, the Provisions shelf and the trader's specialist slot. Few rares
- * and no legendaries exist yet (passes 5-7 add them), so the cadence is tested with stub relics. */
+ * and no legendaries exist yet (passes 5-7 add them), so the cadence is tested with stub relics.
+ * Every flag is a base rule (the owner, 7 Dec 2026), the revised reward economy among them (docs/REWARD_ECONOMY.md):
+ * its own draws take their odds from C.ECONOMY_ODDS and keep each floor's hard limits, and the trader is the
+ * Antiquary. The classic tables and the classic trader are tested under the classic rules (flags ['classic']); the
+ * base game's draws beside them here, and its screens in test/reward-economy.test.js. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,7 +15,8 @@ const path = require('node:path');
 const C = require('../js/content.js');
 const Run = require('../js/run.js');
 
-const fresh = (seed, start, act) => { const r = Run.newRun({ seed, start: start || 'grandarmy' }); r.act = act || 1; r.newFloor = false; return r; };
+const fresh = (seed, start, act, flags) => { const r = Run.newRun({ seed, start: start || 'grandarmy', flags }); r.act = act || 1; r.newFloor = false; return r; };
+const CLASSIC = ['classic'];
 const rarity = id => C.RELICS[id].rarity;
 // Stub relics for the tiers that hold few or none yet; removed after each use.
 function withStubs(stubs, fn) {
@@ -32,10 +37,17 @@ const near = (got, want, tol, what) => assert.ok(Math.abs(got - want) <= tol, `$
 test('the rarity odds follow the plan’s table for each source and floor (seeded, with stubs filling every tier)', () => {
   // Enough of every tier that no draw falls through; the legendary weight is the table's.
   withStubs(Object.assign(stubs(12, 'rare'), stubs(12, 'legendary'), stubs(8, 'uncommon')), () => {
+    // The classic rules: C.RELIC_ODDS by source.
     for (const [source, act] of [['lane', 1], ['lane', 3], ['lane', 5], ['elite', 1], ['elite', 2], ['elite', 4], ['elite', 6]]) {
-      const N = 1500, c = count(N, s => rarity(Run.relicDraw(fresh(s * 13 + act, 'grandarmy', act), source)));
+      const N = 1500, c = count(N, s => rarity(Run.relicDraw(fresh(s * 13 + act, 'grandarmy', act, CLASSIC), source)));
       const odds = C.RELIC_ODDS[source][act - 1], tot = odds.reduce((a, b) => a + b, 0);
       C.RARITIES.forEach((r, i) => near((c[r] || 0) / N, odds[i] / tot, 0.04, `${source} Floor ${act} ${r}`));
+    }
+    // The base game: the economy's tables (C.ECONOMY_ODDS), the ordinary for an elite's choice, the master's for a master's.
+    for (const [source, table, act] of [['elite', 'ordinary', 1], ['elite', 'ordinary', 3], ['elite', 'ordinary', 6], ['master3', 'master', 2], ['master3', 'master', 4], ['master3', 'master', 5]]) {
+      const N = 1500, c = count(N, s => rarity(Run.relicDraw(fresh(s * 13 + act, 'grandarmy', act), source)));
+      const odds = C.ECONOMY_ODDS[table][act - 1], tot = odds.reduce((a, b) => a + b, 0);
+      C.RARITIES.forEach((r, i) => near((c[r] || 0) / N, odds[i] / tot, 0.04, `base ${table} Floor ${act} ${r}`));
     }
   });
 });
@@ -57,7 +69,8 @@ test('the plan’s numbers are in content: pity 8, legendary pity at Floor III, 
 
 /* ---------- Pity ---------- */
 test('rare pity: after 8 reward relic cards below rare the next is rare, and a rare resets the count', () => {
-  const run = fresh(21, 'grandarmy', 1);
+  // The classic rules (Floor I's relic lane deals a rare at 4%); the base game below, on a floor that allows one.
+  const run = fresh(21, 'grandarmy', 1, CLASSIC);
   run.pity.rare = 7;
   assert.equal(run.pity.rare >= C.PITY_RARE, false);
   run.pity.rare = 8;
@@ -65,7 +78,7 @@ test('rare pity: after 8 reward relic cards below rare the next is rare, and a r
   assert.equal(rarity(id), 'rare');
   assert.equal(run.pity.rare, 0, 'a rare resets it');
   // A common on a reward screen counts; the trader, a find and an event do not.
-  const r = fresh(22, 'grandarmy', 1);
+  const r = fresh(22, 'grandarmy', 1, CLASSIC);
   Run.relicDraw(r, 'lane', { rarity: 'common' });
   assert.equal(r.pity.rare, 1);
   Run.relicDraw(r, 'trader', { rarity: 'common' });
@@ -74,7 +87,7 @@ test('rare pity: after 8 reward relic cards below rare the next is rare, and a r
   assert.equal(r.pity.rare, 1, 'the trader, finds and events do not count');
   // Over a long run of Floor I relic lanes (4% rare), never more than 8 below rare in a row.
   withStubs(stubs(30, 'rare'), () => {
-    const x = fresh(23, 'grandarmy', 1);
+    const x = fresh(23, 'grandarmy', 1, CLASSIC);
     let run8 = 0, most = 0, rares = 0;
     for (let k = 0; k < 400; k++) {
       const got = Run.relicDraw(x, 'lane');
@@ -83,6 +96,20 @@ test('rare pity: after 8 reward relic cards below rare the next is rare, and a r
     }
     assert.ok(most <= 8, `${most} in a row below rare`);
     assert.ok(rares >= 400 / 9 - 2, `${rares} rares in 400`);
+    // The base game: the elite's choice on Floor II (the ordinary table, a rare at 5%) never runs past eight below rare;
+    // on Floor I, which allows no rare, pity is neither counted nor fired (test/reward-economy.test.js).
+    const b = fresh(23, 'grandarmy', 2);
+    run8 = 0; most = 0; rares = 0;
+    for (let k = 0; k < 400; k++) {
+      const got = Run.relicDraw(b, 'elite');
+      if (rarity(got) === 'rare') { rares++; run8 = 0; } else { run8++; most = Math.max(most, run8); }
+      b.relics = b.relics.filter(h => h === 'pallid_mask');
+    }
+    assert.ok(most <= 8, `base: ${most} in a row below rare`);
+    assert.ok(rares >= 400 / 9 - 2, `base: ${rares} rares in 400`);
+    const one = fresh(23, 'grandarmy', 1);
+    for (let k = 0; k < 20; k++) Run.relicDraw(one, 'elite');
+    assert.equal(one.pity.rare, 0, 'base: Floor I counts no pity');
   });
 });
 
@@ -142,11 +169,15 @@ test('legendaries: each once before any comes again (they rotate, as rares do), 
     assert.equal(run.legendsOffered.length, all + 1, 'legendsOffered keeps every one dealt (Floor III pity)');
     for (let s = 1; s <= 200; s++) {
       const r = fresh(s, 'grandarmy', 5);
-      assert.notEqual(rarity(Run.relicDraw(r, 'trader', { rarity: 'legendary' }) || 'pallid_mask'), 'legendary', 'never at the trader');
+      // The classic trader never deals one; the base game's Antiquary may stock one by the ordinary table from Floor
+      // III, at most one a shelf (test/reward-economy.test.js).
+      assert.notEqual(rarity(Run.relicDraw(fresh(s, 'grandarmy', 5, CLASSIC), 'trader', { rarity: 'legendary' }) || 'pallid_mask'), 'legendary', 'never at the classic trader');
       assert.notEqual(rarity(Run.relicDraw(r, 'find') || 'pallid_mask'), 'legendary', 'never in a find');
       assert.notEqual(rarity(Run.relicDraw(r, 'event', { rarity: 'legendary' }) || 'pallid_mask'), 'legendary', 'never from an event');
-      const opts = Run.victorySpoils(fresh(s + 7, 'grandarmy', 2), 'elite');
+      const opts = Run.victorySpoils(fresh(s + 7, 'grandarmy', 2, CLASSIC), 'elite');
       assert.ok(opts.filter(o => o.kind === 'relic' && rarity(o.id) === 'legendary').length <= 1, 'one a screen');
+      const choice = Run.economySpoils(fresh(s + 7, 'grandarmy', 4), s % 2 ? 'elite' : 'boss');
+      assert.ok(choice.filter(o => o.kind === 'relic' && rarity(o.id) === 'legendary').length <= 1, 'one a screen in the base game');
     }
   });
 });
@@ -173,13 +204,22 @@ test('once a legendary is taken, the other legendaries halve, and the one held f
     const L = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary').length;
     // The legendary rarity's share with one held: the held one at 0.8, every other at 0.5.
     const share = (0.8 + (L - 1) * C.LEGEND_TAKEN) / L;
-    const rate = held => { const c = count(1200, s => { const r = fresh(s * 3, 'grandarmy', 5); r.legendsOffered = ['__x']; if (held) r.relics.push('__legendary_2'); return rarity(Run.victorySpoils(r, 'boss')[0].id); }); return (c.legendary || 0) / 1200; };
+    // The classic rules: the master's card and the elite's table.
+    const rate = held => { const c = count(1200, s => { const r = fresh(s * 3, 'grandarmy', 5, CLASSIC); r.legendsOffered = ['__x']; if (held) r.relics.push('__legendary_2'); return rarity(Run.victorySpoils(r, 'boss')[0].id); }); return (c.legendary || 0) / 1200; };
     near(rate(false), 0.45, 0.05, 'Floor V master');
     near(rate(true), 0.45 * share, 0.05, 'Floor V master, one held');
     // The odds table's legendary weight falls by the same share (the elite of Floor II: 10 of 100).
-    const elite = held => { const c = count(2000, s => { const r = fresh(s * 5, 'grandarmy', 2); if (held) r.relics.push('__legendary_2'); return rarity(Run.relicDraw(r, 'elite')); }); return (c.legendary || 0) / 2000; };
+    const elite = held => { const c = count(2000, s => { const r = fresh(s * 5, 'grandarmy', 2, CLASSIC); if (held) r.relics.push('__legendary_2'); return rarity(Run.relicDraw(r, 'elite')); }); return (c.legendary || 0) / 2000; };
     near(elite(false), 0.10, 0.025, 'Floor II elite');
     near(elite(true), 0.10 * share / (0.9 + 0.10 * share), 0.025, 'Floor II elite, one held');
+    // The base game: the master's table on Floor IV (a legendary 10 of 100) falls by the share of the legendaries open
+    // to the descent (the base rules open the catalog's), the held one at 0.8 and every other at 0.5.
+    const open = fresh(5, 'grandarmy', 4);
+    const LB = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary' && Run.relicOpen(open, C.RELICS[id])).length;
+    const shareB = (0.8 + (LB - 1) * C.LEGEND_TAKEN) / LB;
+    const master = held => { const c = count(2000, s => { const r = fresh(s * 5, 'grandarmy', 4); if (held) r.relics.push('__legendary_2'); return rarity(Run.relicDraw(r, 'master3')); }); return (c.legendary || 0) / 2000; };
+    near(master(false), 0.10, 0.025, 'base: Floor IV master');
+    near(master(true), 0.10 * shareB / (0.9 + 0.10 * shareB), 0.025, 'base: Floor IV master, one held');
     // Which legendary: the held one is offered 0.8 as often as another is at 0.5.
     const r = fresh(7, 'grandarmy', 5); r.relics.push('__legendary_2');
     near(Run.relicWeight(r, '__legendary_2'), 0.8, 1e-9, 'the held one fades');
@@ -264,11 +304,13 @@ test('events: one common, never a Standing Order, never a provision; 40 silver w
 });
 
 test('the trader: two commons and one uncommon or rare (rare 30%, 40% on Floors V-VI), never legendary', () => {
+  // The classic trader. The base game's is the Antiquary (five or six relics by the ordinary table, at most one
+  // legendary): test/reward-economy.test.js.
   withStubs(Object.assign(stubs(2, 'legendary'), stubs(10, 'rare')), () => {
     for (const [act, p] of [[1, 0.3], [5, 0.4]]) {
       let rares = 0;
       for (let s = 1; s <= 600; s++) {
-        const run = fresh(s * 11 + act, 'grandarmy', act);
+        const run = fresh(s * 11 + act, 'grandarmy', act, CLASSIC);
         const { relics } = Run.shopOffers(run);
         const r = relics.map(o => rarity(o.id));
         assert.deepEqual(r.slice(0, 2), ['common', 'common']);
@@ -426,9 +468,10 @@ test('the shelf: two a visit, the Witch Bottle only from Floor III at 110 and de
 });
 
 test('traders stock three or four mixed offers, and saves keep the same stock', () => {
+  // The classic trader's stock; the base game's Antiquary below.
   const sizes = new Set(), categories = new Set();
   for (let seed = 1; seed <= 60; seed++) {
-    const run = fresh(seed, 'grandarmy', 3);
+    const run = fresh(seed, 'grandarmy', 3, CLASSIC);
     Run.openShop(run);
     const stock = run.pending;
     const keys = ['units', 'relics', 'provisions', 'services'];
@@ -444,6 +487,19 @@ test('traders stock three or four mixed offers, and saves keep the same stock', 
   }
   assert.equal(sizes.size, 2);
   assert.equal(categories.size, 4);
+  // The base game: the Antiquary's whole stock (its shelf of five relics, the recruits, provisions and services) is
+  // kept by a save, and a service it does not stock cannot be bought.
+  for (let seed = 1; seed <= 30; seed++) {
+    const run = fresh(seed, 'grandarmy', 3);
+    Run.openShop(run);
+    const stock = run.pending;
+    assert.ok(stock.antiquary);
+    assert.equal(stock.relics.filter(o => !o.stolen).length, 5);
+    const unavailable = Object.keys(Run.SERVICES).find(k => !stock.services.includes(k));
+    run.silver = 999;
+    if (unavailable) assert.equal(Run.buy(run, unavailable), null);
+    assert.deepEqual(Run.sanitize(JSON.parse(JSON.stringify(run))).pending, stock);
+  }
   const legacy = fresh(13, 'grandarmy', 3);
   legacy.screen = 'shop';
   legacy.pending = { ...Run.shopOffers(legacy), sold: ['unit0'] };
@@ -470,7 +526,8 @@ test('the interface: the find screen, the shelf, the lines on every relic card, 
   assert.match(ui, /act === 'find'\) && id === ''\) return 'X'/, 'Leave both has its key');
   for (const id of ['rarity', 'provisions', 'find']) assert.match(ui, new RegExp(`\\n    ${id}: \\(\\) =>`), `the coach explains ${id}`);
   assert.match(ui, /<b>Relic cards<\/b> come common, uncommon, rare or legendary/);
-  assert.match(ui, /<b>The trader<\/b> offers three or four choices/);
+  // The base game's trader is the Antiquary (the reward economy, docs/REWARD_ECONOMY.md 4).
+  assert.match(ui, /<b>The trader is the Antiquary<\/b>: a shelf of five relics/);
   assert.match(ui, /<b>The Dig’s finds<\/b>/);
   // What a relic works with or against is the player's to find out (owner, 1 Dec 2026): no card prints it; a card
   // still says when taking it replaces a Standing Order.

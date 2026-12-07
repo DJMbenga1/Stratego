@@ -57,25 +57,15 @@
   // 'cinema' Cinematic (a fight's presentation half again as long; the rest of the game moves as at Normal). It sets
   // fight scenes, slides, the map's travel and a taken card. frames: pieces on their old
   // framed tiles instead of standing figures; lamp: the lantern's light over the board (owner, 2 Dec 2026).
-  // experimental: the action economy's flags (docs/ACTION_ECONOMY.md), off until the owner approves them: 'off', 'grants'
-  // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
-  // play takes it from its next fight. The standard rules (flags the owner approved, Engine.standardFlags) play in every
-  // descent whatever this says. Every new rule is on by default (owner, 7 Dec 2026: "I want all new features on for
-  // default"): the setting starts at 'all', and a setting saved at the default it had before ('off' before v 3, the
-  // catalog's 'catalog' at v 3) is moved to it once; 'off' chosen since plays the classic rules and relics.
-  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'all' }, savedSettings || {}, { v: 4 });
-  if (savedSettings && !(savedSettings.v >= 4)) {
-    const was = savedSettings.experimental || 'off';
-    if (savedSettings.v >= 3 ? was === 'catalog' : was === 'off') settings.experimental = 'all';
-  }
-  // 'catalog': the revised relic catalog's flags (docs/RELIC_CATALOG.md) and the grant system they lean on;
-  // 'catalogRewards': those and the revised reward economy (docs/REWARD_ECONOMY.md).
-  const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : settings.experimental === 'catalog' ? ['group:catalog']
-    : settings.experimental === 'catalogRewards' ? ['group:catalog', 'rewardEconomy'] : [];
-  // The standard rules are the game's own: the rules pages read them before any descent is begun or loaded.
+  // There are no experimental rules (the owner, 7 Dec 2026): every rule, relic and reward is a base rule of the game,
+  // played in every descent (Engine.standardFlags is every flag), so Settings has no Experimental rules. A setting saved
+  // with one (experimental) is dropped; a descent saved without a rule takes it as it loads (Run.sanitize).
+  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true }, savedSettings || {}, { v: 5 });
+  delete settings.experimental;
+  // The base rules are the game's own: the rules pages read them before any descent is begun or loaded.
   if (C.applyRevisions) C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
   if (savedSettings && !(savedSettings.v >= 2)) settings.deduce = 'off';
-  if (savedSettings && !(savedSettings.v >= 4)) store.set('facedown.settings', settings);
+  if (savedSettings && !(savedSettings.v >= 5)) store.set('facedown.settings', settings);
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
   const saveSettings = () => store.set('facedown.settings', settings);
@@ -139,8 +129,8 @@
     calling: () => `A promotion you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. Retraining moves a 2 or a 1 sideways (a ${C.name('player', 'runner')} to a ${C.name('player', 'seer')}, one 1 to the other) and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. The piece keeps every ability; one its new role cannot use becomes another of the same rarity, and the screen says so.`,
     stair: () => 'After a master, more of the town comes down the stair. Take the pieces you want (they wait on the bench), or spend one pick on the lesson: teach a piece an ability instead of adding one. Go down (X) when you are done.',
     camp: () => `A rest site gives one night: rest, train a piece (promote it), or study (teach it one of two abilities). Retraining one piece sideways costs ${C.SANITY.retrain} sanity and leaves the night free; so does dismissing.`,
-    rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others.`,
-    provisions: () => `The trader offers three or four choices from recruits, curios, provisions and services. Specialists come with an ability. The Witch Bottle can appear from Floor III.`,
+    rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run, and a floor deals only what its table holds (no rare on Floor I, no legendary before Floor III). After ${C.PITY_RARE} relic cards on elite and master screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others.`,
+    provisions: () => `The trader is the Antiquary: a shelf of five relics (six from Floor IV) beside three or four choices from recruits, provisions and services. Specialists come with an ability. The Witch Bottle can appear from Floor III.`,
     find: () => 'The Dig turned something up. Keep one of the two relics, or leave both; the reward screen comes next as usual.',
     dawn: () => `Battles have no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw, and a draw ends the descent. The same holds when neither side can reach the other for ${Engine.APART_ROUNDS} rounds running.`,
   };
@@ -346,7 +336,7 @@
     meta.terrors = meta.terrors || {};
     meta.terrors[startId] = { won: row.won, pick: n, carried: row.carried };
     delete meta.terrorNote;
-    run = Run.newRun({ start: startId, terror: n, first: !meta.runs, flags: experimentalFlags() });
+    run = Run.newRun({ start: startId, terror: n, first: !meta.runs });
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
     meta.runs++; saveMeta();
     SND.play('select');
@@ -6574,13 +6564,6 @@
         <label class="check" for="opt-lamp"><input type="checkbox" id="opt-lamp" data-set="lamp" ${settings.lamp ? 'checked' : ''}><span>Lantern light on the board</span></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
         <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
-        <label class="field" for="opt-experimental"><span>Experimental rules</span><select id="opt-experimental" data-set="experimental">
-          <option value="off" ${settings.experimental === 'off' ? 'selected' : ''}>Off (the classic rules and relics)</option>
-          <option value="grants" ${settings.experimental === 'grants' ? 'selected' : ''}>Earned actions wait their turn</option>
-          <option value="catalog" ${settings.experimental === 'catalog' ? 'selected' : ''}>New relics from the catalog</option>
-          <option value="catalogRewards" ${settings.experimental === 'catalogRewards' ? 'selected' : ''}>New relics and the revised rewards</option>
-          <option value="all" ${settings.experimental === 'all' ? 'selected' : ''}>Every new rule, relic and reward (the default)</option></select></label>
-        <p class="dim">Experimental rules take effect from the next fight.</p>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
           ${run.mode === 'run' ? '<p class="dim">The descent is saved in this browser. Resume it from the title screen.</p>' : ''}` : ''}`;
     } else if (modal.kind === 'sanity') {
@@ -6674,11 +6657,12 @@
         <ul><li>Six floors, each ending at its master. A master brings an <b>ordeal</b> (below), and its horrors fight by a rule of their own (its doctrine, marked ✦ in their army column). Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
           <li><b>Most masters wake.</b> Its box says what wakes it (<b>Wakes</b> on a turn, or after so many falls), with a counter beside the turn. When it wakes the fight stops on its banner, something happens at once (its pieces swap, a fallen horror comes back, your pieces are seen), and it gains twists for the rest of the fight. A turn trigger comes whatever you do (the Watchman, the Sleeper); the Mourner wakes on your own losses, which the horrors can force; the rest wake on their own falls, so you choose when: get into place first, or force it early.</li>
           <li><b>Build your army</b> on the way down: rewards, recruits and the trader bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
-          <li><b>After a won fight</b> choose one of three recruits, train a piece you already have, or pass. Victories pay silver. Relic spoils, when offered, are a separate choice. Elite and master drafts include stronger candidates, and recruit abilities become rarer as you descend. When training is offered, a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench. The last master ends the descent.</li>
+          <li><b>After a won fight</b> choose one of three recruits, train a piece you already have, or pass. Victories pay silver. An ordinary win deals no relic; an <b>elite</b> adds a second screen of three relics, and a <b>master</b> three by a richer table: take one, or half the silver a declined reward pays. Elite and master drafts include stronger candidates, and recruit abilities become rarer as you descend. When training is offered, a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench. The last master ends the descent.</li>
           <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way the piece keeps every ability: an ability is never a reason it cannot be promoted, and one its new role cannot use becomes another of the same rarity (the screen says so). <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
-          <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors. After ${C.PITY_RARE} relic cards on reward screens with no rare among them, the next is rare; a rare or a legendary you have been offered comes back only after every other of its rarity has been; at most one legendary comes to a screen, and while you hold one the others come half as often. If no legendary has been offered by Floor III’s master, it offers one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out).</li>
-          <li><b>The trader</b> offers three or four choices from hires, curios, provisions and services. A specialist always brings an ability. The Witch Bottle can appear from Floor III, and each one bought raises the price of the next by half.</li>
+          <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors, by two tables: the ordinary (an elite’s choice, the Antiquary’s shelf) and the master’s (a master’s choice, a curio). A rarity a floor’s table holds at none is never dealt there: no rare on Floor I, no legendary before Floor III (a relic that names its rarity deals it as named). After ${C.PITY_RARE} relic cards on elite and master screens with no rare among them, the next is rare; a rare or a legendary you have been offered comes back only after every other of its rarity has been; at most one legendary comes to a screen, and while you hold one the others come half as often. If no legendary has been offered by Floor III’s master, its first card is one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out).</li>
+          <li><b>The trader is the Antiquary</b>: a shelf of five relics (six from Floor IV), all different, each at its own price, beside three or four choices from hires, provisions and services. A specialist always brings an ability. The Witch Bottle can appear from Floor III, and each one bought raises the price of the next by half.</li>
           <li><b>The Dig’s finds</b> turn up two relics after a won fight: keep one, or leave both, before the fight’s spoils.</li>
+          <li><b>A curio.</b> From Floor II, an unknown room sometimes leaves something behind as you go: two relics by the master’s table. Take one, or pass.</li>
           <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
           <li>Come back up from the Vault and that expedition may set out at Terror 1.</li></ul>
@@ -7071,10 +7055,10 @@
   }
   // A room on the map: what you find in it.
   const NODE_TEXT = {
-    fight: 'A fight against the floor’s horrors. Win it to take one of the spoils.',
-    elite: 'A harder fight, with better spoils.',
+    fight: 'A fight against the floor’s horrors. Win it to recruit or train.',
+    elite: 'A harder fight, with better spoils: a choice of three relics besides.',
     boss: 'The floor’s master. Destroy it to go down the stair to the next floor.',
-    shop: 'The trader: pieces, relics, provisions and services, for silver.',
+    shop: 'The Antiquary: a shelf of relics, with pieces, provisions and services, for silver.',
     reading: 'Rites, mutations and bargains, paid in sanity.',
     camp: 'A rest site: one night to rest (recover sanity), train (promote a piece) or study (teach an ability).',
     event: 'Something unknown. You learn what it is when you go in.',
@@ -8151,8 +8135,6 @@
       const k = e.target.dataset && e.target.dataset.set;
       if (!k) return;
       settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-      // The experimental rules: a descent in play takes them from its next fight.
-      if (k === 'experimental' && run && run.mode === 'run') { Run.setFlags(run, experimentalFlags()); saveRun(); }
       SND.muted = !settings.sound;
       SND.setMenu(page === 'title');
       saveSettings();

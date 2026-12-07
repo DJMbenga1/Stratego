@@ -42,7 +42,13 @@ test('batch I1: every relic has its flag, icon, stack line and mod defaults, and
   const ga = Run.relicPool(descent([])), kennel = Run.relicPool(descent([], 'kennel'));
   for (const id of GRAND) assert.ok(ga.indexOf(id) >= 0 && kennel.indexOf(id) < 0, id);
   for (const id of PACK) assert.ok(kennel.indexOf(id) >= 0 && ga.indexOf(id) < 0, id);
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'kennel' })).filter(id => BATCH.indexOf(id) >= 0), [], 'no flag, none dealt');
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'kennel', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), [], 'the classic rules: none dealt');
+  for (const id of BATCH) {
+    const off = descent([], C.RELICS[id].party);
+    Run.setFlags(off, ['-' + C.RELICS[id].flag]);
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 /* ---------- The Grand Army ---------- */
@@ -276,7 +282,11 @@ test('The Alpha’s Studded Collar: the highest dog down as a won fight ends tea
 });
 
 test('batch I1: with the flags off, a held relic does nothing', () => {
-  const ga = Run.newRun({ seed: 7, start: 'grandarmy' });
+  // The classic rules, and the base game with only these relics' own flags named off.
+  for (const flags of [['classic'], GRAND.concat(PACK).map(id => '-' + C.RELICS[id].flag)]) offOnce(flags);
+});
+function offOnce(flags) {
+  const ga = Run.newRun({ seed: 7, start: 'grandarmy', flags });
   ga.act = 3;
   ga.relics.push(...GRAND);
   const [vet, a] = movers(ga);
@@ -291,7 +301,7 @@ test('batch I1: with the flags off, a held relic does nothing', () => {
   assert.equal(s.quirks.filter(x => x.by === 'colonelsWill').length, 0, 'no Will');
   Run.catalogDevelop(ga, ending(ga, [a], [vet]), true, summary());
   assert.equal((ga.catalogQueue || []).length, 0, 'no Standard');
-  const k = Run.newRun({ seed: 7, start: 'kennel' });
+  const k = Run.newRun({ seed: 7, start: 'kennel', flags });
   k.relics.push(...PACK);
   const n0 = k.army.length, alpha = k.army.find(u => u.type === 'warlord'), pups = k.army.filter(u => u.type === 'runner');
   alpha.quirks = fitting(k, 'warlord', 'runner').slice(0, 2);
@@ -300,4 +310,4 @@ test('batch I1: with the flags off, a held relic does nothing', () => {
   assert.equal(k.army.length, n0, 'no Basket');
   assert.ok(pups.every(u => u.quirks.length === 0), 'no Alpha');
   assert.equal(Run.effects(k).mods.breedingCage, undefined, 'no Cage');
-});
+}

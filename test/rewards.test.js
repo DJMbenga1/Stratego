@@ -12,7 +12,10 @@ const C = require('../js/content.js');
 const Run = require('../js/run.js');
 const { INFO } = Engine;
 
-const fresh = (seed, start, act) => { const r = Run.newRun({ seed, start: start || 'grandarmy' }); r.act = act || 1; r.newFloor = false; return r; };
+// A descent of the base game (every flag a standard rule), or with the flags given: ['classic'] for the classic rules,
+// whose victory screen holds a relic card (the base game's reward economy deals the elite's and the master's relics on
+// a screen of their own after it: test/reward-economy.test.js).
+const fresh = (seed, start, act, flags) => { const r = Run.newRun({ seed, start: start || 'grandarmy', flags }); r.act = act || 1; r.newFloor = false; return r; };
 const rarity = id => C.RELICS[id].rarity;
 const tier = q => C.QUIRKS[q].tier || 1;
 // Stub relics for the tiers that hold few or none yet (passes 5-7 add them); removed after each use.
@@ -60,8 +63,8 @@ test('later drafts lean into abilities and specialist rarity across printed rank
   assert.ok(late.ranks.size > 3);
 });
 
-test('winning opens one mixed choice; a recruit closes it after reload', () => {
-  const run = fresh(4, 'works', 1); run.parts = 5;
+test('winning opens one mixed choice; a recruit closes it after reload (the classic rules; the base game\'s relic choice follows it)', () => {
+  const run = fresh(4, 'works', 1, ['classic']); run.parts = 5;
   winFight(run, 'elite');
   const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
   const before = saved.army.length, held = saved.relics.length;
@@ -76,10 +79,32 @@ test('winning opens one mixed choice; a recruit closes it after reload', () => {
   assert.equal(saved.relics.length, held);
   assert.equal(saved.screen, 'map');
   assert.equal(Run.chooseReward(saved, 0), null);
+  // The base game: the same screen develops the army alone, and survives a reload; a recruit taken, the elite's
+  // relic choice comes (kept through a reload too), and taking a relic closes it.
+  const base = fresh(4, 'works', 1); base.parts = 5;
+  winFight(base, 'elite');
+  const back = Run.sanitize(JSON.parse(JSON.stringify(base)));
+  assert.ok(back.pending.mixedReward);
+  assert.deepEqual(back.pending.options, base.pending.options);
+  assert.deepEqual(back.pending.options.map(o => o.kind), ['unit', 'refit', 'unit']);
+  assert.equal(Run.chooseReward(back, 50), null);
+  const n = back.army.length, relics = back.relics.length;
+  assert.ok(Run.chooseReward(back, 0));
+  assert.equal(back.army.length, n + 1);
+  assert.ok(back.screen === 'reward' && back.pending.victorySpoils, 'the relic choice follows');
+  const spoils = back.pending.options.map(o => o.id);
+  assert.equal(spoils.length, 3);
+  const again = Run.sanitize(JSON.parse(JSON.stringify(back)));
+  assert.deepEqual(again.pending.options.map(o => o.id), spoils);
+  assert.ok(Run.chooseReward(again, 0));
+  assert.equal(again.relics.length, relics + 1);
+  assert.equal(again.screen, 'map');
+  assert.equal(Run.chooseReward(again, 0), null);
 });
 
 test('selecting the upgrade advances a non-final master once', () => {
-  const run = fresh(4, 'grandarmy', 1);
+  // The classic rules: the upgrade taken, the descent goes down.
+  const run = fresh(4, 'grandarmy', 1, ['classic']);
   winFight(run, 'boss');
   const n = run.army.length, held = run.relics.length;
   const drill = run.pending.options.findIndex(o => o.lane === 'drill');
@@ -88,15 +113,43 @@ test('selecting the upgrade advances a non-final master once', () => {
   assert.equal(run.relics.length, held);
   assert.equal(run.act, 2);
   assert.equal(Run.chooseReward(run, null), null);
+  // The base game: the upgrade taken, the master's relic choice comes first; once it is taken the descent goes down.
+  const base = fresh(4, 'grandarmy', 1);
+  winFight(base, 'boss');
+  const m = base.army.length, had = base.relics.length;
+  const up = base.pending.options.findIndex(o => o.lane === 'drill');
+  assert.ok(Run.chooseReward(base, up, 0));
+  assert.equal(base.army.length, m);
+  assert.equal(base.relics.length, had);
+  assert.equal(base.act, 1, 'not yet: the relic choice waits');
+  assert.ok(base.pending.victorySpoils && base.pending.boss);
+  assert.ok(Run.chooseReward(base, 0));
+  assert.equal(base.relics.length, had + 1);
+  assert.equal(base.act, 2);
+  assert.equal(Run.chooseReward(base, null), null);
 });
 
 test('mixed rewards always have three cards and a single recruit, relic and upgrade when available', () => {
+  // The classic rules: a recruit, a relic and an upgrade.
   for (const start of Object.keys(C.STARTS).filter(id => id !== 'library')) {
+    for (const kind of ['fight', 'elite', 'boss']) {
+      for (let act = 1; act <= 6; act++) {
+        const run = fresh(10 + act, start, act, ['classic']);
+        const cards = Run.battleRewardOptions(run, kind);
+        assert.deepEqual(cards.map(o => o.lane), ['recruit', 'relic', 'drill']);
+      }
+    }
+  }
+  // The base game (the reward economy): three cards, a recruit, an upgrade and a second recruit, for every
+  // expedition; the elite's and the master's three relics come on their own screen after it, an ordinary fight's none.
+  for (const start of Object.keys(C.STARTS)) {
     for (const kind of ['fight', 'elite', 'boss']) {
       for (let act = 1; act <= 6; act++) {
         const run = fresh(10 + act, start, act);
         const cards = Run.battleRewardOptions(run, kind);
-        assert.deepEqual(cards.map(o => o.lane), ['recruit', 'relic', 'drill']);
+        assert.deepEqual(cards.map(o => o.lane), ['recruit', 'drill', 'recruit'], `${start} ${kind} Floor ${act}`);
+        if (kind === 'fight') assert.equal(Run.economySpoils(run, kind).length, 0);
+        else if (kind === 'elite' || act <= 5) assert.equal(Run.economySpoils(run, kind).length, 3, `${start} ${kind} Floor ${act}`);
       }
     }
   }
@@ -114,10 +167,11 @@ test('Take silver pays 10, 15 or 20 by floor and leaves the screen', () => {
   }
 });
 
-test('ordinary and elite victories each offer one relic, with enhanced elite rarity', () => {
+test('ordinary and elite victories each offer one relic, with enhanced elite rarity (the classic rules)', () => {
+  // The base game's elite deals three relics by the ordinary table, an ordinary fight none (test/reward-economy.test.js).
   let ordinary = 0;
   for (let seed = 1; seed <= 400; seed++) {
-    const run = fresh(seed, 'grandarmy', 1 + seed % 5);
+    const run = fresh(seed, 'grandarmy', 1 + seed % 5, ['classic']);
     ordinary += Run.victorySpoils(run, 'fight').length;
     const [relic] = Run.victorySpoils(run, 'elite');
     assert.notEqual(rarity(relic.id), 'common');

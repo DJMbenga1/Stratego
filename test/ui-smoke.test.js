@@ -866,7 +866,10 @@ test('every expedition’s fight renders and starts with stacked relics and both
   } finally { await browser.close(); }
 });
 
-test('a master presents one three-card choice through a browser reload', async t => {
+// The base rules' reward economy (docs/REWARD_ECONOMY.md 1 and 3): a master's reward develops the army (two recruits and
+// a training card, no relic), and its relic choice is the screen after it, "It is dead": three relics by the master's
+// table. Each holds through a reload; taking a recruit and then a relic ends the floor.
+test('a master presents its reward and then its relic choice, three cards each, through a browser reload', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
@@ -877,6 +880,7 @@ test('a master presents one three-card choice through a browser reload', async t
     Run.beginFight(run);
     Object.assign(run.fight.game, { phase: 'over', winner: 'player', reason: 'banner' });
     Run.endFight(run);
+    assert.equal(run.pending.spoils.length, 3, 'the relic choice waits behind the reward');
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     await page.goto(GAME_URL);
     await page.evaluate(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
@@ -885,16 +889,30 @@ test('a master presents one three-card choice through a browser reload', async t
     const reward = page.getByRole('heading', { name: 'Master’s reward' });
     if (!(await reward.isVisible())) await page.locator('[data-act="continue-fight"]').click();
     await reward.waitFor();
-    assert.equal(await page.locator('.spoils .cards > article').count(), 3);
-    assert.equal(await page.getByRole('button', { name: /^Recruit / }).count(), 1);
+    const cards = page.locator('.spoils .cards > article');
+    assert.equal(await cards.count(), 3);
+    assert.equal(await page.getByRole('button', { name: /^Recruit / }).count(), 2);
+    assert.equal(await page.locator('.spoils [data-relic]').count(), 0, 'no relic on the reward itself');
     await page.reload();
     await page.locator('[data-act="continue"]').click();
     await reward.waitFor();
-    assert.equal(await page.locator('.spoils .cards > article').count(), 3);
+    assert.equal(await cards.count(), 3);
+    await page.getByRole('button', { name: /^Recruit / }).first().click();
+    const spoils = page.getByRole('heading', { name: 'It is dead' });
+    await spoils.waitFor();
+    assert.equal(await cards.count(), 3);
+    assert.equal(await page.locator('.spoils [data-relic] [data-act="reward"]').count(), 3, 'three relics');
+    const mid = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
+    assert.equal(mid.act, 1, 'the floor is not left until the relic choice is made');
+    assert.equal(mid.army.length, run.army.length + 1);
+    await page.reload();
+    await page.locator('[data-act="continue"]').click();
+    await spoils.waitFor();
+    assert.equal(await cards.count(), 3);
     await page.locator('.spoils [data-relic] [data-act="reward"]').first().click();
     const finished = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
     assert.equal(finished.act, 2);
-    assert.equal(finished.army.length, run.army.length);
+    assert.equal(finished.army.length, run.army.length + 1);
     assert.equal(finished.relics.length, run.relics.length + 1);
     assert.equal(finished.pending, null);
     await page.close();
@@ -961,15 +979,18 @@ test('the Quarrymen’s Dynamite evolution occupies a single rare relic card and
     const run = Run.newRun({ seed: 12, start: 'grandarmy' });
     run.act = 4;
     Run.giveRelic(run, 'silver_dagger');
+    // The base rules' reward economy (docs/REWARD_ECONOMY.md 3): the evolution card, when due, takes the first of the
+    // master's three relic cards, on the screen after its reward (as js/run.js chooseReward sets it).
     let options;
     for (let i = 0; i < 30; i++) {
       run.pos = 'evolution-' + i;
-      options = Run.battleRewardOptions(run, 'boss');
+      options = Run.economySpoils(run, 'boss');
       if (options.some(o => o.evolution)) break;
     }
     assert.ok(options.some(o => o.evolution));
+    assert.ok(options[0].evolution, 'the first of the three');
     run.screen = 'reward';
-    run.pending = { options, mixedReward: true, boss: true };
+    run.pending = { options, boss: true, elite: false, victorySpoils: true };
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     await page.goto(GAME_URL);
     await page.evaluate(r => localStorage.setItem('facedown.run', JSON.stringify(r)), run);
