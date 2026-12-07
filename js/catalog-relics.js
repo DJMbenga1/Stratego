@@ -207,6 +207,16 @@
     catalog('factoryBelow', 'factory_below', 'The Factory Below', 'After a won fight, build a machine from one of three patterns, for parts.', 'I6');
     catalog('patentImmortality', 'patent_immortality', 'The Patent of Immortality', 'A machine the Overhaul restores takes a fitting it lacks, for the fight.', 'I6');
     catalog('perpetualEngine', 'perpetual_engine', 'The Perpetual Engine', 'An engine that wins an attack spends one steam, not all of it.', 'I6');
+    // The evolutions, part E2: branches of the Funeral Bell, the Broken Spring (the Works'), the Duelist's Purse and Twin
+    // Graves, offered as part E1's are.
+    catalog('tollReturning', 'toll_of_returning', 'The Toll of Returning', 'The first paid raising in each fight costs half.', 'E2');
+    catalog('marchOfDead', 'march_of_dead', 'The March of the Dead', 'A returning piece gives every soldier beside it a kept step and a rank for its next attack.', 'E2');
+    catalog('dividedCurrent', 'divided_current', 'The Divided Current', 'Each steam the Broken Spring passes sends one more to an engine within its reach.', 'E2');
+    catalog('centralFurnace', 'central_furnace', 'The Central Furnace', 'The steam engines near your chosen furnace build past full goes into it.', 'E2');
+    catalog('gildedDuel', 'gilded_duel', 'The Gilded Duel', 'The Duelist’s Purse pays its bounty twice.', 'E2');
+    catalog('mastersDuel', 'masters_duel', 'The Master’s Duel', 'A soldier’s every third victory over a higher rank, the Purse paying, teaches it an ability.', 'E2');
+    catalog('silentGraves', 'silent_graves', 'The Silent Graves', 'A tie in which your soldier and a horror both fall restores 4 sanity.', 'E2');
+    catalog('openGraves', 'open_graves', 'The Open Graves', 'The first soldier of yours to fall in such a tie in each fight comes back.', 'E2');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -1517,7 +1527,7 @@
       Engine.defineAction({
         id, key, kind: 'deploy', held: m => !!m[id],
         canUse: (v, side) => v.phase === 'deploy' && !!v.mods[side][id],
-        targets: (v, side) => v.pieces.filter(q => q.owner === side && q.alive && pick(q)).map(q => q.id),
+        targets: (v, side) => v.pieces.filter(q => q.owner === side && q.alive && pick(q, v, side)).map(q => q.id),
         apply(s, side, pid) {
           const was = chosen(s, side), k = copies(s.mods[side], id);
           s.memo[side][id] = { ids: was.indexOf(pid) >= 0 ? was.filter(x => x !== pid) : was.concat([pid]).slice(-k) };
@@ -2203,7 +2213,114 @@
     });
     Engine.PRIVATE_MEMO.push('salvagersPatent', 'couplingPin', 'patentImmortality');
 
-    const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder', 'cowardsBook'];
+    /* ---------- The evolutions, part E2 ----------
+     * Branches of four more base relics (Content.EVOLUTIONS): the Funeral Bell, the Broken Spring (the Works' alone), the
+     * Duelist's Purse and Twin Graves. Each plays only while its base is held (a branch is dealt only then, and each rule
+     * below reads the base's count), and its own copies scale it. The Toll of Returning and the two Duels are the run's
+     * (js/run.js raise, useAction and playerMove); the Divided Current lives in the Spring's action and the Central
+     * Furnace in the steam rule (js/rules.js), since they change what those do. */
+    const marchTurn = s => s.turnCount + ':' + s.turn;
+    // The March of the Dead: the soldiers beside a piece of yours that has just returned which it reaches now, each at
+    // most a copy's times a turn (yours or the horrors'; memo.marchOfDead, yours alone). Read by the Funeral Bell
+    // (js/rules.js) before either rule's effects apply, so the Bell's step goes only to the soldiers the March leaves.
+    function marchCovers(s, side, p) {
+      const m = s.mods && s.mods[side], k = copies(m, 'marchOfDead');
+      if (!k || !copies(m, 'funeralBell') || s.phase !== 'battle' || !p || p.owner !== side || !p.alive || p.r == null) return [];
+      const memo = memoOf(s, side).marchOfDead, got = memo && memo.turn === marchTurn(s) ? memo.got : {};
+      return besideOf(s, p.r, p.c, side, q => isMover(q) && !q.piled && q.id !== p.id).filter(q => (got[q.id] || 0) < k).map(q => q.id);
+    }
+    Engine.marchCovers = marchCovers;
+    // Each soldier it reaches keeps a free step (the bank, drawn with J on your turn) and fights one rank higher in its next
+    // attack (combatMark.marchOfDead, spent by that attack). Any legitimate return of a fallen piece of yours sets it off
+    // (js/engine.js fires 'entered' for a fallen piece raised by its id): Raise, an Overhaul, the Two Deaths, the Open Graves.
+    defineRule({
+      id: 'marchOfDead', seen: 'owner', each: 'piece', mark: { key: 'marchOfDead', when: 'attack' },
+      on: {
+        entered(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (ctx.side !== side) return;
+          const ids = marchCovers(s, side, p);
+          if (!ids.length) return;
+          const memo = memoOf(s, side).marchOfDead, key = marchTurn(s);
+          const got = Object.assign({}, memo && memo.turn === key ? memo.got : {});
+          for (const id of ids) {
+            got[id] = (got[id] || 0) + 1;
+            const q = byId(s, id);
+            fx.combatMark(id, { marchOfDead: ((q.combatMark && q.combatMark.marchOfDead) || 0) + 1 });
+          }
+          fx.memo(side, 'marchOfDead', { turn: key, got });
+          keep(s, side, fx, ids.map(id => ({ src: 'marchOfDead', type: 'step', by: id, free: true })));
+          return { ids: [p.id].concat(ids), data: { kind: 'march', n: ids.length } };
+        },
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker;
+          if (p && p.owner === side && p.combatMark && p.combatMark.marchOfDead) fx.combatMark(p.id, { marchOfDead: 0 });
+        },
+      },
+    });
+    defineGrant('marchOfDead', { type: 'step', origin: 'relic', what: 'a soldier beside the returned piece', banked: true });
+    // The Divided Current's entry, written by the Broken Spring's action (js/rules.js).
+    defineRule({ id: 'dividedCurrent', seen: 'all' });
+    // The Central Furnace: the engines chosen as you arrange (R; memo.centralFurnace, yours alone), a copy each. The steam
+    // rule (js/rules.js) fills them as each turn of yours ends, and writes the entry.
+    Engine.furnacesOf = chooser('centralFurnace', 'R', (q, v, side) => Engine.isEngine(v.mods[side], q.type, q.quirks));
+    defineRule({ id: 'centralFurnace', seen: 'owner' });
+    // Twin Graves' tie: your soldier and a horror both fall in a tie the ranks made (equal ranks) or the Great Leveller
+    // made, with Twin Graves held. A tie someone survives (a rescue, the First Stitch) is not one.
+    function graveTie(s, ctx, side) {
+      const c = clashOf(ctx, side);
+      if (!c || ctx.result !== 'both' || (c.kind !== 'tie' && c.kind !== 'levelled') || !n(s, side, 'twinGraves')) return null;
+      return c;
+    }
+    // The Silent Graves: 4 sanity a copy for each such tie (paid by the descent's purse, js/run.js catalogPay).
+    defineRule({
+      id: 'silentGraves', seen: 'owner',
+      on: { attackResolved(s, ctx, side) {
+        const c = graveTie(s, ctx, side);
+        if (c) return { ids: [c.me.id], data: { sanity: 4 * n(s, side, 'silentGraves') } };
+      } },
+    });
+    // The Open Graves: the soldier of yours that falls in such a tie is marked as the clash resolves (memo.graveMark,
+    // yours alone); once the move is done (every casualty resolved, every other rising had its turn: the Two Deaths,
+    // Drowned, Hollow Return), the first a copy in each fight that still lies dead comes back shown, on your back row
+    // first, then your other rows, the first free square in order (no draw). A use is spent only by a return; with no
+    // room the mark lapses. Its return is a fallen piece raised, so the Funeral Bell and the March may follow it.
+    function gravesOpen(s, ctx, side, fx) {
+      const m = memoOf(s, side), marks = m.graveMark;
+      if (!marks || !marks.length) return;
+      fx.memo(side, 'graveMark', null);
+      const k = n(s, side, 'openGraves');
+      const back = backFree(s, side), rest = Engine.entryFree(s, side).filter(q => !back.some(b => b.r === q.r && b.c === q.c));
+      const room = back.concat(rest), ids = [];
+      let used = m.openGraves || 0;
+      for (const id of marks) {
+        const p = byId(s, id);
+        if (!p || p.alive || used >= k || !room.length) continue;
+        const sq = room.shift();
+        fx.enter(side, id, { at: [sq.r, sq.c], revealed: true });
+        used++;
+        ids.push(id);
+      }
+      if (!ids.length) return;
+      fx.memo(side, 'openGraves', used);
+      return { ids, data: { kind: 'back', n: ids.length } };
+    }
+    defineRule({
+      id: 'openGraves', seen: 'all',
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const c = graveTie(s, ctx, side), m = memoOf(s, side);
+          if (!c || !isMover(c.me) || c.me.temp || (m.openGraves || 0) >= n(s, side, 'openGraves')) return;
+          fx.memo(side, 'graveMark', (m.graveMark || []).concat([c.me.id]));
+        },
+        afterMove: gravesOpen,
+        // A clash no move closes (none today) is settled as the turn ends.
+        turnEnd: gravesOpen,
+      },
+    });
+    Engine.PRIVATE_MEMO.push('marchOfDead', 'centralFurnace', 'graveMark');
+
+    const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder', 'cowardsBook', 'marchOfDead'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };
     Engine.crowned = (v, p) => { const m = v && v.memo && v.memo[p.owner] && v.memo[p.owner].falseKing; return !!(m && m.ids && m.ids.indexOf(p.id) >= 0); };
     Engine.CATALOG_RELICS = CATALOG_RELICS;

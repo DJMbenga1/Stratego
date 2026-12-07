@@ -258,6 +258,8 @@
     bookOfPardons: 0, bookOfCowards: 0, listeningWire: 0, wiremansPurse: 0, peoplesMuster: 0, chosenMuster: 0, wanderingBastion: 0, ironBastion: 0,
     // Batch I6: the Works' faction relics in the fight (the Gear and the Factory Below are the run's).
     salvagersPatent: 0, couplingPin: 0, patentImmortality: 0, perpetualEngine: 0,
+    // The evolutions, part E2 (the Toll of Returning and the two Duels are the run's, js/run.js).
+    marchOfDead: 0, dividedCurrent: 0, centralFurnace: 0, silentGraves: 0, openGraves: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------

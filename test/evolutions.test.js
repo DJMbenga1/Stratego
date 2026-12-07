@@ -106,12 +106,14 @@ test('E1: with every flag off, the card is the Dynamite’s on exactly the rooms
 
 test('E1: a held base offers its two branches on the same rooms; with several bases one is chosen by a hash', () => {
   for (const [base, branches] of Object.entries(C.EVOLUTIONS).filter(([b]) => b !== 'silver_dagger')) {
-    const run = descent([base]);
+    // A faction's branches are dealt only to its expedition (part E2: the Broken Spring's are the Works').
+    const start = C.RELICS[branches[0]].party || 'grandarmy';
+    const run = descent([base], { start });
     const got = cards(run).filter(Boolean);
     assert.ok(got.length > 5, base + ': the card falls due');
     for (const c of got) { assert.equal(c.evolution, true); assert.equal(c.kind, 'relic'); assert.deepEqual(ids(c), branches); }
     // Each branch's own flag: one flag off leaves the other alone on the card.
-    const one = descent([base], { flags: [C.RELICS[branches[0]].flag] });
+    const one = descent([base], { start, flags: [C.RELICS[branches[0]].flag] });
     assert.ok(cards(one).filter(Boolean).every(c => ids(c).join() === branches[0]));
   }
   // Several bases held: the same rooms as with one, a base chosen by a hash of the seed, the floor and the room, never

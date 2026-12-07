@@ -1592,13 +1592,29 @@
           (q.steam || 0) < Engine.steamCap(v, q) && relicDist(p, q) <= 1 + Engine.copies(v.mods[side], 'brokenSpring')).map(q => q.id);
       },
       apply(s, side, id, fx) {
-        const q = Engine.byId(s, id);
-        fx.steam(id, Math.min(Engine.steamCap(s, q), (q.steam || 0) + 1));
+        const q = Engine.byId(s, id), p = Engine.byId(s, s.extra[side]?.lock?.only);
+        const at = new Map([[id, Math.min(Engine.steamCap(s, q), (q.steam || 0) + 1)]]);
+        // The Divided Current (an evolution of the Spring's, js/catalog-relics.js): a steam a copy more, each to an engine
+        // within the Spring's reach of the rolling one with room (the one that took the first among them), the emptiest
+        // first, then the nearest, then by id. Each is the transfer's own steam: nothing passes on from it.
+        const shared = [], more = Engine.copies(s.mods[side], 'dividedCurrent');
+        const now = x => (at.has(x.id) ? at.get(x.id) : x.steam || 0);
+        for (let i = 0; i < more && p; i++) {
+          const reach = 1 + Engine.copies(s.mods[side], 'brokenSpring');
+          const pool = mine(s, side).filter(x => x.id !== p.id && Engine.isEngine(s.mods[side], x.type, x.quirks) &&
+            relicDist(p, x) <= reach && now(x) < Engine.steamCap(s, x))
+            .sort((a, b) => now(a) - now(b) || relicDist(p, a) - relicDist(p, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+          if (!pool.length) break;
+          at.set(pool[0].id, now(pool[0]) + 1);
+          shared.push(pool[0].id);
+        }
+        for (const [x, v] of at) fx.steam(x, v);
+        const current = shared.length ? [{ rule: 'dividedCurrent', ids: shared, data: { kind: 'shared', n: shared.length } }] : [];
         // The flagged Spring (js/revisions.js): the roll-on stays armed, once a roll.
-        if (s.mods[side].xf_brokenSpring) { s.extra[side] = Object.assign({}, s.extra[side], { sprung: true }); return { ids: [id], data: { kind: 'transfer', kept: true } }; }
+        if (s.mods[side].xf_brokenSpring) { s.extra[side] = Object.assign({}, s.extra[side], { sprung: true }); return [{ ids: [id], data: { kind: 'transfer', kept: true } }].concat(current); }
         s.extra[side] = null;
         s.passTurn = side;
-        return { ids: [id], data: { kind: 'transfer' } };
+        return [{ ids: [id], data: { kind: 'transfer' } }].concat(current);
       },
     });
     function takeChalk(s, p, side, fx) {
@@ -1720,8 +1736,11 @@
           const old = s.memo[side]?.funeralBell || {};
           const spent = old.turn === s.turnCount ? old.spent : 0;
           if (spent >= Engine.copies(s.mods[side], 'funeralBell')) return;
+          // The March of the Dead (an evolution of the Bell's, js/catalog-relics.js) widens this step: the soldiers it
+          // reaches keep a step of their own, so the Bell's goes only to those it leaves (never two for one soldier).
+          const marched = Engine.marchCovers ? Engine.marchCovers(s, side, p) : [];
           const friends = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc))
-            .filter(q => q?.owner === side && INFO[q.type].mover).map(q => q.id);
+            .filter(q => q?.owner === side && INFO[q.type].mover && marched.indexOf(q.id) < 0).map(q => q.id);
           if (!friends.length || !friends.some(id => Engine.movesFor(s, Engine.byId(s, id))
               .some(m => !Engine.pieceAt(s, m.r, m.c)))) return;
           fx.arm(side, { lock: { among: friends }, src: 'funeralBell', ifEmpty: true, ownerOnly: true, noAttack: true, oneStep: true, standDown: true });
@@ -2918,13 +2937,15 @@
           const moved = (s.movedThisTurn && s.movedThisTurn[side]) || [];
           const engines = s.pieces.filter(p => p.owner === side && p.alive && Engine.isEngine(s.mods[side], p.type, p.quirks));
           const steam = new Map(engines.map(p => [p.id, p.steam || 0]));
-          const excess = new Map();
+          const excess = new Map(), over = new Map();
           for (const p of engines) {
             if (moved.includes(p.id) || p.steamShift === s.moves[side] - 1) continue;
             const generated = steam.get(p.id) + 1 + Engine.quirkN(s, p, 'condenser');
             steam.set(p.id, Math.min(Engine.steamCap(s, p), generated));
+            over.set(p.id, generated - steam.get(p.id));
             excess.set(p.id, Math.min(generated - steam.get(p.id), Engine.quirkN(s, p, 'steamTransmission')));
           }
+          const passed = new Map();
           for (const p of engines) {
             let left = excess.get(p.id) || 0;
             for (const q of engines) {
@@ -2932,9 +2953,33 @@
               const grant = Math.min(left, Engine.steamCap(s, q) - steam.get(q.id));
               steam.set(q.id, steam.get(q.id) + grant);
               left -= grant;
+              passed.set(p.id, (passed.get(p.id) || 0) + grant);
+            }
+          }
+          // The Central Furnace (an evolution of the Broken Spring's, js/catalog-relics.js): what an engine within two
+          // squares of a furnace built past full, less what it passed on, goes into the nearest furnace with room (then by
+          // id), up to its full. Only steam built this turn moves, once, so nothing circles between engines.
+          const furnaces = Engine.copies(s.mods[side], 'centralFurnace') && Engine.copies(s.mods[side], 'brokenSpring') && Engine.furnacesOf
+            ? Engine.furnacesOf(s, side).map(id => engines.find(p => p.id === id)).filter(Boolean) : [];
+          let stoked = 0;
+          const fed = [];
+          if (furnaces.length) for (const p of engines) {
+            if (!over.has(p.id)) continue;
+            let left = over.get(p.id) - (passed.get(p.id) || 0);
+            const near = furnaces.filter(f => f.id !== p.id && Math.abs(p.r - f.r) + Math.abs(p.c - f.c) <= 2)
+              .sort((a, b) => (Math.abs(p.r - a.r) + Math.abs(p.c - a.c)) - (Math.abs(p.r - b.r) + Math.abs(p.c - b.c)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+            for (const f of near) {
+              if (left <= 0) break;
+              const grant = Math.min(left, Engine.steamCap(s, f) - steam.get(f.id));
+              if (grant <= 0) continue;
+              steam.set(f.id, steam.get(f.id) + grant);
+              left -= grant;
+              stoked += grant;
+              if (fed.indexOf(f.id) < 0) fed.push(f.id);
             }
           }
           for (const p of engines) if (steam.get(p.id) !== (p.steam || 0)) fx.steam(p.id, steam.get(p.id));
+          if (stoked) return { rule: 'centralFurnace', ids: fed, data: { kind: 'stoked', n: stoked }, seen: 'owner' };
         },
       },
     });
