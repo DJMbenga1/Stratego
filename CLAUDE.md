@@ -18,6 +18,8 @@ A Stratego-style roguelike in plain JavaScript: open `index.html`, no build step
 
 - **Every new rule is on by default** (owner, 7 Dec 2026: "I want all new features on for default"): Settings, Experimental rules, starts at Every new rule, relic and reward (`all`: every flag, the revised relic catalog `docs/RELIC_CATALOG.md`, the grant system and the revised reward economy `docs/REWARD_ECONOMY.md` among them); a setting saved at an earlier default moves to it once, and Off plays the classic rules and relics. The flags stay flags (the tests and the bots run without them unless they ask), so a new feature is still built behind its own flag, and `all` turns it on for players.
 
+- **The occult overhaul** (owner's brief, 7 Dec 2026; `docs/OCCULT_OVERHAUL.md`): seven milestones (0 to 6), each stopped for the owner's approval, none merged to `main` without it. Milestone 1 is the sanity foundation: the sanity accounts (every change through `sanity()`/`sanityParts` with its class, asked and got; reports only) and the flag `sanityFoundation` (`C.SANITY_FOUNDATION`; docs/SANITY.md section 23). A new sanity change names its class.
+
 - **Sanity is the purse you keep.** The Reading Room and the Order’s Tide-Book spend sanity. Losses and Haunts must be paid as you descend.
 
 ## Commands
