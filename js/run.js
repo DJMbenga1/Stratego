@@ -1545,6 +1545,8 @@
       const kind = pledge ? 'spend' : card.kind === 'rite' ? 'ritePurchase' : card.kind === 'pact' ? 'pact' : price < 0 ? 'recovery' : 'spend';
       sanity(run, -price, kind, pledge ? 'witness' : 'reading:' + (card.id || card.kind));
       wellSpend(run, price);
+      // Sanity for small armies (C.SANITY.wellNet): a stake the Well counted is taken back from it if it is refunded.
+      if (pledge && C.SANITY.wellNet && run.mode === 'run' && effects(run).run.wellOfMadness && price > 0) run.wellStaked = (run.wellStaked || 0) + price;
     }
     run.pending.sold[i] = true;
     if (card.kind === 'mutation') gainMutation(run, run.army.find(u => u.uid === card.uid), card.id);
@@ -4331,6 +4333,12 @@
       const fulfilled = won ? run.witnesses.filter(uid => f.witnessAttacks?.includes(uid) && standing.has(uid)).length : 0;
       const before = run.sanity;
       if (fulfilled) sanity(run, fulfilled * C.WITNESS_PAGE.stake, 'refund', 'witness');
+      // The Well reads net spending (C.SANITY.wellNet): a refunded stake it counted is taken back; a forfeited one stays.
+      if (run.wellStaked) {
+        const back = Math.min(run.wellStaked, fulfilled * C.WITNESS_PAGE.stake);
+        if (back) run.wellSpent = Math.max(0, (run.wellSpent || 0) - back);
+        run.wellStaked = 0;
+      }
       summary.witness = { fulfilled, forfeited: run.witnesses.length - fulfilled, refund: run.sanity - before };
       summary.sanity += summary.witness.refund;
       run.witnesses = [];

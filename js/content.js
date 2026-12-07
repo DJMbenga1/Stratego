@@ -3850,11 +3850,12 @@
    *   to the first fall of each turn cycle only (the variant to compare; off by default).
    * - sightOnce: an ordinary sighting is paid once a fight for each horror and kind it is seen as (a horror hidden
    *   again and seen again is not paid twice; a master's shuffle that deals it a new kind is a new sight).
+   * - wellNet: the Hathorne Hill Well counts spending net of refunds: a Witness Page stake given back is taken back.
    * - fearOnce: Broken's fear shows at most one piece of yours a turn cycle (your turn and the horrors' reply), so a
    *   turn of many actions is not shown many times; the fear at a fight's start is unchanged. */
   const SANITY_FOUNDATION = {
     sanity: { routMin: { quarter: 3, half: 4 }, distinct: true, repeatRout: true, nearRout: 0.75, victory: 2, rollFew: 2,
-      listenerCap: 2, listenerTurn: false, sightOnce: true, fearOnce: true },
+      listenerCap: 2, listenerTurn: false, sightOnce: true, fearOnce: true, wellNet: true },
   };
   function applyFoundation(on) {
     for (const [k, v] of Object.entries(SANITY_FOUNDATION.sanity)) {

@@ -365,6 +365,18 @@ test('the Order’s due stays deferred under the flag, its surcharge read by the
   assert.equal(s.accounts.kinds.due.got, -2);
 });
 
+test('the Hathorne Hill Well counts spending net of refunds: a Witness Page stake given back is taken back', () => {
+  const run = runOn(SIX, THEM, { flags: FLAG });
+  run.relics.push('well_of_madness');
+  const stake = C.WITNESS_PAGE.stake;
+  run.wellSpent = 3 + stake; run.wellStaked = stake;
+  run.witnesses = ['up0']; run.fight.witnessAttacks = ['up0'];
+  const s = win(run);
+  assert.equal(s.witness.fulfilled, 1);
+  assert.equal(run.wellSpent, 3, 'the refunded stake no longer counts');
+  assert.equal(run.wellStaked, 0);
+});
+
 /* ---------- Honesty, saves ---------- */
 test('the horrors never see the accounts or the casualty counts; a save keeps them', () => {
   const run = runOn(SIX, THEM, { flags: FLAG });
