@@ -153,8 +153,12 @@ heavier as it matters more (docs/COMBAT.md 15, "Significance"; the look in docs/
   Added: a kept action drawn (J, `drawBanked`) names and lights the relic that kept it (`data.src`); a relic that
   gives an action more uses lights with each use (`sigRoomRelics`: the action's count without the relic, or
   `SIG_ROOM`); your relic on a horror's rank step or a tie no one won (`sigTheirs`, never when the horrors hold the
-  rule); the relics that act as a fight begins (`beginFight`); the ambush relics with the Ambush card.
-  test/ui-significance.test.js stages the start, a drawn step and the Leather Restraints' second Restraint.
+  rule); the relics that act as a fight begins (`beginFight`); the ambush relics with the Ambush card. Once every new
+  rule went on by default, the audit ran again with every flag on: a relic's revision acts under its flag's mod
+  (`xSpearhead` under `xf_spearhead`), and `sigRelics` now finds the relic the flag names (`Engine.XFLAGS[id].relic`).
+  test/ui-significance.test.js stages the start, a drawn step, the Leather Restraints' second Restraint and the Column
+  Drill-Book's follow with every flag on. Left unlit on purpose: abilities a relic lends (named as abilities), the
+  Asylum's Clinical Insight (the expedition's rule, though a relic's reconnaissance sets it off).
 
 ## UI pass: less on the screen (1 Dec 2026)
 The owner: tips kept resizing the screen and put too much text on it; the board was still too small; expeditions should be a wheel; less clutter, with learning on separate pages.

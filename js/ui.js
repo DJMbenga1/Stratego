@@ -2555,11 +2555,15 @@
   const SIG_RARE = ['raise', 'hymn', 'firstStitch', 'hollowReturn', 'candles', 'skinForSkin', 'turncoats', 'twinGlass', 'copyingPress'];
   const SIG_STRIKE = ['exception', 'assassinKillsCaptain', 'slayer'];
   const sigKey = id => { const R = Engine.RULES[id] || Engine.ACTIONS[id]; return R ? (R.mod || R.id) : id; };
-  // Your relics that carry a rule or a rank's step (by its engine mod).
+  // Your relics that carry a rule or a rank's step (by its engine mod). A relic's revision (js/revisions.js) acts under
+  // its flag's mod (xSpearhead under xf_spearhead), and the flag names its relic.
   function sigRelics(key) {
     const out = [];
     if (!run || !key) return out;
     for (const id of new Set(run.relics || [])) { const r = C.RELICS[id]; if (r && r.mods && r.mods[key] != null) out.push(id); }
+    const k = typeof key === 'string' && key.indexOf('xf_') === 0 ? key : sigKey(key);
+    const flag = !out.length && typeof k === 'string' && k.indexOf('xf_') === 0 && Engine.XFLAGS ? Engine.XFLAGS[k.slice(3)] : null;
+    if (flag && flag.relic && (run.relics || []).indexOf(flag.relic) >= 0) out.push(flag.relic);
     return out;
   }
   function sigName(id, side) {

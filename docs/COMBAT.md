@@ -457,7 +457,9 @@ each as long as it matters, read only from the event's own record (`js/ui.js`, "
    raising, a doubler, a legendary relic). Minor names on one soldier share a card; at most four cards an event.
    A relic of yours lights on the bar as it acts: found by its rule's engine mod, by the mod a shared rule's entry
    names (the catalogue's and the reserve's: such a card carries the relic's own name, the Post’s Standing Orders or the
-   Supernumeraries’ List, not the shared rule's), by the grant a kept action came from (a step drawn with J is named by
+   Supernumeraries’ List, not the shared rule's), by the relic a revision's flag names (with every new rule on, the
+   Column Drill-Book, the Curator’s Red Catalogue, the Half-Signed Will and the Uncleaned Bayonet act under their
+   revisions' own rules), by the grant a kept action came from (a step drawn with J is named by
    the relic that kept it, the Unranked Ration Card), or by its rule's icon (the Clerk's Carbon, the Duelist's Purse,
    the Mercy Ledger). A relic that gives an action more uses lights whenever the action is used: the Leather
    Restraints, the Day-Room Clock, the Undercroft Catalogue and the Engineer’s Wheeled Gabion by the action's own count
