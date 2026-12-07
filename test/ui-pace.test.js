@@ -1,5 +1,5 @@
 'use strict';
-/* Presentation pace (docs/COMBAT_LAB.md, "Presentation audit (main game)"), in the browser: a quiet move plays short and
+/* Presentation pace (docs/COMBAT.md 15, "Presentation audit (main game)"), in the browser: a quiet move plays short and
  * the board stays open, the horrors' second action follows the first without a long gap, skipping their turn leaves the
  * same state, report and events as watching it, Off in the animation setting plays nothing, the squares a rule acted on
  * light and go (a combo count, a master's fall more strongly), and a move chosen while the board is not yours is played

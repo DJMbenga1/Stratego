@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/* Presentation audit (docs/COMBAT_LAB.md, "Presentation audit (main game)"): where the time goes between your input
+/* Presentation audit (docs/COMBAT.md 15, "Presentation audit (main game)"): where the time goes between your input
  * and the next moment you can act, measured in the browser.
  *
  *   node tools/pace-audit.js [--turns 12] [--fights 3] [--throttle 1] [--anim full,quick,off] [--file] [--json out.json] [--debug]
