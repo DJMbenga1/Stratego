@@ -87,8 +87,8 @@
       .filter(p => p && INFO[p.type]?.mover && run.army.some(u => u.uid === p.unit))
       .map(p => ({ ...p, quirks: quirks(p.quirks) }));
     if (g?.memo?.player?.wire && run.startId === 'watch') {
-      const { a, b } = g.memo.player.wire;
-      for (const id of [a, b]) {
+      const ids = [g.memo.player.wire].concat(Array.isArray(g.memo.player.wireSegs) ? g.memo.player.wireSegs : []).flatMap(w => [w.a, w.b]);
+      for (const id of ids) {
         const p = Engine.byId(g, id);
         if (p?.alive && p.owner === 'player' && p.type === 'mine' && !p.revealed) Engine.reveal(g, p, 'act');
       }
@@ -397,11 +397,16 @@
   }
   function terror(run) { return run ? (run.terror != null ? run.terror | 0 : (run.depth | 0)) : 0; }
   /* The action economy's flags (js/grants.js, Engine.XFLAGS): run.flags is { id: 1 } for each flag the descent plays,
-   * read by fightGame into the player's mods (xf_<id>). An unknown id is dropped; 'all' switches on every flag. */
+   * read by fightGame into the player's mods (xf_<id>). An unknown id is dropped; 'all' switches on every flag. The
+   * standard rules (Engine.standardFlags: the owner approved them, 7 Dec 2026) play in every descent unless named off:
+   * { id: 0 } in an object or '-id' in a list, kept as 0 so a save remembers it (the tests and the bot use it). */
   function setFlags(run, flags) {
     if (!run) return {};
-    const out = {};
-    const list = Array.isArray(flags) ? flags : flags && typeof flags === 'object' ? Object.keys(flags).filter(k => flags[k]) : [];
+    const out = {}, off = {};
+    const obj = flags && typeof flags === 'object' && !Array.isArray(flags);
+    const list = Array.isArray(flags) ? flags : obj ? Object.keys(flags).filter(k => flags[k]) : [];
+    if (obj) for (const k of Object.keys(flags)) if (!flags[k] && Engine.XFLAGS[k]) off[k] = 1;
+    for (const id of Engine.standardFlags()) out[id] = 1;
     for (const id of list) {
       if (id === 'all') { for (const k of Object.keys(Engine.XFLAGS)) out[k] = 1; continue; }
       // A group of flags (group:catalog, the revised relic catalog), with the grant system they lean on.
@@ -411,14 +416,18 @@
         if (Engine.XFLAGS.grants) out.grants = 1;
         continue;
       }
+      if (typeof id === 'string' && id[0] === '-' && Engine.XFLAGS[id.slice(1)]) { off[id.slice(1)] = 1; continue; }
       if (Engine.XFLAGS[id]) out[id] = 1;
     }
+    for (const id of Object.keys(off)) out[id] = 0;
     if (Object.keys(out).length) run.flags = out; else delete run.flags;
     // The revised relics read their flagged text while this run is in play (js/content.js applyRevisions).
     if (C.applyRevisions) C.applyRevisions(run.flags);
     return out;
   }
   const flagsOfRun = run => Object.keys((run && run.flags) || {}).filter(k => run.flags[k] && Engine.XFLAGS[k]);
+  // Does the descent play any flag that is not a standard rule (Settings, Experimental rules)?
+  const experimentalOf = run => flagsOfRun(run).some(k => !Engine.XFLAGS[k].standard);
   function hasTerror(run, n) {
     if (!run) return false;
     if (Array.isArray(run.terrorSet)) return run.terrorSet.indexOf(n) >= 0;
@@ -837,7 +846,8 @@
     return rules.length > 0 && rules.every(([k, key]) => P[k] && P[k][key] != null && P[k][key] !== false && P[k][key] !== 0) ? 1 : 0;
   }
   // Whether a relic may be offered to this run (docs/ROGUELIKE.md 5 and 6): it may wait for a floor (floorMin),
-  // belong to one expedition (party), or wait for VARIETY's Nerve (nerve). Holding it never keeps it back.
+  // belong to one expedition (party), wait for VARIETY's Nerve (nerve), or for its experimental rule (flag, Settings:
+  // Experimental rules). Holding it never keeps it back.
   // A relic of the revised catalog is dealt only while its flag is on, and one with `needs` only to an army that can
   // use it (needsMet).
   const relicOpen = (run, R) => !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE) &&
@@ -3249,6 +3259,16 @@
     return null;
   }
 
+  /* Committal's word (the committalConsent flag): authorising pays C.SANITY.committal, and like Steel it needs more
+   * sanity than it costs, so it never takes the last. */
+  function authoriseWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !Engine.actionHeld(g, 'player', 'authorise')) return 'No committal waits.';
+    if (run.mode === 'run' && run.sanity <= C.SANITY.committal) return `It takes more than ${C.SANITY.committal} sanity.`;
+    if (!Engine.canAction(g, 'player', 'authorise')) return 'No committal waits on your turn.';
+    return null;
+  }
+
   /* Last Dispatch (roguelike pass 6): each reveal costs C.SANITY.dispatch, paid as Steel's is (the Leaf and Smelling
    * Salts waive only the sighting's ordinary price). It needs more sanity than it costs, so it never takes the last. */
   function dispatchCost() { return C.SANITY.dispatch; }
@@ -3436,6 +3456,7 @@
     if (id === 'overhaul' && overhaulWhy(run)) return null;
     if (id === 'seize' && seizeWhy(run)) return null;
     if (id === 'buyoff' && buyoffWhy(run)) return null;
+    if (id === 'authorise' && authoriseWhy(run)) return null;
     if (id === 'omniscientEye' && omniscientWhy(run)) return null;
     if (id === 'otherVoice' && otherVoiceWhy(run)) return null;
     if (id === 'collectiveDelusion' && delusionWhy(run)) return null;
@@ -3547,10 +3568,11 @@
    * Well of Madness). A find whose price would leave no sanity is left in the spoil, never taken: the descent is never
    * lost to a find. */
   const FOLLY_PRICE = 3;
-  /* Committal's price (the Asylum): C.SANITY.committal for each horror that turns. */
+  /* Committal's price (the Asylum): C.SANITY.committal for each horror that turns: at once, or (the committalConsent
+   * flag) when you authorise it. An offer, a lapse or a refusal costs nothing. */
   function commit(run, ev) {
     if (run.mode !== 'run') return;
-    const n = (ev.fired || []).filter(e => e.rule === 'committal' && e.side === 'player').length;
+    const n = (ev.fired || []).filter(e => (e.rule === 'committal' || e.rule === 'authorise') && e.side === 'player' && (!e.data || !e.data.kind || e.data.kind === 'committal')).length;
     if (!n) return;
     // The Doctor's Thesis takes its credit off the price (batch I5).
     const base = n * C.SANITY.committal, cost = thesisPrice(run, base);
@@ -4911,7 +4933,10 @@
       // Nerve (docs/VARIETY.md item 3): a new floor raises the limit and restores nothing; rest sites, the inn, a
       // fallen master and some relics give sanity back.
       // The steady ceiling (docs/SANITY.md 5.2): the limit rises more after a floor with no rout. Nothing is restored.
-      run.maxSanity += run.floorRouted ? C.SANITY.maxPerFloor : C.SANITY.maxSteady;
+      const rise = run.floorRouted ? C.SANITY.maxPerFloor : C.SANITY.maxSteady;
+      run.maxSanity += rise;
+      // The sanity rebalance (a flag, C.applySanity): from Floor stairRestore down, the stair restores what it adds.
+      if (C.SANITY.stairRestore && run.act >= C.SANITY.stairRestore) sanity(run, rise);
       run.floorRouted = false;
       run.newFloor = true;
       run.reinforced = [];
@@ -5629,10 +5654,10 @@
   }
 
   return {
-    setFlags, flagsOfRun,
+    setFlags, flagsOfRun, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

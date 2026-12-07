@@ -39,7 +39,7 @@ catalog's 54 rare concepts would take the rare pool past 100. So:
 | Evolutions | one architecture: the Dynamite's two branches on a master's screen | a registry of bases and branches (`Content.EVOLUTIONS`) on the same card; **all 16 of the catalog's branches built, parts E1 and E2** (section 4) |
 | Temporary abilities (Company of One, Assembly of Misfits) | none (a held ability is permanent) | **built, batch H1** (`lendAbilities`) |
 | Explicit permanent sacrifice (Cursed Exchange, Laughing Saint) | none | **built, batch H2** (`useAction`'s exchange, `offerToSaint`; the soldier leaves the roster for good, after you confirm) |
-| Several wires (Widow's Web) and the sweep (Guillotine) | one wire, `wireRedraw` under its flag | **the sweep built, batch I7** (the Guillotine); several wires Planned: `main`'s Spare Spool segments hold them (section 4, batch I7) |
+| Several wires (Widow's Web) and the sweep (Guillotine) | one wire, `wireRedraw` under its flag | **the sweep built, batch I7** (the Guillotine); several wires are the Spare Spool's segments (`main`, a standard rule since 7 Dec 2026), into which the Widow's Web is consolidated; the Guillotine, the Watch That Never Ends and the Living Perimeter read every segment (section 4, batch I7) |
 
 ## 2. The overlap audit
 
@@ -129,9 +129,9 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | The Watchman's Reel | Watch | **Built, batch C** | Name: The Watchman's Chalk |
 | Invisible Labyrinth | Watch | **Built, batch I7** | apart from laying a trap behind (a step): set beside a soldier, no move; two a copy |
 | The Salvager's Hook | Watch | **Built, batch I7** | Overlap: the flagged Recover the Line (every third trap kill, two a fight); both add (`fx.bump`) |
-| The Watch That Never Ends | Watch | **Built, batch I7** | one wire, rewired by Draw the Wire's own test; `max: 1` |
-| The Widow's Web | Watch | **Planned** | Overlap: `main`'s Spare Spool segments (shared anchors, each lethal, cut alone); build on them once merged |
-| The Wrenhaven Guillotine | Watch | **Built, batch I7** | an action that uses the turn; a straight wire only; never the Volume (shown) |
+| The Watch That Never Ends | Watch | **Built, batch I7** | the wire and each segment rewired by Draw the Wire's own test, as what it was; `max: 1` |
+| The Widow's Web | Watch | **Consolidated into the Spare Spool** | `main`'s Spare Spool (standard since 7 Dec 2026) is its whole effect: a trap joined to the wire as a segment, sharing an anchor, each segment lethal and cut alone; a second relic would duplicate it |
+| The Wrenhaven Guillotine | Watch | **Built, batch I7** | an action that uses the turn; a straight stretch (the wire or a segment) only; never the Volume (shown) |
 | The Bell Without End | Watch | **Built, batch I7** | temporary snares (`temp`), no salvage for them; the Door shuts them out, as the Breeding Cage's Terrier |
 | The Unbroken Line | Grand Army | **Built, batch F** | overlap: `steelStep` (Steel's own step); this is a friend's |
 | Colours of the Old Regiment | Grand Army | **Built, batch E** | Overlap and Name: the Regimental Colours ability |
@@ -391,7 +391,7 @@ turn ends where its rule says so: a turn of yours is mostly one move, so what is
 | The Other Voice (`other_voice`) | rare | Once in each fight (M), pay 6 sanity for one more move or attack. | one more use, 6 sanity each |
 | The General’s Last Order (`generals_last_order`) | rare, Grand Army | When your highest-ranked soldier falls, every other soldier keeps a free step and fights two higher in its next clash. | one more fall |
 | Surveyor’s Compass (`surveyors_compass`) | rare, Dig | A soldier coming out of a tunnel, a shaft or a burrow for the first time in each fight keeps one more move or attack. | one more each |
-| The Living Perimeter (`living_perimeter`) | rare, Watch | A horror the wire destroys keeps a free step for each trap holding the wire, once a round. Needs the wire. | one more a round |
+| The Living Perimeter (`living_perimeter`) | rare, Watch | A horror the wire destroys keeps a free step for each trap holding the stretch that destroyed it, once a round. Needs the wire. | one more a round |
 | The Moving Fortress (`moving_fortress`) | rare, Watch | Once a turn, when a soldier of yours steps, a trap beside the square it left may step after it. Needs a trap. | one more a turn |
 | The Great Locomotive (`great_locomotive`) | legendary, Works | Once a turn (R), while a train is coupled, its lead engine takes three steam from the engines behind it (the last first) for one more move or attack of its own. | one more a turn |
 
@@ -1070,10 +1070,10 @@ made (`p.temp`).
 | --- | --- | --- | --- |
 | Invisible Labyrinth (`invisible_labyrinth`) | common | Two more traps in each fight: a soldier of yours sets a Bell Snare on an empty dry square beside it, shown, for one salvage. It costs no move. | 4 more traps in each fight. |
 | The Salvager’s Hook (`salvagers_hook`) | uncommon | Every second different horror destroyed by your traps or your wire puts one salvage in your trap bag at once, to spend in that fight. | 2 salvage for every second horror. |
-| The Watch That Never Ends (`watch_never_ends`) | rare (floor 3) | When one of the two traps holding the wire falls, the other draws the wire at once to the nearest trap of yours it could be drawn to, and both are shown. With none in reach, the wire stays cut. | The wire is drawn again whenever it is cut (a second copy adds nothing: it is not offered once held). |
-| The Wrenhaven Guillotine (`wrenhaven_guillotine`) | legendary | The first time in each fight, using your turn: the two traps holding a straight wire step one square aside together, and every horror on the squares the wire ran across is cut down. The Volume is never cut: it is shown and stands. | The first 2 sweeps in each fight. |
+| The Watch That Never Ends (`watch_never_ends`) | rare (floor 3) | When a trap holding the wire, or a segment of it, falls, the other trap of that stretch draws it again at once to the nearest trap of yours it could be drawn to and is not yet joined to, and both are shown. With none in reach, that stretch stays cut. | The wire is drawn again whenever it is cut (a second copy adds nothing: it is not offered once held). |
+| The Wrenhaven Guillotine (`wrenhaven_guillotine`) | legendary | The first time in each fight, using your turn: the two traps holding a straight stretch of the wire (the wire or a segment) step one square aside together, and every horror on the squares that stretch ran across is cut down. The Volume is never cut: it is shown and stands. | The first 2 sweeps in each fight. |
 | The Bell Without End (`bell_without_end`) | legendary | When a trap of yours destroys a horror, a Bell Snare is set, shown, on the empty square nearest it within two squares, for that fight only. A snare it set rings no further bell. | 2 Bell Snares for each horror a trap destroys. |
-| The Widow’s Web | legendary | **Planned**, not built: see below. | |
+| The Widow’s Web | legendary | **Consolidated into the Spare Spool** (`main`'s, a standard rule): see below. | |
 
 Decisions:
 - **Invisible Labyrinth** is a free action (key B, a picker on the board as the expedition signatures are: the soldier,
@@ -1085,26 +1085,33 @@ Decisions:
   reserves and reinforcements, and never shut out a laid trap). They may be set at any turn of yours in the fight, not
   only the first. The name stays as the catalog has it, though the traps are shown.
 - **The Salvager's Hook** counts a horror destroyed by a trap of yours (its killer) or by your wire (the cause `wire`,
-  the Guillotine's sweep with it), each horror once by its id (`memo.salvagersHook`, yours alone): there is one wire,
-  so no horror can be counted for two segments, and a horror raised and destroyed again is not counted again. The
+  the Guillotine's sweep with it), each horror once by its id (`memo.salvagersHook`, yours alone): a horror on a
+  square two segments cross is counted once, and a horror raised and destroyed again is not counted again. The
   salvage goes in the bag at once. Its gain is written with a new effect, `fx.bump(side, key, n)` (js/engine.js, a
   shared change): a count in a side's memo changes by n as it applies, never below 0, so two rules that add to the bag
   on one event both add. With `fx.memo`, the flagged Recover the Line (js/revisions.js) and the Hook would each write
   what they read, and one salvage would be lost when both fire on the same kill.
-- **The Watch That Never Ends** keeps the wire's two traps as last drawn (`memo.neverEnds`, yours alone, written as Draw
-  the Wire resolves), since the engine deletes `memo.wire` as an anchor falls, before the fall is reported. The trap
-  left standing is wired to another of yours by Draw the Wire's own test (`Engine.wireBetween`: one row or column, no
-  water between, at least one open square): the nearest by squares, then the first in board order (row, then column).
-  It is one wire, as ever, replacing the one cut: no segment is added and no draw of the wire is spent. A trap it wires
-  that was hidden is shown, as Draw the Wire shows both. It reconnects as often as the wire is cut, so it declares
-  `max: 1`.
+- **The Watch That Never Ends** keeps the wire's links as last drawn (`memo.neverEnds`, yours alone, written as Draw
+  the Wire resolves: the wire and each segment the Spare Spool added, `{ a, b, seg }`), since the engine deletes
+  `memo.wire` and drops a segment from `memo.wireSegs` as one of its traps falls, before the fall is reported. For each
+  stretch the fallen trap held, the trap left standing is wired to another of yours by Draw the Wire's own test
+  (`Engine.wireBetween`: one row or column, no water between, at least one open square) that it is not already joined
+  to: the nearest by squares, then the first in board order (row, then column). The wire comes back as the wire (never
+  while another wire stands, as before the segments), a segment as a segment, so the count of stretches never grows and
+  no draw of the wire or of the Spool is spent; a trap that held two stretches has both redrawn. A trap it wires that
+  was hidden is shown, as Draw the Wire shows both. It reconnects as often as the wire is cut, so it declares `max: 1`.
+  A record kept in a fight saved before the segments (`{ a, b }`) reads as the wire alone.
 - **The Wrenhaven Guillotine** is an explicit action that uses the turn (key N; it takes a spare letter, N being the
-  screen's: the trap holding the wire, then the lit square it steps to), counted one a copy. The wire must lie in one
-  row or column, as Draw the Wire draws it (one whose traps have since moved out of line sweeps nothing), and cross at
-  least one horror; both traps step one square at right angles to it onto empty dry squares, or neither does (they are
-  carried, `fx.place`: no move, no wire caught by their stepping). Every horror on the squares between them is cut
-  down (`fx.slay`, the cause `wire`, no killer: the Living Perimeter and the Hook read it as the wire's). The traps'
-  ordinary moves still sweep nothing.
+  screen's: a trap holding the wire or a segment, then the lit square it steps to), counted one a copy. It sweeps one
+  stretch (`Engine.wireLinks`: the wire, then the segments as drawn), chosen by one of its traps and the square that
+  trap steps to; where two stretches in one line share that trap and that square, the one drawn first sweeps, and the
+  other is chosen by its other trap. The stretch must lie in one row or column, as Draw the Wire draws it (one whose
+  traps have since moved out of line sweeps nothing), and cross at least one horror; both its traps step one square at
+  right angles to it onto empty dry squares, or neither does (they are carried, `fx.place`: no move, no wire caught by
+  their stepping; another stretch they hold follows them, as every stretch follows its traps). Every horror on the
+  squares between them is cut down first (`fx.slay`, the cause `wire`, no killer: the Living Perimeter and the Hook
+  read it as the wire's, the Perimeter at the stretch that cut it), then the traps step. The traps' ordinary moves
+  still sweep nothing.
 - **The Bell Without End** rings for a kill credited to a trap of yours that the fight did not make (`!killer.temp`):
   a horror that struck it and fell. Its snares are set on the empty dry squares nearest the trap within two squares
   (by squares, then board order), shown, and are temporary (`temp`, no unit): gone with the fight, never the roster's,
@@ -1112,13 +1119,13 @@ Decisions:
   strikes, Tripwire and the Hook read it; but it rings no bell, so each bell needs a trap the fight did not make and a
   horror, and none can run on. A snare is a fresh piece, so the Door That Closes shuts it out, as it shuts the
   Breeding Cage's Terrier.
-- **The Widow's Web is Planned, not built.** It would join a third trap to the wire for two segments that stand, kill
-  and break alone. `main` has since made the Spare Spool's wire segments a standard rule (`wireSegs`, `wireLinks`,
-  `segmentsLeft` in js/rules.js and js/engine.js): segments that share anchors, each lethal and each cut alone, which
-  is the Web's whole effect. The branch this batch was built on does not hold that machinery, and a second wire network
-  beside it would be the duplicate the catalog forbids. Once `main` is merged it should be built on the segments (a
-  third trap joined as a segment that shares an anchor), or folded into the Spare Spool. The Guillotine and the Watch
-  That Never Ends read `memo.wire` alone and would need extending to segments then.
+- **The Widow's Web is consolidated into the Spare Spool, not built.** It would join a third trap to the wire for two
+  segments that stand, kill and break alone. `main` has made the Spare Spool's wire segments a standard rule (7 Dec
+  2026: `wireSegs`, `wireLinks`, `segmentsLeft` in js/rules.js and js/engine.js): Draw the Wire, pressed again, joins
+  another pair of aligned traps, a trap of the wire's among them if you choose, each segment lethal and each cut alone
+  as its trap falls, which is the Web's whole effect. A second relic doing it would be the duplicate the catalog
+  forbids (the Final Design Standard), as the consolidations of section 5 are. Since that merge the Guillotine, the
+  Watch That Never Ends and the Living Perimeter (batch F) read every segment, not `memo.wire` alone.
 - **Hidden information.** The Hook's and the Watch's memos are private (`Engine.PRIVATE_MEMO`), as are the counters
   that name the set and rung traps. Every trap set, rung or rewired is shown, as laid and wired traps are; the
   Guillotine reads only what your view shows (squares and who stands on them), and never tells by silence what a
@@ -1266,7 +1273,11 @@ carried, the horror cut by the wire, the turn used, two copies, the Volume shown
 on the wire, room for both or a straight wire, and two horrors cut counted by the Hook; the Bell's snare (shown,
 temporary, the nearest square, two with two copies), no bell from a snare's own kill, a soldier's kill, the Door or
 none held, and no salvage paid for a snare the horrors clear; and that the horrors' view holds none of the private
-memos. They check the rules as printed, not that any relic is fun or balanced.
+memos. Since `main`'s Spare Spool was merged it also checks the segments: a trap holding the wire and a segment
+falling, each redrawn as what it was (a segment still one segment, no draw spent), a segment's trap falling with the
+wire left alone, a trap already joined passed over; the Guillotine sweeping a segment chosen by its trap while the wire
+sweeps nothing; and the Living Perimeter's steps for the traps of the segment that cut the horror, not the wire's.
+They check the rules as printed, not that any relic is fun or balanced.
 
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
 after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2, after batch I3, after batch I4, after batch I5, after batch I6, after batch E1, after batch E2 and after batch I7: its hashes are of the whole game's JSON, which holds the catalog's mod

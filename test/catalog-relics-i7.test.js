@@ -1,7 +1,8 @@
 'use strict';
 /* The revised relic catalog, batch I7 (docs/RELIC_CATALOG.md): the Wrenhaven Watch's faction relics. Invisible
  * Labyrinth and the Wrenhaven Guillotine are actions (a counted use each, js/catalog-relics.js); the Salvager's Hook,
- * the Watch That Never Ends and the Bell Without End read a fall. The Widow's Web is Planned (the docs say why). */
+ * the Watch That Never Ends and the Bell Without End read a fall. The Widow's Web is consolidated into the Spare Spool
+ * (main's, a standard rule since 7 Dec 2026: the docs say why); the wire relics read its segments. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Engine, hand, go, mine, fired } = require('./helpers/catalog.js');
@@ -60,7 +61,7 @@ test('batch I7: every relic has its flag, icon, stack line and mod defaults, and
   for (const k of KEYS) assert.ok(!off.mods[k], k);
   // The wire reconnects as often as it is cut: a second copy adds nothing, so none is offered again.
   assert.equal(C.RELICS.watch_never_ends.stack.max, 1);
-  // The Widow's Web is not built: no record, no flag.
+  // The Widow's Web is not built (consolidated into the Spare Spool): no record, no flag.
   assert.ok(!C.RELICS.widows_web && !Engine.XFLAGS.widowsWeb);
   // The report lines stand on entries of every kind, their data's fields missing included.
   for (const k of KEYS) for (const e of [{ rule: k, side: 'player', ids: [], data: {} }, { rule: k, side: 'enemy', ids: [], data: {} }])
@@ -186,7 +187,7 @@ const NEVER_FOES = () => [['sapper', 3, 5], ['banner', 0, 0], ['runner', 5, 1]];
 test('The Watch That Never Ends: the other anchor draws the wire to the nearest trap it can, both shown', () => {
   const s = watch(NEVER([['mine', 4, 0, { revealed: false, seen: null }], ['mine', 0, 2]]), NEVER_FOES(), { watchNeverEnds: 1 });
   assert.ok(wire(s, 'p0', 'p1'));
-  assert.deepEqual(s.memo.player.neverEnds, { a: 'p0', b: 'p1' });
+  assert.deepEqual(s.memo.player.neverEnds, [{ a: 'p0', b: 'p1', seg: 0 }]);
   const ev = theirs(s, 'e0', 4, 5);
   assert.equal(byId(s, 'p1').alive, false);
   assert.deepEqual(s.memo.player.wire, { a: 'p0', b: 'p4' }, 'the nearest, (4,0), before (0,2)');
@@ -285,6 +286,66 @@ test('The Wrenhaven Guillotine and the Salvager’s Hook: two horrors cut in one
   assert.equal(byId(s, 'e0').alive || byId(s, 'e1').alive, false);
   assert.equal(fired(ev, 'salvagersHook').length, 1);
   assert.equal(s.memo.player.trapBag, 4);
+});
+
+/* ---------- The Spare Spool's segments (a standard rule since 7 Dec 2026) ---------- */
+const SPOOL = { wireSegments: 1, xf_wireSegments: 1 };
+test('The Watch That Never Ends with the Spare Spool: a trap holding the wire and a segment falls, and each is drawn again as it was', () => {
+  // p0 (4,2) and p1 (4,5) hold the wire; p1 and p5 (0,5) a segment. The horrors' 3 clears p1 from (3,5).
+  const s = watch(NEVER([['mine', 0, 2], ['mine', 0, 5], ['mine', 4, 0]]), NEVER_FOES(), Object.assign({ watchNeverEnds: 1 }, SPOOL));
+  assert.ok(wire(s, 'p0', 'p1'));
+  assert.ok(wire(s, 'p1', 'p5'));
+  assert.deepEqual(s.memo.player.wireSegs, [{ a: 'p1', b: 'p5' }]);
+  assert.deepEqual(s.memo.player.neverEnds, [{ a: 'p0', b: 'p1', seg: 0 }, { a: 'p1', b: 'p5', seg: 1 }]);
+  const ev = theirs(s, 'e0', 4, 5);
+  assert.equal(byId(s, 'p1').alive, false);
+  assert.deepEqual(s.memo.player.wire, { a: 'p0', b: 'p6' }, 'the wire from p0 to the nearest, (4,0)');
+  assert.deepEqual(s.memo.player.wireSegs, [{ a: 'p5', b: 'p4' }], 'the segment from p5 to (0,2): still one segment');
+  assert.deepEqual(s.memo.player.neverEnds, [{ a: 'p0', b: 'p6', seg: 0 }, { a: 'p5', b: 'p4', seg: 1 }]);
+  assert.deepEqual(fired(ev, 'watchNeverEnds').map(e => [e.ids, e.data.kind]), [[['p0', 'p6', 'p5', 'p4'], 'rewired']]);
+  assert.equal(Engine.wireSegments(s, 'player'), 0, 'no segment draw spent or given back');
+  // A segment's trap falling leaves the wire alone and draws the segment again; a trap already linked is passed over.
+  const t = watch([['mine', 4, 0], ['mine', 4, 3], ['mine', 1, 3], ['mine', 1, 0], ['banner', 5, 5], ['sapper', 5, 4]],
+    [['sapper', 2, 0], ['banner', 0, 5], ['runner', 0, 4]], Object.assign({ watchNeverEnds: 1 }, SPOOL));
+  assert.ok(wire(t, 'p0', 'p1'));
+  assert.ok(wire(t, 'p1', 'p2'));
+  theirs(t, 'e0', 1, 0);
+  assert.equal(byId(t, 'p3').alive, false);
+  assert.deepEqual([t.memo.player.wire, t.memo.player.wireSegs], [{ a: 'p0', b: 'p1' }, [{ a: 'p1', b: 'p2' }]], 'p3 held no link');
+  const u = watch([['mine', 4, 0], ['mine', 4, 3], ['mine', 1, 3], ['mine', 1, 0], ['banner', 5, 5], ['sapper', 5, 4]],
+    [['sapper', 2, 3], ['banner', 0, 5], ['runner', 0, 4]], Object.assign({ watchNeverEnds: 1 }, SPOOL));
+  assert.ok(wire(u, 'p0', 'p1'));
+  assert.ok(wire(u, 'p1', 'p2'));
+  theirs(u, 'e0', 1, 3);
+  assert.equal(byId(u, 'p2').alive, false);
+  assert.deepEqual(u.memo.player.wire, { a: 'p0', b: 'p1' });
+  assert.deepEqual(u.memo.player.wireSegs, [], 'p1 is linked to p0 already, and (1,0) is out of its line: the segment stays cut');
+});
+
+test('The Wrenhaven Guillotine sweeps a segment of the Spare Spool, chosen by its trap; the wire stays where it was', () => {
+  // The wire p0 (4,0) to p1 (4,3) crosses the horror at (4,1); the segment p1 to p4 (1,3) crosses the horror at (2,3).
+  const s = watch(GUIL([['mine', 1, 3]]), GUIL_FOES([['captain', 2, 3]]), Object.assign({ guillotine: 1 }, SPOOL));
+  assert.ok(wire(s, 'p0', 'p1'));
+  assert.ok(wire(s, 'p1', 'p4'));
+  const ts = Engine.ACTIONS.guillotine.targets(Engine.viewFor(s, 'player'), 'player');
+  assert.deepEqual(ts.filter(t => t.c !== 0 && t.c !== 3 || t.by === 'p4').map(t => [t.by, t.r, t.c]), [['p1', 4, 2], ['p4', 1, 2], ['p1', 4, 4], ['p4', 1, 4]]);
+  const ev = act(s, 'guillotine', { by: 'p4', r: 1, c: 4 });
+  assert.ok(ev);
+  assert.equal(byId(s, 'e3').alive, false, 'the segment cut down the horror it ran across');
+  assert.equal(byId(s, 'e0').alive, true, 'the wire swept nothing');
+  assert.deepEqual([byId(s, 'p1').r, byId(s, 'p1').c, byId(s, 'p4').r, byId(s, 'p4').c], [4, 4, 1, 4]);
+  assert.deepEqual(fired(ev, 'guillotine').map(e => [e.ids, e.data.cut]), [[['p1', 'p4', 'e3'], 1]]);
+  assert.deepEqual(s.memo.player.wireSegs, [{ a: 'p1', b: 'p4' }]);
+});
+
+test('The Living Perimeter with the Spare Spool: the traps holding the segment that cut the horror keep the steps', () => {
+  const s = watch(GUIL([['mine', 1, 3]]), [['captain', 2, 2], ['banner', 0, 0], ['runner', 0, 5]], Object.assign({ livingPerimeter: 1, xf_livingPerimeter: 1 }, SPOOL));
+  assert.ok(wire(s, 'p0', 'p1'));
+  assert.ok(wire(s, 'p1', 'p4'));
+  const ev = theirs(s, 'e0', 2, 3);
+  assert.equal(byId(s, 'e0').alive, false);
+  assert.equal(fired(ev, 'livingPerimeter')[0].data.n, 2);
+  assert.deepEqual(((s.memo.player.bank) || []).filter(b => b.src === 'livingPerimeter').map(b => b.by).sort(), ['p1', 'p4'], 'not p0, which holds only the wire');
 });
 
 /* ---------- The Bell Without End ---------- */

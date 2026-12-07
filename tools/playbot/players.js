@@ -1336,6 +1336,14 @@ function makePlayer(kind, cfg) {
           if (target) { traded.push('catalogStep'); return { action: { id, target } }; }
         }
       }
+      // Committal's word (the committalConsent flag): authorise while the run keeps a fifth of its limit after paying
+      // (cfg.committalReserve), else decline, so no offer is left to lapse.
+      if (acts && Engine.canAction(g, 'player', 'authorise')) {
+        const target = Engine.ACTIONS.authorise.targets(Engine.viewFor(g, 'player'), 'player')[0];
+        const pay = run.mode !== 'run' || (!Run.authoriseWhy(run) &&
+          run.sanity - C.SANITY.committal >= (cfg.committalReserve != null ? cfg.committalReserve : 0.2) * run.maxSanity);
+        if (target) return { action: { id: pay ? 'authorise' : 'declineCommittal', target } };
+      }
       if (acts && cfg.catalog !== false && g.mods.player.redCatalogue && Engine.canAction(g, 'player', 'redCatalogue')) {
         return { action: { id: 'redCatalogue', target: null } };
       }

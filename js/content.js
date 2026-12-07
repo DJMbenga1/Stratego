@@ -810,6 +810,13 @@
       tags: ["fort","flank"], mods: { watchChalk: 1 }, text: "When an enemy clears your trap, mark its square until another friendly piece falls. The first friendly mover entering that square gains one combat rank on its next attack.",
       stack: { kind: 'add', line: n => `The Watchman’s Chalk x${n}: a cleared friendly trap square marks the first friendly mover entering it before another friendly piece falls. It gains ${n} combat ranks on its next attack.` },
       works: "Friendly traps and movers close enough to reclaim their squares.", against: "Armies with few traps or no nearby follow-up movers.", links: { with: ["u:mine","covered_pit","u:major"], against: [] } },
+    // A standard rule (the flag wireSegments, approved by the owner 7 Dec 2026): offered while it is on, as in every descent.
+    spare_spool: { name: 'The Spare Spool', lore: 'Every watchman carries a second coil, and a third for the nights that need it.', icon: 'r_spare_spool', rarity: 'uncommon', price: 85,
+      party: 'watch', flag: 'wireSegments', tags: ['trap', 'fort'], mods: { wireSegments: 1 },
+      text: 'Once your wire is drawn, draw it once more each fight as a further segment between two other aligned traps. Every segment stands at once; each breaks alone when one of its traps falls.',
+      howto: 'The Spare Spool (the Watch): once Draw the Wire (G) has drawn the wire, press G again to draw a further segment between two other traps on one row or column, once a fight for each copy. Both traps are shown. Every segment kills the horrors that cross it, follows its traps as they move, and breaks alone when one of them falls.',
+      stack: { kind: 'add', line: n => `The Spare Spool x${n}: ${n} more segment${n === 1 ? '' : 's'} of wire each fight, each between another pair of aligned traps.` },
+      works: 'Many traps sharing rows and columns, and Draw the Wire.', against: 'Few traps, or traps that never line up.', links: { with: ['p:watch', 'u:mine'], against: [] } },
     unposted_letter: { name: "The Unposted Letter", lore: "It is addressed to the man who will eventually read it.", icon: 'r_unposted_letter', rarity: 'uncommon', price: 85,
       tags: ["intel"], mods: { unpostedLetter: 1 }, text: "Once per fight, when an enemy draws back from combat, learn whether another hidden horror within two squares outranks it. If no useful comparison is available, keep the use.",
       stack: { kind: 'add', line: n => `The Unposted Letter x${n}: up to ${n} enemy withdrawals per fight yield a useful rank comparison for another hidden horror within two squares.` },
@@ -1906,7 +1913,7 @@
       links: { with: ['p:dig'], against: [] } },
     living_perimeter: { name: 'The Living Perimeter', lore: 'A watchman’s lantern on a pole, hung on a wire that hums when anything crosses it.', icon: 'r_living_perimeter', rarity: 'rare', floorMin: 3, price: 120, flag: 'livingPerimeter', party: 'watch', needs: 'wire',
       tags: ['trap', 'fort'], mods: { livingPerimeter: 1 },
-      text: 'A horror the wire destroys keeps a free step (J) for each trap holding the wire, until your next turn ends, once a round.',
+      text: 'A horror the wire destroys keeps a free step (J) for each trap holding the stretch of wire that destroyed it, until your next turn ends, once a round.',
       stack: { kind: 'add', line: n => `The Living Perimeter x${n}: ${n} time${n === 1 ? '' : 's'} a round.` },
       works: 'A wire across the horrors’ path.', against: 'No wire laid.',
       links: { with: ['p:watch'], against: [] } },
@@ -2445,13 +2452,13 @@
       links: { with: ['p:watch', 'invisible_labyrinth'], against: [] } },
     watch_never_ends: { name: 'The Watch That Never Ends', lore: 'A watch-house roster with no last page. Each night a name is added to it in a hand nobody on the Watch can match.', icon: 'r_watch_never_ends', rarity: 'rare', floorMin: 3, price: 120, flag: 'watchNeverEnds', party: 'watch', needs: 'wire',
       tags: ['trap', 'fort'], mods: { watchNeverEnds: 1 },
-      text: 'When one of the two traps holding the wire falls, the other draws the wire at once to the nearest trap of yours it could be drawn to, and both are shown. With none in reach, the wire stays cut.',
+      text: 'When a trap holding the wire, or a segment of it, falls, the other trap of that stretch draws it again at once to the nearest trap of yours it could be drawn to and is not yet joined to, and both are shown. With none in reach, that stretch stays cut.',
       stack: { kind: 'custom', max: 1, line: n => `The Watch That Never Ends x${n}: the wire is drawn again whenever it is cut. Further copies add nothing.` },
       works: 'Many traps in line with one another.', against: 'A lone pair of traps.',
       links: { with: ['p:watch'], against: [] } },
     wrenhaven_guillotine: { name: 'The Wrenhaven Guillotine', lore: 'The frame from the Gaol gate, its blade long gone. The Watch strung it with piano wire instead, and found it worked better.', icon: 'r_wrenhaven_guillotine', rarity: 'legendary', price: 190, flag: 'guillotine', party: 'watch', needs: 'wire',
       tags: ['trap', 'attrition'], mods: { guillotine: 1 },
-      text: 'The first time in each fight, using your turn: the two traps holding a straight wire step one square aside together, and every horror on the squares the wire ran across is cut down. The Volume is never cut: it is shown and stands.',
+      text: 'The first time in each fight, using your turn: the two traps holding a straight stretch of the wire (the wire or a segment) step one square aside together, and every horror on the squares that stretch ran across is cut down. The Volume is never cut: it is shown and stands.',
       stack: { kind: 'add', line: n => `The Wrenhaven Guillotine x${n}: the first ${n === 1 ? 'sweep' : n + ' sweeps'} in each fight.` },
       works: 'A wire drawn across the horrors’ line.', against: 'A wire with no room beside it.',
       links: { with: ['p:watch'], against: [] } },
@@ -2690,7 +2697,8 @@
   const LANTERN_SANITY = 2;
   // The deeper the floor, the worse it is to see them. Floors 1-2: only the Curator; 5-6: nearly everything.
   function revealCost(type, floor) {
-    const ramp = floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
+    const R = SANITY.sightRamp;   // the sanity rebalance's ramp by floor (applySanity); unset, the shipped steps
+    const ramp = Array.isArray(R) ? R[Math.max(0, Math.min(R.length - 1, (floor || 1) - 1))] : floor >= 5 ? 4 : floor >= 3 ? 3 : 2;
     return Math.max(0, (DREAD[type] || 0) - 6 + ramp);
   }
   /* Field limits and strength values. The scale tables only restore hosts from pre-preset saves. */
@@ -2811,7 +2819,8 @@
 
   // What is different about each floor, in game terms.
   // The stare (docs/SANITY.md 6.1) on every floor with Eyes: one line, its price from SANITY.stare.
-  const STARE_LINE = () => `Each turn an Eye stares at a piece of yours beside it costs ${SANITY.stare} sanity.`;
+  const STARE_LINE = () => SANITY.stareMoved ? `Each turn an Eye stares at a piece of yours that moved beside it costs ${SANITY.stare} sanity.`
+    : `Each turn an Eye stares at a piece of yours beside it costs ${SANITY.stare} sanity.`;
   const FLOOR_RULES = {
     1: ['Stacks of shelving split the middle of the board. Each fight deals one of three layouts.'],
     2: ['Presses stand in the middle, set differently from floor I.', 'Hounds of the Angles (3) are common: they clear your traps.'],
@@ -3512,7 +3521,7 @@
       text: 'The alienist from the hill asylum descends with his attendants and patients, hoping the discoveries below will explain the singing they all heard.',
       names: { warlord: 'Attendant', captain: 'Alienist', colonel: 'Warder', major: 'Matron', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
       doctrine: { name: 'Unreadable', text: 'They learn nothing from your moves. A horror beside two of yours can only attack. Under half sanity, once a fight, move one horror, even into its own side (4 sanity; free while Shaken).' },
-      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act until its army loses another piece. If it survives, it fights for you (4 sanity).' },
+      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act until its army loses another piece. If it survives, you may commit it to fight for you (4 sanity) or let it go.' },
       track: { name: 'Case files and Treatment', text: 'Each master: one more horror revealed per fight (up to 3). +2 sanity per held horror destroyed. Sightings cost half.' },
       mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, treatment: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
       units: ['warlord', 'major', 'sapper', 'runner', 'seer', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
@@ -3772,8 +3781,44 @@
   /* The action economy's flagged revisions (js/revisions.js, docs/ACTION_ECONOMY.md section 3): a run that holds a
    * relic's flag reads its revised text. applyRevisions(flags) sets every revised relic's text for the run in play (the
    * screen has one run at a time) and puts back the printed text of the rest; RELICS[id].baseText keeps the original. */
+  /* The global sanity rebalance (the experimental rule sanityRebalance, docs/SANITY.md section 22): while a run that holds
+   * it is in play, these levers replace the shipped ones in SANITY (and its neighbours); otherwise the shipped values
+   * stand, put back exactly. The stare's own change (only a piece that moved this turn is stared at) is the rule's,
+   * read from the side's flag in js/rules.js. */
+  const SANITY_REBALANCE = {
+    // stareMoved: the stare's printed line (the rule reads the flag); sightRamp: what a sighting adds on Floors I-VI
+    // (shipped 2, 2, 3, 3, 4, 4), so the dearer sights come on V and VI, after the Eyes' floors have taught the stare.
+    // stairRestore: from this floor down, a new floor restores what it adds to the limit (shipped: nothing restored).
+    sanity: { stareMoved: true, sightRamp: [2, 2, 2, 2, 3, 4], stairRestore: 4 },
+    // The floors' printed lines that follow the ramp: III loses its "costs more" line, V takes it, VI takes "almost any".
+    floors: lines => {
+      const out = {};
+      for (const [act, l] of Object.entries(lines)) out[act] = l.filter(x => !/^Seeing (a|almost any) horror now costs/.test(x));
+      out[5].splice(out[5].length - 1, 0, 'Seeing a horror now costs more sanity.');
+      out[6].splice(out[6].length - 1, 0, 'Seeing almost any horror now costs sanity.');
+      return out;
+    },
+  };
+  const SANITY_SHIPPED = {};
+  const copyOf = v => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
+  function applySanity(on) {
+    for (const [k, v] of Object.entries(SANITY_REBALANCE.sanity)) {
+      if (!(k in SANITY_SHIPPED)) SANITY_SHIPPED[k] = { had: k in SANITY, v: copyOf(SANITY[k]) };
+      const was = SANITY_SHIPPED[k];
+      if (on) SANITY[k] = copyOf(v);
+      else if (was.had) SANITY[k] = copyOf(was.v);
+      else delete SANITY[k];
+    }
+    // The floors' printed lines follow the rules in force (changed in place: the screens hold the arrays). The stare's
+    // line is the last of each floor with Eyes.
+    if (!FLOOR_SHIPPED) FLOOR_SHIPPED = JSON.parse(JSON.stringify(FLOOR_RULES));
+    const want = on ? SANITY_REBALANCE.floors(JSON.parse(JSON.stringify(FLOOR_SHIPPED))) : FLOOR_SHIPPED;
+    for (const act of Object.keys(FLOOR_RULES)) FLOOR_RULES[act].splice(0, FLOOR_RULES[act].length, ...want[act].map(x => (/^Each turn an Eye stares/.test(x) ? STARE_LINE() : x)));
+  }
+  let FLOOR_SHIPPED = null;
   function applyRevisions(flags) {
     const on = flags && typeof flags === 'object' ? flags : {};
+    applySanity(!!on.sanityRebalance);
     for (const [fid, f] of Object.entries(Engine.REVISIONS || {})) {
       const r = RELICS[f.relic];
       if (!r) continue;
@@ -3882,7 +3927,7 @@
     forward: 'act_forward', steel: 'act_steel', orders: 'act_orders',
     lay: 'act_lay', demolish: 'act_demolish', shaft: 'act_shaft',
     sleight: 'act_sleight', jemmy: 'act_jemmy', raise: 'act_raise', hymn: 'act_hymn',
-    whistle: 'act_whistle', restraint: 'act_restraint', overhaul: 'act_overhaul', drawWire: 'act_drawWire', layLine: 'act_layLine',
+    whistle: 'act_whistle', restraint: 'act_restraint', overhaul: 'act_overhaul', drawWire: 'act_drawWire', layLine: 'act_layLine', authorise: 'act_restraint', declineCommittal: 'act_restraint',
     wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', treatment: 'i_sanity', kennel: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press', frost: 'o_frost', pinning: 'o_pinning', lookingGlass: 'o_lookingGlass', turningGlass: 'o_turningGlass', outOfPlace: 'o_outOfPlace', wearyFeet: 'o_wearyFeet', oldHabits: 'o_oldHabits', brand: 'o_brand', firstStitch: 'o_firstStitch', skinForSkin: 'o_skinForSkin', glutton: 'o_glutton', movingDay: 'o_movingDay', wetPowder: 'o_wetPowder', noRetreat: 'o_noRetreat', closeQuarters: 'o_closeQuarters', pretender: 'o_pretender', heavyCoat: 'o_heavyCoat', undertow: 'o_undertow', ebb: 'o_ebb', lesserHand: 'o_lesserHand', candles: 'o_candles', familyLikeness: 'o_familyLikeness', seenIsSpent: 'o_seenIsSpent', rider: 'o_rider', drowningVault: 'o_drowningVault',     turncoats: 'o_turncoats', stare: 'i_stare', fear: 'i_fear', signaller: 'r_transmission', warden: 'r_tripwire', bellSnare: 'pp_watch_mine', dropGrate: 'pp_watch_grate', decoy: 'r_colors', recruiter: 'r_conscript', cartographer: 'r_survey', mason: 'r_kit', bodyguard: 'r_elastic' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
@@ -3978,6 +4023,7 @@
    * every rule shares ("chained too deep"). */
   const RULE_NAMES = { counterfeitObituary: 'The Mourner’s Duplicate Leaf', lullabyLegs: 'The Binder’s Fourth Clasp', seatThief: 'Wrenhaven Countermarch', surveyorsChain: "Surveyor’s Chain", emptyCartridge: "The Empty Cartridge Box", secondMuster: "The Second Muster", clerksCarbon: "The Clerk’s Carbon", tidePsalter: "Tide-stained Psalter", brokenSpring: "The Broken Spring", watchChalk: "The Watchman’s Chalk", unpostedLetter: "The Unposted Letter",  catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'The Opening', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Consult the Catalogue', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Gilded Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
   // The action economy (js/grants.js) and its flagged revisions (js/revisions.js).
+  Object.assign(RULE_NAMES, { authorise: 'Authorise committal', declineCommittal: 'Decline committal' });
   Object.assign(RULE_NAMES, { grantFirst: 'Take another first', declineAll: 'Decline all', drawBanked: 'Draw a kept action', bank: 'A kept action',
     xForcedMarch: 'Forced March', xBlackPowder: 'The Black Powder', xBayonet: 'Blood on the Bayonet', xWhistle: 'The General’s Whistle',
     xRedCatalogue: 'The Red Catalogue', xKillingField: 'The Killing Field', xSpearhead: 'The Spearhead', xOfficersGuard: 'The Officer’s Guard',
@@ -4175,7 +4221,12 @@
       orders: (e, o) => e.data.order === 'hold' ? `${e.side === o ? 'Your' : 'Their'} order of the day shows: Hold the line.` : `${e.side === o ? 'Your' : 'Their'} order of the day: Advance (one more Forward!).`,
       steam: (e, o, g) => `Full steam: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rolls on, and moves again.`,
       mob: (e, o, g) => `The Mob: ${e.data.n} small dogs drag ${e.side === o ? 'the' : 'your'} ${nm(g, e.ids[0])} down.`,
-      committal: (e, o, g) => e.side === o ? `Committal: the ${nm(g, e.ids[0])} is yours for the rest of the fight. (−${SANITY.committal} sanity)` : `Committal: your ${nm(g, e.ids[0])} turns against you.`,
+      // Committal's word (the committalConsent flag): an offer, and one no word answered.
+      committal: (e, o, g) => e.data && e.data.kind === 'committalAsk' ? (e.side === o ? `Committal waits: authorise it and the strapped-down ${nm(g, e.ids[0])} is yours (−${SANITY.committal} sanity), or decline it.` : `Committal waits on their word: your ${nm(g, e.ids[0])} stays strapped down.`)
+        : e.data && e.data.kind === 'committalLapse' ? (e.side === o ? 'Committal: no word was given, and the horror stays theirs.' : 'Committal: their offer lapses.')
+        : e.side === o ? `Committal: the ${nm(g, e.ids[0])} is yours for the rest of the fight. (−${SANITY.committal} sanity)` : `Committal: your ${nm(g, e.ids[0])} turns against you.`,
+      authorise: (e, o, g) => e.side === o ? `Committal: the ${nm(g, e.ids[0])} is yours for the rest of the fight. (−${SANITY.committal} sanity)` : `Committal: your ${nm(g, e.ids[0])} turns against you.`,
+      declineCommittal: (e, o, g) => e.side === o ? `Committal declined: the ${nm(g, e.ids[0])} stays theirs, and nothing is paid.` : `Committal declined: your ${nm(g, e.ids[0])} is let go.`,
       offerings: (e, o) => `Offerings: the tide takes ${e.side === o ? 'yours' : 'theirs'}, and gives back one more raising.`,
       drowned: (e, o, g) => e.data.kind === 'rose' ? `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rises again on the back row.` : `Drowned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} is plain to see.`,
       kennel: (e, o, g) => `${e.side === 'player' && g?.mods?.player?.pack ? 'The kennel' : 'Reinforcements'}: ${e.data.n === 1 ? `a ${nm(g, e.ids[0])} comes` : `${e.data.n} more come`} out to take the fallen one’s place.`,
@@ -5025,7 +5076,7 @@
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

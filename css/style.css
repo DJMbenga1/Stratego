@@ -842,14 +842,6 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .endbox.loss h2 { color: var(--blood); }
 .endbox > p:first-of-type { text-align: center; }
 
-.bigtext {
-  position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 50; pointer-events: none; white-space: nowrap;
-  font: 400 72px/1 var(--title); color: var(--amber-l);
-  text-shadow: 0 4px 0 #5c3f16, 0 8px 0 var(--void); animation: big calc(950ms * var(--motion)) ease-out forwards;
-}
-.bigtext.eld { color: var(--glow); text-shadow: 0 4px 0 #3e1c4a, 0 8px 0 var(--void); }
-@media (max-width: 640px) { .bigtext { font-size: 48px; } }
-@keyframes big { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%); } }
 .floater { position: fixed; z-index: 50; pointer-events: none; font: 400 30px/1 var(--px); animation: float calc(740ms * var(--motion)) ease-out forwards; text-shadow: 2px 2px 0 var(--void), 0 4px 0 var(--void); }
 .floater.sanity-loss { color: #f6efd9; }
 @keyframes float { to { transform: translateY(-40px); opacity: 0; } }
@@ -2242,6 +2234,11 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .housing .feat.foe .ft { color: var(--glow); text-shadow: 0 3px 0 #3e1c4a, 3px 0 0 var(--void), -3px 0 0 var(--void), 0 -3px 0 var(--void); }
 .housing .feat.foe .fn { color: #e0c8e6; }
 .housing .feat.f-assassin .ft, .housing .feat.f-stroke .ft { color: #f0e4c8; }
+/* An omen (an ambush, the tide, a shift): the same plaque, plainer than a feat's, with what it paid under it. */
+.housing .feat.omen { padding: 4px 18px 6px; gap: 3px; }
+.housing .feat.omen .ft { font-size: 28px; }
+.housing .feat .fs { font: 400 16px/1 var(--px); letter-spacing: .04em; color: #f0d98c; }
+@media (max-width: 699px) { .housing .feat.omen .ft { font-size: 22px; } }
 @keyframes feat-in { 0% { opacity: 0; clip-path: inset(0 50%); } 100% { opacity: 1; clip-path: inset(0 0); } }
 @media (max-width: 699px) { .housing .feat .ft { font-size: 24px; } .housing .feat { padding: 4px 14px 6px; } }
 /* A relic of yours lights on the bar above as its rule acts: the brass ring blinks round it. */

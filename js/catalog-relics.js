@@ -103,7 +103,7 @@
     catalog('otherVoice', 'other_voice', 'The Other Voice', 'Once in each fight, pay 6 sanity for one more move or attack.', 'F');
     catalog('generalsLastOrder', 'generals_last_order', 'The General’s Last Order', 'When your highest-ranked soldier falls, every other soldier keeps a free step and fights two ranks higher in its next clash.', 'F');
     catalog('surveyorsCompass', 'surveyors_compass', 'Surveyor’s Compass', 'A soldier coming out of a tunnel or a burrow for the first time in each fight keeps one more move or attack.', 'F');
-    catalog('livingPerimeter', 'living_perimeter', 'The Living Perimeter', 'A horror the wire destroys keeps a free step for each trap holding the wire, once a round.', 'F');
+    catalog('livingPerimeter', 'living_perimeter', 'The Living Perimeter', 'A horror the wire destroys keeps a free step for each trap holding the stretch that destroyed it, once a round.', 'F');
     catalog('movingFortress', 'moving_fortress', 'The Moving Fortress', 'Once a turn, when a soldier of yours steps, a trap beside where it stood may step too.', 'F');
     catalog('greatLocomotive', 'great_locomotive', 'The Great Locomotive', 'Once a turn, the train’s lead engine may take three steam from the engines behind it for one more move or attack.', 'F');
 
@@ -220,8 +220,8 @@
     // Batch I7: the faction relics of the Wrenhaven Watch (its traps, its wire and its salvage).
     catalog('invisibleLabyrinth', 'invisible_labyrinth', 'Invisible Labyrinth', 'Two more traps in each fight, set beside a soldier without a move, a salvage each.', 'I7');
     catalog('salvagersHook', 'salvagers_hook', 'The Salvager’s Hook', 'Every second horror your traps or wire destroy puts a salvage in the bag at once.', 'I7');
-    catalog('watchNeverEnds', 'watch_never_ends', 'The Watch That Never Ends', 'When a trap holding the wire falls, the other draws it to the nearest trap it can reach.', 'I7');
-    catalog('guillotine', 'wrenhaven_guillotine', 'The Wrenhaven Guillotine', 'The first time in each fight, the wire sweeps a square aside and cuts down the horrors it crossed.', 'I7');
+    catalog('watchNeverEnds', 'watch_never_ends', 'The Watch That Never Ends', 'When a trap holding the wire or a segment falls, the other draws that stretch to the nearest trap it can reach.', 'I7');
+    catalog('guillotine', 'wrenhaven_guillotine', 'The Wrenhaven Guillotine', 'The first time in each fight, a stretch of the wire sweeps a square aside and cuts down the horrors it crossed.', 'I7');
     catalog('bellWithoutEnd', 'bell_without_end', 'The Bell Without End', 'A trap that destroys a horror sets a Bell Snare near it, for the fight.', 'I7');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
@@ -1253,15 +1253,25 @@
       } },
     });
     // The Living Perimeter (the Watch): a horror the wire destroys keeps a free step for each trap holding the wire (its
-    // anchors), once a round a copy, until your next turn ends.
+    // anchors), once a round a copy, until your next turn ends. With segments (the Spare Spool, memo.wireSegs), the
+    // traps holding the link that ran across the square where it fell; if none did, every link's.
+    const perimeterAnchors = (s, side, ctx) => {
+      const mem = memoOf(s, side), w = mem.wire;
+      if (!(Array.isArray(mem.wireSegs) && mem.wireSegs.length)) return w ? [w.a, w.b].map(id => byId(s, id)).filter(q => q && q.alive && q.owner === side) : [];
+      const links = Engine.wireLinks(s, side), p = ctx.piece, at = ctx.to || (p && [p.r, p.c]);
+      const across = ([a, b]) => !!at && (a.r === b.r ? at[0] === a.r && at[1] > Math.min(a.c, b.c) && at[1] < Math.max(a.c, b.c)
+        : a.c === b.c && at[1] === a.c && at[0] > Math.min(a.r, b.r) && at[0] < Math.max(a.r, b.r));
+      const hit = links.filter(across), out = [];
+      for (const [a, b] of hit.length ? hit : links) for (const q of [a, b]) if (out.indexOf(q) < 0) out.push(q);
+      return out;
+    };
     defineRule({
       id: 'livingPerimeter', seen: 'owner', each: 'piece',
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
           if (!p || p.owner === side || ctx.cause !== 'wire') return;
-          const w = memoOf(s, side).wire;
-          const anchors = w ? [w.a, w.b].map(id => byId(s, id)).filter(q => q && q.alive && q.owner === side) : [];
+          const anchors = perimeterAnchors(s, side, ctx);
           if (!anchors.length) return;
           const round = untilOf(s, side), m = memoOf(s, side).livingPerimeter, used = m && m.round === round ? m.n : 0;
           if (used >= n(s, side, 'livingPerimeter')) return;
@@ -2382,75 +2392,115 @@
         return { ids: [p.id], data: { kind: 'salvage', n: gain } };
       } },
     });
-    /* The Watch That Never Ends: the wire's two traps as last drawn (memo.neverEnds { a, b }, yours alone, kept as Draw
-     * the Wire resolves: the 'acted' event). When one of them falls (the engine has cut the wire as it fell), the other,
-     * still standing, draws the wire at once to another trap of yours it can be drawn to by Draw the Wire's own test
-     * (Engine.wireBetween: in one row or column, no water between, open ground): the nearest, then the first in board
-     * order. Both are shown, as Draw the Wire shows them. One wire, as ever: it replaces the one cut and spends no draw.
-     * With none in reach, the wire stays cut. As often as it is cut; a second copy adds nothing (stack max 1). */
+    /* The wire's links as they stand: the wire itself (memo.wire) and the segments the Spare Spool draws beside it
+     * (memo.wireSegs, a standard rule since 7 Dec 2026: js/expansions.js wireSegments), each { a, b, seg }. */
+    const wireRecord = mem => [mem && mem.wire ? { a: mem.wire.a, b: mem.wire.b, seg: 0 } : null]
+      .concat(mem && Array.isArray(mem.wireSegs) ? mem.wireSegs.map(w => ({ a: w.a, b: w.b, seg: 1 })) : []).filter(Boolean);
+    /* The Watch That Never Ends: the wire's links as last drawn (memo.neverEnds, a list of { a, b, seg }, yours alone,
+     * kept as Draw the Wire resolves: the 'acted' event): the wire and each segment the Spare Spool added. When a trap
+     * holding a link falls (the engine has cut that link as it fell), the other, still standing, draws it again at once
+     * to another trap of yours it can be drawn to by Draw the Wire's own test (Engine.wireBetween: in one row or column,
+     * no water between, open ground) and that it is not already linked to: the nearest, then the first in board order.
+     * Both are shown, as Draw the Wire shows them. The wire comes back as the wire (not while another wire stands, as
+     * before the segments), a segment as a segment, so the count of links never grows; it spends no draw. A trap holding
+     * two links redraws each. With none in reach, that link stays cut. As often as it is cut; a second copy adds nothing
+     * (stack max 1). */
     defineRule({
       id: 'watchNeverEnds', seen: 'all', each: 'piece',
       on: {
         acted(s, ctx, side, fx) {
           if (ctx.side !== side || ctx.action !== 'drawWire') return;
-          const w = memoOf(s, side).wire;
-          if (w) fx.memo(side, 'neverEnds', { a: w.a, b: w.b });
+          const rec = wireRecord(memoOf(s, side));
+          if (rec.length) fx.memo(side, 'neverEnds', rec);
         },
         killed(s, ctx, side, fx) {
-          const p = ctx.piece, w = memoOf(s, side).neverEnds;
-          if (!p || p.owner !== side || p.type !== 'mine' || !w || (p.id !== w.a && p.id !== w.b) || s.phase !== 'battle' || !s.mods[side].layLine) return;
-          if (memoOf(s, side).wire) return;
-          const keep = byId(s, p.id === w.a ? w.b : w.a);
-          const to = keep && keep.alive && keep.owner === side && !keep.piled ? s.pieces
-            .filter(q => q.owner === side && q.alive && q.type === 'mine' && q.id !== keep.id && !q.piled && Engine.wireBetween(s, keep, q).length > 0)
-            .sort((x, y) => sqGap(keep, x.r, x.c) - sqGap(keep, y.r, y.c) || x.r - y.r || x.c - y.c)[0] : null;
-          fx.memo(side, 'neverEnds', to ? { a: keep.id, b: to.id } : null);
-          if (!to) return;
-          fx.memo(side, 'wire', { a: keep.id, b: to.id });
-          for (const q of [keep, to]) if (!q.revealed) fx.reveal(q.id, 'act');
-          return { ids: [keep.id, to.id], data: { kind: 'rewired' } };
+          const p = ctx.piece, mem = memoOf(s, side), was = mem.neverEnds;
+          if (!p || p.owner !== side || p.type !== 'mine' || !was || s.phase !== 'battle' || !s.mods[side].layLine) return;
+          // A record kept before the segments ({ a, b }, a save in a fight) reads as the wire alone.
+          const rec = (Array.isArray(was) ? was : [Object.assign({ seg: 0 }, was)]).filter(w => w && w.a && w.b);
+          const cut = rec.filter(w => w.a === p.id || w.b === p.id);
+          if (!cut.length) return;
+          let wire = mem.wire || null;
+          const segs = Array.isArray(mem.wireSegs) ? mem.wireSegs.slice() : [], made = [], ids = [];
+          const pairs = [wire].concat(segs).filter(Boolean);
+          const linked = (x, y) => pairs.some(w => (w.a === x && w.b === y) || (w.a === y && w.b === x));
+          for (const w of cut) {
+            if (!w.seg && wire) continue;
+            const keep = byId(s, w.a === p.id ? w.b : w.a);
+            const to = keep && keep.alive && keep.owner === side && !keep.piled ? s.pieces
+              .filter(q => q.owner === side && q.alive && q.type === 'mine' && q.id !== keep.id && !q.piled && !linked(keep.id, q.id) && Engine.wireBetween(s, keep, q).length > 0)
+              .sort((x, y) => sqGap(keep, x.r, x.c) - sqGap(keep, y.r, y.c) || x.r - y.r || x.c - y.c)[0] : null;
+            if (!to) continue;
+            const link = { a: keep.id, b: to.id };
+            if (w.seg) segs.push(link); else wire = link;
+            pairs.push(link);
+            made.push(Object.assign({}, link, { seg: w.seg ? 1 : 0 }));
+            for (const id of [keep.id, to.id]) if (ids.indexOf(id) < 0) ids.push(id);
+          }
+          const left = rec.filter(w => w.a !== p.id && w.b !== p.id).concat(made);
+          fx.memo(side, 'neverEnds', left.length ? left : null);
+          if (!made.length) return;
+          if (wire !== (mem.wire || null)) fx.memo(side, 'wire', wire);
+          if (made.some(w => w.seg)) fx.memo(side, 'wireSegs', segs);
+          for (const id of ids) if (!byId(s, id).revealed) fx.reveal(id, 'act');
+          return { ids, data: { kind: 'rewired' } };
         },
       },
     });
-    /* The Wrenhaven Guillotine (key N): the first time a copy in each fight, using the turn, the two traps holding the
-     * wire step one square together, at right angles to it, onto empty dry squares (both or neither), and every horror
-     * standing on the squares the wire ran across is cut down (the wire's cause, no killer). The wire must lie in one
-     * row or column, as it is drawn, and cross at least one horror: the choice reads only what your view shows (the
-     * squares and who stands on them). Never the Volume: one the wire crosses is shown and stands, so the sweep never
-     * tells by silence what a hidden piece is. The traps' ordinary moves sweep nothing, as ever. */
-    function sweepOf(v, side) {
-      const ends = Engine.wireAnchors(v, side);
-      if (!ends) return null;
-      const [a, b] = ends;
-      if (a.r !== b.r && a.c !== b.c) return null;
-      const cells = [];
-      if (a.r === b.r) for (let c = Math.min(a.c, b.c) + 1; c < Math.max(a.c, b.c); c++) cells.push([a.r, c]);
-      else for (let r = Math.min(a.r, b.r) + 1; r < Math.max(a.r, b.r); r++) cells.push([r, a.c]);
-      const foes = cells.map(([r, c]) => Engine.pieceAt(v, r, c)).filter(q => q && q.alive && q.owner !== side);
-      return { a, b, foes, dirs: a.r === b.r ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]] };
+    /* The Wrenhaven Guillotine (key N): the first time a copy in each fight, using the turn, the two traps holding one
+     * link of the wire (the wire itself or a segment the Spare Spool drew) step one square together, at right angles to
+     * it, onto empty dry squares (both or neither), and every horror standing on the squares that link ran across is cut
+     * down (the wire's cause, no killer). The link must lie in one row or column, as it is drawn, and cross at least one
+     * horror: the choice reads only what your view shows (the squares and who stands on them). You choose the link by
+     * one of its traps and the square it steps to; where two links in one line share that trap and that square, the one
+     * drawn first sweeps (the other is still chosen by its other trap). Never the Volume: one the wire crosses is shown
+     * and stands, so the sweep never tells by silence what a hidden piece is. The horrors fall before the traps step, so
+     * a rule that reads where the wire ran (the Living Perimeter) reads the link that cut them. The traps' ordinary
+     * moves sweep nothing, as ever. */
+    function sweepsOf(v, side) {
+      const out = [];
+      for (const [a, b] of Engine.wireLinks(v, side)) {
+        if (a.r !== b.r && a.c !== b.c) continue;
+        const cells = [];
+        if (a.r === b.r) for (let c = Math.min(a.c, b.c) + 1; c < Math.max(a.c, b.c); c++) cells.push([a.r, c]);
+        else for (let r = Math.min(a.r, b.r) + 1; r < Math.max(a.r, b.r); r++) cells.push([r, a.c]);
+        const foes = cells.map(([r, c]) => Engine.pieceAt(v, r, c)).filter(q => q && q.alive && q.owner !== side);
+        out.push({ a, b, foes, dirs: a.r === b.r ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]] });
+      }
+      return out;
     }
+    const sweepRoom = (v, w, dr, dc) => dryEmpty(v, w.a.r + dr, w.a.c + dc) && dryEmpty(v, w.b.r + dr, w.b.c + dc);
     Engine.defineAction({
       id: 'guillotine', key: 'N', kind: 'turn', uses: m => copies(m, 'guillotine'),
-      canUse: (v, side) => v.phase === 'battle' && v.turn === side && (v.uses[side].guillotine || 0) > 0 && !!sweepOf(v, side),
-      // { by: a trap holding the wire, r, c: the square it steps to } (the other steps the same way)
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && (v.uses[side].guillotine || 0) > 0 && sweepsOf(v, side).length > 0,
+      // { by: a trap holding a link of the wire, r, c: the square it steps to } (the other steps the same way)
       targets(v, side) {
-        const w = sweepOf(v, side), out = [];
-        if (!w || !w.foes.length) return out;
-        for (const [dr, dc] of w.dirs) {
-          if (!dryEmpty(v, w.a.r + dr, w.a.c + dc) || !dryEmpty(v, w.b.r + dr, w.b.c + dc)) continue;
-          out.push({ by: w.a.id, r: w.a.r + dr, c: w.a.c + dc }, { by: w.b.id, r: w.b.r + dr, c: w.b.c + dc });
+        const out = [], seen = new Set();
+        for (const w of sweepsOf(v, side)) {
+          if (!w.foes.length) continue;
+          for (const [dr, dc] of w.dirs) {
+            if (!sweepRoom(v, w, dr, dc)) continue;
+            for (const q of [w.a, w.b]) {
+              const k = `${q.id}:${q.r + dr}:${q.c + dc}`;
+              if (seen.has(k)) continue;
+              seen.add(k);
+              out.push({ by: q.id, r: q.r + dr, c: q.c + dc });
+            }
+          }
         }
         return out;
       },
       apply(s, side, t, fx) {
-        const w = sweepOf(s, side), by = byId(s, t.by), dr = t.r - by.r, dc = t.c - by.c;
-        fx.place(w.a.id, w.a.r + dr, w.a.c + dc);
-        fx.place(w.b.id, w.b.r + dr, w.b.c + dc);
-        const cut = [], shown = [];
+        const by = byId(s, t.by), dr = t.r - by.r, dc = t.c - by.c;
+        const w = sweepsOf(s, side).find(x => (x.a.id === t.by || x.b.id === t.by) && x.foes.length &&
+          x.dirs.some(([r, c]) => r === dr && c === dc) && sweepRoom(s, x, dr, dc));
+        const cut = [], shown = [], [ar, ac, br, bc] = [w.a.r + dr, w.a.c + dc, w.b.r + dr, w.b.c + dc];
         for (const q of w.foes) {
           if (q.type === 'banner') { if (!q.revealed) fx.reveal(q.id, 'act'); shown.push(q.id); }
           else { fx.slay(q.id, null, 'wire'); cut.push(q.id); }
         }
+        fx.place(w.a.id, ar, ac);
+        fx.place(w.b.id, br, bc);
         fx.spend(side, 'guillotine');
         return { ids: [w.a.id, w.b.id].concat(cut, shown), data: { kind: 'sweep', cut: cut.length, shown: shown.length } };
       },

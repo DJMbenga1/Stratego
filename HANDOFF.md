@@ -48,7 +48,17 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - Your turn has no cap of moves or extra actions (owner, 7 Dec 2026; `Engine.uncapped`): the classic three or four
   moves, the flagged ceilings and the emergency guard bind the horrors alone. Each of your sources keeps its printed
   limits.
-- Open: the owner's approval of each flag; the global sanity rebalance (excluded by the addendum).
+- Pass 3 (7 Dec 2026, docs/ACTION_ECONOMY.md section 13): the Spare Spool, a Watch relic that draws further wire
+  segments (`wireSegments`; a relic naming a flag is offered only under it); Committal's word, authorise (L) or decline
+  (R) a waiting Committal (`committalConsent`); the global sanity rebalance (`sanityRebalance`, docs/SANITY.md section
+  22: the stare paid on arrival, the dearer sightings on V and VI, the stair restoring its rise from IV down). Fixed:
+  `committalRecords` had never committed in play.
+- **The standard rules** (owner, 7 Dec 2026: "add them all as defaults"): those three flags are `standard`
+  (`Engine.standardFlags`). `Run.setFlags` puts them on every descent whatever Settings says; `{ id: 0 }` or `'-id'`
+  names one off (kept as 0 through a save). The Settings select governs only the other 122, which stay off. The banked
+  action (J) and the bot's kept-action policy look only at experimental flags (`Engine.experimentalOn`,
+  `Run.experimentalOf`). Quick fights carry no flags. The fixtures that record the game before them name them off.
+- Open: the owner's approval of each of the other 122 flags.
 
 ## Reading Room and trader stock
 
@@ -130,6 +140,14 @@ heavier as it matters more (docs/COMBAT.md 15, "Significance"; the look in docs/
   `feat-foe`.
 - Tests: test/ui-significance.test.js (the beats, their order, Instant, a skip, hidden rules, Cinematic);
   test/ui-gratification.test.js and test/ui-pace.test.js follow the chain.
+- **Follow-ups** (same day): every combat relic lights when it acts (`sigEntryRelics`: by mod, by a shared rule's
+  `data.kind`, by icon; a walking trap's relic). The old big words (`bigText`: Ambush!, The tide turns, It shifts) are
+  gone; they are omens in the sequence after the feat (`sigOmens`, `sigOmenShow`: the feat's plaque, plainer), and a
+  card clears any word, name or fading clash word under it (`sigCardDodge`). The Order's raise (key Q) now goes
+  through `paceFree`, so it has its Raise name and its Risen card. The four feats nobody had seen are staged and tested
+  (A Heroic Defence, Against the Odds, Two at a Stroke by the Kennel's Mob, Risen), with the omens. The turn audit was
+  run again before and after (docs/COMBAT.md 15, "Again, with the beats"): ordinary turns unchanged, the busiest half
+  a second longer; nothing trimmed.
 
 ## UI pass: less on the screen (1 Dec 2026)
 The owner: tips kept resizing the screen and put too much text on it; the board was still too small; expeditions should be a wheel; less clutter, with learning on separate pages.

@@ -3,6 +3,8 @@
  * no experimental flag. Taken once with the code as it stood before the revised reward economy (the flag
  * rewardEconomy, docs/REWARD_ECONOMY.md), so test/reward-economy.test.js can show that with the flag off every draw is
  * the one it was: the same cards, the same stock and the same run stream after them.
+ * Taken again when the Spare Spool became a standard rule (7 Dec 2026): the Watch's pool holds it, so 18 of the Watch's
+ * cases draw differently; with the standard rules switched off every case matched the first record exactly.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-rewards.js  */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -52,6 +54,6 @@ module.exports = { play, record, SEEDS, ACTS };
 if (require.main === module) {
   const cases = record(process.argv[2]);
   const file = path.join(__dirname, 'rewards-classic.json');
-  fs.writeFileSync(file, JSON.stringify({ taken: 'before the revised reward economy', cases }) + '\n');
+  fs.writeFileSync(file, JSON.stringify({ taken: 'before the revised reward economy; again with the standard rules of 7 Dec 2026', cases }) + '\n');
   console.log(cases.length, 'cases written to', path.relative(process.cwd(), file));
 }

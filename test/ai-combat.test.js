@@ -74,7 +74,8 @@ const best = sc => sc.reduce((a, x) => Math.max(a, x.s), -Infinity);
 test('classic control: every switch off, whole fights play exactly as recorded before the experiment work', () => {
   const F = require('./fixtures/ai-combat-classic.json');
   for (const f of F.fights) {
-    const run = Kit.buildFight({ start: f.start, act: f.act, kind: f.kind }, f.seed);
+    // Every switch off, the standard rules too (they came after the recording).
+    const run = Kit.buildFight({ start: f.start, act: f.act, kind: f.kind, flags: Engine.standardFlags().map(k => '-' + k) }, f.seed);
     run.aiSearchScale = f.scale;
     assert.ok(Run.lockLineup(run));
     Run.beginFight(run);

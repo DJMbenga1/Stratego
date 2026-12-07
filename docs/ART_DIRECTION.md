@@ -121,8 +121,10 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
   has the turn banner's bevelled plate in amber (`extra-you`) or blood (`extra-foe`), with the slot's plus. **A feat**
   is a title card (`feat-you` brass, `feat-foe` violet: a double rule round a dark field, its corners cut and studded)
   in the title face with the ornament under it, wiped open from the middle in four steps; a burst of the skin's
-  particles at its square and a shake of 2 to 3 px. Everything steps (no easing glides, no glow), and a shake is never
-  more than 4 px.
+  particles at its square and a shake of 2 to 3 px. **An omen** (Ambush!, The tide turns, It shifts: once a word in
+  large type over the whole screen) is the same plaque, plainer: a smaller title, no ornament, what it paid under it in
+  the pixel face; brass for an ambush, violet for the deep's doings; one card at a time, after the feat. Everything
+  steps (no easing glides, no glow), and a shake is never more than 4 px.
 - Feedback is otherwise immediate: a press lands on the same frame as the click.
 - Buttons sink 2 px and lose their thickness when pressed; hovering lifts the highlight.
 - A selected piece lifts off its base; brass brackets breathe round it. Pointing at one of yours lifts it a little.

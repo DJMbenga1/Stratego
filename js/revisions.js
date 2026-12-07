@@ -102,7 +102,7 @@
     const drawable = (v, side, b, seen) => b.type === 'recon' ? !(Engine.reconBarred && Engine.reconBarred(v, side)) && reconTargets(v, b).length > 0 : b.type === 'swap' ? swapTargets(v, b).length > 0 :
       b.free ? stepsOf(v, b, seen).length > 0 : !slotTaken(v, side) && (firstOfTurn(v, side) || !Engine.armRefusal(v, side, bankExtra(b)));
     defineAction({
-      id: 'drawBanked', key: 'J', kind: 'free', held: m => !!(m && Object.keys(m).some(k => k.indexOf('xf_') === 0 && m[k])),
+      id: 'drawBanked', key: 'J', kind: 'free', held: m => !!(m && Object.keys(m).some(k => k.indexOf('xf_') === 0 && m[k] && !(Engine.XFLAGS[k.slice(3)] || {}).standard)),
       canUse: (v, side) => { const seen = new Map(); return myTurn(v, side) && Engine.grantOpen(v, side, 'bank', true) && bankOf(v, side).some(b => drawable(v, side, b, seen)); },
       targets(v, side) {
         const out = [], seen = new Map();

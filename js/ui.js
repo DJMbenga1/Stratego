@@ -59,12 +59,15 @@
   // framed tiles instead of standing figures; lamp: the lantern's light over the board (owner, 2 Dec 2026).
   // experimental: the action economy's flags (docs/ACTION_ECONOMY.md), off until the owner approves them: 'off', 'grants'
   // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
-  // play takes it from its next fight.
+  // play takes it from its next fight. The standard rules (flags the owner approved, Engine.standardFlags) play in every
+  // descent whatever this says.
   const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'off' }, savedSettings || {}, { v: 2 });
   // 'catalog': the revised relic catalog's flags (docs/RELIC_CATALOG.md) and the grant system they lean on;
   // 'catalogRewards': those and the revised reward economy (docs/REWARD_ECONOMY.md).
   const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : settings.experimental === 'catalog' ? ['group:catalog']
     : settings.experimental === 'catalogRewards' ? ['group:catalog', 'rewardEconomy'] : [];
+  // The standard rules are the game's own: the rules pages read them before any descent is begun or loaded.
+  if (C.applyRevisions) C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
   if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
@@ -1239,7 +1242,7 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'forgottenFace', 'invisibleLabyrinth', 'guillotine'];
+  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine'];
   const SIG_HINT = {
     emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
     secondMuster: ['Choose a soldier beside the arriving reserve.'],
@@ -1255,6 +1258,8 @@
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
     whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
     restraint: ['The Restraint: choose a lit horror to strap down until the other side loses another piece.'],
+    authorise: ['Authorise committal: choose the lit horror. It is yours for the rest of the fight, for its sanity.'],
+    declineCommittal: ['Decline committal: choose the lit horror. It stays theirs, and nothing is paid.'],
     drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be shown.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
     // The action economy (js/revisions.js): a kept action, and Overdrive.
@@ -2133,7 +2138,7 @@
     skipScene();
     document.querySelectorAll('.board .piece.slide').forEach(el => el.getAnimations().forEach(a => { try { a.finish(); } catch (e) { /* gone */ } }));
     clearLights();
-    document.querySelectorAll('#fx > *, body > .bigtext').forEach(el => el.remove());
+    document.querySelectorAll('#fx > *').forEach(el => el.remove());
     clearBanner();
     if (paceWait) paceWait();
     return true;
@@ -2526,7 +2531,7 @@
    * plays none of it (the report line says all of it); a click or a key skips it with the rest. Nothing here writes to
    * the game. Times are ms at Normal. */
   const SIG = { step: 300, stepMin: 170, stepFall: 30, steps: 5, verdict: 360, lead: 140, gap: { minor: 170, major: 280, rare: 420 },
-    life: { minor: 1000, major: 1300, rare: 1700 }, cards: 4, chainLife: 1600, extra: 1250, featLead: 220, feat: 1500, tail: 260 };
+    life: { minor: 1000, major: 1300, rare: 1700 }, cards: 4, chainLife: 1600, extra: 1250, featLead: 220, feat: 1500, omen: 1250, tail: 260 };
   // Short names for what decides a clash beyond rank (C.clashBy says each in full in the report).
   const SIG_WORDS = { combatGrowth: 'Rank bonus', support: 'Supported attack', exception: 'The strike', trueName: 'The true name', formation: 'Formation', rally: 'Rallying',
     pack: 'The pack', steady: 'Steady', tiesWin: 'Ties win', captainTies: 'Ties win', warlordTies: 'Ties win', iron: 'Ironclad', slayer: 'Giant-killer',
@@ -2603,9 +2608,9 @@
   }
   // A rule's weight: rare (a raising, a doubler, a legendary relic), major (it shows a horror, someone falls by it, it
   // gives an extra move), minor (the rest).
-  function sigWeight(e, before) {
+  function sigWeight(e, before, relics) {
     if (SIG_RARE.indexOf(e.rule) >= 0) return 'rare';
-    if (e.side === 'player' && sigRelics(sigKey(e.rule)).some(id => C.RELICS[id].rarity === 'legendary')) return 'rare';
+    if ((relics || []).some(id => C.RELICS[id].rarity === 'legendary')) return 'rare';
     const d = e.data || {};
     if (C.firedKind(e) === 'reveal' || d.kind === 'followUp') return 'major';
     if ((e.ids || []).some(id => before.alive && before.alive.has(id) && !(byId(id) || {}).alive)) return 'major';
@@ -2628,11 +2633,29 @@
     if (ranks) for (const x of [ranks.you, ranks.foe]) if (x) for (const st of x.steps) if (st.by) stepped.add(st.by);
     // A rule the clash already named (a rank's step) gets no card, and counts first: it acted first.
     const out = pres.acts.map(e => {
-      const inClash = stepped.has(e.rule);
-      return { rule: e.rule, side: e.side, at: inClash ? null : sigAnchor(e), name: sigName(e.rule, e.side), icon: sigIcon(e.rule, e.side), inClash,
-        weight: sigWeight(e, before), relics: e.side === 'player' && !inClash ? sigRelics(sigKey(e.rule)) : [], chain: e.side === 'player' };
+      const inClash = stepped.has(e.rule), relics = inClash ? [] : sigEntryRelics(e);
+      // A shared rule (the catalogue's, the reserve's) is named by the relic that acted through it.
+      const own = SIG_SHARED.indexOf(e.rule) >= 0 && relics.length ? C.RELICS[relics[0]] : null;
+      return { rule: e.rule, side: e.side, at: inClash ? null : sigAnchor(e), name: own ? own.name : sigName(e.rule, e.side), icon: own ? own.icon : sigIcon(e.rule, e.side), inClash,
+        weight: sigWeight(e, before, relics), relics, chain: e.side === 'player' };
     });
+    // A trap of yours that walks walks by a relic (the Dynamite's chalk): it lights, with no card (a walk is a move).
+    const walked = ev.side === 'player' && !ev.attack && !ev.action && ev.type === 'mine' && !pres.acts.length ? sigRelics('wardsMove') : [];
+    if (walked.length) out.push({ rule: 'wardsMove', side: 'player', at: null, name: null, icon: null, inClash: false, weight: 'minor', relics: walked, chain: false });
     return out.filter(x => x.inClash).concat(out.filter(x => !x.inClash));
+  }
+  // Rules that many relics act through, each entry naming its relic's engine mod (data.kind).
+  const SIG_SHARED = ['catalogBattle', 'reservePayoff'];
+  // Your relics behind an entry: by its rule's engine mod; else (a shared rule) by the mod its entry names; else the
+  // relic whose icon is the rule's own (a relic with no engine mod: the Clerk's Carbon, the Duelist's Purse...).
+  function sigEntryRelics(e) {
+    if (e.side !== 'player' || !run) return [];
+    let out = sigRelics(sigKey(e.rule));
+    const d = e.data || {};
+    if (!out.length && typeof d.kind === 'string') out = sigRelics(d.kind);
+    const icon = C.RULE_ICON[e.rule];
+    if (!out.length && icon) out = [...new Set(run.relics || [])].filter(id => C.RELICS[id] && C.RELICS[id].icon === icon);
+    return out;
   }
   // An extra move armed by this event: whose, and its name when you may know it (yours, or one a rule you saw gave).
   function sigExtra(ev, before, g) {
@@ -2691,7 +2714,7 @@
     }
     const added = links.filter(x => acts.indexOf(x) < 0).length;
     if (added && ui.paceTurn && ui.paceTurn.turn === before.turn) ui.paceTurn.mine += added;
-    const S = { ranks, verdict, clash, acts: links.concat(acts.filter(x => links.indexOf(x) < 0)), extra: sigExtra(ev, before, g), feats: sigFeats(ev, before, g), chainFrom };
+    const S = { ranks, verdict, clash, acts: links.concat(acts.filter(x => links.indexOf(x) < 0)), extra: sigExtra(ev, before, g), feats: sigFeats(ev, before, g), omens: sigOmens(ev), chainFrom };
     S.turn = before.turn;
     // The fight's record (the end card's "Longest chain") counts the links as the chain does.
     const total = chainFrom + S.acts.filter(x => x.chain).length, R = ui.grat;
@@ -2788,12 +2811,49 @@
     el.style.setProperty('--life', Math.round(SIG.feat * k) + 'ms');
     if (f.at) { el.style.setProperty('--r', f.at[0]); if (f.at[0] < 1) el.classList.add('low'); }
     housing.append(el);
+    sigCardDodge(housing, el);
     sigLater(SIG.feat * k, () => el.remove());
     const [b1, b2] = FEAT_BURST[f.kind] || ['brass', 'brass'];
     // Fewer at Fast, as every effect (no more at Cinematic: only longer).
     const m = Math.min(1, k);
     if (f.at && Engine.inBounds(g, f.at[0], f.at[1])) { burst(b1, f.at[0], f.at[1], Math.round(8 * m), { life: 1.1, up: true }); burst(b2, f.at[0], f.at[1], Math.round(6 * m), { life: 1 }); }
     fxShake(housing, f.kind === 'odds' || f.kind === 'risen' ? 2 : 3);
+  }
+  /* An omen: the big words the fight always had (an ambush sprung, the tide turned, a master's hidden horrors shifted),
+   * told in the sequence after the names and the feat, on a plainer card than a feat's: an ambush over its square with
+   * what it paid, the others over the middle of the board. A master's waking says its shift on its own banner. */
+  function sigOmens(ev) {
+    const out = [];
+    if (ev.ambush) {
+      const paid = run && run.mode === 'run' ? `+${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}` : '';
+      out.push({ kind: 'ambush', words: 'Ambush!', sub: paid, side: 'player', at: ev.to || null, sound: 'ambush' });
+    }
+    if (ev.tide) out.push({ kind: 'tide', words: 'The tide turns', side: 'enemy', at: null, sound: 'reveal' });
+    if (ev.shuffled && !ev.woke) out.push({ kind: 'shift', words: 'It shifts', side: 'enemy', at: null, sound: 'shuffle' });
+    return out;
+  }
+  function sigOmenShow(o, k) {
+    const housing = $('.housing'), g = game();
+    if (!housing || !g) return;
+    housing.querySelector('.feat')?.remove();
+    const el = document.createElement('div');
+    el.className = `feat omen ${o.side === 'enemy' ? 'foe' : 'you'} f-${o.kind}`;
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<span class="ft">${esc(o.words)}</span>${o.sub ? `<span class="fs">${esc(o.sub)}</span>` : ''}`;
+    el.style.setProperty('--life', Math.round(SIG.omen * k) + 'ms');
+    const r = o.at ? o.at[0] : Math.ceil(g.rows / 2);
+    el.style.setProperty('--r', r);
+    if (r < 1) el.classList.add('low');
+    housing.append(el);
+    sigCardDodge(housing, el);
+    sigLater(SIG.omen * k, () => el.remove());
+  }
+  // A word under a card as it lands goes (a later word finds its place round the card; the clash's own word, fading,
+  // ends there), so nothing is read under it.
+  function sigCardDodge(housing, el) {
+    const box = el.getBoundingClientRect();
+    housing.querySelectorAll('.grat-call, .ab-float').forEach(w => { if (boxesMeet(w.getBoundingClientRect(), box)) w.remove(); });
+    document.querySelectorAll('#fx .fx-word').forEach(w => { if (boxesMeet(w.getBoundingClientRect(), box)) w.remove(); });
   }
   // A beat's time before the next: its card's weight; a name sharing a card, or a link counted with no card, less.
   const sigGap = x => x.inClash ? 0 : !x.at || !x.name ? (x.chain ? SIG.gap.minor * .6 : 0) : x.card && x.card.first !== x ? SIG.gap.minor * .7 : SIG.gap[x.weight];
@@ -2811,14 +2871,15 @@
   // is only a word).
   function sigSpan(S, slide) {
     const R = ui.sigFeatSeen && ui.sigFeatSeen.game === game() ? ui.sigFeatSeen.seen : new Set();
-    const feat = S.feats.some(f => !R.has(f.kind + f.side));
-    if (!feat && !S.extra && !sigActsTold(S)) return { words: 0, end: 0 };
+    const feat = S.feats.some(f => !R.has(f.kind + f.side)), omens = (S.omens || []).length;
+    if (!feat && !omens && !S.extra && !sigActsTold(S)) return { words: 0, end: 0 };
     let t = (slide || 0) + SIG.lead;
     for (const x of S.acts) t += sigGap(x);
     if (S.extra) t += 420;
     const words = t;
-    if (feat) t += SIG.featLead + SIG.feat * .7;
-    return { words: Math.min(2600, words), end: Math.min(2600, t + SIG.tail) };
+    if (feat) t += SIG.featLead + SIG.feat * (omens ? .8 : .7);
+    if (omens) t += (feat ? 0 : SIG.featLead) + SIG.omen * (.75 * (omens - 1) + .7);
+    return { words: Math.min(2600, words), end: Math.min(3200, t + SIG.tail) };
   }
   /* The event's beats after its motion (the slide or the scene): the names, the relics, the chain, then an extra action
    * given and a feat. Lengthens the event's presentation to hold them, so the horrors' next action waits for them. */
@@ -2837,11 +2898,12 @@
       if (n >= 2) cheer('combo', { n });
       if (S.extra) cheer('extra');
       if (feats[0]) cheer(FEAT_SOUND[feats[0].kind], { lead: true });
+      S.omens.forEach((o, i) => setTimeout(() => cheer(o.sound, { again: true }), i * 160));
       S.wordsAt = 0;
       return;
     }
     // Nothing to tell (a plain move, a plain clash): no beat, and the presentation is as long as it was.
-    if (!sigActsTold(S) && !S.extra && !feats.length) { S.wordsAt = 0; return; }
+    if (!sigActsTold(S) && !S.extra && !feats.length && !S.omens.length) { S.wordsAt = 0; return; }
     // Wait for a slide to land.
     const slide = ui.slide;
     let t = (slide ? Math.max(0, (slide.start != null ? slide.start : performance.now()) + slide.duration - performance.now()) : 0) + SIG.lead * k;
@@ -2875,8 +2937,14 @@
     if (feats.length) {
       const f = feats[0], at = t + SIG.featLead * k;
       sigLater(at, () => { sigFeatShow(f, k); cheer(FEAT_SOUND[f.kind], { lead: true }); });
-      t = at + SIG.feat * .7 * k;
+      t = at + SIG.feat * (S.omens.length ? .8 : .7) * k;
     }
+    // The omens last, each on its own card: what the event set off, after what it was.
+    S.omens.forEach((o, i) => {
+      const at = t + (i || feats.length ? 0 : SIG.featLead * k);
+      sigLater(at, () => { sigOmenShow(o, k); cheer(o.sound, { again: true }); });
+      t = at + SIG.omen * (i < S.omens.length - 1 ? .75 : .7) * k;
+    });
     t += SIG.tail * k;
     // The event's presentation holds until its beats are told.
     const now = performance.now();
@@ -3024,10 +3092,8 @@
     else if (ev.attack) clashSound(ev);
     else SND.play(ev.action ? 'select' : 'move');
     if (ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('reveal'), 120);
-    if (ev.ambush) { bigText('Ambush!'); setTimeout(() => SND.play('ambush'), 250); }
     if (ev.called || ev.mended || ev.grief || ev.followed || ev.moths || ev.litCorner || (ev.lamped && ev.lamped.length) || (ev.eyeSeen && ev.eyeSeen.length)) setTimeout(() => SND.play('gaze'), 300);
-    if (ev.tide) { bigText('The tide turns', 'eld'); setTimeout(() => SND.play('reveal'), 200); }
-    if (ev.shuffled && !ev.woke) { bigText('It shifts', 'eld'); SND.play('shuffle'); }
+    // An ambush, the tide and a shift are told in the event's beats, after its names and its feat (sigBeats: omens).
     // A master wakes: the fight stops on its banner until it is read (Enter, or the button).
     if (ev.woke && run.fight && run.fight.boss) {
       ui.woke = { boss: run.fight.boss, burst: ev.woke.burst, lines: burst.map(it => it.text).slice(0, 3) };
@@ -3550,13 +3616,6 @@
     card.style.transform = `perspective(700px) translateY(-8px) rotateX(${(-y * 10).toFixed(1)}deg) rotateY(${(x * 12).toFixed(1)}deg)`;
   }
 
-  function bigText(t, cls) {
-    if (!presK()) return;
-    const el = document.createElement('div');
-    el.className = 'bigtext ' + (cls || ''); el.textContent = t;
-    document.body.append(el);
-    setTimeout(() => el.remove(), 1500);
-  }
   function floatSanity(d, anchor) {
     if (!d || !run || run.mode !== 'run') return;
     if (d < 0) SND.play('sanity');
@@ -4238,7 +4297,9 @@
   }
   function mapFloorRules(act) {
     const labels = {1:['Shelving · 3 layouts'],2:['Presses','Trap-clearing hounds'],3:['Flooded aisles · 1 Eye','Higher reveal cost','Eye stare'],4:['Salt galleries · 2 Eyes','Eye stare'],5:['Machinery · 2 Eyes','Turn 35: reveal all','Higher reveal cost','Eye stare'],6:['3 Eyes','Turn 35: reveal all','Eye stare']};
-    return (C.FLOOR_RULES[act] || []).map((x,i) => mapRuleChip(labels[act]?.[i] || mapRuleLabel(x), x, /stare|sanity/i.test(x) ? 'i_sanity' : null)).join('');
+    // Lines a rule may move between floors (the sanity rebalance's) are named by what they say, the rest by place.
+    const named = x => /^Each turn an Eye stares/.test(x) ? 'Eye stare' : /^Seeing (a|almost any) horror now costs/.test(x) ? 'Higher reveal cost' : /both books are revealed/.test(x) ? 'Turn 35: reveal all' : null;
+    return (C.FLOOR_RULES[act] || []).map((x,i) => mapRuleChip(named(x) || labels[act]?.[i] || mapRuleLabel(x), x, /stare|sanity/i.test(x) ? 'i_sanity' : null)).join('');
   }
   function renderMap() {
     const rows = run.map.rows, n = rows.length;
@@ -4652,7 +4713,7 @@
     const n = g && g.pieces ? g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === 'seer').length : 0;
     if (n) out.push({ name: C.plural('enemy', 'seer'), art: unitSpr('enemy', 'seer'), text: `${n === 1 ? 'Their Listener stands' : `${n} of their Listeners stand`}: every fall of yours costs ${n * C.SANITY.listener} more.` });
     const pm = (g && g.mods && g.mods.player) || {};
-    if (pm.stare || f.lineup) out.push({ name: 'The stare', icon: 'i_stare', text: pm.mirror ? 'Your Hand Mirror shuts the Eyes and the Cyclops: they do not stare.' : `As each of your turns ends, each open Eye with a piece of yours beside it costs ${C.SANITY.stare}, and so does a shown Cyclops.` });
+    if (pm.stare || f.lineup) out.push({ name: 'The stare', icon: 'i_stare', text: pm.mirror ? 'Your Hand Mirror shuts the Eyes and the Cyclops: they do not stare.' : `As each of your turns ends, each open Eye with a piece of yours beside it${C.SANITY.stareMoved ? ' that moved this turn' : ''} costs ${C.SANITY.stare}, and so does a shown Cyclops.` });
     const mind = Run.mindOf(run);
     const say = { lucid: `At three quarters of your limit or more (and at least ${C.SANITY.lucidMin}).`, steady: 'Nothing special.', shaken: 'Under a quarter of your limit: one of your pieces starts each fight face up.', broken: `At zero: ${C.SANITY.brokenShown} of your pieces start each fight face up, and each further loss in a fight shows one more. Any sanity regained lifts it.` };
     out.push({ name: `Your mind: ${MIND_WORD[mind]}`, icon: mind === 'broken' ? 'i_fear' : 'i_sanity', text: say[mind] });
@@ -4692,11 +4753,11 @@
     const wire = new Set();
     const links = [];
     for (const side of ['player', 'enemy']) {
-      const anchors = Engine.wireAnchors(g, side);
-      if (!anchors) continue;
-      const [a, b] = anchors;
+      // Every link stands drawn: the wire and the Spare Spool's segments.
+      const all = Engine.wireLinks(g, side);
+      if (!all.length) continue;
       for (const [r, c] of Engine.wireCells(g, side)) wire.add(r + ',' + c);
-      links.push(`<line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-shadow"/><line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-thread"/>`);
+      for (const [a, b] of all) links.push(`<line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-shadow"/><line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-thread"/>`);
     }
     const wireOverlay = links.length ? `<svg class="watch-wire-overlay" viewBox="0 0 ${g.cols} ${g.rows}" preserveAspectRatio="none" aria-hidden="true">${links.join('')}</svg>` : '';
     const lm = g.lastMove;
@@ -5395,7 +5456,8 @@
       for (const A of Object.values(Engine.ACTIONS)) {
         // Stand down (X) is shown only while an extra move it may refuse is armed (docs/STACKING.md 7.8).
         if (A.id === 'rite' || A.kind === 'deploy' || (whenUsable.includes(A.id) ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
-        if (['emptyCartridge', 'secondMuster', 'brokenSpring'].includes(A.id) && ui.sigMode !== A.id && !(myTurn && Engine.canAction(g, 'player', A.id))) continue;
+        // Committal's word (a flag) shows only while an offer waits.
+        if (['emptyCartridge', 'secondMuster', 'brokenSpring', 'authorise', 'declineCommittal'].includes(A.id) && ui.sigMode !== A.id && !(myTurn && Engine.canAction(g, 'player', A.id))) continue;
         const free = k => !!k && keys.indexOf(k) < 0 && SCREEN_KEYS.indexOf(k) < 0 && late.indexOf(k) < 0 && (own[A.id] || reserved.indexOf(k) < 0);
         const key = free(A.key) ? A.key : ACTION_KEYS.find(free);
         keys.push(key);
@@ -5498,12 +5560,13 @@
             id: A.id, icon: C.RULE_ICON[A.id], key, uses: left, disabled: !myTurn || !Engine.canAction(g, 'player', A.id),
           }));
         } else if (SIGS.indexOf(A.id) >= 0) {
-          const can = myTurn && Engine.canAction(g, 'player', A.id) && !(A.id === 'overhaul' && run.mode === 'run' && Run.overhaulWhy(run));
-          const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
+          const paid = A.id === 'overhaul' ? Run.overhaulWhy : A.id === 'authorise' ? Run.authoriseWhy : null;
+          const can = myTurn && Engine.canAction(g, 'player', A.id) && !(paid && run.mode === 'run' && paid(run));
+          const why = paid && run.mode === 'run' ? paid(run) : null;
           const active = ui.sigMode === A.id, targets = active ? sigTargets(A.id) : [], prompts = sigHint(g, A.id);
           const prompt = active ? turnWords(g, prompts[sigHasBy(targets) && sigBy(targets) ? 1 : 0] || prompts[0] || '') : '';
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
-          const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : '';
+          const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : A.id === 'authorise' && run.mode === 'run' ? `${C.SANITY.committal} sanity` : '';
           acts.push(fightAction('sig', C.RULE_NAMES[A.id], {
             id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: true, active, pressed: active,
             disabled: !can, uses: A.uses ? left : null, cost, why, prompt,
@@ -6441,7 +6504,7 @@
       body = `<h2>Sanity and silver</h2>
         <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go. On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${C.STARTS[run.startId].run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` Last Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
-        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
+        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
     } else if (modal.kind === 'howto') {
       const marks = TYPES.map(t => `${C.MARKS.enemy[t]} ${E(t)}`).join(', ');
@@ -6501,7 +6564,7 @@
         <p>Silver piles up; sanity must be kept. It is spent on Steel, the Order’s raisings and other prices, and it drains in every fight of a descent.</p>
         <ul><li><b>The toll.</b> Each piece of yours that falls costs sanity: ${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3, 4 or 5, ${C.SANITY.toll.warlord} for a 6 or 7; traps nothing. Animals and machines cost half (rounded down). The Asylum’s patients cost nothing and its staff double; the Order pays when the fight ends, for each piece still down, and each fallen Offering pays the dearest other.</li>
           <li><b>The rout.</b> Once a quarter of the pieces you fielded have fallen, each further fall costs ${C.SANITY.rout.quarter} more; past half, ${C.SANITY.rout.half} more. Your army column counts your falls, with a brass tick for each line passed.</li>
-          <li><b>The roll call.</b> A won fight with none of yours fallen gives back ${C.SANITY.rollCall.clean}; with a quarter or fewer, ${C.SANITY.rollCall.few}. After a master, your limit rises by ${C.SANITY.maxSteady} if no fight on that floor lost more than half its field, else by ${C.SANITY.maxPerFloor}.</li>
+          <li><b>The roll call.</b> A won fight with none of yours fallen gives back ${C.SANITY.rollCall.clean}; with a quarter or fewer, ${C.SANITY.rollCall.few}. After a master, your limit rises by ${C.SANITY.maxSteady} if no fight on that floor lost more than half its field, else by ${C.SANITY.maxPerFloor}${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}.</li>
           <li><b>The house.</b> As each of your turns ends, each open Eye in the Wall with a piece of yours beside it costs ${C.SANITY.stare} (one an Eye, not one a piece), and so does a Cyclops once it is shown. The Hand Mirror shuts both; an Eye you turned never stares. Each of their ${C.plural('enemy', 'seer')} standing adds ${C.SANITY.listener} to every fall. A master’s waking costs ${C.SANITY.wake[0]} (Floors I and II), ${C.SANITY.wake[2]} (III and IV) or ${C.SANITY.wake[4]} (V and VI); destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.</li>
           <li><b>Your mind.</b> <b>Lucid</b> at three quarters of the limit or more (and at least ${C.SANITY.lucidMin}): the tube glows bone-white. <b>Shaken</b> under a quarter: one of your pieces (never the ${P('banner')}) starts every fight face up. <b>Broken</b> at zero: ${C.SANITY.brokenShown} start face up, every further loss in a fight shows one more, and Steel and your pencil marks are gone. Any sanity regained lifts it. Sanity never ends a descent.</li>
           <li><b>The inn</b> (at the trader) restores ${C.INN.restore} and costs half as much again for every night already bought this descent: ${[0, 1, 2, 3, 4].map(n => C.innPrice(n)).join(', ')} silver.</li></ul>
@@ -7354,12 +7417,14 @@
         return render();
       }
       case 'raise': {
-        const out = Run.raise(run, ui.raisePick);
+        const before = snapshot(), out = Run.raise(run, ui.raisePick);
         ui.raisePick = null;
         if (out) {
           const p = byId(out.raised), fired = Engine.firedFor(out, 'player');
           const others = fired.filter(e => e.rule !== 'raise').map(e => firedLine(e));
           setReport([firedLine(fired.find(e => e.rule === 'raise'), `The tide gives back: your ${pl('player', p.type)} rises on your back row, face down.`), ...twistLines(out), ...others]); floatSanity(-out.sanityLoss); SND.play('gaze');
+          // Its beats, as any action's: the Raise named over the risen soldier, then the Risen card (Significance).
+          return paceFree(Object.assign({ side: 'player', action: 'raise' }, out), before);
         }
         return render();
       }

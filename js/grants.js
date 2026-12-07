@@ -50,6 +50,10 @@
       return f;
     }
     const grantsOn = (s, side) => flagOn(s, side, 'grants');
+    // The standard rules: flags the owner approved (f.standard), played in every descent unless named off. The rest stay
+    // experimental (Settings, Experimental rules). experimentalOn: does the side hold any flag that is not standard?
+    const standardFlags = () => Object.keys(XFLAGS).filter(k => XFLAGS[k].standard);
+    const experimentalOn = (s, side) => flagsOf(s, side).some(id => !(XFLAGS[id] && XFLAGS[id].standard));
 
     /* ---------- Grant types ----------
      * What a grant lets its soldier do. The engine reads the restrictions an extra carries (oneStep, noAttack,
@@ -236,7 +240,7 @@
     H.blocked = grantBlocked;
 
     Object.assign(Engine, {
-      XFLAGS, FLAG_PREFIX, flagKey, flagOn, flagsOf, defineFlag, grantsOn,
+      XFLAGS, FLAG_PREFIX, flagKey, flagOn, flagsOf, defineFlag, grantsOn, standardFlags, experimentalOn,
       GRANT_TYPES, GRANT_SOURCES, defineGrant, ACTION_CEILING, GRANT_CEILING, SOURCE_CEILING,
       grantBlocked, grantOpen, pendingGrants, grantLog, reconInGrant,
     });

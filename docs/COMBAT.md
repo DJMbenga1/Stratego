@@ -455,15 +455,26 @@ each as long as it matters, read only from the event's own record (`js/ui.js`, "
 2. **The rules that acted.** Each rule's name rises over the soldier it acted through, on a catalogue card (brass-rimmed
    for one that shows a horror, fells a piece or gives a move; violet for theirs; violet and brass for a rare one: a
    raising, a doubler, a legendary relic). Minor names on one soldier share a card; at most four cards an event.
+   A relic of yours lights on the bar as it acts: found by its rule's engine mod, by the mod a shared rule's entry
+   names (the catalogue's and the reserve's: such a card carries the relic's own name, Rolling Advance or the Second
+   Line, not the shared rule's), or by its rule's icon (the Clerk's Carbon, the Duelist's Purse, the Mercy Ledger). A
+   trap of yours that walks lights the relic that lets it. A relic that only adds room (one more use, a free disguise,
+   a setup square, an Eye kept blind) has no moment of its own and does not light.
 3. **An extra action given** has its own plate where the turn banner sits, amber for yours and blood-red for theirs,
    with what gave it: never read as a turn.
 4. **A feat**: an assassination (a strike that fells), a heroic defence (your lower rank holds against their attack),
    against the odds (your win over a horror two or more ranks higher), two or more at a stroke, the fallen risen
    (again within a turn: Risen Again, xn). A title card across the board, on the row above (so the soldier stays in
    sight), its sound, a burst at the square and a restrained shake; the first of each kind in a fight. A later one is
-   a word beside its square, so nothing is said the same way twice.
-5. **Words** (Gratification) come last, and never repeat a beat: no Upset under a feat, no Supported when the clash
-   named the support, no word for the chain (its plaque says it).
+   a word beside its square, so nothing is said the same way twice. The Order's raise (its signature action) is told
+   as any action is: the Raise named over the risen soldier, then Risen.
+5. **An omen**, the big words the fight always had, now in the sequence after the feat and on a plainer plaque of the
+   same kind: Ambush! over the square, with what it paid (+6 silver), amber; The tide turns and It shifts over the
+   middle of the board, violet. Each with its old sound, one card at a time; nothing is written over the whole screen
+   any more. A master's waking still says its shift on its own banner.
+6. **Words** (Gratification) never repeat a beat: no Upset under a feat, no Supported when the clash named the support,
+   no word for the chain (its plaque says it). A card clears any word or name under it as it lands, and the clash's
+   own fading word (Held, Destroyed), so nothing is read under a card.
 
 What a horror hides stays hidden: a name rises only over a soldier you may see (yours, one of theirs face up, or
 fallen); their rank steps show only for a piece you see, and a step by a rule only they see (the Watchman's Chalk, the
@@ -473,8 +484,8 @@ Sounds: each rank step ticks (rising with its place), a rule's name (three weigh
 (rising with the count), the extra move, and one for each feat. Impact stays restrained: the board shakes 3 px at
 contact and 2 at the result (4 and 3 for a feat), and 2 to 3 px for a feat's card.
 
-**Skipping and speed.** At Instant (and with reduced motion) no beat is drawn; the chain, an extra move and the first
-feat still sound once. A click or a key while the board is not yours ends the scene and clears every beat; an action
+**Skipping and speed.** At Instant (and with reduced motion) no beat is drawn; the chain, an extra move, the first
+feat and each omen still sound once. A click or a key while the board is not yours ends the scene and clears every beat; an action
 of yours clears the last one's beats still to come (the chain stays). Cinematic plays every beat and motion half as
 long again.
 
@@ -561,6 +572,34 @@ What the numbers say:
   Without a GPU the idle animations (the pieces' breathing, the brackets, the motes) compete with the worker for four
   busy cores. Not changed: on a machine with a GPU they should cost far less. If it shows there too, pausing the idle
   animations while the horrors think is the lever.
+
+**Again, with the beats (7 December 2026, later).** The same question once the Significance pass (above) was in:
+does a busy turn drag? `node tools/pace-audit.js --turns 12 --fights 3 --setup "Floor I fight, combat"` on the build
+before the pass (`--root`, a worktree of it) and on this one, one after the other on the same seeds; this build also at
+Cinematic and Fast. Median / p90 / max ms, on the worker, at Normal unless said.
+
+| Case (Floor I, combat rules) | Before the beats | With the beats |
+| --- | --- | --- |
+| Your last action, the board open again (hand-over) | 3554 / 3680 / 5477 | 3555 / 3683 / 5954 |
+| ... their first action to their second | 1299 / 1307 / 1926 | 1299 / 1418 / 2401 |
+| Your attack, the board open again | 861 | 860 |
+| Hand-over at Fast | | 1790 / 1852 / 3013 |
+| Hand-over at Cinematic | | 5320 / 5505 / 8915 |
+
+The bot that plays the audit attacks seldom (two clashes in 29 turns), so the busy turns were also staged and timed
+directly: your click to the board open again, the median of three.
+
+| Staged turn | Fast, before / with | Normal, before / with | Cinematic |
+| --- | --- | --- | --- |
+| A supported 4 in the Spearhead's line takes a 4 (two named steps, Exploitation, a chain of 3, an extra move) | 428 / 678 | 902 / 1497 | 2140 |
+| Your 1 strikes their 7 (the strike's tag, the Assassination card) | 595 / 763 | 1242 / 1697 | 2312 |
+| An ambush that turns the tide and shifts their hidden horrors (three omen cards) | 523 / 527 | 1039 / 1164 | 1620 |
+
+What it says: 26 of the 29 hand-overs took the same time to the millisecond; the beats cost time only where they have
+something to tell, and the busiest turn grew by half a second. What holds your board is the clash's named steps (about
+0.3 s each at Normal, falling as they come); the names, the plates, a feat and the omens after it play while the board
+is already yours again, and hold only the hand-over to the horrors. Nothing was trimmed: Fast takes about half of
+Normal, and Instant none of it.
 
 **Tried and dropped.** Yielding the page's own sliced think (file://) through a `MessageChannel` instead of
 `setTimeout(0)`, which browsers hold to 4 ms a step after five. A chain of messages kept the page from painting and

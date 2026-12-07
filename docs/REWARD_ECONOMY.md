@@ -7,7 +7,9 @@ expedition rule** (`all`) holds it too. **New relics from the catalog** (`group:
 
 With the flag off every draw is the one it was: the same cards, the same stock and the same run stream after them
 (test/reward-economy.test.js replays `test/fixtures/rewards-classic.json`, 360 seeded cases of every expedition on
-Floors I to V, taken before this change; `node test/fixtures/mk-rewards.js` takes a new baseline, only on purpose).
+Floors I to V, taken before this change and again when `main` made the Spare Spool a standard rule, 7 Dec 2026: 18
+of the Watch's cases deal it, and with the standard rules off every case matched the first record; `node
+test/fixtures/mk-rewards.js` takes a new baseline, only on purpose).
 
 ## The rules (flag on)
 
