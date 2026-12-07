@@ -3069,9 +3069,30 @@
       if (ev.attack.result === 'attacker' && attacker?.alive && !g.turned?.ids?.[ev.attack.defenderId]) {
         const duel = INFO[ev.type].rank < INFO[ev.attack.defType].rank ? fx.duelPurse || 0 : 0;
         const scavenged = ev.attack.defType === 'mine' ? 3 * Engine.quirkN(g, attacker, 'scavenger') : 0;
+        // The Gilded Duel (an evolution of the Purse's, part E2): the Purse's bounty again a copy.
+        const gilded = Math.min(Engine.MANY, duel * (fx.gildedDuel || 0));
         reward('duelPurse', duel);
+        reward('gildedDuel', gilded);
         reward('scavenger', scavenged);
-        if (duel || scavenged) silver(run, duel + scavenged);
+        if (duel || gilded || scavenged) silver(run, duel + gilded + scavenged);
+        // The Master's Duel (part E2): a soldier of the army (never a copy, a borrowed piece, a levy or the Tome) counts the
+        // victories the Purse paid for (u.dev.duels, across fights); at every third it learns an ability a copy. A levy
+        // (a soldier for the floor) is no permanent soldier.
+        if (duel && fx.mastersDuel && !attacker.temp && !attacker.borrowed && attacker.unit && attacker.unit !== 'tome') {
+          const unit = run.army.find(u => u.uid === attacker.unit && !isLevy(u));
+          if (unit) {
+            unit.dev = Object.assign({}, unit.dev, { duels: ((unit.dev && unit.dev.duels) || 0) + 1 });
+            if (unit.dev.duels >= 3) {
+              unit.dev.duels = 0;
+              for (let n = 0; n < fx.mastersDuel; n++) {
+                const q = rollAbility(run, unit.type, unit.quirks, 1, 3, null, true);
+                if (!q) break;
+                unit.quirks.push(q);
+                ev.fired.push({ rule: 'mastersDuel', side: 'player', ids: [attacker.id], data: { q }, seen: 'owner' });
+              }
+            }
+          }
+        }
         const targetRank = INFO[ev.attack.defType].rank;
         if (fx.officersWager && targetRank > INFO[ev.type].rank && catalogThreshold(run, 'wager', 1, 3)) {
           const unit = run.army.find(u => u.uid === attacker.unit);
@@ -3128,6 +3149,16 @@
 
   /* The Order: spend sanity to raise your strongest fallen piece, face down, on your back row. Free of the turn. */
   function raiseCost(run) { return effects(run).run.raiseCost || 6; }
+  /* The Toll of Returning (an evolution of the Funeral Bell's, docs/RELIC_CATALOG.md part E2): the first raising a copy
+   * in each fight paid for (Raise's sanity, an Overhaul's parts) gives back half its price as now set, rounded down; the
+   * caller pays only the rest. A price too small to halve spends no use. Counted on the fight (run.fight.tolls). */
+  function tollBack(run, cost) {
+    const fx = run.mode === 'run' ? effects(run) : null, f = run.fight;
+    const k = fx ? fx.run.tollReturning || 0 : 0;
+    if (!k || !f || !fx.mods.funeralBell || (f.tolls || 0) >= k || Math.floor((cost || 0) / 2) < 1) return 0;
+    f.tolls = (f.tolls || 0) + 1;
+    return Math.floor(cost / 2);
+  }
   function raisesLeft(run) { const g = run.fight && run.fight.game; return (g && g.uses && g.uses.player.raise) || 0; }
   // The fallen the Raise could stand up, strongest first (the default is the first).
   function raiseChoices(run) {
@@ -3150,10 +3181,12 @@
     const ev = Engine.useAction(run.fight.game, 'player', 'raise', p.id);
     planShuffled(run.fight.game, ev);
     if (!ev || !p.alive) return null;
-    const cost = raiseCost(run);
+    const cost = raiseCost(run), back = tollBack(run, cost), paid = cost - back;
     const s0 = run.sanity;
-    sanity(run, -cost); run.fight.sanityLost += cost;
-    const res = { raised: p.id, sanityLoss: cost, fired: ev.fired };
+    // Only what is paid is lost (the Toll of Returning's half never counts as lost, so nothing reads it twice).
+    sanity(run, -paid); run.fight.sanityLost += paid;
+    if (back) ev.fired.push({ rule: 'tollReturning', side: 'player', ids: [p.id], data: { kind: 'sanity', back, cost, paid: true }, seen: 'owner' });
+    const res = { raised: p.id, sanityLoss: paid, fired: ev.fired };
     houseDrains(run, ev, res, s0);
     grieve(run, res);
     tally(run, res.fired);
@@ -3350,7 +3383,11 @@
       ev.steelSanity = cost;
       run.fight.steels = (run.fight.steels || 0) + 1; run.fight.steelPaid = (run.fight.steelPaid || 0) + cost;
     }
-    if (id === 'overhaul' && run.mode === 'run') { run.parts = (run.parts || 0) - overhaulCost(run); ev.partsSpent = overhaulCost(run); }
+    if (id === 'overhaul' && run.mode === 'run') {
+      const cost = overhaulCost(run), back = tollBack(run, cost);
+      run.parts = (run.parts || 0) - (cost - back); ev.partsSpent = cost - back;
+      if (back) ev.fired.push({ rule: 'tollReturning', side: 'player', ids: typeof target === 'string' ? [target] : [], data: { kind: 'parts', back, cost, paid: true }, seen: 'owner' });
+    }
     if (id === 'dispatch' && run.mode === 'run') {
       const cost = dispatchCost();
       sanity(run, -cost); ev.dispatchSanity = cost;

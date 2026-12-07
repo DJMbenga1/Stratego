@@ -254,6 +254,8 @@
     bostonCallingCard: 0, crookedPurse: 0, stolenInheritance: 0,
     // The evolutions, part E1 (js/catalog-relics.js, docs/RELIC_CATALOG.md, Evolutions).
     bookOfPardons: 0, bookOfCowards: 0, listeningWire: 0, wiremansPurse: 0, peoplesMuster: 0, chosenMuster: 0, wanderingBastion: 0, ironBastion: 0,
+    // The evolutions, part E2 (the Toll of Returning and the two Duels are the run's, js/run.js).
+    marchOfDead: 0, dividedCurrent: 0, centralFurnace: 0, silentGraves: 0, openGraves: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------

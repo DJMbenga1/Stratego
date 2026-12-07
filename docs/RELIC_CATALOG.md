@@ -36,7 +36,7 @@ catalog's 54 rare concepts would take the rare pool past 100. So:
 | Mechanic eligibility (never offer a relic the army cannot use) | none | `R.needs`, read by `relicOpen` (section 3) |
 | Relic flags | flags for revisions and abilities only | group `catalog`; `relicOpen` and `relicEffects` read them |
 | Revised reward economy (no relic for an ordinary win, elites a relic, Antiquary shops, the two rarity tables) | **not built**: every win deals a relic card by `C.RELIC_ODDS` | **built, behind the flag `rewardEconomy`** ([REWARD_ECONOMY.md](REWARD_ECONOMY.md); simulations in [REWARD_SIM.md](REWARD_SIM.md)) |
-| Evolutions | one architecture: the Dynamite's two branches on a master's screen | a registry of bases and branches (`Content.EVOLUTIONS`) on the same card; **eight of the catalog's 16 branches built, part E1** (section 4) |
+| Evolutions | one architecture: the Dynamite's two branches on a master's screen | a registry of bases and branches (`Content.EVOLUTIONS`) on the same card; **all 16 of the catalog's branches built, parts E1 and E2** (section 4) |
 | Temporary abilities (Company of One, Assembly of Misfits) | none (a held ability is permanent) | **built, batch H1** (`lendAbilities`) |
 | Explicit permanent sacrifice (Cursed Exchange, Laughing Saint) | none | **built, batch H2** (`useAction`'s exchange, `offerToSaint`; the soldier leaves the roster for good, after you confirm) |
 | Several wires (Widow's Web) and the sweep (Guillotine) | one wire, `wireRedraw` under its flag | not built yet |
@@ -159,9 +159,8 @@ Every faction concept is **Planned** except those below. A faction relic carries
 ### Evolutions
 
 The 16 branches extend the Dynamite's architecture (a master's screen, the base relic held with no branch yet). None is
-dealt by an ordinary draw. Part E1 built the four bases' branches below on the base as the repository plays it; the
-rest wait (several name a **revised** base the repository does not have, as the Funeral Bell's revision, and Twin
-Graves' branches wait for Twin Graves to be played).
+dealt by an ordinary draw. Part E1 built the first four bases' branches below on the base as the repository plays it,
+part E2 the other four's (section 4): every branch is built.
 
 | Branch | Base | Status | Note |
 | --- | --- | --- | --- |
@@ -173,10 +172,14 @@ Graves' branches wait for Twin Graves to be played).
 | The Chosen Muster | Conscription | **Built, part E1** | its lent ability and free step; no rank bonus (the catalog drops it) |
 | The Wandering Bastion | Engineer's Kit | **Built, part E1** | the Kit's own uses again, free; clearing never refunds a find |
 | The Iron Bastion | Engineer's Kit | **Built, part E1** | the Kit's barricades only, attacked only |
-| The Toll of Returning, The March of the Dead | Funeral Bell | waits | the Funeral Bell's revision |
-| The Divided Current, The Central Furnace | Broken Spring | waits | the revised Broken Spring (a transfer after full steam) |
-| The Gilded Duel, The Master's Duel | Duelist's Purse | waits | |
-| The Silent Graves, The Open Graves | Twin Graves | waits | Twin Graves played first |
+| The Toll of Returning | Funeral Bell | **Built, part E2** | Raise's sanity and the Overhaul's parts; only what is paid counts as lost |
+| The March of the Dead | Funeral Bell | **Built, part E2** | widens the Bell's step (never two for one soldier); a kept step and a rank |
+| The Divided Current | Broken Spring | **Built, part E2** | the Works' only; written into the Spring's action, under the classic and the revised Spring |
+| The Central Furnace | Broken Spring | **Built, part E2** | the Works' only; written into the steam rule; only steam built that turn moves, once |
+| The Gilded Duel | Duelist's Purse | **Built, part E2** | the Purse's bounty again a copy |
+| The Master's Duel | Duelist's Purse | **Built, part E2** | counted on the soldier (apart from the Officer's Wager's army-wide count) |
+| The Silent Graves | Twin Graves | **Built, part E2** | Twin Graves' tie, the Great Leveller's included |
+| The Open Graves | Twin Graves | **Built, part E2** | returns once the move is done; yields to the Two Deaths and keeps its use |
 
 ## 3. Infrastructure built
 
@@ -825,6 +828,110 @@ Decisions:
   Never on its own attack, never beside a lake of the board's own or another faction's wall. The horrors' search reads
   the same public squares, so it is never a hidden fact.
 
+### Evolutions (part E2): the Funeral Bell, the Broken Spring, the Duelist's Purse and Twin Graves
+
+The last eight of the catalog's evolution branches, each behind its own flag (batch `E2`), on part E1's card and
+registry: `Content.EVOLUTIONS` lists the four new bases after part E1's, each with its two branches in the order a card
+shows them. No second system: the card, its save, the exclusions and the pools are part E1's, unchanged.
+
+**The offer** (`Run.evolutionCard`, unchanged). At a master, from Floor III, while no legendary pity is owed (the classic
+spoils; the economy's card is never held back by pity), a card is due when `hashOf(rngState0, 'Dynamite evolution',
+floor, room) % 3 === 0`. The bases that may evolve are those of `Content.EVOLUTIONS`, in its order, that are held, have
+no branch held and have a branch open (its flag on, its expedition's if it names one, its floor reached); with one, the
+card is its own; with several, the base is `bases[hashOf(rngState0, 'evolution base', floor, room) % bases.length]`.
+Neither hash draws from the descent's random stream. The card shows the chosen base's open branches; taking one closes
+the base. The Broken Spring's two branches carry `party: 'works'`, so the Spring evolves only for the Works: another
+expedition holding a Spring never gets a card for it. Three branches are legendary (the March of the Dead, the Central
+Furnace, the Open Graves): like every branch they come only by the card; once held, a legendary branch weighs another
+legendary down in the pools (`LEGEND_TAKEN`), as any legendary held does, and the card is not a legendary offered for
+Floor III's pity.
+
+| Branch | Base | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- | --- |
+| The Toll of Returning (`toll_of_returning`) | Funeral Bell | rare | The first fallen piece of yours you raise for a price (Raise's sanity, the Overhaul's parts) in each fight costs half as much, the half given back rounded down. | the first n paid raisings in each fight. |
+| The March of the Dead (`march_of_dead`) | Funeral Bell | legendary | When a fallen piece of yours returns, every soldier of yours beside it keeps a free step for your turn and fights one rank higher in its next attack, each soldier at most once a turn. The Bell's step goes to the soldiers this does not reach. | n times a turn for each soldier. |
+| The Divided Current (`divided_current`) | Broken Spring (the Works) | rare | Each time the Spring passes a steam, one more steam goes to an engine of yours within its reach that has room, the emptiest first. | n more steam each time. |
+| The Central Furnace (`central_furnace`) | Broken Spring (the Works) | legendary | As you arrange, choose an engine as your furnace (key R). As each turn of yours ends, the steam your engines within two squares of it build past full, and do not pass on, goes into it, up to its full. | n furnaces. |
+| The Gilded Duel (`gilded_duel`) | Duelist's Purse | rare | The Purse pays its bounty twice for each attack that defeats a higher printed rank. | the bounty n + 1 times. |
+| The Master's Duel (`masters_duel`) | Duelist's Purse | rare | A soldier of your army that has defeated a higher printed rank three times in its own attacks, the Purse paying, learns a compatible ability, and again at every third. | n abilities at every third. |
+| The Silent Graves (`silent_graves`) | Twin Graves | rare | A tie in which your soldier and a horror both fall (equal ranks, or a tie the Great Leveller made) also restores 4 sanity. | 4n sanity. |
+| The Open Graves (`open_graves`) | Twin Graves | legendary | The first soldier of yours to fall in a tie in each fight in which a horror falls too (equal ranks, or a tie the Great Leveller made) comes back once the move is done, shown, on your back row first, where there is room. | the first n in each fight. |
+
+**Under the classic and the revised base.** The Funeral Bell, the Duelist's Purse and Twin Graves have no revision
+behind a flag (`js/revisions.js`, `js/expansions.js`), so their branches are built on them as they play: the Bell's
+step for a soldier beside a piece returned on your turn (a copy a turn), the Purse's 4 silver a copy for an attack that
+defeats a higher printed rank and survives, and Twin Graves' 6 silver for a tie in which both fall (Twin Graves is itself
+a catalog relic, flag `twinGraves`, so its branches need its flag as well as their own). The Broken Spring has one
+revision, the flag `brokenSpring` (`xf_brokenSpring`, "a shared boiler"): the catalog's revised Spring, whose transfer
+leaves the full-steam roll-on armed (once a roll), where the classic transfer is taken instead of the roll-on and ends
+the turn. The Divided Current adds its steam to the transfer under either: under the revised Spring the roll-on stays,
+under the classic it is spent as the base spends it (a branch never changes its base's price; switching the revision on
+is the flag's own decision). The Central Furnace reads no transfer (it works in the steam rule as a turn ends), so it
+plays the same under both; it needs the Spring held.
+
+Decisions:
+- **Copies.** As in part E1, a branch's own copies scale it and the base's copies keep scaling the base: the Bell's steps
+  a turn, the Spring's reach (1 + its copies, which the Divided Current reads for its own reach), the Purse's 4 silver a
+  copy, Twin Graves' 6 silver. One branch reads better otherwise and is a product: the Gilded Duel pays the Purse's
+  bounty (already scaled by the Purse's copies) once more a copy, since its rule is the bounty itself paid twice. The
+  doublers double a branch as any relic; the Copying Press does not touch them.
+- **The Toll of Returning** is the run's (`tollBack`, called by `Run.raise` and by `Run.useAction` for the Overhaul): the
+  first raising a copy in each fight that has a price (counted on the fight, `run.fight.tolls`) costs its price as now
+  set less half of it, rounded down; a price too small to halve (1) spends no use. Only what is paid is taken and counted
+  as lost (`sanityLost`, the Well, the masters who feel a loss), so the half given back is never counted twice. Its entry
+  (`tollReturning`, yours alone) says what came back. The Cursed Exchange's price is a soldier, not a resource: it is no
+  paid raising. It plays only with the Bell held. Raise's button still shows the full price.
+- **The March of the Dead** fires on the engine's `entered` (a fallen piece of yours raised by its id: Raise, an
+  Overhaul, the Two Deaths, Drowned, Hollow Return, Conscription's risings, the Empty Uniform, the Open Graves), on any
+  turn, once for each piece returned (`each: 'piece'`). Each moving soldier of yours beside the returned piece (not
+  diagonally, never a piled dog) that it has reached fewer than its copies' times this turn (`memo.marchOfDead`, keyed by
+  the round and whose turn it is, yours alone) keeps a free step in the bank (key J on your turn, one square to an empty
+  one, no move of the turn's; a grant source of its own, `marchOfDead`, banked) and a rank for its next attack
+  (`combatMark.marchOfDead`, one a reach, spent by that attack, whatever its result). **Expanding the Bell, never
+  duplicating it**: the Bell (`js/rules.js`) reads `Engine.marchCovers` before either rule's effects apply and offers
+  its step only among the soldiers beside the piece that the March does not reach; where the March reaches all of
+  them, the Bell arms nothing and spends nothing of its turn's count. So no soldier gets two steps from one return, and a
+  second return in the same turn (the March's copies spent) gives the Bell's own step as before. It plays only with the
+  Bell held.
+- **The Divided Current** is written into the Spring's action (`brokenSpring`, `js/rules.js`), since it changes what the
+  transfer does. After the Spring's own steam, each copy sends one more to an engine of yours, never the rolling one,
+  within the Spring's reach of it, with room under its full (`Engine.steamCap`), the emptiest first (the steam this
+  transfer gave counted), then the nearest, then by id: no draw. Each is the transfer's own steam and passes nothing on,
+  so nothing circles. Its entry (`dividedCurrent`) names the engines. It plays only through the Spring's action.
+- **The Central Furnace** chooses its engines as you arrange (key R, a deploy action as the Mirror Battalion's: an engine
+  of yours chosen, or let go, a copy each; `memo.centralFurnace`, yours alone). It is written into the steam rule
+  (`js/rules.js`): as a turn of yours ends, each engine that stood still builds its steam as before and passes what
+  Steam Transmission passes; what it built past its full and did not pass then goes into the nearest furnace within two
+  squares of it with room (then by id), up to that furnace's full. Only steam built that turn moves, and only once, so
+  nothing circles between engines and no steam is made from nothing. The furnace's own spare steam stays lost. Its
+  entry (`centralFurnace`, yours alone) says how much was stoked. With no engine chosen it does nothing. Steam is public
+  on the board, so the horrors may come to guess the furnace; the choice itself is never in their view.
+- **The Gilded Duel** is the run's (`playerMove`'s rewards, beside the Purse): the Purse's bounty, as the Purse computes
+  it, once more a copy (`gildedDuel`, its own entry). Nothing without the Purse; never for a defence, a trade or a horror
+  you turned.
+- **The Master's Duel** is the run's: each victory the Purse pays for (the same test: your attack defeats a higher printed
+  rank and survives) is counted on the attacking soldier's record (`u.dev.duels`, across fights); at every third it
+  learns a compatible ability a copy (`rollAbility`, tiers 1 to 3, preferring abilities kin to its own, as the Officer's
+  Wager does) and the count begins again. Only a soldier of your army counts: never a copy, a borrowed piece, a levy or
+  the Tome. It counts the soldier's own victories, where the Officer's Wager counts the army's: the two do not share a
+  count. Additional-action attacks count as any attack. It draws from the descent's random stream only as it teaches.
+- **The Silent Graves** fires on Twin Graves' own tie (`graveTie`: your moving soldier and a horror both fall,
+  `result 'both'`, in a tie of equal ranks or one the Great Leveller made, by the clash record; a tie someone survives
+  is none) with Twin Graves held: 4 sanity a copy, paid by the catalog's purse (`catalogPay`), beside Twin Graves' silver.
+- **The Open Graves** marks your soldier that falls in such a tie as the clash resolves (`memo.graveMark`, yours alone).
+  The actual casualties are resolved first: once the move is done (`afterMove`, the attacker's or the horrors'), the
+  first a copy in each fight that still lies dead comes back, shown, on the first free square of your back row, then of
+  your other rows (`Engine.entryFree`'s order: no draw), and the use is spent; with no room it does not come back and no
+  use is spent. A soldier another rule has raised already (the Two Deaths, Drowned, Hollow Return, all on its fall) is
+  standing by then, so the Open Graves passes it by and keeps its use. Its return is a fallen piece raised by its id, so
+  the Bell (on your turn) and the March may follow it, within the engine's ordinary depth. A copy (the Mirror
+  Battalion's) never returns. As a fallback for a clash no move closes (none today), a mark left at a turn's end is
+  settled then.
+- **Hidden information and the random stream.** New private memos: `marchOfDead`, `centralFurnace`, `graveMark`. The
+  March's steps are in the bank (yours alone); its rank is a mark, public only where a fight has shown the soldier, as
+  every mark. The Open Graves' soldier comes back shown, as the Two Deaths' does. Nothing here draws from the fight's
+  stream; the descent's stream is drawn only by the Master's Duel's lesson. The offer draws by hashes only.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -908,9 +1015,31 @@ the Wandering Bastion's free uses that keep the turn, then the Kit's own; the Ir
 a raised barricade, never attacking or beside a cleared one or a lake of the board's own; the doublers; and that the
 horrors' view holds none of the private memos. They check the rules as printed, not that any branch is fun or balanced.
 
+`test/evolutions-e2.test.js` checks part E2 on the same card: the records (base, flag in batch E2, rarity, icon drawn,
+stack line, numeric defaults, no count a fight in the text, the Spring's branches the Works'), every report line with
+its data missing; never dealt by a pool, the trader, the fence or an event; each base's two branches, one flag off
+leaving the other, every flag off none; the Broken Spring's offered only to the Works (never to four other expeditions);
+with all eight flagged bases held, the base chosen on each of 120 rooms exactly as the two hashes say, the run's stream
+untouched, the same cards for the same seed; a branch taken closing its base through a save and a load. Each branch
+fires and does not, with its copies: the March's steps and ranks for the three soldiers beside a raised piece, the
+Bell arming nothing then and its own step back for a second return the same turn with one copy, the step drawn and the
+rank spent (a tie turned to a win), nothing without the Bell or for a horror's return; the Toll's half of Raise's 6
+sanity (only 3 counted as lost) and of an Overhaul's 3 parts, a second raising at full price with one copy, half with
+two, nothing without the Bell or with the flag off; the Divided Current's steam to the emptiest engine in reach under the
+classic Spring (the turn ends) and the revised (the roll-on kept), none past full or out of reach; the Central
+Furnace's stoking from an engine two squares off and none from three, the chooser (engines only, a copy each, toggled),
+two furnaces each fed from its own reach, its memo out of the horrors' view; the Gilded Duel's bounty paid 1 + n times,
+the Purse alone with its flag off, nothing without the Purse; the Master's Duel's count on the soldier, a lesson a copy
+at the third and the count begun again, no count for a piece of no soldier or with its flag off; the Silent Graves'
+sanity for a tie and a levelled tie, beside Twin Graves' silver, none for a win or without Twin Graves, and its payment;
+the Open Graves' return on the back row once the move is done, a second tie with one copy and with two, a levelled tie,
+the horrors' attack, the only free square left by the fallen soldier, the Two Deaths rising first with the use kept, and
+the March following a return. They check the rules as printed, not that any branch is fun or balanced; part E1's test
+now deals each base's card to the branch's own expedition.
+
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2, after batch I3, after batch I4 and after batch E1: its hashes are of the whole game's JSON, which holds the catalog's mod
-defaults (0), seventy-one more of them than at batch D. Before regenerating, every one of its 50 seeded
+after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2, after batch I3, after batch I4, after batch E1 and after batch E2: its hashes are of the whole game's JSON, which holds the catalog's mod
+defaults (0), seventy-six more of them than at batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.
 
@@ -922,4 +1051,4 @@ In order (the catalog's section 6):
    wins without a relic card, elites a choice of three, masters by the master table, the Antiquary (five or six
    relics), the curio, the two rarity tables with their hard floor limits; `node tools/reward-sim.js` writes the
    seeded simulations of the catalog's section 11 ([REWARD_SIM.md](REWARD_SIM.md)). It waits for the owner's approval.
-2. The faction relics still planned, then the evolutions.
+2. The faction relics still planned. The evolutions are all built (parts E1 and E2).

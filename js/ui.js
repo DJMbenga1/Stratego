@@ -5342,6 +5342,13 @@
         const on = ok && ids.indexOf(sel.id) >= 0;
         actions.push(fightAction(id, on ? off1 : on1, { icon, key, pressed: !!on, disabled: !ok, why: ok ? '' : 'Select one of your soldiers to choose it.' }));
       }
+      // The Central Furnace (R, an evolution of the Broken Spring's): the selected engine is a furnace, or let go.
+      if (g.mods.player.centralFurnace) {
+        const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
+        const ok = !!(sel && sel.owner === 'player' && Engine.isEngine(g.mods.player, sel.type, sel.quirks));
+        const on = ok && Engine.furnacesOf(g, 'player').indexOf(sel.id) >= 0;
+        actions.push(fightAction('centralFurnace', on ? 'Let go' : 'Furnace', { icon: 'r_central_furnace', key: 'R', pressed: !!on, disabled: !ok, why: ok ? '' : 'Select one of your engines to make it the furnace.' }));
+      }
       // The Reliquary of Flesh (Z): the selected soldier's relic cycles through the rank relics held, then none.
       if (g.mods.player.reliquaryFlesh && Engine.reliquaryHeld(g, 'player').length) {
         const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
@@ -7578,7 +7585,7 @@
       case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
       case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('select'); return render(); }
       case 'falseKing': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'falseKing', sel.id)) SND.play('select'); return render(); }
-      case 'mirrorBattalion': case 'companyOfOne': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', act, sel.id)) SND.play('select'); return render(); }
+      case 'mirrorBattalion': case 'companyOfOne': case 'centralFurnace': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', act, sel.id)) SND.play('select'); return render(); }
       case 'reliquary': {
         const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
         if (!sel) return render();

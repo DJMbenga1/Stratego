@@ -21,7 +21,7 @@ Floors I to V, taken before this change; `node test/fixtures/mk-rewards.js` take
 3. **A master adds an exceptional choice.** The same second screen, three cards by the **master's** table, the first
    relic drawn with affinity. On Floor III, while no legendary has been offered, the first relic is a legendary (legendary
    pity, `C.LEGEND_PITY_FLOOR`). An evolution card, when due (from Floor III, one master in three by the descent's
-   seed, a base held with no evolution: the Dynamite, and with their flags the bases of part E1, RELIC_CATALOG.md),
+   seed, a base held with no evolution: the Dynamite, and with their flags the bases of parts E1 and E2, RELIC_CATALOG.md),
    takes the first of the three places; under the economy legendary pity never holds it back. The Floor VI master still ends the descent with no screen.
 4. **The trader is the Antiquary.** Its relic shelf holds **five relics on Floors I to III and six from Floor IV**
    (`C.ECONOMY.antiquary`), all different, every one on display, by the ordinary table (the first with affinity, the
