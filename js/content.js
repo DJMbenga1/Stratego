@@ -2687,9 +2687,28 @@
     if ((P.animals || []).indexOf(type) >= 0 || (P.machines || []).indexOf(type) >= 0) return Math.floor(base * SANITY.tollHalf);
     return base;
   }
-  /* The rout's lines for a field of n pieces: falls past q pay +rout.quarter each, past h +rout.half. */
-  const routLines = n => ({ q: Math.ceil(n / 4), h: Math.ceil(n / 2) });
+  /* The rout's lines for a field of n pieces: falls past q pay +rout.quarter each, past h +rout.half. Under the flag
+   * sanityFoundation (SANITY_FOUNDATION below) neither line falls under SANITY.routMin, so a small army's first three
+   * casualties pay no surcharge and the severe line starts no earlier than the fifth; a large army keeps its quarter
+   * and half. few: the roll call's limited-casualty line (the quarter as shipped; under the flag never under
+   * SANITY.rollFew, and apart from the rout's own quarter). */
+  const routLines = n => {
+    const m = SANITY.routMin || {};
+    const q = Math.max(m.quarter || 0, Math.ceil(n / 4)), h = Math.max(m.half || 0, Math.ceil(n / 2));
+    return { q, h, few: SANITY.rollFew ? Math.max(SANITY.rollFew, Math.ceil(n / 4)) : q };
+  };
   function routOf(falls, n) { const L = routLines(n); return falls > L.h ? SANITY.rout.half : falls > L.q ? SANITY.rout.quarter : 0; }
+  /* The Listeners' surcharge on one fall, with n of them standing: one each as shipped; under the flag
+   * sanityFoundation, never more than SANITY.listenerCap a fall (the count stays the public one the army column prints). */
+  const listenerCharge = n => { const x = Math.max(0, n | 0) * SANITY.listener; return SANITY.listenerCap ? Math.min(SANITY.listenerCap, x) : x; };
+  /* A rout that costs the floor its steady ceiling and leaves a Haunt: more than half the field fallen, or, under the flag
+   * sanityFoundation, a small army nearly destroyed (at least SANITY.nearRout of its field, never fewer than 2) even
+   * where it never passes its half line. n: the casualties counted (distinct soldiers under the flag). */
+  function routedBy(n, field) {
+    if (!(field > 0)) return false;
+    if (n > routLines(field).h) return true;
+    return !!SANITY.nearRout && n >= Math.max(2, Math.ceil(field * SANITY.nearRout));
+  }
   /* The inn's price before any discount, after `nights` already bought this descent. */
   const innPrice = nights => Math.round(INN.price * Math.pow(INN.rise, Math.max(0, nights || 0)) / 5) * 5;
   const steelCost = act => SANITY.steel[Math.max(0, Math.min(SANITY.steel.length - 1, (act || 1) - 1))];
@@ -3816,9 +3835,38 @@
     for (const act of Object.keys(FLOOR_RULES)) FLOOR_RULES[act].splice(0, FLOOR_RULES[act].length, ...want[act].map(x => (/^Each turn an Eye stares/.test(x) ? STARE_LINE() : x)));
   }
   let FLOOR_SHIPPED = null;
+  /* Sanity for small armies (the experimental rule sanityFoundation, docs/SANITY.md section 23): the occult overhaul's
+   * Milestone 1. Every value is a first guess kept as a lever, not a final balance; with the flag off the shipped
+   * values stand, put back exactly (the keys below are absent from SANITY as shipped).
+   * - routMin: the rout's quarter and half lines never fall under 3 and 4 qualifying casualties (routLines).
+   * - distinct: a casualty is a soldier, counted once a fight however often it falls and rises again; a repeated fall
+   *   still pays its toll, its Listeners and the rout's surcharge at the level already reached (repeatRout), but moves
+   *   no line, no roll call and no Haunt.
+   * - nearRout: a small army that loses three quarters of its field (never fewer than 2) has routed, even under its
+   *   half line (routedBy): its Haunt and its floor's ceiling are paid.
+   * - victory: every won fight, apart from the last master's, returns this much, apart from the roll call (no
+   *   Laudanum and no Roll of Names on it). rollFew: the roll call's limited-casualty line is never under 2.
+   * - listenerCap: the Listeners add at most this much to a fall (listenerCharge); listenerTurn: instead, they add it
+   *   to the first fall of each turn cycle only (the variant to compare; off by default).
+   * - sightOnce: an ordinary sighting is paid once a fight for each horror and kind it is seen as (a horror hidden
+   *   again and seen again is not paid twice; a master's shuffle that deals it a new kind is a new sight).
+   * - wellNet: the Hathorne Hill Well counts spending net of refunds: a Witness Page stake given back is taken back.
+   * - fearOnce: Broken's fear shows at most one piece of yours a turn cycle (your turn and the horrors' reply), so a
+   *   turn of many actions is not shown many times; the fear at a fight's start is unchanged. */
+  const SANITY_FOUNDATION = {
+    sanity: { routMin: { quarter: 3, half: 4 }, distinct: true, repeatRout: true, nearRout: 0.75, victory: 2, rollFew: 2,
+      listenerCap: 2, listenerTurn: false, sightOnce: true, fearOnce: true, wellNet: true },
+  };
+  function applyFoundation(on) {
+    for (const [k, v] of Object.entries(SANITY_FOUNDATION.sanity)) {
+      if (on) SANITY[k] = copyOf(v);
+      else delete SANITY[k];
+    }
+  }
   function applyRevisions(flags) {
     const on = flags && typeof flags === 'object' ? flags : {};
     applySanity(!!on.sanityRebalance);
+    applyFoundation(!!on.sanityFoundation);
     for (const [fid, f] of Object.entries(Engine.REVISIONS || {})) {
       const r = RELICS[f.relic];
       if (!r) continue;
@@ -5087,7 +5135,7 @@
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity,
+    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, SANITY_FOUNDATION, applyFoundation, listenerCharge, routedBy,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

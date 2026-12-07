@@ -18,6 +18,8 @@ A Stratego-style roguelike in plain JavaScript: open `index.html`, no build step
 
 - **There are no experimental rules** (owner, 7 Dec 2026: "I want everything implemented into the game as the base rules that all other features will be built upon"): every flag is a standard rule (`Engine.standardFlags` is every flag: the action economy and its revisions and prototypes, the revised relic catalog `docs/RELIC_CATALOG.md`, the grant system, the revised reward economy `docs/REWARD_ECONOMY.md`, the horrors' grants), played in every descent, the bots' and the tests' included, and Settings has no Experimental rules. New features are built on these rules and join them from the start. A flag survives only as a switch a test or a fixture uses to compare with the classic rules (`flags: ['classic']` for all of them, `'-id'` or `{ id: 0 }` for one, kept through a save).
 
+- **The occult overhaul** (owner's brief, 7 Dec 2026; `docs/OCCULT_OVERHAUL.md`): seven milestones (0 to 6), each stopped for the owner's approval, none merged to `main` without it. Milestone 1 is the sanity foundation: the sanity accounts (every change through `sanity()`/`sanityParts` with its class, asked and got; reports only) and the flag `sanityFoundation` (`C.SANITY_FOUNDATION`; docs/SANITY.md section 23). A new sanity change names its class.
+
 - **Sanity is the purse you keep.** The Reading Room and the Order’s Tide-Book spend sanity. Losses and Haunts must be paid as you descend.
 
 ## Commands
@@ -29,6 +31,7 @@ node tools/playbot/analyze.js smart=smart.json
 node tools/port-wrenhaven.js ../wrenhaven   # re-port art (horrors, masters, floors, every party's pieces)
 node tools/playbot/lab.js --seeds 8 --floor 3   # Battle Laboratory: seventeen builds, flags off and on, matched seeds
 node tools/power-audit.js                   # docs/POWER_AUDIT.md: every relic and ability by its power
+node tools/playbot/sanity-sweep.js run --out sweep.jsonl   # sanity sweep: matched seeds, every flag on and off (docs/SANITY.md 23.3)
 ```
 
 ## Code

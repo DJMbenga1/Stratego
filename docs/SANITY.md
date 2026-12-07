@@ -794,3 +794,150 @@ Eyes, so the two arms play them identically.
 the deep rows rest on a handful of starts. The bot is a reckless spender of pieces, so its tolls run high. And the bot
 still prices the stare as it always did (it avoids the Eyes' squares). A person who keeps pieces alive will start the
 deep floors higher. This is a direction, not a tuning: every lever is one number in `C.SANITY_REBALANCE`.
+
+## 23. The sanity foundation (the occult overhaul's Milestone 1; a flag, 7 December 2026)
+
+The owner's occult brief (7 Dec 2026, `docs/OCCULT_OVERHAUL.md`) asked first for the sanity economy to be audited,
+its accounting centralized, and its casualty lines redrawn for the small armies descents now open with (5 to 9 pieces,
+`docs/ARMY_FOUNDATION.md`) and for the action economy's many-action turns. Two parts: the accounts (always on, they
+change nothing) and the flag **Sanity for small armies** (`sanityFoundation`, group core, not a standard rule: on in a
+descent that names it, and under Settings' Every new rule). Without the flag every fight plays as before: 48 matched
+descents (the eight expeditions, three seeds, standard rules alone and every other flag on) gave the same telemetry as the
+commit before.
+
+### 23.1 The accounts (`js/run.js`, reports only)
+
+Every change of sanity goes through the one purse, `sanity(run, d, kind, src)`, or `sanityParts(run, parts)` when one
+event pays several classes at once (the purse moves once, so the Laughing Saint, the Three-Hand Confession and the
+Hathorne Hill Well see one change, as before). Each change is recorded by class and source, as asked and as it came to
+(a five-point price met with two points is asked -5, got -2; a gain the Well halves is asked +4, got +2), on the descent
+(`run.sanityAccounts`) and on the fight (`run.fight.sanityAccounts`, whose `log` carries each entry's run-side event
+number). The classes (`Run.SANITY_KINDS`): spend, loss, toll, rout, listener, sight, house, master, mutation,
+ritePurchase, riteReading, pact, limit, refund, recovery, due. A cut to the limit (lore, the Patron's Engraved Card) is
+kept apart (`max.cut`, and `limit` for what the clamp took), never counted as spending; `Run.sanitySpent` gives
+voluntary spending gross and net of refunds (a Witness Page stake given back nets to nothing). Every call site in
+`js/run.js` names its class; an event's choices, which go through the same purse, are classed by sign (a loss or a
+recovery) with the event's id as their source. Start sanity plus every change recorded equals the end of
+every bot descent measured (80, with every flag on and without). No rule reads the accounts, and the horrors
+never see them (they are the run's, never the game's).
+
+**The casualty book** (each fight's end card, `summary.casualties`): falls (every fall), distinct (soldiers, each
+once), repeats, restored (stood up again: Raise, a mend, the Drowned rising), sacrificed (the Hymn's vessels),
+prevented (an attack of yours drawn back from a loss), final (soldiers down at the end), temporary (pieces the fight
+made), and, under the flag, sightings not paid again and fear shown and held.
+
+### 23.2 The flag's rules (levers: `C.SANITY_FOUNDATION`, put in force by `C.applyFoundation`)
+
+1. **The rout starts later in a small field.** Past `max(3, a quarter)` fallen each fall costs 1 more; past
+   `max(4, half)`, 2 more (`routMin`). The severe surcharge starts no earlier than the fifth casualty; a field of 13 or
+   more keeps its quarter and half.
+2. **A soldier counts once** (`distinct`): toward the rout, the roll call and Haunts, a soldier who falls, rises and
+   falls again is one casualty. Each fall still pays its toll, its Listeners and the surcharge the fight has already
+   reached (`repeatRout`), so repeated death is never free; it only moves no line.
+3. **A small army nearly destroyed has routed** (`nearRout`, three quarters): besides more than half the field (past
+   `max(4, half)`), a loss of three quarters of the field is a rout (a Haunt if you win; the floor's steady ceiling
+   lost). A Haunt therefore needs five casualties in a field of 6 to 8, and four in a field of 5.
+4. **Every won fight returns 2** (`victory`), apart from the roll call: never multiplied by Laudanum or the Roll of
+   Names, never after the last master, never on a loss or a retreat.
+5. **Two casualties still earn the limited roll call** (`rollFew`): its line is `max(2, a quarter)`; the clean roll call
+   (6) and the limited one (3) are unchanged.
+6. **The Listeners add at most 2 to a fall** (`listenerCap`), however many stand. The count was already public (the
+   army column prints it) and no position is shown. The variant to compare (`listenerTurn`, off): the surcharge on the
+   first fall of a turn only.
+7. **A sighting is paid once a fight** (`sightOnce`): a horror hidden again (a mask, the Planchette, a shuffle) and seen
+   again as the same kind costs nothing more; a shuffle that deals it another kind is a new sight. Sightings bought on
+   purpose (a turned Eye, the Dispatch) keep their prices. Deduction never paid (only a physical reveal does).
+8. **Broken's fear shows at most one piece a turn** (`fearOnce`): a turn of many actions is shown once, not once an
+   action. The turn is the player's turn count (`s.moves`), which an earned action never moves.
+
+Unchanged: the toll table, the animals' and machines' half, the Asylum's patients and staff, the Order's deferred
+tide's due (its surcharges read the flag's lines), every other expedition's reading, the stare (paid on arrival, once a
+completed turn), wakes, the inn, rests and the Reading Room's prices.
+
+The printed rules follow the levers: How to play (the rout, the roll call, the house, your mind, the Reading Room's
+sightings), Fight rules (the rout with its soldiers counted once and the near-destruction line, the Listeners), the
+tips and the army column's count (`Run.casualtiesOf`). With the flag off every line reads as before.
+
+### 23.3 Measured with every flag on (7 December 2026)
+
+The owner: "All is all that matters as these new rules are becoming integrated into the game." So the measure is
+every flag on (Settings' default) against every flag but this one, on matched seeds; the once-a-turn Listener variant
+is a third arm. The bot is the smart one without search (`search: false`), the eight expeditions, 30 descents each
+(240 an arm), and a fixed fight on each floor I to VI with a standard army grown by floor (8 expeditions, 10 seeds, 480
+fights an arm). `node tools/playbot/sanity-sweep.js run --out sweep.jsonl` plays it (about 40 minutes on four
+cores) and `report sweep.jsonl` prints the tables; the telemetry it reads is in `tools/playbot/sim.js` (`t.accounts`,
+`t.casualties`, `t.victory`, `t.routed`, `out.accounts`, each floor start's `mind`).
+
+**Descents** (every flag but the foundation / every flag / every flag, Listeners once a turn):
+
+| | without | with | with, Listeners once a turn |
+|---|---|---|---|
+| reached Floor IV / V / VI | 24 / 9 / 2 | 28 / 12 / 7 | 28 / 12 / 7 |
+| descents won | 1 | 6 | 5 |
+| start sanity, Floor II (of the limit) | 82% | 84% | 84% |
+| start sanity, Floor III | 74% | 77% | 77% |
+| start sanity, Floor IV | 64% | 68% | 67% |
+| floor starts Shaken or Broken | 2% | 2% | 2% |
+| descents ending at zero | 5% | 5% | 5% |
+| Haunts a descent | 0.1 | 0.1 | 0.1 |
+
+Matched pairs went deeper in 15, shallower in 11, the same floor in 214: the flag rarely decides a descent for this
+bot, and leans its way when it does. V and VI rest on a dozen starts; read them as direction only.
+
+**A fight by floor band**, from the descents (sanity a fight; recovery is what came, after the limit's clamp):
+
+| | I-II without | I-II with | III-IV without | III-IV with | V-VI without | V-VI with |
+|---|---|---|---|---|---|---|
+| fights | 763 | 759 | 207 | 224 | 24 | 52 |
+| won | 76% | 75% | 76% | 81% | 63% | 83% |
+| soldiers fallen | 2.3 | 2.4 | 3.4 | 3.3 | 3.3 | 2.7 |
+| toll (and the Order's due) | 2.0 | 1.9 | 3.1 | 3.6 | 2.0 | 2.0 |
+| rout | 0.5 | 0.3 | 0.3 | 0.3 | 0.1 | 0.0 |
+| Listeners | 0.7 | 0.7 | 1.0 | 1.1 | 1.0 | 1.0 |
+| the stare | 0.0 | 0.0 | 5.8 | 6.1 | 4.1 | 5.6 |
+| recovered | 2.1 | 2.6 | 3.7 | 6.1 | 3.3 | 7.2 |
+| net change | -1.5 | -0.9 | -7.4 | -6.3 | -7.8 | -6.8 |
+
+**Fixed fights**, one a floor (the same fights, so the play is the same; only the sanity differs). Fights won and
+soldiers fallen were equal floor by floor, within one fight (73, 60, 57, 54, 43, 50% won): the flag changes what a
+fight costs, not how it is fought.
+
+| floor | rout without | rout with | Listeners without | Listeners with | recovered without | recovered with |
+|---|---|---|---|---|---|---|
+| I | 0.2 | 0.1 | 0.8 | 0.8 | 0.6 | 0.8 |
+| II | 0.7 | 0.4 | 2.2 | 2.1 | 0.3 | 0.9 |
+| III | 0.5 | 0.5 | 1.6 | 1.6 | 1.4 | 2.2 |
+| IV | 0.8 | 0.8 | 2.4 | 1.9 | 1.2 | 2.1 |
+| V | 1.3 | 1.3 | 4.6 | 4.6 | 0.9 | 1.6 |
+| VI | 0.7 | 0.7 | 4.1 | 3.6 | 1.0 | 2.0 |
+
+The fixed fights' fields ran 6 to 14; routed fights (5% or less on I to IV, 13% on V, 4% on VI) and the share of wins
+with a roll call were unchanged.
+
+**By expedition** (sanity paid a fight to the toll, the rout, the Listeners and the due; fights won), without / with:
+the Grand Army 3.2 / 3.4 (70 / 69%), the Dig 3.8 / 4.1 (77 / 80%), the Kennel 3.7 / 3.6 (83 / 86%), the Asylum 4.5 /
+4.6 (64 / 66%), the Works 2.1 / 1.8 (55 / 56%), the Watch 4.4 / 4.3 (64 / 64%), the Burglars 5.3 / 5.0 (68 / 67%), the
+Order 2.1 / 2.3 (88 / 88%). Where a cost a fight rises, the arm with the flag went deeper, where fights cost more; for
+the same fight no rule of the flag ever costs more (a repeat moves no line, a sight is paid once, the Listeners are
+capped). Each expedition's own reading of the toll is untouched.
+
+**The once-a-turn Listeners** matched the cap within a tenth of a point everywhere: this bot rarely loses two soldiers
+in one turn. The cap stays the rule; the variant stays a lever.
+
+**What the numbers say.**
+1. The flag is a sanity change, not a combat change: the same fights are won and lost.
+2. Most of what it returns is the victory's 2, less what the limit clamps: +0.2 to +0.6 a fixed fight on I and II,
+   where the bot is often at its limit, +0.7 to +1.0 on III to VI (+2.4 a fight in the descents' III and IV). The
+   rout's floors matter on Floors I and II, where fields are smallest; a field of 12 or more keeps its quarter and half.
+   The cap matters on IV and VI, where most Listeners stand.
+3. The greatest drain on III to VI is still the stare (4 to 6 a fight) and, on V and VI, the Listeners (4 to 5 a fight
+   even capped): neither is a casualty rule, and Milestone 1 leaves the stare alone.
+4. Fear and sightings: 21 fear reveals held back over 240 descents (one a turn) and 25 sightings not paid twice; both
+   are rare for this bot, which seldom reaches zero or hides a horror again. They protect builds the bot does not play
+   (many actions a turn, concealment loops).
+5. Repeated falls were 9 in 240 descents: the bot almost never raises a soldier, so distinct counting is tested by
+   `test/occult-sanity.test.js`, not by the sweep.
+
+**What they do not say.** The bot throws pieces away, never plays many-action turns on purpose, and rarely raises,
+conceals or reaches zero; a person playing the Order, a mutation build or an action engine will meet the flag's rules
+far more often than these numbers show.

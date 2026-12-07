@@ -489,6 +489,7 @@ stays hidden from the other side.
 | `denMother` | ability | Kennel | Den Mother | A pack ability: once a fight, when it falls, the next piece in the kennel comes out at once as well. |
 | `packLeader` | ability | Kennel | Pack Leader | A pack ability: once a fight, after it moves, each dog within two squares of it steps one square toward it. |
 | `sanityRebalance` | core, standard | any | The sanity rebalance | An Eye, or a shown Cyclops, stares only at a piece of yours that moved this turn and stands beside it: a piece left beside it is not paid for again. Seeing a horror costs on Floors III and IV what it costs on I and II, on V what it cost on III, and on VI as before. From Floor IV down, each new floor restores what it adds to your limit. Each floor’s printed lines say so. |
+| `sanityFoundation` | core | any | Sanity for small armies | Your first three casualties in a fight pay no rout surcharge, and the severe surcharge starts no earlier than the fifth. A soldier counts once toward the rout, the roll call and Haunts however often it falls and rises. A small army that loses three quarters of its field has routed. Every won fight returns 2 sanity besides the roll call, and two casualties still earn the limited-casualty roll call. The Listeners add at most 2 to a fall. Seeing the same horror again in a fight costs nothing more. Broken fear shows at most one piece a turn. |
 | `committalConsent` | faction, standard | Asylum | Committal: your word | A strapped-down horror whose loss has come does not turn at once: it stays strapped down while you authorise its committal (L), paying its sanity, or decline it (R), paying nothing. An offer not answered by the end of your next turn is declined. |
 | `committalRecords` | faction | Asylum | Committal: a record for each | Each horror the Restraint straps down keeps its own record: a second Restraint never overwrites the first, and each commits when its loss comes. |
 | `clinicalInsight` | faction | Asylum | Clinical Insight | Once a turn, when your reconnaissance identifies a horror you had never identified, the soldier nearest it keeps a free step for later. Horrors known as the fight starts never count. |
@@ -569,3 +570,12 @@ The global rebalance the addendum had excluded. It is written in docs/SANITY.md 
 arrival (only a piece that moved this turn), the dearer sightings come on V and VI instead of III and V, and from Floor
 IV down the stair restores what it adds to the limit. Its levers are one table (`C.SANITY_REBALANCE`), put in force
 with the run's flags and put back exactly without them. Tests: `test/sanity.test.js`.
+
+### 13.4 Sanity for small armies (`sanityFoundation`, core; the occult overhaul's Milestone 1)
+
+The sanity foundation the occult brief (7 Dec 2026, `docs/OCCULT_OVERHAUL.md`) asked for before any action-generating
+occult effect: the rout's lines for small fields, casualties counted once a soldier, the near-destruction rout, the
+victory's own 2 sanity, the limited roll call at two, the Listeners' cap, a sighting paid once a fight and Broken's fear
+once a turn (the turn the grant system keeps, `s.moves`: an earned action never moves it). Not a standard rule; its
+levers are one table (`C.SANITY_FOUNDATION`). Written in docs/SANITY.md section 23, with the sanity accounts (every
+change by class, asked and got) it rests on. Tests: `test/occult-sanity.test.js`.

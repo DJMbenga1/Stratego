@@ -217,6 +217,13 @@ function playFight(run, player, rng) {
   // Nerve (docs/VARIETY.md item 3): Steels called, the sanity they cost, and whether the fight began shaken.
   t.steels = sum.steels || 0; t.steelPaid = sum.steelPaid || 0; t.shaken = !!sum.shaken;
   // Roguelike pass 6: The Missing Courier’s Dispatch’s reveals, turned Eyes' sights, and the sanity both cost.
+  // The sanity accounts (occult Milestone 1): each change by class and source, and the fight's casualty book.
+  if (sum.accounts) t.accounts = sum.accounts;
+  if (sum.casualties) t.casualties = sum.casualties;
+  if (sum.victory) t.victory = sum.victory;
+  if (sum.routed) t.routed = true;
+  if (sum.haunted) t.haunted = true;
+  if (sum.mind) t.mind = sum.mind;
   t.dispatches = sum.dispatches || 0; t.sights = sum.sights || 0; t.sightPaid = sum.sightPaid || 0;   // a master's fight ends its floor: this is the floor's closing sanity
   t.leadChanges = 0;
   t.leadChangesAwake = 0;
@@ -524,7 +531,7 @@ function playDescent(seed, kind, cfg) {
   while (run.screen !== 'over' && steps++ < 4000) {
     if (run.act !== floorSeen && run.screen === 'map') {
       floorSeen = run.act;
-      out.floorStarts.push({ floor: run.act, sanity: run.sanity, max: run.maxSanity, army: run.army.length, movers: run.army.filter(u => INFO[u.type].mover).length, silver: run.silver, relics: run.relics.slice() });
+      out.floorStarts.push({ floor: run.act, sanity: run.sanity, max: run.maxSanity, mind: Run.mindOf(run), army: run.army.length, movers: run.army.filter(u => INFO[u.type].mover).length, silver: run.silver, relics: run.relics.slice() });
     }
     if (run.screen === 'map') {
       const id = player.choices.node(run, rng);
@@ -606,6 +613,7 @@ function playDescent(seed, kind, cfg) {
   // The draw's cadence (pass 4): rares and legendaries dealt over the descent, and where the rare pity stood.
   out.draw = { legends: (run.legendsOffered || []).slice(), pity: run.pity ? run.pity.rare : 0 };
   out.final = { relics: run.relics.slice(), army: run.army.map(u => u.type), sanity: run.sanity, silver: run.silver, stats: run.stats };
+  if (run.sanityAccounts) out.accounts = run.sanityAccounts;
   return out;
 }
 

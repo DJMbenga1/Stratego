@@ -654,11 +654,88 @@
     if (change > 0) a.gained += change;
     else a.lost -= change;
   }
-  function sanity(run, d) {
+  /* ---------- Sanity accounts (docs/SANITY.md section 23) ----------
+   * One purse and one door: every change of sanity goes through sanity() (or sanityParts, several classes in one
+   * change), which records it by class and source, as asked and as it actually came to, on the fight
+   * (run.fight.sanityAccounts, with each entry's event) and on the descent (run.sanityAccounts). Accounting only: no
+   * rule reads it, the horrors never see it (it is the run's, never the game's), and with it nothing about a fight or
+   * its dice changes. The classes:
+   *   spend        voluntary expenditure (Steel, Raise, the Reading Room's mutations and Changed, rerolls, Retrain...)
+   *   loss         involuntary loss no other class names (events, the Lantern, a bargain's collected face...)
+   *   toll         the ordinary casualty toll (the expedition's reading of the printed table)
+   *   rout         the rout's surcharge
+   *   listener     the Listeners' surcharge
+   *   sight        a revelation cost (a horror seen for what it is, a turned Eye's sight)
+   *   house        environmental pressure (the stare, an Eye's sight of your piece, Haunts)
+   *   master       master pressure (a wake)
+   *   mutation     a mutation's or tide-mark's drawback (grief on a fall, Lidless fielded)
+   *   ritePurchase, riteReading, pact (signing and upkeep)
+   *   limit        sanity clamped away when the limit is cut (lore); the cut itself is kept apart (max.cut)
+   *   refund       a stake or price given back (the Witness Page)
+   *   recovery     every gain no other class names (the roll call, a victory, a master, rest, the inn...)
+   *   due          the Order's deferred tide's due
+   * asked is the change requested (signed), got the change made (signed): a five-point price met with two points left
+   * is asked -5, got -2; a gain halved by the Well is asked +4, got +2. */
+  const SANITY_KINDS = ['spend', 'loss', 'toll', 'rout', 'listener', 'sight', 'house', 'master', 'mutation', 'ritePurchase', 'riteReading', 'pact', 'limit', 'refund', 'recovery', 'due'];
+  const VOLUNTARY = ['spend', 'ritePurchase', 'riteReading', 'pact'];
+  // The source of the event screen being applied (eventChoose), for the changes its choices make untagged.
+  let SANITY_SRC = null;
+  const blankAccounts = () => ({ kinds: {}, srcs: {}, max: { cut: 0, raised: 0 } });
+  function accountOne(a, kind, src, asked, got) {
+    const k = a.kinds[kind] ||= { n: 0, asked: 0, got: 0 };
+    k.n++; k.asked += asked; k.got += got;
+    if (src) a.srcs[src] = (a.srcs[src] || 0) + got;
+  }
+  function account(run, kind, src, asked, got) {
+    if (!run || run.mode !== 'run' || (!asked && !got)) return;
+    if (SANITY_KINDS.indexOf(kind) < 0) kind = got < 0 || asked < 0 ? 'loss' : 'recovery';
+    accountOne(run.sanityAccounts ||= blankAccounts(), kind, src, asked, got);
+    const f = run.fight;
+    if (f && f.game) {
+      const a = f.sanityAccounts ||= Object.assign(blankAccounts(), { log: [] });
+      accountOne(a, kind, src, asked, got);
+      // The event it belongs to: the fight's run-side event count (act, an action, a rite, a raise, the start, the end).
+      (a.log ||= []).push([kind, src || null, asked, got, f.evN || 0]);
+    }
+  }
+  // The limit moved (lore cuts it, a floor raises it): kept apart from sanity spent.
+  function accountMax(run, d, src) {
+    if (!run || run.mode !== 'run' || !d) return;
+    const a = run.sanityAccounts ||= blankAccounts();
+    if (d < 0) a.max.cut -= d; else a.max.raised += d;
+    if (src) a.srcs['max:' + src] = (a.srcs['max:' + src] || 0) + d;
+  }
+  // A new run-side event in the fight (its accounts' entries carry its number).
+  const nextEvent = run => { if (run.fight) run.fight.evN = (run.fight.evN || 0) + 1; };
+  /* Voluntary spending, gross and net of refunds, over the descent (or a fight's accounts): for the engines that read
+   * net spending, and the reports. A fully refunded stake nets to nothing. */
+  function sanitySpent(a) {
+    a = a && a.kinds ? a : blankAccounts();
+    const gross = VOLUNTARY.reduce((n, k) => n - Math.min(0, (a.kinds[k] && a.kinds[k].got) || 0), 0);
+    const back = (a.kinds.refund && a.kinds.refund.got) || 0;
+    return { gross, refunded: back, net: Math.max(0, gross - back) };
+  }
+  function sanity(run, d, kind, src) { return sanityParts(run, [{ kind, src, n: d }]); }
+  /* Several classes paid (or gained) as one change, all of one sign: the purse moves once (so the Laughing Saint, the
+   * Three-Hand Confession and the Well see one change, as before), and what was actually paid is shared out in order. */
+  function sanityParts(run, parts) {
     const before = run.sanity;
+    let d = 0;
+    for (const p of parts) d += p.n || 0;
+    const asked = d;
     // The Hathorne Hill Well (the revised catalog, batch G): every recovery is halved, rounded down.
     if (d > 0 && run.mode === 'run' && Array.isArray(run.relics) && effects(run).run.wellOfMadness) d = Math.floor(d / 2);
     run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d));
+    const got = run.sanity - before;
+    if (parts.length === 1) account(run, parts[0].kind, parts[0].src || SANITY_SRC, parts[0].n || 0, got);
+    else {
+      let left = Math.abs(got);
+      for (const p of parts) {
+        const share = Math.min(left, Math.abs(p.n || 0));
+        left -= share;
+        account(run, p.kind, p.src || SANITY_SRC, p.n || 0, Math.sign(got || asked) * share);
+      }
+    }
     if (d < 0 && before > 0 && run.sanity === 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) laughingSaint(run);
     if (d < 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) madmansTestament(run, before);
     trackFightResource(run, 'sanity', run.sanity - before);
@@ -723,7 +800,9 @@
     if (run.fight && Array.isArray(run.fight.lineup)) run.fight.lineup = run.fight.lineup.filter(x => x !== uid);
     run.saintUsed = (run.saintUsed || 0) + 1;
     run.saintOffering = null;
+    const was = run.sanity;
     run.sanity = Math.min(run.maxSanity, SAINT_SANITY);
+    account(run, 'recovery', 'laughingSaint', SAINT_SANITY, run.sanity - was);
     const g = run.fight && run.fight.game;
     if (g) g.sanity = { n: run.sanity, max: run.maxSanity };
     catalogNote(run, 'laughing_saint', `The Laughing Saint takes your ${C.label('player', u.type)}, and leaves you ${run.sanity} sanity.`);
@@ -798,7 +877,8 @@
       if (fx.monstrousPatron) {
         const before = run.maxSanity;
         run.maxSanity = Math.max(Math.min(before, C.SANITY.limitFloor), before - 3);
-        if (run.sanity > run.maxSanity) run.sanity = run.maxSanity;
+        accountMax(run, run.maxSanity - before, 'monstrousPatron');
+        if (run.sanity > run.maxSanity) { const was = run.sanity; run.sanity = run.maxSanity; account(run, 'limit', 'monstrousPatron', 0, run.sanity - was); }
         if (run.maxSanity < before) notes.push(`The Patron’s Engraved Card: your most sanity falls to ${run.maxSanity}.`);
       }
     }
@@ -1435,7 +1515,7 @@
     p.rerolls = nonce;
     if (JSON.stringify(next) === JSON.stringify(p.shelves)) return false;
     p.shelves = next;
-    sanity(run, -C.READING.reroll);
+    sanity(run, -C.READING.reroll, 'spend', 'reading:reroll');
     return true;
   }
 
@@ -1463,8 +1543,17 @@
     }
     if (card.kind === 'lore') {
       run.maxSanity -= price;
-      sanity(run, 0);
-    } else { sanity(run, -price); wellSpend(run, price); }
+      accountMax(run, -price, 'lore:' + card.id);
+      sanity(run, 0, 'limit', 'lore:' + card.id);
+    } else {
+      // Its class: a rite bought, a pact signed (its first upkeep), a bargain that pays you (a recovery), or a
+      // voluntary price (a mutation, the Changed, a bargain that costs, the Witness Page's stake).
+      const kind = pledge ? 'spend' : card.kind === 'rite' ? 'ritePurchase' : card.kind === 'pact' ? 'pact' : price < 0 ? 'recovery' : 'spend';
+      sanity(run, -price, kind, pledge ? 'witness' : 'reading:' + (card.id || card.kind));
+      wellSpend(run, price);
+      // Sanity for small armies (C.SANITY.wellNet): a stake the Well counted is taken back from it if it is refunded.
+      if (pledge && C.SANITY.wellNet && run.mode === 'run' && effects(run).run.wellOfMadness && price > 0) run.wellStaked = (run.wellStaked || 0) + price;
+    }
     run.pending.sold[i] = true;
     if (card.kind === 'mutation') gainMutation(run, run.army.find(u => u.uid === card.uid), card.id);
     else if (card.kind === 'changed') recruitUnit(run, card.type, 0).quirks.push(...card.quirks);
@@ -1482,7 +1571,7 @@
     const unit = run.army.find(u => u.uid === uid);
     if (run.screen !== 'camp' || run.sanity <= C.MUTATION.cut || !C.MUTATIONS[id] || !unit || !unit.quirks.includes(id)) return false;
     unit.quirks = unit.quirks.filter(q => q !== id);
-    sanity(run, -C.MUTATION.cut);
+    sanity(run, -C.MUTATION.cut, 'spend', 'cut:' + id);
     return true;
   }
 
@@ -1519,7 +1608,7 @@
     run.pos = id;
     node.visited = true;
     run.stats.nodes++;
-    if (run.haunts) sanity(run, -run.haunts * C.SANITY.haunt);
+    if (run.haunts) sanity(run, -run.haunts * C.SANITY.haunt, 'house', 'haunt');
     run.result = null;
     if (node.kind === 'fight' || node.kind === 'elite' || node.kind === 'boss') return setupFight(run, node);
     if (node.kind === 'reading') return openReading(run);
@@ -2423,6 +2512,7 @@
     // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
     // files fire on fightStart (js/rules.js); depth 5's masters and the Eyes look right after.
     const sev = { fired: [], reveals: [], notes: [] };
+    nextEvent(run);
     // The Library’s Shelf-List’s horrors, shown before you arranged: paid for as the fight begins.
     if (f.indexShown) { sev.reveals.push(...f.indexShown); sev.fired.push({ rule: 'forbiddenIndex', side: 'player', ids: f.indexShown.slice(), data: { kind: 'indexShown', n: f.indexShown.length }, seen: 'all' }); delete f.indexShown; }
     if (g.orders && g.orders.player) run.lastOrder = g.orders.player;
@@ -2448,10 +2538,10 @@
         Engine.checkMaskContradictions(g, f.startNotes);
       }
       const shortOf = rule => sev.fired.filter(e => e.rule === rule).reduce((n, e) => n + ((e.data && e.data.short) || 0), 0);
-      const cost = g.pieces.filter(p => p.alive && p.owner === 'player' && Engine.abilityHeld(g, p, 'lidless')).length * C.MUTATION.lidless
-        + shortOf('sellFace') * -C.BARGAINS.sellFace.price
-        + shortOf('nameFaces') * C.BARGAINS.nameFaces.short;
-      sanity(run, -cost);
+      const lidless = g.pieces.filter(p => p.alive && p.owner === 'player' && Engine.abilityHeld(g, p, 'lidless')).length * C.MUTATION.lidless;
+      const faces = shortOf('sellFace') * -C.BARGAINS.sellFace.price + shortOf('nameFaces') * C.BARGAINS.nameFaces.short;
+      const cost = lidless + faces;
+      sanityParts(run, [{ kind: 'mutation', src: 'lidless', n: -lidless }, { kind: 'loss', src: 'bargain:faces', n: -faces }]);
       f.sanityLost += cost;
       const r = { notes: f.startNotes, sanityLoss: (f.ritePaidAtDeploy || 0) + cost, reveals: [], fired: sev.fired };
       r.eyeSeen = Engine.eyesLook(g);
@@ -2462,7 +2552,7 @@
     res.allReveals = sev.reveals.slice(); res.revealCause = Object.assign({}, sev.revealCause);
     if (res.eyeSeen.length && run.mode === 'run') {
       const cost = res.eyeSeen.length * C.SANITY.eye;
-      sanity(run, -cost); res.sanityLoss += cost; f.sanityLost += cost;
+      sanity(run, -cost, 'house', 'eye'); res.sanityLoss += cost; f.sanityLost += cost;
     }
     houseDrains(run, res, res);
     grieve(run, res);
@@ -2492,6 +2582,14 @@
     const fx = effects(run);
     for (const p of seen) {
       run.stats.horrors++;
+      // Sanity for small armies (a flag, C.SANITY.sightOnce): an ordinary sighting is paid once a fight for each horror
+      // and the kind it is seen as. A horror hidden again and seen again is not paid twice; a master's shuffle that
+      // deals it another kind is a new sight. The prices of a sight on purpose (a turned Eye, the Dispatch) are apart.
+      if (C.SANITY.sightOnce && run.fight) {
+        const key = p.id + ':' + p.type, seenOnce = run.fight.sighted ||= [];
+        if (seenOnce.indexOf(key) >= 0) { run.fight.sightRepeats = (run.fight.sightRepeats || 0) + 1; continue; }
+        seenOnce.push(key);
+      }
       const base = C.revealCost(p.type, run.act || 1);
       const dread = base > 0 ? (hasReserve(run, 'dread') ? 1 : 0) + (run.fight && run.fight.kind === 'boss' ? bargainCount(run, 'dreadToll') : 0) : 0;
       let cost = fx.run.noRevealSanity || free ? 0 : Math.max(0, base + dread - (base ? fx.run.revealDiscount || 0 : 0));
@@ -2502,7 +2600,7 @@
         const calm = g.pieces.filter(q => q.owner === 'player' && q.alive && q.quirks && q.quirks.includes('clinicalDetachment')).reduce((n, q) => n + Engine.quirkN(g, q, 'clinicalDetachment'), 0);
         if (calm > (run.fight.detached || 0)) { run.fight.detached = (run.fight.detached || 0) + 1; res.detached = (res.detached || 0) + 1; cost = 0; }
       }
-      if (cost) { sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; }
+      if (cost) { sanity(run, -cost, 'sight', 'sight'); res.sanityLoss += cost; run.fight.sanityLost += cost; }
     }
   }
 
@@ -2541,9 +2639,9 @@
       if (!F || F.group !== 'catalog' || e.data.paid) continue;
       e.data.paid = true;
       if (e.data.silver > 0) { const before = run.silver; silver(run, e.data.silver); e.data.silver = run.silver - before; }
-      if (e.data.sanity > 0) { const before = run.sanity; sanity(run, e.data.sanity); e.data.sanity = run.sanity - before; }
+      if (e.data.sanity > 0) { const before = run.sanity; sanity(run, e.data.sanity, 'recovery', e.rule); e.data.sanity = run.sanity - before; }
       // A toll (the Overdue Notice): sanity lost, as a sighting's price is.
-      if (e.data.toll > 0) { const before = run.sanity; sanity(run, -e.data.toll); e.data.toll = before - run.sanity; if (run.fight) run.fight.sanityLost = (run.fight.sanityLost || 0) + e.data.toll; ev.sanityLoss = (ev.sanityLoss || 0) + e.data.toll; }
+      if (e.data.toll > 0) { const before = run.sanity; sanity(run, -e.data.toll, 'loss', e.rule); e.data.toll = before - run.sanity; if (run.fight) run.fight.sanityLost = (run.fight.sanityLost || 0) + e.data.toll; ev.sanityLoss = (ev.sanityLoss || 0) + e.data.toll; }
     }
   }
   /* As a fight starts (beginFight): the Drummer Boys’ Sticks’ sanity, 2 for each rank 1 fielded, at most 6 a copy. */
@@ -2576,7 +2674,7 @@
     const want = Math.min(2 * k * ones, 6 * k);
     if (!want) return;
     const before = run.sanity;
-    sanity(run, want);
+    sanity(run, want, 'recovery', 'forgottenRegiment');
     sev.fired.push({ rule: 'forgottenRegiment', side: 'player', ids: [], data: { sanity: run.sanity - before, ones, paid: true }, seen: 'owner' });
   }
   /* The Two Extra Mess Tins: each soldier fielded past the usual line (the field without the Mess Tins’ places: those on the
@@ -2589,7 +2687,7 @@
     const extra = Math.max(0, fielded - (fieldCap(run) - musterPlaces(run)));
     if (!extra) return;
     const before = run.sanity;
-    sanity(run, -MUSTER_TOLL * extra);
+    sanity(run, -MUSTER_TOLL * extra, 'spend', 'forbiddenMuster');
     const toll = before - run.sanity;
     f.sanityLost = (f.sanityLost || 0) + toll;
     wellSpend(run, toll);
@@ -3058,6 +3156,7 @@
   }
   function act(run, move, estimate) {
     const g = run.fight.game, s0 = run.sanity;
+    nextEvent(run);
     const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
     const steeled = Engine.steeled(g, 'player');
     // Authorize only the affordable sights. The horrors' view and search never receive the purse or this allowance.
@@ -3069,6 +3168,7 @@
       if (!attacked.includes(uid)) attacked.push(uid);
     }
     planShuffled(g, ev);
+    if (ev.side === 'player' && ev.attack && ev.attack.result === 'withdrew' && run.mode === 'run') casualtyBook(run.fight).prevented++;
     // Steel is spent by this turn's first attack whatever it gave, and lapses with the turn: the report says which.
     if (steeled && !Engine.steeled(g, 'player') && !(ev.attack && ev.attack.bySteel)) ev.steelSpent = steelSpent(ev);
     ev.sanityLoss = 0; ev.ambush = null; ev.estimate = estimate;
@@ -3076,26 +3176,26 @@
     applyRevealCosts(run, ev.reveals, res);
     if (ev.eyeSeen && ev.eyeSeen.length && run.mode === 'run') {
       const cost = ev.eyeSeen.length * C.SANITY.eye;
-      sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost;
+      sanity(run, -cost, 'house', 'eye'); res.sanityLoss += cost; run.fight.sanityLost += cost;
     }
     // The Masonry Lens’ price (roguelike pass 6): each sight of a turned Eye costs sanity, whatever the Leaf or Smelling
     // Salts say (they waive only the sighting's ordinary price, above). Felt by the grief masters, as every loss is.
     const sights = (ev.fired || []).filter(e => e.rule === 'turnedEye' && e.side === 'player').length;
     if (sights && run.mode === 'run') {
       const cost = sights * C.SANITY.turnedEye;
-      sanity(run, -cost); res.sanityLoss += cost; ev.eyeSanity = cost;
+      sanity(run, -cost, 'sight', 'turnedEye'); res.sanityLoss += cost; ev.eyeSanity = cost;
       run.fight.sights = (run.fight.sights || 0) + sights; run.fight.sightPaid = (run.fight.sightPaid || 0) + cost;
     }
     // The Bull's-eye Lantern's price (the no-caps pass): each draw-back after the first in a fight costs sanity.
     const lamp = (ev.fired || []).filter(e => e.rule === 'lanternBack' && e.side === 'player' && e.data && e.data.paid).length;
     if (lamp && run.mode === 'run') {
       const cost = lamp * C.LANTERN_SANITY;
-      sanity(run, -cost); res.sanityLoss += cost; run.fight.sanityLost += cost; ev.lanternSanity = cost;
+      sanity(run, -cost, 'loss', 'lantern'); res.sanityLoss += cost; run.fight.sanityLost += cost; ev.lanternSanity = cost;
     }
     ev.sanityLoss = res.sanityLoss;
     if (run.mode === 'run' && ev.side === 'player' && ev.attack && !ev.attack.defWasRevealed &&
         (ev.attack.result === 'attacker' || ev.attack.result === 'both') && Engine.abilityHeld(g, Engine.byId(g, ev.pieceId), 'paleHunger')) {
-      sanity(run, C.MUTATION.hunger);
+      sanity(run, C.MUTATION.hunger, 'recovery', 'paleHunger');
       ev.fired.push({ rule: 'paleHunger', side: 'player', data: { feed: true }, ids: [ev.pieceId], seen: 'all' });
     }
     catalogPay(run, ev);
@@ -3108,7 +3208,7 @@
     if (run.mode === 'run' && ev.side === 'player' && ev.attack) {
       for (const entry of ev.fired.filter(e => e.rule === 'tidePsalter' && e.side === 'player')) {
         const before = run.sanity;
-        sanity(run, entry.data.amount);
+        sanity(run, entry.data.amount, 'recovery', 'tidePsalter');
         entry.data.amount = run.sanity - before;
       }
       const f = run.fight, fx = effects(run).run;
@@ -3119,7 +3219,7 @@
         f.firstDrawBack = true;
         if (fx.retreatHeal) {
           const before = run.sanity;
-          sanity(run, fx.retreatHeal);
+          sanity(run, fx.retreatHeal, 'recovery', 'retreatHeal');
           reward('retreatHeal', run.sanity - before);
         }
       }
@@ -3192,7 +3292,7 @@
         ev.ambush = { silver: C.SILVER.ambush + (fx.run.ambushSilver || 0), sanity: fx.run.ambushSanity || 0, estimate };
         run.fight.ambushes++;
         if (run.mode === 'run') {
-          silver(run, ev.ambush.silver); sanity(run, ev.ambush.sanity);
+          silver(run, ev.ambush.silver); sanity(run, ev.ambush.sanity, 'recovery', 'ambush');
           run.fight.silverGained += ev.ambush.silver; run.stats.ambushes++;
         }
       }
@@ -3236,13 +3336,14 @@
   function raise(run, pick) {
     const p = raiseTarget(run, pick);
     if (!p) return null;
+    nextEvent(run);
     const ev = Engine.useAction(run.fight.game, 'player', 'raise', p.id);
     planShuffled(run.fight.game, ev);
     if (!ev || !p.alive) return null;
     const cost = raiseCost(run), back = tollBack(run, cost), paid = cost - back;
     const s0 = run.sanity;
     // Only what is paid is lost (the Bell Tower’s Fee Box’s half never counts as lost, so nothing reads it twice).
-    sanity(run, -paid); run.fight.sanityLost += paid;
+    sanity(run, -paid, 'spend', 'raise'); run.fight.sanityLost += paid;
     if (back) ev.fired.push({ rule: 'tollReturning', side: 'player', ids: [p.id], data: { kind: 'sanity', back, cost, paid: true }, seen: 'owner' });
     const res = { raised: p.id, sanityLoss: paid, fired: ev.fired };
     houseDrains(run, ev, res, s0);
@@ -3398,6 +3499,7 @@
     const id = target && target.id;
     if (!riteTargets(run, id).some(t => JSON.stringify(t) === JSON.stringify(target))) return null;
     const f = run.fight, g = f.game, s0 = run.sanity, cost = riteCost(run, id), altar = altarDue(run) > 0;
+    nextEvent(run);
     const ev = id === 'clearedAisle' ? clearAisle(run) : Engine.useAction(g, 'player', 'rite', target);
     if (!ev) return null;
     if (altar) {
@@ -3406,7 +3508,7 @@
     }
     const idol = idolRefund(run, s0, cost), paid = cost - idol;
     if (idol) (ev.fired ||= []).push({ rule: 'gibberingIdol', side: 'player', ids: [], data: { kind: 'refund', back: idol, paid: true }, seen: 'owner' });
-    sanity(run, -paid);
+    sanity(run, -paid, 'riteReading', 'rite:' + id);
     if (run.startId === 'order') (f.ritesUsed ||= []).push(id);
     // A prayer kept (the Unfinished Breviary) is read first: the rite stays in the book.
     if (f.prayers > 0) { f.prayers--; run.prayers = Math.max(0, (run.prayers || 0) - 1); }
@@ -3473,13 +3575,14 @@
     const seize0 = id === 'seize' ? [seizeBase(run), seizeCost(run)] : null;
     const delusion0 = id === 'collectiveDelusion' ? delusionPrice(run) : 0;
     const steeled = Engine.steeled(g, 'player'), s0 = run.sanity;
+    nextEvent(run);
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
     // A turn-using action (Prod) ends the turn, and an armed Steel lapses with it: the report says so.
     if (steeled && !Engine.steeled(g, 'player')) ev.steelSpent = 'turn';
     if (id === 'steel' && run.mode === 'run') {
       const cost = steelCost(run);
-      if (cost) { sanity(run, -cost); }
+      if (cost) { sanity(run, -cost, 'spend', 'steel'); }
       ev.steelSanity = cost;
       run.fight.steels = (run.fight.steels || 0) + 1; run.fight.steelPaid = (run.fight.steelPaid || 0) + cost;
     }
@@ -3490,18 +3593,18 @@
     }
     if (id === 'dispatch' && run.mode === 'run') {
       const cost = dispatchCost();
-      sanity(run, -cost); ev.dispatchSanity = cost;
+      sanity(run, -cost, 'spend', 'dispatch'); ev.dispatchSanity = cost;
       run.fight.dispatches = (run.fight.dispatches || 0) + 1; run.fight.sightPaid = (run.fight.sightPaid || 0) + cost;
     }
     if (id === 'seize' && run.mode === 'run') {
       const cost = seize0[1];
       thesisTake(run, seize0[0] - cost, ev);
-      if (cost) sanity(run, -cost);
+      if (cost) sanity(run, -cost, 'spend', 'seize');
       ev.seizeSanity = cost;
     }
     if (id === 'collectiveDelusion' && run.mode === 'run') {
       thesisTake(run, DELUSION - delusion0, ev);
-      if (delusion0) sanity(run, -delusion0);
+      if (delusion0) sanity(run, -delusion0, 'spend', 'collectiveDelusion');
       ev.delusionSanity = delusion0; run.fight.sanityLost = (run.fight.sanityLost || 0) + delusion0;
     }
     if (id === 'buyoff' && run.mode === 'run') { silver(run, -BUYOFF); ev.silverSpent = BUYOFF; }
@@ -3511,7 +3614,7 @@
       if (b) { const mm = g.memo.player ||= {}; mm.bribes = Object.assign({}, mm.bribes, { [b.ids[0]]: BUYOFF }); }
     }
     // The Many-Pupilled Glass Eye: its price replaces every sighting's (docs/RELIC_CATALOG.md batch D).
-    if (id === 'omniscientEye' && run.mode === 'run') { const cost = omniscientPrice(run); sanity(run, -cost); ev.omniscientSanity = cost; ev.freeSights = true; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
+    if (id === 'omniscientEye' && run.mode === 'run') { const cost = omniscientPrice(run); sanity(run, -cost, 'spend', 'omniscientEye'); ev.omniscientSanity = cost; ev.freeSights = true; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
     if (id === 'cursedExchange' && run.mode === 'run') {
       const given = (g.memo.player.exchange && g.memo.player.exchange.given) || [], uid = given[given.length - 1], u = run.army.find(x => x.uid === uid);
       if (u && run.army.filter(x => INFO[x.type].mover).length > 1) {
@@ -3520,7 +3623,7 @@
         ev.exchangeGiven = u.type;
       }
     }
-    if (id === 'otherVoice' && run.mode === 'run') { sanity(run, -OTHER_VOICE); ev.voiceSanity = OTHER_VOICE; run.fight.sanityLost = (run.fight.sanityLost || 0) + OTHER_VOICE; }
+    if (id === 'otherVoice' && run.mode === 'run') { sanity(run, -OTHER_VOICE, 'spend', 'otherVoice'); ev.voiceSanity = OTHER_VOICE; run.fight.sanityLost = (run.fight.sanityLost || 0) + OTHER_VOICE; }
     actionCosts(run, ev, s0);
     return ev;
   }
@@ -3569,7 +3672,7 @@
     const k = effects(run).run.surveyorsJournal || 0;
     if (k && run.mode === 'run') {
       const before = run.sanity;
-      sanity(run, Math.min(Engine.MANY, 3 * k));
+      sanity(run, Math.min(Engine.MANY, 3 * k), 'recovery', 'surveyorsJournal');
       (ev.fired = ev.fired || []).push({ rule: 'surveyorsJournal', side: 'player', ids: [], data: { sanity: run.sanity - before, paid: true }, seen: 'owner' });
     }
   }
@@ -3587,7 +3690,7 @@
     const base = n * C.SANITY.committal, cost = thesisPrice(run, base);
     thesisTake(run, base - cost, ev);
     if (!cost) return;
-    sanity(run, -cost); ev.sanityLoss = (ev.sanityLoss || 0) + cost; run.fight.sanityLost += cost;
+    sanity(run, -cost, 'spend', 'committal'); ev.sanityLoss = (ev.sanityLoss || 0) + cost; run.fight.sanityLost += cost;
   }
   /* Treatment (the Asylum's track): each horror destroyed while held returns C.SANITY.treatment. */
   function treat(run, ev) {
@@ -3595,7 +3698,7 @@
     const n = (ev.fired || []).filter(e => e.rule === 'treatment' && e.side === 'player').length;
     if (!n) return;
     const gain = n * C.SANITY.treatment;
-    sanity(run, gain); ev.treated = gain;
+    sanity(run, gain, 'recovery', 'treatment'); ev.treated = gain;
   }
 
   /* ---------- The sanity pass (docs/SANITY.md): the mind, the toll and the house's drains ---------- */
@@ -3611,83 +3714,133 @@
   }
   /* The Listeners of theirs standing (their living seers, hidden or shown: the army column prints the count). */
   const listenersOf = g => g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === 'seer').length;
-  /* What one of your pieces costs when it falls now, before the rout (the Listeners included): for the cards. */
-  function unitToll(run, type, quirks, admitted) {
+  /* What one of your pieces costs when it falls now, before the rout (the Listeners included): for the cards. Split
+   * (tollParts) into the ordinary toll (the expedition's reading, less the Unshaken) and the supernatural drawback on
+   * top of it (a mutation's grief, once a piece however many it carries; the Returned's extra), for the accounts. */
+  function tollParts(run, type, quirks, admitted) {
     const base = admitted ? C.SANITY.toll[type] || 0 : C.tollOf(run.startId, type);
     const g = run.fight?.game;
     const relief = quirks.includes('unshaken') ? Engine.quirkN(g || { mods: { player: effects(run).mods } },
       { owner: 'player', type, quirks }, 'unshaken') : 0;
     // The Returned (a flagged tide-mark, js/expansions.js): its fall costs 1 sanity more for each copy.
     const returned = quirks.includes('theReturned') ? Engine.quirkN(g || { mods: { player: Object.assign({ [Engine.flagKey('theReturned')]: flagsOfRun(run).indexOf('theReturned') >= 0 ? 1 : 0 }, effects(run).mods) } }, { owner: 'player', type, quirks }, 'theReturned') : 0;
-    return Math.max(0, base - relief) + returned + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0);
+    return { base: Math.max(0, base - relief), mutation: returned + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0) };
   }
+  function unitToll(run, type, quirks, admitted) { const t = tollParts(run, type, quirks, admitted); return t.base + t.mutation; }
   function tollNow(run, type, quirks = [], admitted) {
     if (!run || run.mode !== 'run') return 0;
     const g = run.fight && run.fight.game;
     const toll = g && g.memo && g.memo.player.quietMind ? 0 : unitToll(run, type, quirks, admitted);
-    return toll + (type !== 'mine' && g && g.pieces ? listenersOf(g) * C.SANITY.listener : 0);
+    return toll + (type !== 'mine' && g && g.pieces ? C.listenerCharge(listenersOf(g)) : 0);
   }
+  /* The turn cycle an event belongs to: your turn and the horrors' reply to it share one number (the count of your
+   * turns begun). Sanity for small armies reads it for Broken's fear (once a cycle) and the Listeners' variant. */
+  const cycleOf = g => ((g.moves && g.moves.player) || 0) - (g.turn === 'enemy' ? 1 : 0);
+  /* The casualties a fight counts toward the rout, the roll call and Haunts: every fall as shipped; under Sanity for
+   * small armies (C.SANITY.distinct) each soldier once, however often it falls and rises again. */
+  const casualtiesOf = f => (C.SANITY.distinct ? (f.distinctFallen || f.fellUnits || []).length : f.falls || 0);
+  /* The fight's casualty accounts (docs/SANITY.md section 23; reports only, no rule reads them): falls, the distinct
+   * soldiers fallen, repeated falls, the fallen stood up again (restored), the vessels given up (sacrificed),
+   * attacks drawn back from a loss (prevented); the soldiers down at the end and the temporary pieces are counted
+   * as the fight ends (endFight). */
+  const casualtyBook = f => f.casualtyBook ||= { falls: 0, distinct: 0, repeats: 0, restored: 0, sacrificed: 0, prevented: 0 };
   /* The house's drains on one event (a move, an action, the fight's start), charged into res.sanityLoss so the grief
    * masters feel them as one loss, and the fear of a Broken mind (s0: the sanity before the event).
    * - The toll (docs/SANITY.md 5): each piece of yours newly fallen (on either side's move; an ordeal's fall too; never
    *   the Hymn's vessel) costs its toll by printed kind (C.tollOf: the expedition's reading), plus the rout past a
    *   quarter and past half of the field and C.SANITY.listener for each Listener of theirs standing (never on a trap).
    *   The Order owes it at the fight's end instead (the tide's due: fallOrder). Paid even from the last point.
+   *   Under Sanity for small armies (C.SANITY.distinct) the rout counts soldiers, not falls: a soldier's repeated
+   *   fall pays its toll, its Listeners and the surcharge already reached, and moves no line; the Listeners add at
+   *   most C.SANITY.listenerCap a fall (C.listenerCharge).
    * - The stare (6.1, 6.2): each open Eye, and each shown Cyclops, the stare rule says stared as your turn ended.
-   * - A master's wake (6.4): C.SANITY.wake by floor, when the wake rule fires. */
+   * - A master's wake (6.4): C.SANITY.wake by floor, when the wake rule fires.
+   * The parts are paid as one change of sanity and recorded by class (sanityParts). */
   function houseDrains(run, ev, res, s0) {
     const f = run.fight, g = f && f.game;
     if (!g || run.mode !== 'run' || !(f.field > 0)) return;
     if (s0 == null) s0 = run.sanity;
     const fx = effects(run), act = Math.max(1, Math.min(C.SANITY.wake.length, run.act || 1));
+    const book = casualtyBook(f);
     f.down = Array.isArray(f.down) ? f.down : [];
     const newlyDown = [];
     for (const p of g.pieces) {
       if (p.owner !== 'player' || !p.unit || p.unit === 'tome') continue;
       const i = f.down.indexOf(p.id);
-      if (p.alive && i >= 0) f.down.splice(i, 1);
+      if (p.alive && i >= 0) { f.down.splice(i, 1); book.restored++; }
       else if (!p.alive && i < 0) { f.down.push(p.id); newlyDown.push(p); }
     }
     // Engine events include every fall in order, even when the fallen piece immediately rose again.
-    const fresh = (ev.casualties || newlyDown).filter(p => p.fallCause !== 'hymn');
+    const all = ev.casualties || newlyDown;
+    const fresh = all.filter(p => p.fallCause !== 'hymn');
+    book.sacrificed += all.length - fresh.length;
+    // A piece that fell in this event and already stands again was restored at once (it never entered f.down).
+    if (ev.casualties) book.restored += fresh.filter(p => { const q = Engine.byId(g, p.id); return q && q.alive; }).length;
     let lost = 0;
-    const listen = fresh.length ? listenersOf(g) * C.SANITY.listener : 0;
+    const paid = { toll: 0, mutation: 0, rout: 0, listener: 0, house: 0, master: 0 };
+    const listeners = fresh.length ? listenersOf(g) : 0;
+    const distinct = !!C.SANITY.distinct;
+    if (distinct && !f.distinctFallen) f.distinctFallen = (f.fellUnits || []).slice();
     for (const p of fresh) {
       f.falls = (f.falls || 0) + 1;
+      book.falls++;
       // The soldiers of the roster that fell in this fight, each once (the revised catalog's Will on the Casualty List and Ledger).
       const fp = Engine.byId(g, p.id);
       if (fp && fp.unit && fp.unit !== 'tome' && !(f.fellUnits ||= []).includes(fp.unit)) f.fellUnits.push(fp.unit);
+      // A casualty is a soldier: the first fall of each in the fight is a qualifying casualty, the rest repeats.
+      const who = (fp && fp.unit) || p.id, seenBefore = (f.casualtyKeys ||= []).includes(who);
+      if (seenBefore) book.repeats++; else { f.casualtyKeys.push(who); book.distinct++; }
+      if (distinct && !f.distinctFallen.includes(who)) f.distinctFallen.push(who);
       // The Vessel (a flagged tide-mark, js/expansions.js): its first fall in a fight returns 2 sanity a copy.
       if (p.quirks && p.quirks.includes('theVessel') && !(f.vessels || []).includes(p.id)) {
         f.vessels = (f.vessels || []).concat([p.id]);
         const back = 2 * Engine.quirkN(g, p, 'theVessel');
-        if (back) { sanity(run, back); ev.vessel = (ev.vessel || 0) + back; }
+        if (back) { sanity(run, back, 'recovery', 'theVessel'); ev.vessel = (ev.vessel || 0) + back; }
       }
-      const toll = g.memo.player.quietMind ? 0 : unitToll(run, p.type, p.quirks, p.admitted), extra = p.type === 'mine' ? 0 : C.routOf(f.falls, f.field) + listen;
+      const tp = g.memo.player.quietMind ? { base: 0, mutation: 0 } : tollParts(run, p.type, p.quirks, p.admitted), toll = tp.base + tp.mutation;
+      const count = distinct ? f.distinctFallen.length : f.falls;
+      const rout = p.type === 'mine' || (distinct && seenBefore && !C.SANITY.repeatRout) ? 0 : C.routOf(count, f.field);
+      let listen = p.type === 'mine' ? 0 : C.listenerCharge(listeners);
+      // The variant to compare (C.SANITY.listenerTurn): the Listeners' surcharge on the first fall of a turn cycle only.
+      if (listen && C.SANITY.listenerTurn) { const k = cycleOf(g); if (f.listenCycle === k) listen = 0; else f.listenCycle = k; }
+      const extra = rout + listen;
       if (fx.run.tideDue) { (f.fallOrder = f.fallOrder || []).push({ id: p.id, type: p.type, toll, extra }); continue; }
       const n = toll + extra;
       if (!n) continue;
       lost += n; f.tollPaid = (f.tollPaid || 0) + n;
+      paid.toll += tp.base; paid.mutation += tp.mutation; paid.rout += rout; paid.listener += listen;
       (ev.toll = ev.toll || []).push({ id: p.id, n });
     }
     const stares = (ev.fired || []).filter(e => e.rule === 'stare' && e.side === 'player');
-    if (stares.length) { const n = stares.length * C.SANITY.stare; lost += n; f.stared = (f.stared || 0) + n; ev.stare = n; }
+    if (stares.length) { const n = stares.length * C.SANITY.stare; lost += n; paid.house += n; f.stared = (f.stared || 0) + n; ev.stare = n; }
     if ((ev.fired || []).some(e => e.rule === 'wake' && e.data && e.data.kind === 'woke') && f.kind === 'boss') {
-      const n = C.SANITY.wake[act - 1]; lost += n; f.wakePaid = (f.wakePaid || 0) + n; ev.wakeSanity = n;
+      const n = C.SANITY.wake[act - 1]; lost += n; paid.master += n; f.wakePaid = (f.wakePaid || 0) + n; ev.wakeSanity = n;
     }
-    if (lost) { sanity(run, -lost); res.sanityLoss = (res.sanityLoss || 0) + lost; if (res !== ev) ev.sanityLoss = (ev.sanityLoss || 0) + lost; }
+    if (lost) {
+      sanityParts(run, [{ kind: 'toll', src: 'toll', n: -paid.toll }, { kind: 'mutation', src: 'grief', n: -paid.mutation },
+        { kind: 'rout', src: 'rout', n: -paid.rout }, { kind: 'listener', src: 'listener', n: -paid.listener },
+        { kind: 'house', src: 'stare', n: -paid.house }, { kind: 'master', src: 'wake', n: -paid.master }]);
+      res.sanityLoss = (res.sanityLoss || 0) + lost; if (res !== ev) ev.sanityLoss = (ev.sanityLoss || 0) + lost;
+    }
     // Broken (docs/SANITY.md 4): a loss of sanity in a fight with none left shows one more of your hidden pieces, to
-    // both sides (a rule firing, the fight's own dice). Any gain lifts it at once.
+    // both sides (a rule firing, the fight's own dice). Any gain lifts it at once. Under Sanity for small armies
+    // (C.SANITY.fearOnce) it shows at most one a turn cycle, so a turn of many actions is not shown many times.
     if (s0 <= 0 && res.sanityLoss > 0 && g.phase === 'battle') {
-      const fev = Engine.callRule(g, 'fear', 'player');
-      if (fev && fev.fired.length) {
-        res.fired = res.fired === ev.fired ? res.fired.concat([]) : (res.fired || []);
-        for (const e of fev.fired) { ev.fired.push(e); if (res !== ev) res.fired.push(e); }
-        const into = res.allReveals || res.reveals || (res.reveals = []);
-        for (const id of fev.reveals) { if (into.indexOf(id) < 0) into.push(id); if (res !== ev && ev.reveals && ev.reveals.indexOf(id) < 0) ev.reveals.push(id); }
-        if (fev.revealCause) { res.revealCause = Object.assign(res.revealCause || {}, fev.revealCause); if (res !== ev) ev.revealCause = Object.assign(ev.revealCause || {}, fev.revealCause); }
-        if (fev.notes && fev.notes.length) ev.notes = (ev.notes || []).concat(fev.notes);
-        ev.fear = fev.reveals.slice();
+      const k = cycleOf(g);
+      if (C.SANITY.fearOnce && f.fearCycle === k) f.fearHeld = (f.fearHeld || 0) + 1;
+      else {
+        const fev = Engine.callRule(g, 'fear', 'player');
+        if (fev && fev.fired.length) {
+          if (C.SANITY.fearOnce) f.fearCycle = k;
+          f.fearShown = (f.fearShown || 0) + fev.reveals.length;
+          res.fired = res.fired === ev.fired ? res.fired.concat([]) : (res.fired || []);
+          for (const e of fev.fired) { ev.fired.push(e); if (res !== ev) res.fired.push(e); }
+          const into = res.allReveals || res.reveals || (res.reveals = []);
+          for (const id of fev.reveals) { if (into.indexOf(id) < 0) into.push(id); if (res !== ev && ev.reveals && ev.reveals.indexOf(id) < 0) ev.reveals.push(id); }
+          if (fev.revealCause) { res.revealCause = Object.assign(res.revealCause || {}, fev.revealCause); if (res !== ev) ev.revealCause = Object.assign(ev.revealCause || {}, fev.revealCause); }
+          if (fev.notes && fev.notes.length) ev.notes = (ev.notes || []).concat(fev.notes);
+          ev.fear = fev.reveals.slice();
+        }
       }
     }
   }
@@ -3984,6 +4137,7 @@
   function endFight(run) {
     const f = run.fight, g = f.game;
     const won = g.winner === 'player';
+    nextEvent(run);
     const summary = { won, draw: g.winner === 'draw', reason: g.reason, kind: f.kind, boss: f.boss, name: f.name,
       fallen: [], wounded: [], quirks: [], silver: 0, sanity: 0, ambushes: f.ambushes, sanityLost: f.sanityLost, steels: f.steels || 0, steelPaid: f.steelPaid || 0, dispatches: f.dispatches || 0, sights: f.sights || 0, sightPaid: f.sightPaid || 0, shaken: !!(f.game && f.game.mods && f.game.mods.player.shaken),
       beliefs: enemyBeliefs(g, run.fight ? aiProfile(run) : null, aiMemoLull(run)), turns: g.turnCount, fired: firedList(f),
@@ -4085,6 +4239,8 @@
       // 6.4); a master with no wake gives bossWin. The roll call (5.2) and Laudanum, which pays only on a roll call, below.
       let heal = f.kind === 'boss' ? (f.wake && !g.awake ? C.SANITY.bossSleep : C.SANITY.bossWin) : 0;
       if (f.kind === 'boss') summary.master = heal;
+      // The parts of the heal, for the accounts (sanityParts below): one change of sanity, as before.
+      const heals = [{ kind: 'recovery', src: 'master', n: heal }];
       // The Dig's finds: a pick of two relics, shown before the reward screen (or 40 silver when none is left).
       // Not after the Floor VI master: the descent is won there and no find screen follows.
       const last = f.kind === 'boss' && run.act >= C.ACTS.length;
@@ -4095,7 +4251,7 @@
         for (let i = 0; i < f.dug; i++) {
           if (folly) {
             if (run.sanity <= FOLLY_PRICE) { summary.follyLeft = (summary.follyLeft || 0) + 1; continue; }
-            sanity(run, -FOLLY_PRICE); wellSpend(run, FOLLY_PRICE); summary.follyPaid = (summary.follyPaid || 0) + FOLLY_PRICE;
+            sanity(run, -FOLLY_PRICE, 'spend', 'archaeologistsFolly'); wellSpend(run, FOLLY_PRICE); summary.follyPaid = (summary.follyPaid || 0) + FOLLY_PRICE;
           }
           const id = giveRandomRelic(run, 'uncommon'); summary.dug.push(relicName(id));
         }
@@ -4106,12 +4262,12 @@
         const mine = g.pieces.filter(p => p.owner === 'player' && p.unit);
         const notes = mine.reduce((n, p) => n + Engine.quirkN(g, p, 'specimenNotes'), 0);
         const mutated = notes ? mine.filter(p => p.alive && (p.quirks || []).some(q => C.MUTATIONS[q])).length : 0;
-        if (notes && mutated) { sanity(run, notes * mutated); summary.specimens = notes * mutated; }
+        if (notes && mutated) { sanity(run, notes * mutated, 'recovery', 'specimenNotes'); summary.specimens = notes * mutated; }
       }
       // The Dig's Excavator (js/expansions.js): each find dug up returns a sanity for each copy among the fielded.
       if (f.dug) {
         const ex = g.pieces.filter(p => p.owner === 'player' && p.unit).reduce((n, p) => n + Engine.quirkN(g, p, 'excavator'), 0);
-        if (ex) { sanity(run, ex * f.dug); summary.excavated = ex * f.dug; }
+        if (ex) { sanity(run, ex * f.dug, 'recovery', 'excavator'); summary.excavated = ex * f.dug; }
       }
       if (fx.run.finds && !last && ((fx.run.findsSure && f.kind !== 'fight') || rand(run) < fx.run.finds)) {
         found = findDraw(run);
@@ -4138,16 +4294,22 @@
       }
       // The roll call (docs/SANITY.md 5.2): a won fight with none of yours fallen, or no more than a quarter of the field.
       // Not after the Floor VI master (the descent is won there). Laudanum pays its copies only when it does.
+      // Under Sanity for small armies (a flag) the casualties are soldiers, each once (casualtiesOf), and the
+      // limited-casualty line is never under C.SANITY.rollFew (routLines' few, apart from the rout's own quarter).
       if (f.field > 0 && !last) {
-        const q = C.routLines(f.field).q, n = f.falls || 0;
-        const call = n === 0 ? C.SANITY.rollCall.clean : n <= q ? C.SANITY.rollCall.few : 0;
-        if (call) { summary.rollCall = call + (fx.run.sanityPerWin || 0) + loreCount(run, 'rollNames') * C.LORE.rollNames.roll; heal += summary.rollCall; }
+        const few = C.routLines(f.field).few, n = casualtiesOf(f);
+        const call = n === 0 ? C.SANITY.rollCall.clean : n <= few ? C.SANITY.rollCall.few : 0;
+        if (call) { summary.rollCall = call + (fx.run.sanityPerWin || 0) + loreCount(run, 'rollNames') * C.LORE.rollNames.roll; heal += summary.rollCall; heals.push({ kind: 'recovery', src: 'rollCall', n: summary.rollCall }); }
+        // Sanity for small armies: every won fight returns C.SANITY.victory, apart from the roll call (no roll-call
+        // multiplier reads it: not Laudanum, not the Roll of Names). Never after the last master; never on a retreat.
+        if (C.SANITY.victory) { summary.victory = C.SANITY.victory; heal += summary.victory; heals.push({ kind: 'recovery', src: 'victory', n: summary.victory }); }
       }
       if (run.startId === 'order') {
         summary.evensong = g.pieces.filter(p => p.owner === 'player' && p.alive && p.raisedBy === 'raise').length * C.EVENSONG;
         heal += summary.evensong;
+        heals.push({ kind: 'recovery', src: 'evensong', n: summary.evensong });
       }
-      if (heal) { sanity(run, heal); summary.sanity += heal; }
+      if (heal) { sanityParts(run, heals); summary.sanity += heal; }
     } else {
       // A lost fight ends the descent, unless a Witch Bottle breaks in its place: one bottle a loss (docs/STACKING.md
       // 8.2). Under the Twin Glass a bottle counts F times: it cracks F - 1 times (run.bottleWear) before it breaks.
@@ -4165,22 +4327,42 @@
       summary.toll = f.tollPaid || 0; summary.stared = f.stared || 0; summary.wakePaid = f.wakePaid || 0; summary.falls = f.falls || 0; summary.field = f.field;
       if (fx.run.tideDue && (won || summary.secondChance)) {
         const d = tideDue(run, g);
-        if (d.due) { sanity(run, -d.due); summary.sanity -= d.due; }
+        if (d.due) { sanity(run, -d.due, 'due', 'tide'); summary.sanity -= d.due; }
         summary.due = d.due; summary.duePaid = d.paid;
       }
-      if ((f.falls || 0) > C.routLines(f.field).h) {
+      // A rout: more than half the field fallen; under Sanity for small armies, counted in soldiers, and a small army
+      // nearly destroyed (C.routedBy) has routed too.
+      if (C.routedBy(casualtiesOf(f), f.field)) {
         run.floorRouted = true; summary.routed = true;
-        if (won) haunt(run);
+        if (won) { haunt(run); summary.haunted = true; }
       }
     }
     if (run.witnesses?.length) {
       const standing = new Set(g.pieces.filter(p => p.owner === 'player' && p.alive).map(p => p.unit));
       const fulfilled = won ? run.witnesses.filter(uid => f.witnessAttacks?.includes(uid) && standing.has(uid)).length : 0;
       const before = run.sanity;
-      if (fulfilled) sanity(run, fulfilled * C.WITNESS_PAGE.stake);
+      if (fulfilled) sanity(run, fulfilled * C.WITNESS_PAGE.stake, 'refund', 'witness');
+      // The Well reads net spending (C.SANITY.wellNet): a refunded stake it counted is taken back; a forfeited one stays.
+      if (run.wellStaked) {
+        const back = Math.min(run.wellStaked, fulfilled * C.WITNESS_PAGE.stake);
+        if (back) run.wellSpent = Math.max(0, (run.wellSpent || 0) - back);
+        run.wellStaked = 0;
+      }
       summary.witness = { fulfilled, forfeited: run.witnesses.length - fulfilled, refund: run.sanity - before };
       summary.sanity += summary.witness.refund;
       run.witnesses = [];
+    }
+    // The fight's sanity accounts and casualty counts (docs/SANITY.md section 23): reports only.
+    {
+      const book = Object.assign({}, casualtyBook(f));
+      book.counted = casualtiesOf(f);
+      book.final = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.unit && p.unit !== 'tome' && p.fallCause !== 'hymn').length;
+      book.temporary = g.pieces.filter(p => p.owner === 'player' && p.temp).length;
+      book.sightRepeats = f.sightRepeats || 0;
+      book.fearShown = f.fearShown || 0; book.fearHeld = f.fearHeld || 0;
+      summary.casualties = book;
+      if (f.sanityAccounts) summary.accounts = { kinds: f.sanityAccounts.kinds, srcs: f.sanityAccounts.srcs };
+      summary.mind = f.mind || null;
     }
     if (f.resources) {
       summary.resources = {};
@@ -4761,7 +4943,7 @@
       }
       crowned(run, u);
       // The Recruiting Sergeant’s Handbill: every soldier recruited costs 3 sanity (spent of your own will).
-      if (fx.devilsCommission) { sanity(run, -DEVILS_PRICE); wellSpend(run, DEVILS_PRICE); }
+      if (fx.devilsCommission) { sanity(run, -DEVILS_PRICE, 'spend', 'devilsCommission'); wellSpend(run, DEVILS_PRICE); }
       bookOfNames(run, u);
       const name = u.specialist || C.watchTrap(u) ? roleName(u) : C.label('player', u.type);
       const upgrades = u.quirks.filter(q => !C.WATCH_TRAPS.includes(q));
@@ -4944,8 +5126,9 @@
       // The steady ceiling (docs/SANITY.md 5.2): the limit rises more after a floor with no rout. Nothing is restored.
       const rise = run.floorRouted ? C.SANITY.maxPerFloor : C.SANITY.maxSteady;
       run.maxSanity += rise;
+      accountMax(run, rise, 'stair');
       // The sanity rebalance (a flag, C.applySanity): from Floor stairRestore down, the stair restores what it adds.
-      if (C.SANITY.stairRestore && run.act >= C.SANITY.stairRestore) sanity(run, rise);
+      if (C.SANITY.stairRestore && run.act >= C.SANITY.stairRestore) sanity(run, rise, 'recovery', 'stair');
       run.floorRouted = false;
       run.newFloor = true;
       run.reinforced = [];
@@ -5013,7 +5196,7 @@
       const item = C.PACTS[id];
       if (!item) continue;
       if (!p.broken.includes(i) && run.sanity > item.upkeep) {
-        sanity(run, -item.upkeep);
+        sanity(run, -item.upkeep, 'pact', 'pact:' + id);
         kept.push(id);
       } else {
         const strongest = run.army.filter(u => INFO[u.type].mover).sort((a, b) => INFO[b.type].rank - INFO[a.type].rank)[0];
@@ -5229,7 +5412,7 @@
       if (pay === 'sanity' ? cost == null || run.sanity <= cost : run.silver < price) return null;
       const heal = cost == null && what === 'relic' && !p.sold.some(id => id.startsWith('relic')) ? effects(run).run.relicPurchaseHeal || 0 : 0;
       if (cost != null) {
-        sanity(run, -cost); wellSpend(run, cost);
+        sanity(run, -cost, 'spend', 'treasury:' + (o.id || what)); wellSpend(run, cost);
         if (o.kind === 'relic') (run.sanityBought ||= {})[o.id] = (run.sanityBought[o.id] || 0) + 1;
       } else traderSpend(run, price);
       p.sold.push(what + arg);
@@ -5242,14 +5425,14 @@
       const offer = takeOffer(run, o);
       if (!heal) return offer;
       const before = run.sanity;
-      sanity(run, heal);
+      sanity(run, heal, 'recovery', 'relicPurchaseHeal');
       const gained = run.sanity - before;
       return gained ? `${offer} The Counterseal restores ${gained} sanity.` : offer;
     }
     const s = SERVICES[what];
     if (!s || !shopHasService(run, what) || run.silver < servicePrice(run, what)) return null;
     price = servicePrice(run, what);
-    if (what === 'rest') { sanity(run, innRestore(run)); run.haunts = 0; run.innNights = (run.innNights || 0) + 1; text = 'You sleep without dreaming. Mostly.'; }
+    if (what === 'rest') { sanity(run, innRestore(run), 'recovery', 'inn'); run.haunts = 0; run.innNights = (run.innNights || 0) + 1; text = 'You sleep without dreaming. Mostly.'; }
     if (what === 'promote') { const r = promote(run, arg, false, choice); if (!r) return null; if (p.study) delete p.study[arg]; text = `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
     if (what === 'teach') { if (studyChoices(run, arg).indexOf(choice) < 0) return null; text = teach(run, arg, choice); if (!text) return null; (p.taught = p.taught || []).push(arg); }
     // Cleanse takes away one Mark, at its price per Mark (docs/STACKING.md 4.3).
@@ -5488,7 +5671,7 @@
     run.parts = (run.parts || 0) + SCRAP_PARTS;
     return `Your ${C.label('player', u.type)} goes into the furnace: ${SCRAP_PARTS} parts.`;
   }
-  function campRest(run) { const n = effects(run).run.feastOfVictory ? 0 : restAmount(run); sanity(run, n); run.haunts = 0; leave(run); return `You rest by the fire. (+${n} sanity)`; }
+  function campRest(run) { const n = effects(run).run.feastOfVictory ? 0 : restAmount(run); sanity(run, n, 'recovery', 'rest'); run.haunts = 0; leave(run); return `You rest by the fire. (+${n} sanity)`; }
   // Train: a promotion you choose, with its calling (`to`; the first open one when left out). The night's choice.
   function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; leave(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
   // Study: teach a piece one of its two abilities (studyChoices). The night's choice.
@@ -5510,7 +5693,7 @@
     if (campRetrainWhy(run, uid)) return null;
     const r = retrain(run, uid);
     if (!r) return null;
-    sanity(run, -C.SANITY.retrain);
+    sanity(run, -C.SANITY.retrain, 'spend', 'retrain');
     run.pending.retrained = uid;
     if (run.pending.study) delete run.pending.study[uid];   // its new role is offered abilities that fit it
     return `Your ${C.label('player', r.from)} retrains as a ${C.label('player', r.to)}. (-${C.SANITY.retrain} sanity)${changedText(r)}`;
@@ -5541,10 +5724,10 @@
     // The Admission Ledger (batch I5): the price is given back as it is paid (never counted as spent or lost), and 2
     // sanity more a copy, recovered.
     const ledger = effects(run).run.admissionLedger || 0;
-    if (!ledger) sanity(run, -price);
+    if (!ledger) sanity(run, -price, 'spend', 'admission');
     else {
       const before = run.sanity;
-      sanity(run, Math.min(Engine.MANY, 2 * ledger));
+      sanity(run, Math.min(Engine.MANY, 2 * ledger), 'recovery', 'admissionLedger');
       catalogNote(run, 'admission_ledger', `The Admission Ledger: the ${C.label('player', type)}’s admission gives back its ${price} sanity, and ${run.sanity - before} more.`);
     }
     unit.admitted = type;
@@ -5574,8 +5757,8 @@
     run.pending[kind] = true;
     if (kind === 'transference') {
       u.transferred = true;
-      sanity(run, C.TRANSFER);
-    } else sanity(run, -C.IMMERSE);
+      sanity(run, C.TRANSFER, 'recovery', 'transference');
+    } else sanity(run, -C.IMMERSE, 'spend', 'immersion');
     return true;
   }
 
@@ -5627,11 +5810,13 @@
     const o = eventChoices(run)[idx];
     if (!o || !eventOk(run, o) || run.pending.outcome) return null;
     const heal = run.lastUnknownFloor === run.act ? 0 : effects(run).run.eventWick || 0;
-    run.pending.outcome = o.apply(run, R) || '';
+    // The event's own changes of sanity are recorded under its name (sanity accounts).
+    SANITY_SRC = 'event:' + run.pending.id;
+    try { run.pending.outcome = o.apply(run, R) || ''; } finally { SANITY_SRC = null; }
     run.lastUnknownFloor = run.act;
     if (heal) {
       const before = run.sanity;
-      sanity(run, heal);
+      sanity(run, heal, 'recovery', 'eventWick');
       if (run.sanity > before) run.pending.outcome += ` The Lamplighter’s Spare Wick restores ${run.sanity - before} sanity.`;
     }
     return run.pending.outcome;
@@ -5671,7 +5856,7 @@
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,
     bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseChoices, raiseCost, admissionAbility, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
-    chooseReward, recruitPick, buy, SERVICES, servicePrice, mindOf, tollNow, tideDue, houseDrains, leave, campRest, campTrain,
+    chooseReward, recruitPick, buy, SERVICES, servicePrice, mindOf, tollNow, tideDue, houseDrains, sanityParts, sanitySpent, casualtiesOf, SANITY_KINDS, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
