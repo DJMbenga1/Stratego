@@ -3141,6 +3141,11 @@
       const last = f.kind === 'boss' && run.act >= C.ACTS.length;
       // Buried finds dug out this fight (the Dig): an uncommon relic each, kept now that the fight is won.
       if (f.dug) { summary.dug = []; for (let i = 0; i < f.dug; i++) { const id = giveRandomRelic(run, 'uncommon'); summary.dug.push(relicName(id)); } }
+      // The Dig's Excavator (js/expansions.js): each find dug up returns a sanity for each copy among the fielded.
+      if (f.dug) {
+        const ex = g.pieces.filter(p => p.owner === 'player' && p.unit).reduce((n, p) => n + Engine.quirkN(g, p, 'excavator'), 0);
+        if (ex) { sanity(run, ex * f.dug); summary.excavated = ex * f.dug; }
+      }
       if (fx.run.finds && !last && ((fx.run.findsSure && f.kind !== 'fight') || rand(run) < fx.run.finds)) {
         found = findDraw(run);
         if (found.length) summary.find = found.length > 1 ? 'two relics turned up in the spoil; keep one' : 'a relic turned up in the spoil';

@@ -292,3 +292,53 @@ test('Veterans\' choice: a field promotion waits for the player; each one crosse
   assert.equal(u.type, was);
   assert.ok(u.quirks.indexOf(q) >= 0);
 });
+
+/* ---------- The Dig ---------- */
+test('Dig: under digManeuvers knocking shelving down keeps the turn for a move', () => {
+  const pos = () => [['sapper', 3, 2], ['runner', 5, 0]];
+  let s = hand(pos(), [['seer', 0, 2]], { demolish: 2 });
+  Engine.fillUses(s);
+  let t = Engine.ACTIONS.demolish.targets(Engine.viewFor(s, 'player'), 'player')[0];
+  Engine.useAction(s, 'player', 'demolish', t);
+  assert.equal(s.turn, 'enemy');
+  s = hand(pos(), [['seer', 0, 2]], { demolish: 2, xf_digManeuvers: 1 });
+  Engine.fillUses(s);
+  t = Engine.ACTIONS.demolish.targets(Engine.viewFor(s, 'player'), 'player')[0];
+  const ev = Engine.useAction(s, 'player', 'demolish', t);
+  assert.ok(ev.keptTurn);
+  assert.equal(s.turn, 'player');
+  go(s, 'p1', 4, 0);
+  assert.equal(s.turn, 'enemy');
+});
+
+test('Dig: under shaftStrike the soldier the Shaft brings up may step or strike, then the turn ends', () => {
+  const s = hand([['major', 3, 2]], [['runner', 2, 3]], { shaft: 1, xf_shaftStrike: 1 });
+  Engine.fillUses(s);
+  const t = Engine.ACTIONS.shaft.targets(Engine.viewFor(s, 'player'), 'player').find(x => x.r === 3 && x.c === 3);
+  assert.ok(t, 'up beside the other shelving');
+  const ev = Engine.useAction(s, 'player', 'shaft', t);
+  assert.ok(ev.keptTurn);
+  assert.equal(armed(s).src, 'shaftStrike');
+  const ev2 = go(s, 'p0', 2, 3);
+  assert.equal(ev2.attack.result, 'attacker');
+  assert.equal(s.turn, 'enemy', 'the follow-up ends the turn');
+});
+
+test('Dig: Subterranean Hunter out of a tunnel; Shoring beside cleared ground', () => {
+  const s = hand([['major', 4, 2, Q('subterraneanHunter', 'shoring')]], [['major', 3, 3]]);
+  assert.equal(Engine.fightOpts(s, 'p0', 'e0', { attTunnel: true }).attGrowth, 1);
+  assert.equal(Engine.fightOpts(s, 'p0', 'e0').attGrowth, 0);
+  s.memo.player.demolish = { cleared: [[4, 1]] };
+  s.turn = 'enemy';
+  assert.equal(Engine.fightOpts(s, 'e0', 'p0').defGrowth, 1);
+});
+
+test('Dig: Breach Engineer clears a trap and a friend beside it moves; Surveyor keeps a Recon from a burrow', () => {
+  const s = hand([['sapper', 4, 2, Q('breachEngineer')], ['runner', 3, 3]], [['mine', 3, 2]]);
+  go(s, 'p0', 3, 2);
+  assert.equal(armed(s).src, 'breachEngineer');
+  assert.ok(armed(s).noAttack);
+  const t = hand([['runner', 4, 2, Q('surveyor')]], [['seer', 0, 2]]);
+  Engine.RULES.xDig.on.moved(t, { piece: t.pieces[0], how: 'burrow', from: [5, 2] }, 'player', { memo: (side, k, v) => { t.memo[side][k] = v; } });
+  assert.equal(bank(t)[0].type, 'recon');
+});

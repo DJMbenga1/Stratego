@@ -356,6 +356,49 @@
       } },
     });
 
+    /* ---------- The Dig: reshaping the field (the third addendum, section 2) ---------- */
+    party('digManeuvers', 'dig', { name: 'Engineering maneuvers', text: 'Knocking shelving down and opening a burrow mouth no longer take the turn: after either, you still make your move (under coordinated turns each is the maneuver).' });
+    party('shaftStrike', 'dig', { name: 'The Shaft: up and at them', text: 'The soldier the Shaft brings up may step one square or attack at once.' },
+      { type: 'act', what: 'the soldier the Shaft brought up', origin: 'signature' });
+    party('burrowRun', 'dig', { name: 'The burrow run', text: 'When the second burrow mouth opens, the soldier nearest it keeps a move for later.' },
+      { type: 'move', what: 'the soldier nearest the new mouth', origin: 'doctrine', banked: true });
+    party('shoring', 'dig', { group: 'ability', name: 'Shoring', text: 'An engineering ability: defends one rank higher beside ground your side altered.' });
+    party('excavator', 'dig', { group: 'ability', name: 'Excavator', text: 'An engineering ability: a find dug up in a fight it fought returns 1 sanity.' });
+    party('breachEngineer', 'dig', { group: 'ability', name: 'Breach Engineer', text: 'An engineering ability: a trap it clears lets a friend beside it move at once.' },
+      { type: 'move', what: 'a friend beside the engineer' });
+    party('subterraneanHunter', 'dig', { group: 'ability', name: 'Subterranean Hunter', text: 'An engineering ability: attacks one rank higher out of a tunnel or burrow.' });
+    party('surveyor', 'dig', { group: 'ability', name: 'Surveyor', text: 'An engineering ability: its first burrow passage each fight keeps a Recon.' },
+      { type: 'recon', what: 'the surveyor', banked: true });
+    // The Shaft's follow-up is open when the square it comes up on has a step or an attack beside it.
+    Engine.shaftFollows = (s, side, t) => Engine.DIRS.some(([dr, dc]) => {
+      const r = t.r + dr, c = t.c + dc;
+      if (!Engine.inBounds(s, r, c) || Engine.isLake(s, r, c)) return false;
+      const q = Engine.pieceAt(s, r, c);
+      return !q || q.owner !== side;
+    });
+    Engine.burrowRunner = (s, side, at) => nearestMover(s, side, at, null);
+    defineRule({
+      id: 'xDig', always: true,
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !p || !p.alive || !ctx.clearedTrap || !N(s, p, 'breachEngineer') || count(s, side, pid('breachEngineer', p)).turn >= N(s, p, 'breachEngineer')) return;
+          const friends = beside(s, p, side).filter(mover).map(q => q.id).sort();
+          if (!friends.length || blocked(s, side, 'breachEngineer', ctx)) return;
+          fx.arm(side, { lock: { among: friends }, noAttack: true, src: 'breachEngineer', type: 'move', ownerOnly: true, standDown: true, optional: true });
+          counted(s, side, pid('breachEngineer', p), fx);
+          return { ids: [p.id], data: { kind: 'breach' } };
+        },
+        moved(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || ctx.how !== 'burrow' || !N(s, p, 'surveyor') || count(s, side, pid('surveyor', p)).fight >= N(s, p, 'surveyor')) return;
+          bankIt(s, side, fx, { src: 'surveyor', type: 'recon', by: p.id });
+          counted(s, side, pid('surveyor', p), fx);
+          return { ids: [p.id], data: { kind: 'surveyor' }, seen: 'owner' };
+        },
+      },
+    });
+
     Object.assign(Engine, { EXPANSIONS });
     return Engine;
   };

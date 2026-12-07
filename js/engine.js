@@ -2717,6 +2717,15 @@
         const falls = Object.values(s.falls?.[p.owner] || {}).reduce((sum, x) => sum + x, 0);
         n += counts.lastStand * Math.floor(falls / 3);
       }
+      // The Dig's abilities (js/expansions.js): Subterranean Hunter out of a tunnel or burrow; Shoring beside ground the
+      // side has altered (shelving knocked down, a burrow mouth).
+      if (offense && counts.subterraneanHunter && hyp.attTunnel) n += counts.subterraneanHunter;
+      if (!offense && counts.shoring) {
+        const [r, c] = hyp.defAt || [p.r, p.c];
+        const cleared = s.memo?.[p.owner]?.demolish?.cleared || [];
+        const near = ([a, b]) => Math.abs(a - r) + Math.abs(b - c) === 1;
+        if (cleared.some(near) || (s.burrow || []).some(near)) n += counts.shoring;
+      }
       // The Grand Army's veteran abilities (js/expansions.js): Entrenched and Regimental Colours, in defence.
       if (!offense && (counts.entrenched || mods.hasColours)) {
         const [r, c] = hyp.defAt || [p.r, p.c];
@@ -3065,7 +3074,8 @@
         const body = bodyguardSwap(s, p, q, ev);
         if (body) defender = body.defender;
         const namedFight = named && !defender.revealed && defender.type !== 'banner';
-        const fx = explain(p.type, defender.type, fightOpts(s, p, defender));
+        // A tunnel or burrow attack (the Dig's Subterranean Hunter reads it, js/expansions.js).
+        const fx = explain(p.type, defender.type, fightOpts(s, p, defender, legal.tunnel || legal.burrow ? { attTunnel: true } : undefined));
         if (p.steam) p.steam = 0;
         if (namedFight) delete s.memo[me].trueName;
         let result = fx.result;

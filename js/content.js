@@ -581,6 +581,22 @@
     leadFromFront: { name: 'Lead from the Front', tier: 3, only: 'grandarmy', tags: ['tempo', 'swarm'], flag: 'leadFromFront',
       text: 'Once a fight, when it wins an attack with a friend beside the horror, a soldier beside it may attack at once.',
       fits: t => I_(t).mover && I_(t).rank >= 4, stack: { kind: 'add', line: n => `Lead from the Front x${n}: ${timesCap(n)} a fight, a supported win is followed by a friend’s attack.` } },
+    // The Dig's engineering abilities (js/expansions.js): only: 'dig', each offered under its flag.
+    shoring: { name: 'Shoring', tier: 1, only: 'dig', tags: ['fort', 'engineer'], flag: 'shoring',
+      text: 'Defends one rank higher beside shelving your side knocked down or a burrow mouth.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Shoring x${n}: defends ${countWord(n)} rank${n === 1 ? '' : 's'} higher beside ground your side altered.` } },
+    excavator: { name: 'Excavator', tier: 1, only: 'dig', tags: ['engineer', 'attrition'], flag: 'excavator',
+      text: 'When a buried find is dug up in a fight it fought, recover 1 sanity.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Excavator x${n}: recover ${n} sanity for each find dug up in a fight it fought.` } },
+    breachEngineer: { name: 'Breach Engineer', tier: 2, only: 'dig', tags: ['engineer', 'tempo'], flag: 'breachEngineer',
+      text: 'Once a turn, when it clears a trap, a friend beside it may move at once, without attacking.',
+      fits: t => t === 'sapper', stack: { kind: 'add', line: n => `Breach Engineer x${n}: up to ${countWord(n)} move${n === 1 ? '' : 's'} a turn, one for each trap cleared.` } },
+    subterraneanHunter: { name: 'Subterranean Hunter', tier: 2, only: 'dig', tags: ['elite', 'flank'], flag: 'subterraneanHunter',
+      text: 'Attacks one rank higher out of a tunnel or a burrow.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Subterranean Hunter x${n}: attacks ${countWord(n)} rank${n === 1 ? '' : 's'} higher out of a tunnel or burrow.` } },
+    surveyor: { name: 'Surveyor', tier: 1, only: 'dig', tags: ['intel', 'engineer'], flag: 'surveyor',
+      text: 'The first time each fight it goes through a burrow, it keeps a Recon for later.',
+      fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Surveyor x${n}: its first ${countWord(n)} burrow passage${n === 1 ? '' : 's'} each fight keep a Recon.` } },
   };
   const WATCH_TRAPS = ['bellSnare', 'dropGrate'];
   const watchTrap = piece => piece?.type === 'mine' ? WATCH_TRAPS.find(id => piece.quirks?.includes(id)) : undefined;

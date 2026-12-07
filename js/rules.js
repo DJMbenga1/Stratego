@@ -2469,6 +2469,8 @@
     // revealed: the act shows what it is.
     defineAction({
       id: 'demolish', key: 'J', kind: 'turn', uses: m => m.demolish || 0,
+      // The flagged maneuvers (js/expansions.js digManeuvers): knocking shelving down leaves the turn's move.
+      keepsTurn: (s, side) => Engine.flagOn(s, side, 'digManeuvers'),
       // Combat rules (coord): the tactical action, by a 3 that has not acted this turn (turnActionOpen, freshPiece).
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].demolish || 0) > 0,
       targets(view, side) {
@@ -2493,6 +2495,8 @@
     // an empty square beside another square of shelving or water. To the other side it is a one-square move.
     defineAction({
       id: 'shaft', key: 'G', kind: 'turn', uses: m => (m.shaft ? 1 : 0),
+      // The flagged Shaft (js/expansions.js shaftStrike): the soldier that came up may step or strike at once.
+      keepsTurn: (s, side, t) => Engine.flagOn(s, side, 'shaftStrike') && !!t && Engine.shaftFollows && Engine.shaftFollows(s, side, t),
       // Combat rules (coord): the tactical action, by a piece that has not acted this turn (turnActionOpen, freshPiece).
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].shaft || 0) > 0,
       // { by, r, c }
@@ -2514,6 +2518,8 @@
         const p = Engine.byId(s, t.by), from = [p.r, p.c];
         fx.shift(p.id, t.r, t.c, 'shaft');
         fx.spend(side, 'shaft');
+        if (Engine.flagOn(s, side, 'shaftStrike') && Engine.shaftFollows && Engine.shaftFollows(s, side, t))
+          fx.arm(side, { lock: { only: p.id }, oneStep: true, src: 'shaftStrike', type: 'act', standDown: true, optional: true });
         return { ids: [p.id], data: { kind: 'shaft', from, to: [t.r, t.c] } };
       },
     });
@@ -3642,6 +3648,8 @@
     // A piece that steps into one comes out beside the other. Either side may, so the mouths are public.
     defineAction({
       id: 'burrow', key: 'L', kind: 'turn', uses: m => (m.burrow ? 2 : 0),
+      // The flagged maneuvers (js/expansions.js digManeuvers): opening a mouth leaves the turn's move.
+      keepsTurn: (s, side) => Engine.flagOn(s, side, 'digManeuvers'),
       // Combat rules (coord): the tactical action, by a 3 that has not acted this turn (turnActionOpen, freshPiece).
       canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].burrow || 0) > 0 && (view.burrow || []).length < 2,
       targets(view, side) {
@@ -3659,6 +3667,12 @@
         fx.reveal(p.id, 'act');
         s.burrow.push([t.r, t.c]);
         fx.spend(side, 'burrow');
+        // The flagged burrow run (js/expansions.js burrowRun): the network done, the soldier nearest the new mouth keeps
+        // a move (the burrow is open to it, as to anyone).
+        if (s.burrow.length === 2 && Engine.flagOn(s, side, 'burrowRun') && Engine.burrowRunner) {
+          const q = Engine.burrowRunner(s, side, t);
+          if (q) fx.memo(side, 'bank', Engine.reviseBank(s, side, { src: 'burrowRun', type: 'move', by: q.id, noAttack: true, optional: true, standDown: true }));
+        }
         return { ids: [p.id], data: { kind: s.burrow.length === 1 ? 'open' : 'join', at: [t.r, t.c], n: s.burrow.length } };
       },
     });
