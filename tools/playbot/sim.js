@@ -95,6 +95,13 @@ function playFight(run, player, rng) {
       if (g.memo && g.memo.player && g.memo.player.frost && (g.memo.player.frost.now || []).length) t.frozenTurns = (t.frozenTurns || 0) + 1;
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
+      // The action economy (docs/ACTION_ECONOMY.md): with its flags the bot takes a kept action, a march or Overdrive
+      // as soon as one is open (a plain policy, for the Battle Laboratory, tools/playbot/lab.js). Without flags none is held.
+      const ga = run.flags ? grantAct(run, g) : null;
+      if (ga) {
+        const ev = Run.useAction(run, ga.id, ga.target);
+        if (ev) { t.grantActs = (t.grantActs || 0) + 1; t.actions = t.actions || {}; t.actions[ga.id] = (t.actions[ga.id] || 0) + 1; tally(t, ev); record(t, g, ev, known); continue; }
+      }
       const w0 = now();
       const a = player.act(run, rng, t.decisions);
       K.botMs += now() - w0;
@@ -509,7 +516,7 @@ function terrorOpts(cfg) {
 function playDescent(seed, kind, cfg) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 2654435761 >>> 0);
-  const run = Run.newRun(Object.assign({ seed, start: (cfg && cfg.start) || 'library' }, terrorOpts(cfg)));
+  const run = Run.newRun(Object.assign({ seed, start: (cfg && cfg.start) || 'library', flags: cfg && cfg.flags }, terrorOpts(cfg)));
   horrorsCfg(run, cfg);
   const out = { seed, kind, cfg: player.cfg, party: run.startId, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], offers: [], dismissals: [], ms: Date.now() };
   let floorSeen = 0, steps = 0;
@@ -603,10 +610,20 @@ function playDescent(seed, kind, cfg) {
 
 /* One fight on a given floor with a standard party, for controlled experiments. */
 /* cfg.boss names the master to meet (and sets the floor to its own); it implies nodeKind 'boss'. */
+// The first open action of the action economy's own (js/revisions.js), with its first target.
+function grantAct(run, g) {
+  const v = Engine.viewFor(g, 'player');
+  for (const id of ['drawBanked', 'forcedMarch', 'overdrive'].concat(run.flags && run.flags.redCatalogue ? ['redCatalogue'] : [])) {
+    if (!Engine.ACTIONS[id] || !Engine.canAction(g, 'player', id)) continue;
+    const ts = Engine.ACTIONS[id].targets(v, 'player');
+    if (ts.length) return { id, target: ts[0] };
+  }
+  return null;
+}
 function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 40503 >>> 0);
-  const run = Run.newRun(Object.assign({ seed, start: cfg && cfg.start }, terrorOpts(cfg)));
+  const run = Run.newRun(Object.assign({ seed, start: cfg && cfg.start, flags: cfg && cfg.flags }, terrorOpts(cfg)));
   horrorsCfg(run, cfg);
   if (cfg && cfg.boss) {
     if (!C.BOSSES[cfg.boss]) throw new Error('no master ' + cfg.boss);

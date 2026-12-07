@@ -111,6 +111,8 @@
       list.push(extra);
       s.memo[side].xQueue = { key: turnKey(s, side), list };
     }
+    // The action economy (js/grants.js) queues every source's grant here when the grants flag is held.
+    Engine.queueExtra = queueExtra;
     // lapsed(extra): called for each follow-up dropped because no piece its lock allows has a legal move. Whether one
     // has may turn on hidden kinds (a boxed-in mover beside hidden traps), so the engine says such a follow-up as offered
     // and passed up, as a declined one is (expArmQueued), never as nothing.
@@ -156,7 +158,10 @@
       // An optional extra move of these rules (the follow-ups of Exploitation and the Forbidden Manuscript) may be
       // declined. The turn then goes on to the next follow-up queued (said as the engine says one: expArmQueued), or to
       // the baseline's action left, and passes otherwise (Engine.useAction's hand-on, refusedGoesOn).
-      canUse: (v, side) => myTurn(v, side) && (on(v, side, 'exploit') || on(v, side, 'manuscript')) && !!(v.extra[side] && v.extra[side].armed && v.extra[side].optional),
+      // The action economy (js/grants.js, the grants flag): any armed grant may be declined, except the ones Stay (Z) and
+      // Stand down (X) already answer, so two buttons never do one thing.
+      canUse: (v, side) => myTurn(v, side) && !!(v.extra[side] && v.extra[side].armed) && (((on(v, side, 'exploit') || on(v, side, 'manuscript')) && !!v.extra[side].optional) ||
+        (!!Engine.grantsOn && Engine.grantsOn(v, side) && !v.extra[side].stay && !v.extra[side].standDown)),
       targets: () => [null],
       apply(s, side) {
         s.extra[side] = null;

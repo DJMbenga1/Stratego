@@ -30,6 +30,18 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Controls:** full mouse and keyboard (every button shows its key; Fight rules is T; the expedition wheel turns on the arrow keys or A/D, Enter sets out; party action is Q; Steel is E; Trade is I, with Feint on V; Survey is Y; Fortify (Engineer’s Kit) is J; Last Dispatch is U; Stand down (an extra move a stacked count gave) is X; Stay (Breakthrough’s step) is Z; Pass (a side that can only make pinned attacks) is B; Seize (the Asylum, under half sanity) is H; Buy (the Burglars) is S; at placement Scout Report's picks are U and Turned Eye's switch E; Burrow (the Dig) is L and Couple (the Works) is C; coach Got it is O).
 - **Layout and pieces (owner, 30 Nov 2026):** the map and the board are the biggest thing on screen (`body.fit`: the board is the largest square the window leaves; in a fight the board sits between your army column (left) and the horrors' (right), as tall as the board; on phones the armies become strips above and below the board). **(1 Dec 2026)** The owner had the fight screen's right-hand column removed (Inspect, the Ranks box, Field notes): above the board there is only one bar (the fight's name and turn, the latest event with the hint under it, the action buttons, and a master's twists and doctrine as its last row), then the coach and the deployment trays when they apply. Everything Inspect used to say is on the details cards, including what an attack by the selected piece would do (`attackTip`); on a touch screen a tap on a piece shows its card. Pieces are never shown by a personal name, only role and rank (`C.label`); `u.name` still exists in saves but no screen or message uses it. The party is its own **Army tab** (key P, Esc back). Pointing at or focusing a piece, a piece in an army column, a party piece or an offer shows a details card (`tipHtml` in `ui.js`); a hidden horror's card shows only what you have learned of it (facts and pencil marks), and a grey (not found) chip in their column stands for its kind only, never a square (`hiddenKindTip`). The UI iterates `Engine.TYPES`/`INFO` for ranks, never a fixed list.
 
+## The action economy (7 Dec 2026, all behind flags)
+
+- The owner's three addenda (action generation, build diversity, the eight expeditions) are answered in
+  `docs/ACTION_ECONOMY.md`: the audit of the one-slot extra move, the grant system (`js/grants.js`: types, a registry of
+  every source, a pending list, per-source policy, ceilings), eighteen relic revisions, two ability revisions and an
+  action engine for each expedition (`js/revisions.js`), the fixes, the power audit (`tools/power-audit.js`,
+  `docs/POWER_AUDIT.md`) and the Battle Laboratory (`tools/playbot/lab.js`, `docs/combat-results/LAB.md`).
+- **Nothing changes unless a flag is on.** Flags live in `run.flags` (`Run.setFlags`; Settings, Experimental rules) and
+  reach a fight as the player's side mods `xf_<id>`. Tests: `test/grants.test.js`, `test/revisions.test.js`.
+- Fixed for everyone: Blood on the Bayonet's bonus is each soldier's own; the Living Mine's own step keeps Creeping's charge.
+- Open: the owner's approval of each flag; the trap build's losses (the lab: the Volume taken); the "not built" lists.
+
 ## Reading Room and trader stock
 
 - The Reading Room offers up to three choices and one reroll for 2 sanity. A reroll refreshes the unsold shelves. A trader draws three or four offers across recruits, curios, provisions and services.

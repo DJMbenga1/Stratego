@@ -55,7 +55,11 @@
   const savedSettings = store.get('facedown.settings', null);
   // anim: 'full' | 'quick' | 'off' (fight scenes, slides, the map's travel, a taken card); frames: pieces on their old
   // framed tiles instead of standing figures; lamp: the lantern's light over the board (owner, 2 Dec 2026).
-  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true }, savedSettings || {}, { v: 2 });
+  // experimental: the action economy's flags (docs/ACTION_ECONOMY.md), off until the owner approves them: 'off', 'grants'
+  // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
+  // play takes it from its next fight.
+  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'off' }, savedSettings || {}, { v: 2 });
+  const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : [];
   if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
@@ -325,7 +329,7 @@
     meta.terrors = meta.terrors || {};
     meta.terrors[startId] = { won: row.won, pick: n, carried: row.carried };
     delete meta.terrorNote;
-    run = Run.newRun({ start: startId, terror: n, first: !meta.runs });
+    run = Run.newRun({ start: startId, terror: n, first: !meta.runs, flags: experimentalFlags() });
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
     meta.runs++; saveMeta();
     SND.play('select');
@@ -1226,7 +1230,7 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize'];
+  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive'];
   const SIG_HINT = {
     emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
     secondMuster: ['Choose a soldier beside the arriving reserve.'],
@@ -1244,7 +1248,23 @@
     restraint: ['The Restraint: choose a lit horror to strap down until the other side loses another piece.'],
     drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be shown.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
+    // The action economy (js/revisions.js): a kept action, and Overdrive.
+    drawBanked: ['Choose a soldier holding a kept action.', 'Choose its lit square, or the soldier again for a kept attack.'],
+    overdrive: ['Overdrive: choose an engine at full steam. After your next move it moves or attacks again.'],
   };
+  /* An earned action said on one line (docs/ACTION_ECONOMY.md section 7): its source, its kind (Step, Move, Strike, Act,
+   * Command, Advance), who may take it, and how to pass it up. No dialog: the hint under the board carries it. */
+  const grantName = x => `${C.RULE_NAMES[x.src] || 'An earned action'} (${((Engine.GRANT_TYPES || {})[x.type || ((Engine.GRANT_SOURCES || {})[x.src] || {}).type] || { name: 'Act' }).name})`;
+  function grantHint(g, ex, keys) {
+    const T = (Engine.GRANT_TYPES || {})[ex.type || ((Engine.GRANT_SOURCES || {})[ex.src] || {}).type];
+    if (!T) return '';
+    const G = (Engine.GRANT_SOURCES || {})[ex.src] || {};
+    const one = ex.lock && ex.lock.only ? byId(ex.lock.only) : null;
+    const who = one ? `your ${nm('player', one.type)}` : G.what || 'a soldier';
+    const can = id => Engine.canAction(g, 'player', id);
+    const pass = can('decline') ? ` Decline (${keys.decline || Engine.ACTIONS.decline.key}) passes it up.` : can('standDown') ? ` Stand down (${keys.standDown || Engine.ACTIONS.standDown.key}) passes it up.` : '';
+    return `${C.RULE_NAMES[ex.src] || 'An earned action'}: ${T.name}, ${who}: ${T.text}${ex.attackOnly && !/attack only/.test(T.text) ? ', an attack only' : ''}.${pass}`;
+  }
   // What a turn action costs, said as the turn stands: under two actions a turn it is one of them; classic, the turn.
   const coordOn = g => !!(g && g.mods && g.mods.player && g.mods.player.coord);
   const turnCost = g => (coordOn(g) ? 'and takes one of your turn’s two actions' : 'and ends the turn');
@@ -4949,6 +4969,11 @@
       else if (ex && ex.armed && ex.src === 'exploit') hint = `Exploitation: another piece may step one square, without attacking, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (ex && ex.armed && ex.src === 'manuscript') hint = `The Forbidden Manuscript: another piece may move at once, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
+      // The action economy (js/grants.js): any other earned action says its source, its soldier, what it may do and
+      // whether it may be declined; the ones waiting behind it are named after it, in order.
+      if (ex && ex.armed && !hint) hint = grantHint(g, ex, actKeys);
+      const waiting = Engine.pendingGrants ? Engine.pendingGrants(g, 'player').filter(x => x.pending) : [];
+      if (waiting.length) hint = (hint ? hint + ' ' : '') + `Then: ${waiting.map(x => grantName(x)).join(', ')}.`;
       if (Engine.legalMoves(g, 'player').some(m => m.pass)) {
         hint = hint || 'Pinned: the only attacks are on the pieces that hold you. Pass (B) waits.';
         acts.push(fightAction('pass', 'Pass', { key: 'B', core: true }));
@@ -5765,6 +5790,11 @@
         <label class="check" for="opt-lamp"><input type="checkbox" id="opt-lamp" data-set="lamp" ${settings.lamp ? 'checked' : ''}><span>Lantern light on the board</span></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
         <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
+        <label class="field" for="opt-experimental"><span>Experimental rules</span><select id="opt-experimental" data-set="experimental">
+          <option value="off" ${settings.experimental === 'off' ? 'selected' : ''}>Off</option>
+          <option value="grants" ${settings.experimental === 'grants' ? 'selected' : ''}>Earned actions wait their turn</option>
+          <option value="all" ${settings.experimental === 'all' ? 'selected' : ''}>Every revised relic, ability and expedition rule</option></select></label>
+        <p class="dim">Experimental rules take effect from the next fight.</p>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
           ${run.mode === 'run' ? '<p class="dim">The descent is saved in this browser. Resume it from the title screen.</p>' : ''}` : ''}`;
     } else if (modal.kind === 'sanity') {
@@ -7240,6 +7270,8 @@
       const k = e.target.dataset && e.target.dataset.set;
       if (!k) return;
       settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      // The experimental rules: a descent in play takes them from its next fight.
+      if (k === 'experimental' && run && run.mode === 'run') { Run.setFlags(run, experimentalFlags()); saveRun(); }
       SND.muted = !settings.sound;
       SND.setMenu(page === 'title');
       saveSettings();
