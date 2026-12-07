@@ -248,6 +248,8 @@
     breedingCage: 0,
     // Batch I2: the Dig's faction relics in the fight (the Journal and the Folly are the run's).
     buriedHoard: 0, endlessPick: 0, movingEarth: 0, libraryBeneath: 0,
+    // Batch I4: the Order's faction relics.
+    saltAltar: 0, blackEstuary: 0, drownedRosary: 0, gospelReturned: 0, fleshOfMany: 0, drownedKingdom: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -1007,6 +1009,9 @@
       // Two pieces of a side become one for the fight (the Hymn): b leaves the board as fallen, a becomes `to` with
       // both pieces' abilities. Both should be revealed first (the act shows them).
       fuse: (aId, bId, to) => q('fuse', aId, bId, to),
+      // A piece's abilities for the rest of the fight (the Flesh of Many): `add` joins them, one copy of each in `drop`
+      // leaves. Never its unit's: the roster keeps its own.
+      lend: (id, add, drop) => q('lend', id, add || [], drop || []),
       spend: (side, id) => q('spend', side, id || g.rule.id),
       pool: (r, c, pieceId) => q('pool', r, c, pieceId || null),
       spread: () => q('spread'),
@@ -1109,6 +1114,10 @@
       else if (k === 'fuse') fusePieces(s, a, b, c, depth, ev);
       else if (k === 'steam') { const p = byId(s, a); if (p && p.alive) p.steam = b; }
       else if (k === 'gain') { const u = s.uses[a]; if (u) u[b] = (u[b] || 0) + c; }
+      else if (k === 'lend') {
+        const p = byId(s, a);
+        if (p) { const out = (p.quirks || []).slice(); for (const x of c) { const i = out.indexOf(x); if (i >= 0) out.splice(i, 1); } p.quirks = out.concat(b); }
+      }
       else if (k === 'convert') convertPiece(s, a, b, ev);
       else if (k === 'slay') {
         const p = byId(s, a), kl = b ? byId(s, b) : null;

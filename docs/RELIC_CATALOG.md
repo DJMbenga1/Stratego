@@ -144,6 +144,12 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | The Colonel's Epaulettes | Grand Army | **Built, batch I1** | the Veterans' milestones only, never the veteran mark Colours of the Old Regiment reads |
 | The Broken Standard | Grand Army | **Built, batch I1** | narrower than the Black Testament: a veteran, two abilities, the heir chosen among those that fought |
 | The Colonel's Will | Grand Army | **Built, batch I1** | the milestone abilities only (2nd, 5th, 8th kill), not the flagged Veterans' choice |
+| The Salt-Stained Altar | Order | **Built, batch I4** | a soldier given up: the Hymn's vessel or a Martyr fallen attacking, never an ordinary fall |
+| The Black Estuary | Order | **Built, batch I4** | apart from Offerings (a raising every second fall of yours): a horror drowned |
+| The Drowned Rosary | Order | **Built, batch I4** | apart from Offerings: risings, not falls; a use spent given back, as batch H1's charges |
+| Gospel of the Returned | Order | **Built, batch I4** | apart from the Gospel of Rebirth (a rank a rising): a mutation |
+| The Flesh of Many | Order | **Built, batch I4** | Overlap: the Hymn itself joins both pieces' abilities in the one that stays; the Flesh gives them to the one sung away |
+| The Drowned Kingdom | Order | **Built, batch I4** | apart from the tide's spread (Lucid): a ring a horror drowned |
 
 ### Evolutions
 
@@ -623,6 +629,53 @@ Decisions:
   taken (the descent is never lost to a find, and the Laughing Saint is never called on for one); a lost fight keeps
   nothing and costs nothing.
 
+### Batch I4: the Order of the Quiet Tide's sacrifices, floods and risings
+
+The fourth faction sub-batch, dealt only to the Order (`party: 'order'`). A soldier **given up** is one of yours you
+give by your own act: the one the Hymn sings away (it falls, cause `hymn`), or a Martyr of yours that falls in an attack
+it made; an ordinary fall is never one. A horror **drowned** is one that steps onto a flood of yours (killed, cause
+`tide`). A **rising** is any soldier of yours standing up again by its id (the engine's `rises` hook: the Raise, the
+Drowned, the Two Deaths, the Cursed Exchange and the rest). Five play in the fight (js/catalog-relics.js); the Altar's
+halving is paid by the run (js/run.js `riteCost`, `readRite`) and the Gospel's mutation kept by it (`returnedAfterFight`).
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Salt-Stained Altar (`salt_altar`) | common | The first soldier you give up in each fight (sung away by the Hymn, or a Martyr fallen in its own attack) halves the sanity of the next rite you read in that fight, rounded down. | The first 2 given up in each fight, a rite halved for each. |
+| The Black Estuary (`black_estuary`) | common | The first horror drowned in your flood in each fight gives back a use of Raise you spent. With none spent, it waits for the next one spent. | The first 2 horrors drowned in each fight. |
+| The Drowned Rosary (`drowned_rosary`) | uncommon | The second rising of a soldier of yours in each fight (the same soldier risen twice counts twice) gives back a use of Raise you spent. With none spent, it waits for the next one spent. | Every second rising, the first 2 times in each fight. |
+| Gospel of the Returned (`gospel_returned`) | rare | The first time each soldier of yours rises in a fight, it takes a mutation it lacks, for that fight. If it then wins a clash and stands as you win, the mutation is its own: the first in each fight. | The first 2 mutations kept in each fight. |
+| The Flesh of Many (`flesh_of_many`) | legendary | When the Hymn sings two soldiers into one, the one sung away takes the other’s abilities too (those it can hold), for the fight: raised again, it holds both. What this gives is never sung on to another. | One Flesh joins as much as two (a second copy adds nothing: it is not offered once held). |
+| The Drowned Kingdom (`drowned_kingdom`) | legendary | Each horror drowned in your flood floods every empty square beside where it went under (never water, a piece, a flood or an Eye). A horror floods only once. | Every empty square within 2 steps. |
+
+Decisions:
+- **A soldier given up** is defined narrowly, as the catalog asks: the Hymn's vessel and a Martyr fallen attacking (the
+  Martyr's own act: whatever destroys it is destroyed too). A soldier lost defending, drowned, or losing an ordinary
+  attack is not. The Altar banks a halving in your memo (`saltAltar.n`, yours alone) and the run spends one on the next
+  rite read in that fight (`run.fight.altarUsed`): the price is the rite's after the Lucid discount, halved and rounded
+  down, and the Gibbering Idol pays back what is left. The rite's cost shown and checked (`riteCost`) is the halved one.
+- **A use of Raise given back** (the Estuary, the Rosary) follows batch H1's charges: one spent, never past the fight's
+  count (`mods.raise`); with none spent it is owed (your memo) and comes back as the next Raise is used.
+- **The risings** are read through the engine's `rises` hook, so every legitimate rising counts, whatever raised it. The
+  hook runs inside the rising with no effects of its own, so the Rosary's use and the Gospel's mutation are given there
+  (as the Borrowed Uniform's mark always was) and told after the move, action or turn's end that raised
+  (`memo.orderNews`, yours alone). The Rosary counts every rising, the same soldier's again included; what it gives is
+  bounded by its copies, never by the risings, so no raising pays for itself without end.
+- **Gospel of the Returned's mutation** goes on the piece for the fight only (never the roster's soldier), drawn on the
+  rules' dice among the mutations it lacks and can hold. It is a mutation in the fight (the Black Communion sees it),
+  but no relic that reads a mutation taken (the Shattered Self, the Unfinished Prayer) counts it until the run makes it
+  the soldier's own through `gainMutation`: after a won fight, for a soldier that won a clash after rising and stands
+  at the end, the first in rising order a copy. A piece with no roster soldier (one the fight made) takes none.
+- **The Flesh of Many** does not repeat the Hymn: the Hymn already gives the one that stays both pieces' abilities. The
+  Flesh gives the one sung away the abilities the other held that it lacks (by the abilities' own fits: a hook from
+  js/content.js, `Engine.quirkFits`), through a new effect, `lend` (a piece's abilities for the fight, never its
+  unit's). What it lends (`memo.fleshOfMany`, yours alone) is never sung on: a later Hymn takes back from the one that
+  stays the lent copies the base Hymn carried in, and replaces the vessel's earlier lending rather than adding to it, so
+  the same two sung again stay as they were and nothing grows from Hymn to Hymn. A second copy would only multiply
+  what it lends, which the relic forbids, so it declares `max: 1`.
+- **The Drowned Kingdom** floods each empty square within a step a copy of where the horror went under (orthogonal
+  steps; never water, a piece, a flood or an Eye; never the square itself), once a horror. Its floods are ordinary
+  floods of yours, public, and spread only as floods spread (the Lucid tide) or by another horror drowned.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -675,8 +728,17 @@ a network broken alone, and three mouths never cut without it; the Journal's san
 the Folly's doubled finds, its 3 sanity a find kept and a find left rather than leaving no sanity; a find carried with
 its shelf; and that with the flags off nothing digs, keeps or burrows differently.
 
+`test/catalog-relics-i4.test.js` checks each batch I4 relic: the Altar's Hymn vessel and Martyr (and not a soldier lost
+attacking or a Martyr attacked), its copies and a real rite read at half in an Order fight; the Estuary's use back, owed
+and paid with the next Raise, and nothing for a soldier of yours drowned; the Kingdom's flooded ring (never water, a
+piece or its own square) and two steps with two copies; the Rosary's second rising, a soldier risen twice counted
+twice, its copies and a use owed to the next Raise; the Gospel's mutation on the first rising only, none for a piece
+with no soldier, the clash won, the roster untouched in the fight and the mutation kept only after a won fight (one a
+copy); the Flesh's lent abilities, a raised vessel holding both, a second Hymn of the same two that changes nothing,
+and an ability the vessel cannot hold; and that the horrors' view holds none of the Order's memo.
+
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F, after batch G, after batch H1, after batch H2, after batch I1 and after batch I2: its hashes are of the whole game's JSON, which holds the catalog's mod
+after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2 and after batch I4: its hashes are of the whole game's JSON, which holds the catalog's mod
 defaults (0), fifty-six more of them since batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.

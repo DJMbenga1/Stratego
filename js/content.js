@@ -423,6 +423,9 @@
   };
   // The engine's rules that ask whether a soldier is mutated (the Black Communion, js/catalog-relics.js) read these.
   if (Engine) Engine.MUTATION_IDS = Object.keys(MUTATIONS);
+  // Whether an ability may be held by a piece of this kind (its fits, never a curse): the engine's rules that join
+  // abilities mid-fight (the Flesh of Many, js/catalog-relics.js) read it. QUIRKS is read when it is called.
+  if (Engine) Engine.quirkFits = (q, type) => !!(QUIRKS[q] && !QUIRKS[q].curse && QUIRKS[q].fits(type));
   for (const mutation of Object.values(MUTATIONS)) {
     Object.assign(mutation, { only: 'mutation', fits: t => I_(t).mover, stack: {
       kind: 'custom', max: 1, line: n => `${mutation.name} x${n}: ${mutation.text} Further copies add nothing.`,
@@ -2165,6 +2168,44 @@
       stack: { kind: 'add', line: n => `The Archaeologist’s Folly x${n}: ${n + 1} times the finds, 3 sanity each kept.` },
       works: 'A Dig that digs for relics.', against: 'A purse of sanity running low.',
       links: { with: ['p:dig', 'surveyors_journal'], against: [] } },
+    // Batch I4 (docs/RELIC_CATALOG.md): the Order of the Quiet Tide's sacrifices, floods and risings. A soldier "given up"
+    // is one the Hymn sings away or a Martyr of yours fallen in its own attack; a horror "drowned" stepped onto your flood.
+    salt_altar: { name: 'The Salt-Stained Altar', lore: 'A slab of chapel stone gone white with salt. Whatever was laid on it left the stain behind.', icon: 'r_salt_altar', rarity: 'common', price: 55, flag: 'saltAltar', party: 'order',
+      tags: ['attrition'], mods: { saltAltar: 1 },
+      text: 'The first soldier you give up in each fight (sung away by the Hymn, or a Martyr fallen in its own attack) halves the sanity of the next rite you read in that fight, rounded down.',
+      stack: { kind: 'add', line: n => `The Salt-Stained Altar x${n}: the first ${n} given up in each fight, a rite halved for each.` },
+      works: 'The Hymn, and rites read after it.', against: 'Fights with no rite to read.',
+      links: { with: ['p:order', 'flesh_of_many'], against: [] } },
+    black_estuary: { name: 'The Black Estuary', lore: 'A tide chart of the bay with one channel inked solid black. The tide tables for it are blank.', icon: 'r_black_estuary', rarity: 'common', price: 55, flag: 'blackEstuary', party: 'order',
+      tags: ['attrition', 'trap'], mods: { blackEstuary: 1 },
+      text: 'The first horror drowned in your flood in each fight gives back a use of Raise you spent. With none spent, it waits for the next one spent.',
+      stack: { kind: 'add', line: n => `The Black Estuary x${n}: the first ${n} horrors drowned in each fight.` },
+      works: 'Floods laid where the horrors must walk.', against: 'Fights under half your sanity, when no flood is laid.',
+      links: { with: ['p:order', 'drowned_kingdom'], against: [] } },
+    drowned_rosary: { name: 'The Drowned Rosary', lore: 'Pearl beads strung on fishing line, found wound round a wrist in the shallows. It is always wet.', icon: 'r_drowned_rosary', rarity: 'uncommon', price: 85, flag: 'drownedRosary', party: 'order',
+      tags: ['attrition'], mods: { drownedRosary: 1 },
+      text: 'The second rising of a soldier of yours in each fight (the same soldier risen twice counts twice) gives back a use of Raise you spent. With none spent, it waits for the next one spent.',
+      stack: { kind: 'add', line: n => `The Drowned Rosary x${n}: every second rising, the first ${n} times in each fight.` },
+      works: 'Raising early and often.', against: 'Fights won with nothing fallen.',
+      links: { with: ['p:order', 'gospel_returned', 'two_deaths'], against: [] } },
+    gospel_returned: { name: 'Gospel of the Returned', lore: 'A gospel whose last chapter was added in seawater. The ink still moves when it is read.', icon: 'r_gospel_returned', rarity: 'rare', floorMin: 3, price: 120, flag: 'gospelReturned', party: 'order',
+      tags: ['attrition', 'elite'], mods: { gospelReturned: 1 },
+      text: 'The first time each soldier of yours rises in a fight, it takes a mutation it lacks, for that fight. If it then wins a clash and stands as you win, the mutation is its own: the first in each fight.',
+      stack: { kind: 'add', line: n => `Gospel of the Returned x${n}: the first ${n} mutations kept in each fight.` },
+      works: 'Raising soldiers that go on fighting.', against: 'A raised soldier kept out of harm.',
+      links: { with: ['p:order', 'drowned_rosary', 'gospel_of_rebirth'], against: [] } },
+    flesh_of_many: { name: 'The Flesh of Many', lore: 'An anatomical drawing of one body labelled with several names, each in a different hand.', icon: 'r_flesh_of_many', rarity: 'legendary', price: 190, flag: 'fleshOfMany', party: 'order',
+      tags: ['elite'], mods: { fleshOfMany: 1 },
+      text: 'When the Hymn sings two soldiers into one, the one sung away takes the other’s abilities too (those it can hold), for the fight: raised again, it holds both. What this gives is never sung on to another.',
+      stack: { kind: 'custom', max: 1, line: n => `The Flesh of Many x${n}: one Flesh joins as much as ${n}.` },
+      works: 'The Hymn, then Raise.', against: 'Soldiers with few abilities.',
+      links: { with: ['p:order', 'salt_altar', 'drowned_rosary'], against: [] } },
+    drowned_kingdom: { name: 'The Drowned Kingdom', lore: 'A gilt crown pulled up in a net off the breakwater, with weed grown through it in the shape of a second crown.', icon: 'r_drowned_kingdom', rarity: 'legendary', price: 190, flag: 'drownedKingdom', party: 'order',
+      tags: ['trap', 'fort'], mods: { drownedKingdom: 1 },
+      text: 'Each horror drowned in your flood floods every empty square beside where it went under (never water, a piece, a flood or an Eye). A horror floods only once.',
+      stack: { kind: 'add', line: n => `The Drowned Kingdom x${n}: every empty square within ${n} steps.` },
+      works: 'Floods laid in the horrors’ lanes.', against: 'Fights under half your sanity, when no flood is laid.',
+      links: { with: ['p:order', 'black_estuary'], against: [] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -4131,6 +4172,12 @@
     parliamentFools: e => `The Parliament of Fools: ${e.ids.length === 1 ? 'your soldier takes' : e.ids.length + ' soldiers take'} ${(QUIRKS[e.data.q] && QUIRKS[e.data.q].name) || 'the motion'}${e.data.n > 1 ? ' x' + e.data.n : ''} for this fight.`,
     emptyUniform: (e, o) => e.data.kind === 'owed' ? 'The Empty Uniform: no square is free on your back row; your soldier comes back when one is.' : (e.side === o ? 'The Empty Uniform: your soldier comes back, shown, on your back row.' : 'The Empty Uniform: their soldier comes back, shown.'),
     twoDeaths: (e, o) => e.side === o ? 'The Two Deaths: your soldier comes back, shown. Its next death is a death.' : 'The Two Deaths: their soldier comes back, shown.',
+    saltAltar: e => e.data.kind === 'halved' ? `The Salt-Stained Altar: the rite costs half (${e.data.cost} sanity).` : (e.data.kind === 'hymn' ? 'The Salt-Stained Altar: the one sung away is given up; your next rite costs half.' : 'The Salt-Stained Altar: your Martyr is given up; your next rite costs half.'),
+    blackEstuary: e => e.data.kind === 'owed' ? 'The Black Estuary: a horror drowned; a use of Raise comes back when you next spend one.' : 'The Black Estuary: a horror drowned; a use of Raise comes back.',
+    drownedRosary: e => e.data.kind === 'owed' ? 'The Drowned Rosary: a second rising; a use of Raise comes back when you next spend one.' : 'The Drowned Rosary: a use of Raise comes back.',
+    gospelReturned: e => `Gospel of the Returned: your soldier rises ${QUIRKS[e.data.q] ? 'with ' + QUIRKS[e.data.q].name : 'changed'}, for this fight.`,
+    fleshOfMany: e => `The Flesh of Many: the one sung away takes ${e.data.n === 1 ? 'an ability' : (e.data.n || 0) + ' abilities'} of the other, for this fight.`,
+    drownedKingdom: (e, o) => `The Drowned Kingdom: ${e.side === o ? 'your' : 'their'} flood takes ${(e.data.at || []).length} more square${(e.data.at || []).length === 1 ? '' : 's'}.`,
     breedingCage: (e, o) => e.side === o ? 'The Breeding Cage: a Terrier comes out onto your rows, shown, for this fight.' : 'The Breeding Cage: a dog of theirs comes out, shown.',
     surveyorsJournal: e => `The Surveyor’s Journal: +${e.data.sanity || 0} sanity for the find.`,
     buriedHoard: e => `The Buried Hoard: +${e.data.silver || 0} silver from the square dug out.`,

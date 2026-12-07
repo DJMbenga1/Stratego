@@ -2895,6 +2895,21 @@
       if (made) catalogNote(run, 'endless_litter', `The Endless Litter: ${made === 1 ? 'a Terrier joins' : made + ' Terriers join'} the pack.`, summary);
     }
   }
+  /* Gospel of the Returned (batch I4): a soldier whose first rising gave it a mutation for the fight, that then won a
+   * clash and stands at the end of a won fight, keeps the mutation (gainMutation: the relics that read a mutation taken
+   * count it now, and only now), the first `copies` of them in the fight, in the order they rose. */
+  function returnedAfterFight(run, g, won, summary) {
+    const k = Engine.copies(effects(run).mods, 'gospelReturned'), memo = (g.memo && g.memo.player && g.memo.player.returned) || {};
+    if (!won || !k) return;
+    let kept = 0;
+    for (const [id, r] of Object.entries(memo)) {
+      if (kept >= k) break;
+      const p = Engine.byId(g, id), u = p && p.alive && r.q && r.won && p.unit ? run.army.find(x => x.uid === p.unit) : null;
+      if (!u || !gainMutation(run, u, r.q, summary)) continue;
+      kept++;
+      summary.quirks.push({ name: roleName(u), type: u.type, quirk: r.q, by: 'gospelReturned' });
+    }
+  }
   function catalogAfterFight(run, g, won, summary) {
     const fx = effects(run), m = fx.mods, memo = (g.memo && g.memo.player) || {};
     if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar && !m.anatomistsLens) return;
@@ -3177,7 +3192,14 @@
    * turn: the horrors move next. */
   function riteCost(run, id) {
     const lucid = mindOf(run) === 'lucid' && !(run.fight && run.fight.ritesRead);
-    return C.RITES[id].read - (lucid ? 1 : 0);
+    const cost = C.RITES[id].read - (lucid ? 1 : 0);
+    // The Salt-Stained Altar (batch I4): a soldier given up in the fight halves the next rite, rounded in your favour.
+    return altarDue(run) > 0 ? Math.floor(cost / 2) : cost;
+  }
+  // The halvings the Salt-Stained Altar has banked in this fight (memo.saltAltar.n, written by the rule) and not yet spent.
+  function altarDue(run) {
+    const f = run.fight, g = f && f.game, m = g && g.memo && g.memo.player && g.memo.player.saltAltar;
+    return m && g.phase === 'battle' ? Math.max(0, (m.n || 0) - (f.altarUsed || 0)) : 0;
   }
 
   function riteTargets(run, id) {
@@ -3196,9 +3218,13 @@
   function readRite(run, target) {
     const id = target && target.id;
     if (!riteTargets(run, id).some(t => JSON.stringify(t) === JSON.stringify(target))) return null;
-    const f = run.fight, g = f.game, s0 = run.sanity, cost = riteCost(run, id);
+    const f = run.fight, g = f.game, s0 = run.sanity, cost = riteCost(run, id), altar = altarDue(run) > 0;
     const ev = id === 'clearedAisle' ? clearAisle(run) : Engine.useAction(g, 'player', 'rite', target);
     if (!ev) return null;
+    if (altar) {
+      f.altarUsed = (f.altarUsed || 0) + 1;
+      (ev.fired ||= []).push({ rule: 'saltAltar', side: 'player', ids: [], data: { kind: 'halved', cost }, seen: 'owner' });
+    }
     const idol = idolRefund(run, s0, cost), paid = cost - idol;
     if (idol) (ev.fired ||= []).push({ rule: 'gibberingIdol', side: 'player', ids: [], data: { kind: 'refund', back: idol, paid: true }, seen: 'owner' });
     sanity(run, -paid);
@@ -3820,6 +3846,7 @@
       }
     }
     catalogAfterFight(run, g, won, summary);
+    returnedAfterFight(run, g, won, summary);
     catalogDevelop(run, g, won, summary);
     let found = [];
     if (won) {
@@ -5255,7 +5282,7 @@
     setFlags, flagsOfRun,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

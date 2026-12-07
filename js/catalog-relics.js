@@ -163,6 +163,13 @@
     catalog('movingEarth', 'moving_earth', 'The Moving Earth', 'The first two squares you dig out in each fight each let you move a shelf elsewhere, for nothing.', 'I2');
     catalog('libraryBeneath', 'library_beneath', 'The Library Beneath the Library', 'A second burrow of two more mouths, apart from the first.', 'I2');
     catalog('archaeologistsFolly', 'archaeologists_folly', 'The Archaeologist’s Folly', 'Twice the buried finds in each fight; each find you keep costs 3 sanity.', 'I2');
+    // Batch I4: the faction relics of the Order of the Quiet Tide (its sacrifices, floods and risings).
+    catalog('saltAltar', 'salt_altar', 'The Salt-Stained Altar', 'The first soldier you give up in each fight halves the next rite you read.', 'I4');
+    catalog('blackEstuary', 'black_estuary', 'The Black Estuary', 'The first horror drowned in your flood in each fight gives back a use of Raise.', 'I4');
+    catalog('drownedRosary', 'drowned_rosary', 'The Drowned Rosary', 'The second rising of a soldier of yours in each fight gives back a use of Raise.', 'I4');
+    catalog('gospelReturned', 'gospel_returned', 'Gospel of the Returned', 'A soldier rising for the first time in a fight takes a mutation; win a clash and stand, and it keeps it.', 'I4');
+    catalog('fleshOfMany', 'flesh_of_many', 'The Flesh of Many', 'The one the Hymn sings away takes the other’s abilities too, for the fight.', 'I4');
+    catalog('drownedKingdom', 'drowned_kingdom', 'The Drowned Kingdom', 'Each horror drowned in your flood floods the empty squares beside it.', 'I4');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -1636,6 +1643,181 @@
     });
     Engine.earthOf = earthOf;
     Engine.PRIVATE_MEMO.push('buriedHoard', 'endlessPick', 'movingEarth');
+
+    /* ---------- Batch I4: the Order of the Quiet Tide ----------
+     * A use of Raise given back (the Black Estuary, the Drowned Rosary) is one spent: never past what the fight gave
+     * (mods.raise, as Blood Tithe's charges); with none spent it is owed (the rule's memo, yours alone) and comes back as
+     * the next Raise is used. A horror "drowned" is one that stepped onto a flood of yours (killed, cause 'tide'). */
+    const raiseGap = (s, side) => Math.max(0, ((s.mods[side] && s.mods[side].raise) || 0) - ((s.uses[side] && s.uses[side].raise) || 0));
+    function raiseBack(s, side, fx, k, owedKey) {
+      const given = Math.min(k, raiseGap(s, side)), owed = k - given;
+      if (given) fx.gain(side, 'raise', given);
+      if (owed) fx.memo(side, owedKey, (memoOf(s, side)[owedKey] || 0) + owed);
+      return { given, owed };
+    }
+    function raiseOwed(s, ctx, side, fx, owedKey) {
+      if (ctx.side !== side || ctx.action !== 'raise' || s.phase !== 'battle') return;
+      const owed = memoOf(s, side)[owedKey] || 0, given = Math.min(owed, raiseGap(s, side));
+      if (!given) return;
+      fx.gain(side, 'raise', given);
+      fx.memo(side, owedKey, owed - given || null);
+      return { ids: [], data: { kind: 'given', n: given, owed: owed - given } };
+    }
+    const drownedHorror = (s, ctx, side) => s.phase === 'battle' && ctx.cause === 'tide' && !!ctx.piece && ctx.piece.owner !== side;
+    /* The Salt-Stained Altar: a soldier given up is one of yours you give by your own act: the one the Hymn sings away,
+     * or a Martyr of yours that falls in an attack it made (never an ordinary fall). The first of them in each fight, a
+     * copy each, banks a halving for the next rite read (memo.saltAltar.n; the run halves the rite and counts what it
+     * spent: js/run.js riteCost). */
+    defineRule({
+      id: 'saltAltar', seen: 'owner',
+      on: { killed(s, ctx, side, fx) {
+        const p = ctx.piece;
+        if (!p || p.owner !== side || s.phase !== 'battle' || p.temp) return;
+        const why = ctx.cause === 'hymn' ? 'hymn' : p.type === 'martyr' && ctx.cause === 'fight' && ctx.attacked === false ? 'martyr' : null;
+        if (!why) return;
+        const m = memoOf(s, side).saltAltar || { n: 0 };
+        if (m.n >= n(s, side, 'saltAltar')) return;
+        fx.memo(side, 'saltAltar', { n: m.n + 1 });
+        return { ids: [p.id], data: { kind: why } };
+      } },
+    });
+    // The Black Estuary: the first horror drowned in your flood in each fight, a copy each, gives back a use of Raise.
+    defineRule({
+      id: 'blackEstuary', seen: 'owner',
+      on: {
+        killed(s, ctx, side, fx) {
+          if (!drownedHorror(s, ctx, side)) return;
+          const was = memoOf(s, side).blackEstuary || 0;
+          if (was >= n(s, side, 'blackEstuary')) return;
+          fx.memo(side, 'blackEstuary', was + 1);
+          const r = raiseBack(s, side, fx, 1, 'estuaryOwed');
+          return { ids: [ctx.piece.id], data: { kind: r.given ? 'given' : 'owed', n: 1 } };
+        },
+        acted: (s, ctx, side, fx) => raiseOwed(s, ctx, side, fx, 'estuaryOwed'),
+      },
+    });
+    /* The rising rules (the Drowned Rosary, Gospel of the Returned) read every soldier of yours that stands up again by
+     * its id (Engine's rises hook: the Raise, the Drowned, the Two Deaths, the Cursed Exchange ...). The hook runs inside
+     * the rising, with no effects of its own, so what it does is done there (as the Borrowed Uniform's mark is) and told
+     * after the move, action or turn's end that raised (memo.orderNews, yours alone). */
+    const orderNews = (s, side, item) => { const m = s.memo[side] || (s.memo[side] = {}); m.orderNews = (m.orderNews || []).concat([item]); };
+    function tellNews(s, side, fx, rule) {
+      const all = memoOf(s, side).orderNews || [], mine = all.filter(x => x.rule === rule);
+      if (!mine.length) return;
+      const rest = all.filter(x => x.rule !== rule);
+      fx.memo(side, 'orderNews', rest.length ? rest : null);
+      return mine.map(x => ({ ids: x.ids, data: x.data }));
+    }
+    const newsOn = rule => ({
+      afterMove: (s, ctx, side, fx) => tellNews(s, side, fx, rule),
+      turnEnd: (s, ctx, side, fx) => tellNews(s, side, fx, rule),
+    });
+    /* The Drowned Rosary: every second soldier of yours to rise in a fight, the first `copies` times, gives back a use of
+     * Raise (or owes it). A soldier raised again counts again: the gift is bounded by the copies, never by the risings,
+     * so no raising pays for itself without end. */
+    defineRule({
+      id: 'drownedRosary', seen: 'owner',
+      rises(s, p) {
+        if (!isMover(p) || p.temp || s.phase !== 'battle') return;
+        const side = p.owner, m = s.memo[side] || (s.memo[side] = {});
+        const r = Object.assign({ risen: 0, paid: 0 }, m.drownedRosary);
+        r.risen++;
+        if (r.risen % 2 === 0 && r.paid < n(s, side, 'drownedRosary')) {
+          r.paid++;
+          if (raiseGap(s, side) > 0) {
+            s.uses[side].raise = (s.uses[side].raise || 0) + 1;
+            orderNews(s, side, { rule: 'drownedRosary', ids: [p.id], data: { kind: 'given', n: 1 } });
+          } else {
+            m.rosaryOwed = (m.rosaryOwed || 0) + 1;
+            orderNews(s, side, { rule: 'drownedRosary', ids: [p.id], data: { kind: 'owed', n: 1 } });
+          }
+        }
+        m.drownedRosary = r;
+      },
+      on: Object.assign(newsOn('drownedRosary'), {
+        acted(s, ctx, side, fx) {
+          const told = tellNews(s, side, fx, 'drownedRosary') || [];
+          const paid = raiseOwed(s, ctx, side, fx, 'rosaryOwed');
+          return told.concat(paid ? [paid] : []);
+        },
+      }),
+    });
+    /* Gospel of the Returned: the first rising of each roster soldier of yours in a fight gives it, for that fight, a
+     * mutation it does not hold (drawn on the rules' dice; its piece's abilities, never its unit's). A clash it then
+     * wins marks it (memo.returned, yours alone); the run makes the mutation its own if it stands at the end of a won
+     * fight, the first `copies` of them (js/run.js returnedAfterFight). Until then it is the fight's only: no relic that
+     * reads a mutation taken counts it. */
+    defineRule({
+      id: 'gospelReturned', seen: 'owner',
+      rises(s, p) {
+        if (!isMover(p) || p.temp || !p.unit || s.phase !== 'battle' || !Engine.MUTATION_IDS) return;
+        const side = p.owner, m = s.memo[side] || (s.memo[side] = {}), was = m.returned || {};
+        if (was[p.id]) return;
+        const open = Engine.MUTATION_IDS.filter(q => (p.quirks || []).indexOf(q) < 0 && (!Engine.quirkFits || Engine.quirkFits(q, p.type)));
+        const q = open.length ? open[Math.floor(Engine.ruleRand(s) * open.length)] : null;
+        if (q) p.quirks = (p.quirks || []).concat([q]);
+        m.returned = Object.assign({}, was, { [p.id]: { q, won: 0 } });
+        if (q) orderNews(s, side, { rule: 'gospelReturned', ids: [p.id], data: { kind: 'mutated', q } });
+      },
+      on: Object.assign(newsOn('gospelReturned'), {
+        acted: (s, ctx, side, fx) => tellNews(s, side, fx, 'gospelReturned'),
+        attackResolved(s, ctx, side, fx) {
+          const c = clashOf(ctx, side);
+          if (!c || !c.won || ctx.result === 'withdrew') return;
+          const was = memoOf(s, side).returned || {}, r = was[c.me.id];
+          if (!r || !r.q || r.won) return;
+          fx.memo(side, 'returned', Object.assign({}, was, { [c.me.id]: Object.assign({}, r, { won: 1 }) }));
+        },
+      }),
+    });
+    /* The Flesh of Many: the Hymn already gives the one that stays both pieces' abilities (js/rules.js hymn); under the
+     * Flesh the one sung away takes, for the fight, every ability the other held that it lacks, those it can hold
+     * (Engine.quirkFits): raised again, it holds both. What the Flesh lends (memo.fleshOfMany, by piece, yours alone) is
+     * never sung on: a later Hymn takes back from the one that stays the lent copies the base carried in, never lends
+     * them again, and replaces the vessel's earlier lending rather than adding to it, so the same two sung again stay
+     * as they were and no ability grows from Hymn to Hymn. */
+    const minus = (list, out) => { const r = list.slice(); for (const x of out) { const i = r.indexOf(x); if (i >= 0) r.splice(i, 1); } return r; };
+    defineRule({
+      id: 'fleshOfMany', seen: 'owner',
+      on: { acted(s, ctx, side, fx) {
+        if (ctx.side !== side || ctx.action !== 'hymn' || !ctx.target || s.phase !== 'battle') return;
+        const a = byId(s, ctx.target.by), b = byId(s, ctx.target.at);
+        if (!a || !b || !a.alive || b.alive) return;
+        const lent = memoOf(s, side).fleshOfMany || {};
+        const back = lent[b.id] || [], bOwn = minus(b.quirks || [], back);
+        // What the one that stays held before the Hymn (its abilities less the vessel's, just carried in), less what the
+        // Flesh lent it, less what the vessel holds of its own: the vessel takes what it lacks.
+        const give = minus(minus(minus(a.quirks || [], b.quirks || []), lent[a.id] || []), bOwn).filter(q => !Engine.quirkFits || Engine.quirkFits(q, b.type));
+        if (!give.length && !back.length) return;
+        fx.lend(b.id, give, back);
+        if (back.length) fx.lend(a.id, [], back);
+        fx.memo(side, 'fleshOfMany', Object.assign({}, lent, { [b.id]: give }));
+        if (give.length) return { ids: [a.id, b.id], data: { kind: 'joined', n: give.length } };
+      } },
+    });
+    /* The Drowned Kingdom: each different horror drowned in your flood floods the empty squares within `copies` of where
+     * it went under (orthogonal steps; legal ground only: no water, piece, flood or Eye). A flood it makes is an
+     * ordinary flood of yours; it spreads again only by a new horror drowned. */
+    defineRule({
+      id: 'drownedKingdom', seen: 'all',
+      on: { killed(s, ctx, side, fx) {
+        if (!drownedHorror(s, ctx, side) || !fx.pool) return;
+        const p = ctx.piece, was = memoOf(s, side).drownedKingdom || [];
+        if (was.indexOf(p.id) >= 0) return;
+        fx.memo(side, 'drownedKingdom', was.concat([p.id]));
+        const at = ctx.to || [p.r, p.c], k = Math.min(n(s, side, 'drownedKingdom'), s.rows + s.cols), ring = [];
+        for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+          const d = Math.abs(r - at[0]) + Math.abs(c - at[1]);
+          if (d < 1 || d > k || Engine.isLake(s, r, c) || Engine.pieceAt(s, r, c) || Engine.poolAt(s, r, c)) continue;
+          if ((s.eyes || []).some(([er, ec]) => er === r && ec === c)) continue;
+          ring.push([r, c]);
+        }
+        if (!ring.length) return;
+        for (const [r, c] of ring) fx.pool(r, c);
+        return { ids: [p.id], data: { kind: 'flooded', at: ring } };
+      } },
+    });
+    Engine.PRIVATE_MEMO.push('saltAltar', 'blackEstuary', 'estuaryOwed', 'drownedRosary', 'rosaryOwed', 'orderNews', 'returned', 'fleshOfMany');
 
     const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };
