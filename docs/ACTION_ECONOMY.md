@@ -360,7 +360,8 @@ whose tags you hold weighs as much as affinity can make one (`C.AFFINITY.max`), 
 card (affinity) and the plain card, a screen holds the three of the addendum, and no card names an archetype.
 
 `horrorGrants`: in an elite or master fight the strongest horror fights with Relentless, and a master's next keeps an
-attack for later (Readied Blade); their grants follow the pending list as yours do. The horrors' chooser draws what they
+attack for later (Readied Blade), those two abilities' flags on for the horrors' side alone; their grants follow the
+pending list as yours do. The horrors' chooser draws what they
 keep (`chooseBanked` in js/ai.js): a kept Recon whenever it can look, a kept attack when its soldier stands beside a
 shown piece it beats; kept steps stay kept. The playtest bot keeps its own bank policy (tools/playbot/sim.js). The bank
 stays hidden from the other side.
