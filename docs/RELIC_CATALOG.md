@@ -134,7 +134,11 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | Surveyor's Compass | Dig | **Built, batch F** | Name: Surveyor's Chain, Whitlock's Surveyor's Pegs, the Surveyor ability |
 | The Black Auction | Burglars | Planned | Overlap: the Black Market (rare, every third relic fenced) |
 | The Salvager's Patent | Works | Planned | Name: the Salvager's Pact |
-| The Breeding Cage, The Endless Litter | Kennel | Planned | Overlap: Den Mother and the Kennel's litters |
+| The Breeding Cage, The Endless Litter | Kennel | **Built, batch I1** | Overlap: Den Mother and the Kennel's litters (after a master, at a rest site); the Cage's Terrier is for one fight, the Litter's after any win with three dogs standing |
+| The Alpha's Death | Kennel | **Built, batch I1** | apart from the Black Testament (any soldier, every ability) and the Broken Standard (a veteran, two, chosen) |
+| The Colonel's Epaulettes | Grand Army | **Built, batch I1** | the Veterans' milestones only, never the veteran mark Colours of the Old Regiment reads |
+| The Broken Standard | Grand Army | **Built, batch I1** | narrower than the Black Testament: a veteran, two abilities, the heir chosen among those that fought |
+| The Colonel's Will | Grand Army | **Built, batch I1** | the milestone abilities only (2nd, 5th, 8th kill), not the flagged Veterans' choice |
 
 ### Evolutions
 
@@ -526,6 +530,47 @@ Decisions:
   rest, `Engine.RELIQUARY_KEYS`) and doubles it for one soldier and stops it for every other (`Engine.PIECE_MODS.hook`,
   read wherever a rule reads a piece's side mods). With a second copy a second relic goes on its own soldier.
 
+### Batch I1: the Grand Army's veterans and the Kennel's pack
+
+The first faction sub-batch (docs/RELIC_CATALOG.md section 2, faction relics). Each is dealt only to its expedition
+(`party`). A **veteran** is a soldier of two kills or more, the Veterans' first milestone and the mark Colours of the Old
+Regiment reads; a **dog** is one of the Kennel's pack (`C.STARTS.kennel.animals`: the Mastiff, the Terriers, the Mad
+Dog). Permanent soldiers only: a piece the fight made (`p.temp`), a borrowed horror or a levy never counts and never
+learns. Five of the six are the run's (js/run.js `veteranMilestones`, `catalogDevelop`); the Breeding Cage plays in the
+fight (js/catalog-relics.js).
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Colonel's Epaulettes (`colonels_epaulettes`) | uncommon | Each ability a veteran learns by its kills comes one kill earlier: at the 1st, 4th and 7th kill, not the 2nd, 5th and 8th. None comes twice. | Each ability 2 kills earlier, never before the 1st. |
+| The Broken Standard (`broken_standard`) | rare | The first veteran of yours (two kills or more) down as a won fight ends, each floor, leaves two of its abilities: for each, you choose a soldier that fought and stands to learn it. The veteran keeps its own. | The first 2 veterans down each floor. |
+| The Colonel's Will (`colonels_will`) | legendary | Each ability a veteran learns by its kills is learned too by another soldier of yours that can take it (the one holding fewest abilities). What it learns this way teaches no one else. | 2 other soldiers learn each ability. |
+| The Breeding Cage (`breeding_cage`) | uncommon | Every third dog of yours to fall in a fight brings a Terrier onto your rows, shown, for that fight only: the first in each fight. A dog counts once; a Terrier it brought never counts. | The first 2 Terriers in each fight. |
+| The Endless Litter (`endless_litter`) | rare | Win a fight with three or more of your dogs standing, and a Terrier joins the pack for good. | 2 Terriers a win. |
+| The Alpha's Death (`alphas_death`) | rare | The first time each floor that your highest-ranked dog in a fight is down as you win it, each other dog of yours that fought and stands learns one of its abilities. The fallen dog keeps its own. | The first 2 times each floor. |
+
+Decisions:
+- **The Epaulettes** keep a soldier's milestones passed on it (`u.dev.vet`) from the first fight it ends under them, so
+  a milestone already taken, at the old count or the new, never comes twice, and losing the relic later repeats
+  nothing. A soldier that came in past a milestone at the old count (two kills, say) has it already. With neither the
+  relic nor that record, the milestones are read as before and nothing is written on the soldier. The veteran mark
+  (two kills) is unchanged: the Epaulettes move the abilities, not who is a veteran.
+- **The Colonel's Will** gives the ability to the soldier of the roster holding fewest abilities that can take it (then
+  the roster's order), a copy each, never the veteran itself, a levy or one already given it: no draw, so it spends
+  nothing of the descent's random stream. Only the milestone abilities count (the flagged Veterans' choice is a
+  promotion's alternative, not a milestone).
+- **The Broken Standard** draws two of the veteran's ordinary abilities that a soldier standing could take (the run's
+  stream, only while held), and queues a lesson card for each (`lessonCard` with a pool): up to three soldiers that
+  fought and stand, yours to choose, or pass. A floor's turn is spent only when something is left.
+- **The Breeding Cage's Terrier** is a fresh piece of the fight (`p.temp`, no unit): it enters shown on your rows (the
+  back row first) and is gone after the fight. A dog raised and fallen again counts once; a Terrier the Cage brought, a
+  Mirror Battalion copy and a soldier that is no dog never count. The Door That Closes shuts the Terrier out (the dog
+  still counts), and with no empty square that third dog brings none. Its count is kept in your memo, never the
+  horrors' view (`Engine.PRIVATE_MEMO`).
+- **The Alpha** is the highest printed rank among the permanent dogs fielded (a reserve that came on counts); with
+  several at that rank, the first of them down. Each other dog that fought and stands learns one of its abilities it
+  can take, drawn; a floor's turn is spent only when one learns.
+- **The Endless Litter's Terrier** is a recruit as the Kennel's litters are (`recruitUnit`), so the Last Page shuts it.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -563,8 +608,15 @@ second death, the Exchange's reserve, rank and roster, the Saint's offering and 
 leaving, the champion's lent abilities, the Reliquary's doubled and stopped relic, and that the horrors' view holds none
 of the choices.
 
+`test/catalog-relics-i1.test.js` checks each batch I1 relic: the Epaulettes' earlier milestones, none twice (with
+copies, and after the relic is gone) and nothing written without them; the Will's other soldier (fewest abilities),
+its copies and no lesson passed on again; the Standard's two cards among the soldiers that fought and stand, once a
+floor, not for one kill or a lost fight; the Cage's third dog, its shown Terrier for the fight, its copies, what never
+counts, the Door and the horrors' view; the Litter's three dogs, its copies and the Last Page; the Alpha's highest dog,
+dogs only, once a floor; and that with the flags off nothing fires.
+
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F, after batch G, after batch H1 and after batch H2: its hashes are of the whole game's JSON, which holds the catalog's mod
+after batch F, after batch G, after batch H1, after batch H2 and after batch I1: its hashes are of the whole game's JSON, which holds the catalog's mod
 defaults (0), fifty-six more of them since batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.

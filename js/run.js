@@ -2757,8 +2757,8 @@
     return choices.length ? [{ kind: 'teach', lane: 'drill', targeted: true, mutation: true, advanced: true, choices }] : [];
   }
   // An inherited lesson: an ability a fallen soldier held, for a soldier that can learn it (up to three).
-  function lessonCard(run, q) {
-    const mult = abilityMultOf(run), can = run.army.filter(u => !isLevy(u) && !gainWhy(u.type, u.quirks, q, mult));
+  function lessonCard(run, q, pool) {
+    const mult = abilityMultOf(run), can = (pool || run.army).filter(u => !isLevy(u) && !gainWhy(u.type, u.quirks, q, mult));
     const choices = [];
     while (choices.length < 3 && can.length) choices.push({ uid: can.splice(Math.floor(rand(run) * can.length), 1)[0].uid, q });
     return choices.length ? [{ kind: 'teach', lane: 'drill', targeted: true, advanced: true, lesson: true, choices }] : [];
@@ -2847,6 +2847,51 @@
         got.set(v, (got.get(v) || 0) + 1);
         summary.quirks.push({ name: roleName(v), type: v.type, quirk: q, by: 'blackTestament' });
       }
+    }
+    // The Broken Standard (the Grand Army, batch I1): the first veteran (two kills or more) down as a won fight ends,
+    // each floor a copy, leaves two of its abilities (two drawn of those a standing soldier could take), a card for each
+    // offering up to three soldiers that fought and stand, yours to choose. The veteran keeps its own.
+    if (fx.brokenStandard) for (const u of fallen) {
+      if ((u.kills || 0) < VETERAN_AT[0][0]) continue;
+      const m = floorUse('standard', fx.brokenStandard);
+      if (!m) break;
+      const heirs = standing.filter(v => v !== u), mult = abilityMultOf(run);
+      const qs = ordinaryOf(run, u).filter(q => heirs.some(v => !gainWhy(v.type, v.quirks, q, mult)));
+      if (!qs.length) continue;
+      m.n++;
+      const two = [];
+      while (two.length < 2 && qs.length) two.push(qs.splice(Math.floor(rand(run) * qs.length), 1)[0]);
+      for (const q of two) queueCard(run, 'broken_standard', lessonCard(run, q, heirs));
+      catalogNote(run, 'broken_standard', `The Broken Standard: your fallen ${C.label('player', u.type)} leaves ${two.map(q => C.QUIRKS[q].name).join(' and ')}.`, summary);
+    }
+    // The Kennel's pack (batch I1): a dog is one of C.STARTS.kennel.animals, a permanent soldier of the roster.
+    const animals = run.startId === 'kennel' ? C.STARTS.kennel.animals || [] : [];
+    const isDog = u => !!u && animals.indexOf(u.type) >= 0;
+    // The Alpha's Death: the first time each floor (a copy each) that the highest-ranked dog fielded is down as a won
+    // fight ends (with several at that rank, the first of them down), each other dog that fought and stands learns one
+    // of its abilities it can take, drawn. The alpha keeps its own.
+    if (fx.alphasDeath && animals.length) {
+      const dogs = fielded.map(unitOf).filter(isDog), top = Math.max(0, ...dogs.map(u => INFO[u.type].rank));
+      const alpha = fallen.find(u => isDog(u) && INFO[u.type].rank === top);
+      const heirs = standing.filter(v => isDog(v) && v !== alpha), mult = abilityMultOf(run);
+      const qs = alpha ? ordinaryOf(run, alpha) : [];
+      const can = heirs.map(v => [v, qs.filter(q => !gainWhy(v.type, v.quirks, q, mult))]).filter(x => x[1].length);
+      const m = can.length ? floorUse('alpha', fx.alphasDeath) : null;
+      if (m) {
+        m.n++;
+        for (const [v, list] of can) {
+          const q = list[Math.floor(rand(run) * list.length)];
+          v.quirks.push(q);
+          summary.quirks.push({ name: roleName(v), type: v.type, quirk: q, by: 'alphasDeath' });
+        }
+      }
+    }
+    // The Endless Litter: three dogs or more standing as a won fight ends, and a Terrier joins the roster, a copy each
+    // (a recruit as a litter's: none under the Last Page).
+    if (fx.endlessLitter && animals.length && standing.filter(isDog).length >= 3) {
+      let made = 0;
+      for (let i = 0; i < fx.endlessLitter; i++) if (recruitUnit(run, 'runner', ABILITY_CHANCE.stair)) made++;
+      if (made) catalogNote(run, 'endless_litter', `The Endless Litter: ${made === 1 ? 'a Terrier joins' : made + ' Terriers join'} the pack.`, summary);
     }
   }
   function catalogAfterFight(run, g, won, summary) {
@@ -3651,6 +3696,45 @@
       .sort((a, b) => b.n - a.n || (a.side === 'player' ? -1 : 1));
   }
   const VETERAN_AT = [[2, 1], [5, 2], [8, 3]];
+  /* The Grand Army's Veterans: the 2nd kill a common ability, the 5th an uncommon, the 8th a rare (u.kills, after the
+   * fight's kills are counted; `before`, the kills it came in with). The Colonel's Epaulettes (batch I1) bring each one
+   * kill earlier a copy, never before the 1st; once a soldier has fought under them its milestones passed are kept on it
+   * (u.dev.vet), so none comes twice, with or without the relic after. The Colonel's Will: each ability a milestone
+   * teaches is learned too by another soldier that can take it, a copy each (the one holding fewest abilities, then the
+   * roster's order); that lesson is no milestone, so it teaches no one else. With neither relic, nothing changes. */
+  function veteranMilestones(run, u, before, summary) {
+    const fx = effects(run).run, k = fx.colonelsEpaulettes || 0;
+    const kept = u.dev && Number.isInteger(u.dev.vet);
+    const teach = tier => {
+      const q = rollAbility(run, u.type, u.quirks, tier, tier);
+      if (!q) return;
+      u.quirks.push(q);
+      summary.quirks.push({ name: roleName(u), type: u.type, quirk: q });
+      if (fx.colonelsWill) colonelsWill(run, u, q, fx.colonelsWill, summary);
+    };
+    if (!k && !kept) {
+      for (const [at, tier] of VETERAN_AT) if (before < at && u.kills >= at) teach(tier);
+      return;
+    }
+    let done = kept ? u.dev.vet : VETERAN_AT.filter(([at]) => before >= at).length;
+    for (let i = done; i < VETERAN_AT.length; i++) {
+      if (u.kills < Math.max(1, VETERAN_AT[i][0] - k)) break;
+      teach(VETERAN_AT[i][1]);
+      done = i + 1;
+    }
+    u.dev = Object.assign({}, u.dev, { vet: done });
+  }
+  function colonelsWill(run, from, q, times, summary) {
+    const mult = abilityMultOf(run), got = new Set([from]);
+    for (let i = 0; i < times; i++) {
+      const v = run.army.filter(x => !got.has(x) && !isLevy(x) && INFO[x.type] && !gainWhy(x.type, x.quirks, q, mult))
+        .sort((a, b) => a.quirks.length - b.quirks.length)[0];
+      if (!v) break;
+      got.add(v);
+      v.quirks.push(q);
+      summary.quirks.push({ name: roleName(v), type: v.type, quirk: q, by: 'colonelsWill' });
+    }
+  }
   function endFight(run) {
     const f = run.fight, g = f.game;
     const won = g.winner === 'player';
@@ -3705,10 +3789,7 @@
       }
       // Kills no longer teach abilities (pass 5.5, the owner's word of 2 December 2026), except to the Grand Army's
       // Veterans (docs/EXPEDITIONS.md): the 2nd kill a common ability, the 5th an uncommon, the 8th a rare.
-      if (fx.run.veterans) for (const [at, tier] of VETERAN_AT) if (before < at && u.kills >= at) {
-        const q = rollAbility(run, u.type, u.quirks, tier, tier);
-        if (q) { u.quirks.push(q); summary.quirks.push({ name: roleName(u), type: u.type, quirk: q }); }
-      }
+      if (fx.run.veterans) veteranMilestones(run, u, before, summary);
       // The Grand Army's field promotions: every third horror destroyed, one rank, up to 6.
       const every = fx.run.fieldPromote;
       // The flagged Veterans' choice (js/expansions.js veteranChoice): each promotion earned waits for the player's
@@ -5147,7 +5228,7 @@
     setFlags, flagsOfRun,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogDevelop, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

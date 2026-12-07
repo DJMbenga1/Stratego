@@ -149,6 +149,13 @@
     catalog('companyOfOne', 'company_of_one', 'The Company of One', 'Choose a champion as you arrange: it holds an ability from every mover left in reserve, for the fight.', 'H2');
     catalog('twoDeaths', 'two_deaths', 'The Two Deaths', 'Each soldier of yours comes back after its first death in each fight, where there is room.', 'H2');
     catalog('reliquaryFlesh', 'reliquary_flesh', 'The Reliquary of Flesh', 'Lay a rank relic on one soldier as you arrange: twice as strong for it, nothing for the rest.', 'H2');
+    // Batch I1: the faction relics of the Grand Army (its veterans) and the Kennel (its pack).
+    catalog('colonelsEpaulettes', 'colonels_epaulettes', 'The Colonel’s Epaulettes', 'A veteran’s abilities come one kill earlier: the 1st, 4th and 7th.', 'I1');
+    catalog('brokenStandard', 'broken_standard', 'The Broken Standard', 'The first veteran down as a won fight ends, each floor, leaves two of its abilities to soldiers that fought, as you choose.', 'I1');
+    catalog('colonelsWill', 'colonels_will', 'The Colonel’s Will', 'Each ability a veteran learns by its kills is learned by another soldier too.', 'I1');
+    catalog('breedingCage', 'breeding_cage', 'The Breeding Cage', 'The third dog of yours to fall in a fight brings a Terrier onto your rows for the fight.', 'I1');
+    catalog('endlessLitter', 'endless_litter', 'The Endless Litter', 'Win with three dogs standing, and a Terrier joins the pack.', 'I1');
+    catalog('alphasDeath', 'alphas_death', 'The Alpha’s Death', 'The first time each floor your highest dog is down as a won fight ends, each dog standing learns one of its abilities.', 'I1');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -1518,6 +1525,30 @@
       return c.by[key];
     };
     Engine.PRIVATE_MEMO.push('uniformOwed', 'uniformMark', 'exchange', 'mirrorBattalion', 'companyOfOne', 'reliquary');
+
+    /* ---------- Batch I1: the Kennel's pack in the fight ----------
+     * The Breeding Cage: every third different dog of yours to fall in a fight (a dog of the pack, mods.pack: a roster
+     * soldier, never a piece the fight made, p.temp) brings a Terrier onto your rows, shown, for that fight only (p.temp,
+     * no unit: it never joins the roster), the first a copy in each fight. A dog raised and fallen again counts once.
+     * A Terrier it brings is a fresh piece: the Door That Closes shuts it out, as it shuts every reinforcement (the dog
+     * still counts). With no empty square on your rows, that third dog brings none. */
+    defineRule({
+      id: 'breedingCage', seen: 'all', each: 'piece',
+      on: { killed(s, ctx, side, fx) {
+        const p = ctx.piece, pack = s.mods[side] && s.mods[side].pack;
+        if (!p || p.owner !== side || s.phase !== 'battle' || !p.unit || p.temp || !Array.isArray(pack) || pack.indexOf(p.type) < 0) return;
+        const m = memoOf(s, side).breedingCage || { ids: [], made: 0 };
+        if (m.ids.indexOf(p.id) >= 0) return;
+        const ids = m.ids.concat([p.id]);
+        const due = ids.length % 3 === 0 && m.made < n(s, side, 'breedingCage') && !s.mods[side].doorThatCloses && Engine.entryFree(s, side).length > 0;
+        fx.memo(side, 'breedingCage', { ids, made: m.made + (due ? 1 : 0) });
+        if (!due) return;
+        const id = (side === 'player' ? 'p' : 'e') + 'bc' + m.made;
+        fx.enter(side, { type: 'runner', temp: true, id }, { revealed: true });
+        return { ids: [id], data: { kind: 'terrier' } };
+      } },
+    });
+    Engine.PRIVATE_MEMO.push('breedingCage');
 
     const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };

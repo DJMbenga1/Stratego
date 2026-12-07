@@ -244,6 +244,8 @@
     // Batch H: charges, temporary abilities, the closed door and the silence.
     bloodTithe: 0, lanternInquiry: 0, parliamentFools: 0, doorThatCloses: 0, contractOfSilence: 0,
     emptyUniform: 0, twoDeaths: 0, cursedExchange: 0, mirrorBattalion: 0, companyOfOne: 0, reliquaryFlesh: 0,
+    // Batch I1: the faction relics of the Grand Army and the Kennel (the rest are the run's).
+    breedingCage: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
