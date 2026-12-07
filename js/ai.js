@@ -2149,6 +2149,10 @@
     if (dc) return dc;
     const pb = chooseProbe(view, opts);
     if (pb) return pb;
+    // A side that keeps actions (the action economy's bank, js/revisions.js): a kept Recon is drawn when it can look,
+    // a kept attack when its soldier stands beside a shown piece it beats. Kept steps stay kept.
+    const bk = opts.banked === false ? null : chooseBanked(view, opts);
+    if (bk) return bk;
     // opts.trade === false: the caller weighs trades itself (the playtest bot's search).
     const tr = opts.trade === false ? null : chooseTrade(view, opts);
     if (tr) return tr;
@@ -2172,6 +2176,26 @@
     if (!A || !A.canUse(view, me)) return [];
     const ts = A.targets(view, me);
     return xon(view, me, 'coord') && Engine.coordAllowsAction ? ts.filter(t => Engine.coordAllowsAction(view, me, A, t)) : ts;
+  }
+  function chooseBanked(view) {
+    const me = view.side, A = Engine.ACTIONS.drawBanked;
+    const ts = turnTargets(view, me, A);
+    if (!ts.length) return null;
+    const bank = (view.memo[me] && view.memo[me].bank) || [];
+    const rc = ts.find(t => t.at);
+    if (rc) return { id: 'drawBanked', target: rc };
+    for (const t of ts) {
+      const b = bank[t.i];
+      if (!b || b.type !== 'strike' || b.free) continue;
+      const p = Engine.byId(view, b.by);
+      if (!p || !p.alive) continue;
+      const beats = Engine.DIRS.some(([dr, dc]) => {
+        const q = Engine.pieceAt(view, p.r + dr, p.c + dc);
+        return q && q.owner !== me && q.revealed && q.type && q.type !== 'banner' && Engine.outcome(p.type, q.type, Engine.fightOpts(view, p, q)) === 'attacker';
+      });
+      if (beats) return { id: 'drawBanked', target: t };
+    }
+    return null;
   }
   function chooseProd(view, opts) {
     const me = view.side, A = Engine.ACTIONS.prod;

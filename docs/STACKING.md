@@ -749,3 +749,8 @@ use a fight, a turn, a kept action), read through `Engine.copies`, so the Twin G
 What no count can pass: a source never triggers itself, a source grants at most six times a turn, a side sixteen times,
 a turn holds eight moves, and the emergency guard ends any turn of 48 (test/revisions.test.js runs a Bayonet held
 `Engine.MANY` times against them).
+
+Pass 2's abilities, fittings, refits and tide-marks (docs/ACTION_ECONOMY.md section 12) each declare their stacking in
+js/content.js: most `add` (each copy one more use a fight, one rank, one square, one part, one steam, one redraw); four
+stop at one copy (`custom`, max 1: Burrower, Emergency Valve, Auxiliary Drive, and the mutations as before). Their
+counts are read through `Engine.quirkN`, and a count kept for one soldier follows the soldier through Sleight's trade.

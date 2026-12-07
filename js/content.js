@@ -1518,7 +1518,13 @@
     quietMind: { name: 'The Quiet Mind', buy: 4, read: 6, kind: 'free', icon: 'i_rite_quiet', text: 'Your falls pay no toll this fight. The rout and Listeners still charge their surcharges.' },
     trueName: { name: 'The True Name', buy: 4, read: 5, kind: 'attack', icon: 'i_rite_name', text: 'Name a rank or trap. When you attack a hidden horror other than the Volume, a right guess destroys it outright. A wrong guess costs your attacker.' },
     exchangedFaces: { name: 'Exchanged Faces', buy: 3, read: 3, kind: 'free', icon: 'i_rite_faces', text: 'The horrors learn one of your hidden pieces, excluding the Volume and Lidless. You learn a hidden horror outside their back row.' },
+    // The rites that buy an action (the flag riteActions, js/expansions.js): never offered without it.
+    hastenedStep: { name: 'The Hastened Step', buy: 3, read: 2, kind: 'free', icon: 'i_rite_hour', flag: 'riteActions', text: 'Name a soldier on the board: it keeps a free step for later in the fight.' },
+    drawnBlade: { name: 'The Drawn Blade', buy: 4, read: 3, kind: 'free', icon: 'i_rite_name', flag: 'riteActions', text: 'Name a soldier on the board: it keeps an attack for later in the fight.' },
+    openedEye: { name: 'The Opened Eye', buy: 3, read: 2, kind: 'free', icon: 'i_rite_faces', flag: 'riteActions', text: 'Name a soldier on the board: it keeps a Recon for later in the fight (it compares itself with a hidden horror beside it).' },
   };
+  // Whether a rite is offered in a run: every rite, and a flagged one only while its flag is on.
+  const riteOffered = (flags, id) => !!RITES[id] && (!RITES[id].flag || !!(flags && flags[RITES[id].flag]));
   for (const rite of Object.values(RITES)) {
     rite.stack = { kind: 'add', line: n => `${n} copies of ${rite.name}: ${n} readings over the descent.` };
   }
@@ -3029,6 +3035,9 @@
       quietMind: () => 'The Quiet Mind lifts the toll of falls.',
       trueName: e => `The True Name: ${e.data.rank === 'mine' ? 'trap' : 'rank ' + e.data.rank}.`,
       exchangedFaces: e => e.ids.length === 2 ? 'Exchanged Faces shows one piece to each side.' : 'Exchanged Faces shows your piece. The other face stays hidden.',
+      hastenedStep: () => 'The Hastened Step: a soldier keeps a free step.',
+      drawnBlade: () => 'The Drawn Blade: a soldier keeps an attack.',
+      openedEye: () => 'The Opened Eye: a soldier keeps a Recon.',
       stare: (e, o) => e.data.kind === 'cyclops' ? `The Cyclops stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`
         : `An Eye in the Wall stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`,
       fear: (e, o) => `${e.side === o ? 'Your' : 'Their'} fear shows: ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.type)}.`,
@@ -3127,12 +3136,16 @@
     grate: y => `Drop Grate: ${y} grates keep their steps.`,
     advanceLine: y => `Advance the Line: ${y} vaulted trap keeps a free step.`,
     ratchet: y => `Ratchet: ${y} trap keeps a free step.`,
+    gillsStep: y => `Gills: ${y} soldier may step on from the water.`,
+    jointedStrike: y => `Many-jointed: ${y} soldier may strike on the diagonal.`,
+    lidless: y => `Lidless: ${y} soldier keeps a Recon.`,
+    hunger: y => `Pale Hunger: ${y} soldier may step and attack.`,
   };
   const xFired = (e, o) => { const f = X_KINDS[e.data && e.data.kind]; return f ? f(e.side === o ? 'your' : 'their') : 'An earned action.'; };
-  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch']) FIRED[id] = xFired;
+  for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations']) FIRED[id] = xFired;
   FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
   Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
-    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', xWorks: 'The Works', emergencyValve: 'Emergency Valve', xWatch: 'The Watch', reinforcedSpring: 'Reinforced Spring', seasoned: 'Seasoned' });
+    xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', xWorks: 'The Works', emergencyValve: 'Emergency Valve', xWatch: 'The Watch', reinforcedSpring: 'Reinforced Spring', xMutations: 'A mutation', hastenedStep: 'The Hastened Step', drawnBlade: 'The Drawn Blade', openedEye: 'The Opened Eye', seasoned: 'Seasoned' });
   FIRED.reinforcedSpring = (e, o) => `Reinforced Spring: ${e.side === o ? 'your' : 'their'} trap holds against the clearance.`;
   FIRED.emergencyValve = (e, o) => `Emergency Valve: ${e.side === o ? 'your' : 'their'} engine vents its steam and draws back.`;
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
@@ -3768,7 +3781,7 @@
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
+    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

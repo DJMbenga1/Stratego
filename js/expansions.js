@@ -788,6 +788,77 @@
       },
     });
 
+    /* ---------- Mutations and rites: actions with a price (the first addendum, section 7) ---------- */
+    // Each mutation keeps its drawback (Gills never draws back; Many-jointed fields on the front row; Lidless costs a
+    // sanity a fight; Pale Hunger starts face up); its action form is a flag of its own.
+    const mutation = (id, f, grant) => {
+      defineFlag(id, Object.assign({ group: 'mutation' }, f));
+      if (grant) defineGrant(id, Object.assign({ origin: 'mutation' }, grant));
+      (EXPANSIONS.mutationForms = EXPANSIONS.mutationForms || []).push(id);
+    };
+    mutation('gillsStep', { name: 'Gills: through the water', text: 'Once a fight, after a soldier with Gills moves onto water without attacking, it may step one square more at once, without attacking.' },
+      { type: 'step', what: 'the soldier with Gills' });
+    mutation('manyJointedStrike', { name: 'Many-jointed: the diagonal Strike', text: 'Once a fight, after a Many-jointed soldier moves without attacking, it may attack one square diagonally at once.' },
+      { type: 'strike', what: 'the Many-jointed soldier' });
+    mutation('lidlessWatch', { name: 'Lidless: the unblinking eye', text: 'Once a fight, when a Lidless soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight.' },
+      { type: 'recon', what: 'the Lidless soldier', banked: true });
+    mutation('paleHungerAdvance', { name: 'Pale Hunger: the hunt goes on', text: 'Once a fight, after the attack of a soldier with Pale Hunger destroys a hidden horror, it may step one square and then attack.' },
+      { type: 'advance', what: 'the soldier with Pale Hunger' });
+    // The rites that buy an action (one flag: riteActions; js/content.js RITES, priced per reading in sanity).
+    defineFlag('riteActions', { group: 'rite', name: 'Rites that buy actions', text: 'Three rites join the Tide-Book and the Reading Room: The Hastened Step (a soldier keeps a free step), The Drawn Blade (a soldier keeps an attack), The Opened Eye (a soldier keeps a Recon). Each reading costs its sanity.' });
+    defineGrant('riteActions', { type: 'act', origin: 'rite', what: 'the soldier the rite names', banked: true });
+    EXPANSIONS.actionRites = { hastenedStep: { type: 'step', free: true }, drawnBlade: { type: 'strike', attackOnly: true, optional: true, standDown: true }, openedEye: { type: 'recon' } };
+    defineRule({
+      id: 'xMutations', always: true, seen: 'all',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover, out = [];
+          if (ctx.side !== side || !p || !p.alive || p.r < 0) return;
+          const once = id => count(s, side, pid(id, p)).fight < 1;
+          if (!ctx.attack && Engine.flagOn(s, side, 'gillsStep') && Engine.abilityHeld(s, p, 'gills') && Engine.isLake(s, p.r, p.c) && once('gillsStep') && !blocked(s, side, 'gillsStep', ctx)) {
+            fx.arm(side, { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'gillsStep', type: 'step', standDown: true, optional: true });
+            counted(s, side, pid('gillsStep', p), fx);
+            out.push({ ids: [p.id], data: { kind: 'gillsStep' } });
+          } else if (!ctx.attack && Engine.flagOn(s, side, 'manyJointedStrike') && Engine.abilityHeld(s, p, 'manyJointed') && once('manyJointedStrike') && !blocked(s, side, 'manyJointedStrike', ctx)) {
+            fx.arm(side, { lock: { only: p.id }, attackOnly: true, diagonalOnly: true, src: 'manyJointedStrike', type: 'strike', standDown: true, optional: true });
+            counted(s, side, pid('manyJointedStrike', p), fx);
+            out.push({ ids: [p.id], data: { kind: 'jointedStrike' } });
+          } else if (ctx.attack && (ctx.attackResult === 'attacker' || ctx.attackResult === 'capture') && Engine.flagOn(s, side, 'paleHungerAdvance') && Engine.abilityHeld(s, p, 'paleHunger') &&
+              ctx.defenderId && once('paleHungerAdvance') && !blocked(s, side, 'paleHungerAdvance', ctx)) {
+            if (ctx.defWasRevealed === false) {
+              fx.arm(side, { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'paleHungerAdvance', type: 'advance', standDown: true, optional: true,
+                then: { attackOnly: true, type: 'strike', optional: true, standDown: true } });
+              counted(s, side, pid('paleHungerAdvance', p), fx);
+              out.push({ ids: [p.id], data: { kind: 'hunger' } });
+            }
+          }
+          // Lidless: a Recon kept beside a hidden horror.
+          if (Engine.flagOn(s, side, 'lidlessWatch') && Engine.abilityHeld(s, p, 'lidless') && once('lidlessWatch') &&
+              Engine.DIRS.some(([dr, dc]) => { const q = Engine.pieceAt(s, p.r + dr, p.c + dc); return q && q.owner !== side && q.alive && !q.revealed; })) {
+            bankIt(s, side, fx, { src: 'lidlessWatch', type: 'recon', by: p.id });
+            counted(s, side, pid('lidlessWatch', p), fx);
+            out.push({ ids: [p.id], data: { kind: 'lidless' }, seen: 'owner' });
+          }
+          return out;
+        },
+      },
+    });
+
+    /* ---------- The reward mix and the horrors' grants (the second addendum, section 9; the first, section 7) ---------- */
+    defineFlag('complementDraw', { group: 'reward', name: 'The complement draw', text: 'The trader’s second common relic and the Dig’s second find lean toward relics of a kind you do not hold yet (another dimension of power). The other cards are drawn as before.' });
+    defineFlag('horrorGrants', { group: 'horrors', name: 'The horrors earn actions', text: 'In an elite or master fight the strongest horror fights with Relentless, and a master’s next keeps an attack for later (Readied Blade). Their earned actions wait their turn as yours do, and they draw what they keep.' });
+    Engine.horrorGrants = (g, kind) => {
+      if (kind !== 'elite' && kind !== 'boss') return [];
+      const m = g.mods.enemy;
+      m.xf_grants = 1; m.xf_horrorGrants = 1;
+      const top = g.pieces.filter(p => p.owner === 'enemy' && p.type !== 'banner' && INFO[p.type] && INFO[p.type].mover)
+        .sort((a, b) => rank(b) - rank(a) || (a.id < b.id ? -1 : 1));
+      const out = [];
+      if (top[0]) { top[0].quirks = (top[0].quirks || []).concat(['relentless']); out.push(top[0].id); }
+      if (kind === 'boss' && top[1]) { top[1].quirks = (top[1].quirks || []).concat(['readiedBlade']); out.push(top[1].id); }
+      return out;
+    };
+
     Object.assign(Engine, { EXPANSIONS });
     return Engine;
   };

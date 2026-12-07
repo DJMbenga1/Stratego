@@ -37,7 +37,9 @@ function measure(t, ms) {
   const fired = t.fired || {};
   const grantRules = ['breakthrough', 'chain', 'vengeance', 'marshalOrder', 'theOpening', 'funeralBell', 'redFuse', 'lockstep', 'fleet', 'steam',
     'xForcedMarch', 'xBlackPowder', 'xBayonet', 'xWhistle', 'xRedCatalogue', 'xKillingField', 'xSpearhead', 'xOfficersGuard', 'xFourthRegiment',
-    'xLastWill', 'xPerfectReading', 'xGrandArmy', 'xExpeditions', 'xAbilities', 'drawBanked', 'forcedMarch', 'overdrive'];
+    'xLastWill', 'xPerfectReading', 'xGrandArmy', 'xExpeditions', 'xAbilities', 'drawBanked', 'forcedMarch', 'overdrive',
+    // Pass 2 (js/expansions.js, docs/ACTION_ECONOMY.md section 12).
+    'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations'];
   const synergy = Object.entries(fired).filter(([k]) => grantRules.indexOf(k.split('|')[0]) >= 0 && k.endsWith('|player')).reduce((n, [, v]) => n + v, 0);
   const declined = ['decline', 'standDown', 'stay', 'declineAll'].reduce((n, k) => n + (fired[k + '|player'] || 0), 0);
   const turns = t.turns || 0;

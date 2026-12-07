@@ -2227,8 +2227,10 @@
     if (locked && (!lockAllows(s, p.owner, ex.lock, p.id) || (ex.noHidden && !p.revealed))) return out;
     // Breakthrough steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
     // A Strike (the action economy, js/grants.js) must attack.
-    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.oneStep || ex.attackOnly)) {
+    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.oneStep || ex.attackOnly || ex.diagonalOnly)) {
       return rawMoves(Object.assign({}, s, { extra: null }), p).filter(m => {
+        // A diagonal Strike (Many-jointed's flagged action form, js/expansions.js) strikes only on the diagonal.
+        if (ex.diagonalOnly && !m.diagonal) return false;
         if (ex.oneStep && Math.abs(m.r - p.r) + Math.abs(m.c - p.c) !== 1) return false;
         if (ex.attackOnly && !m.attack) return false;
         if (!m.attack) return true;
@@ -3274,7 +3276,7 @@
       checkMaskContradictions(s, ev.notes);
       // span: the squares the move covered as the other side read it (a tunnel or a pack's step is one); attack: whether
       // it was an attack (Fleet runs again only after a run that did not attack).
-      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, defenderId: ev.attack?.defenderId, bodyguard: ev.attack?.bodyguard || null, backstab: !!ev.attack?.backstab, wasMask: ev.attack ? ev.wasMask || null : null, steamed: !!steamed, vault: !!legal.vault, diagonal: !!legal.diagonal, playerEyeSights });
+      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, defenderId: ev.attack?.defenderId, bodyguard: ev.attack?.bodyguard || null, backstab: !!ev.attack?.backstab, wasMask: ev.attack ? ev.wasMask || null : null, steamed: !!steamed, vault: !!legal.vault, diagonal: !!legal.diagonal, defWasRevealed: ev.attack ? !!ev.attack.defWasRevealed : null, playerEyeSights });
       s.lastMove = ev;
       s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
       // Forward!: the first of two moves keeps the turn, if another piece can make the second (the arm guard).

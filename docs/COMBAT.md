@@ -605,3 +605,9 @@ With the `grants` flag (docs/ACTION_ECONOMY.md) the queue of section 5 holds eve
 Exploitation's and the Manuscript's: a grant that arrives while another is armed waits on the list, in order, in the same
 turn; Decline (Z) passes up any armed grant, Take another first (U) reorders, Decline all (Y) passes them all up. A
 turn holds eight moves at most. Without the flag this page is the whole of the combat rules.
+
+Pass 2 (docs/ACTION_ECONOMY.md section 12) adds, each under its own flag: a kept action (the bank, J) for every
+ability that keeps one, merged when two rules keep one on the same event; a diagonal-only Strike (Many-jointed); two
+new outcomes of an attack, both the draw-back family of section 5: the Works' Emergency Valve (a losing attack of an
+engine that held two steam or more draws back, the steam vented) and the Watch's Reinforced Spring (a sapper's
+clearance of the trap is 'held': both stand, shown; where both would fall, the sapper alone falls).

@@ -2289,6 +2289,13 @@
           for (const p of hiddenFoe(view, side)) out.push({ id: 'exchangedFaces', piece: p.id });
         }
         out.push(...TRADES.find(t => t.id === 'misplacedBook').targets(view, side));
+        // The rites that buy an action (the flag riteActions): each names a soldier on the board.
+        if (Engine.flagOn(view, side, 'riteActions') && Engine.EXPANSIONS && Engine.EXPANSIONS.actionRites) {
+          for (const id of Object.keys(Engine.EXPANSIONS.actionRites)) {
+            if (only && only !== id) continue;
+            for (const p of mine(view, side).filter(q => q.r >= 0 && INFO[q.type] && INFO[q.type].mover)) out.push({ id, piece: p.id });
+          }
+        }
         return only ? out.filter(t => t.id === only) : out;
       },
       apply(s, side, t, fx) {
@@ -2318,7 +2325,15 @@
             if (fx.reveal(t.piece, 'rule')) ids.push(t.piece);
             break;
           }
-          default: return false;
+          default: {
+            const A = Engine.flagOn(s, side, 'riteActions') && Engine.EXPANSIONS && Engine.EXPANSIONS.actionRites && Engine.EXPANSIONS.actionRites[t.id];
+            const p = A && Engine.byId(s, t.piece);
+            if (!p || !p.alive || p.owner !== side || p.r < 0 || !INFO[p.type].mover) return false;
+            const list = ((s.memo[side] && s.memo[side].bank) || []).concat([Object.assign({ src: 'riteActions', by: p.id, rite: t.id }, A)]);
+            fx.memo(side, 'bank', list);
+            ids.push(p.id);
+            data.kept = A.type;
+          }
         }
         fx.spend(side, 'rite');
         // How many rites this side has read this fight (the Order's Consecrated reads it, js/expansions.js).

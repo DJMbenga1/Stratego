@@ -805,3 +805,84 @@ test('Watch: the flagged refits are at the Trapworks only under their flags, and
   assert.ok(trap.quirks.indexOf('ratchet') >= 0);
   assert.ok(Content.earnableFor(run.flags, 'watch').indexOf('ratchet') < 0);
 });
+
+/* ---------- K11: mutations and rites ---------- */
+test('Mutations: Gills steps on from the water; Many-jointed strikes on the diagonal; Lidless keeps a Recon; Pale Hunger hunts on', () => {
+  const s = hand([['major', 1, 1, Q('gills')]], [['seer', 0, 4]], { xf_gillsStep: 1 });
+  go(s, 'p0', 2, 1);
+  assert.equal(armed(s) && armed(s).src, 'gillsStep');
+  assert.ok(armed(s).oneStep && armed(s).noAttack);
+  const j = hand([['major', 4, 2, Q('manyJointed')]], [['runner', 2, 3]], { xf_manyJointedStrike: 1 });
+  go(j, 'p0', 3, 2);
+  assert.equal(armed(j) && armed(j).src, 'manyJointedStrike');
+  const ms = Engine.movesFor(j, Engine.byId(j, 'p0'));
+  assert.ok(ms.length && ms.every(m => m.diagonal && m.attack), 'only the diagonal attack');
+  const l = hand([['major', 4, 2, Q('lidless')]], [['runner', 2, 2, { revealed: false, seen: null }]], { xf_lidlessWatch: 1 });
+  go(l, 'p0', 3, 2);
+  assert.deepEqual(bank(l).map(b => [b.src, b.type]), [['lidlessWatch', 'recon']]);
+  const h = hand([['major', 4, 2, Q('paleHunger')]], [['runner', 3, 2, { revealed: false, seen: null }], ['seer', 0, 2]], { xf_paleHungerAdvance: 1 });
+  go(h, 'p0', 3, 2);
+  assert.equal(armed(h) && armed(h).src, 'paleHungerAdvance');
+  // A shown horror destroyed gives nothing.
+  const k = hand([['major', 4, 2, Q('paleHunger')]], [['runner', 3, 2], ['seer', 0, 2]], { xf_paleHungerAdvance: 1 });
+  go(k, 'p0', 3, 2);
+  assert.ok(!armed(k));
+  // Without the flags, nothing.
+  const n = hand([['major', 4, 2, Q('manyJointed')]], [['runner', 2, 3]]);
+  go(n, 'p0', 3, 2);
+  assert.ok(!armed(n));
+});
+
+test('Rites that buy actions: offered only under riteActions; read, each keeps its action for the soldier it names', () => {
+  const plain = Run.newRun({ seed: 4, start: 'order' });
+  assert.ok(!Content.riteOffered(plain.flags, 'hastenedStep'));
+  assert.ok(Content.riteOffered(plain.flags, 'lateHour'));
+  const s = hand([['major', 4, 2], ['runner', 5, 5]], [['runner', 0, 2]], { xf_riteActions: 1, rite: 3 });
+  Engine.fillUses(s);
+  for (const id of ['hastenedStep', 'drawnBlade', 'openedEye']) {
+    const t = Engine.ACTIONS.rite.targets(Engine.viewFor(s, 'player'), 'player', id).find(x => x.piece === 'p0');
+    assert.ok(t, id);
+    assert.ok(Engine.useAction(s, 'player', 'rite', t), id);
+  }
+  assert.deepEqual(bank(s).map(b => b.type).sort(), ['recon', 'step', 'strike']);
+  const off = hand([['major', 4, 2]], [['runner', 0, 2]], { rite: 3 });
+  Engine.fillUses(off);
+  assert.equal(Engine.ACTIONS.rite.targets(Engine.viewFor(off, 'player'), 'player', 'drawnBlade').length, 0);
+});
+
+/* ---------- K12: the complement draw and the horrors' grants ---------- */
+test('The complement draw leans toward relics of tags you do not hold, only under its flag', () => {
+  const run = Run.newRun({ seed: 21, start: 'grandarmy' });
+  Run.setFlags(run, ['complementDraw']);
+  const held = new Set();
+  for (const id of run.relics) for (const t of (Content.RELICS[id] && Content.RELICS[id].tags) || []) held.add(t);
+  for (const u of run.army) for (const q of u.quirks || []) for (const t of (Content.QUIRKS[q] && Content.QUIRKS[q].tags) || []) held.add(t);
+  let fresh = 0, n = 0;
+  for (let i = 0; i < 60; i++) {
+    const id = Run.relicDraw(run, 'trader', { rarity: 'common', complement: true });
+    if (!id) continue;
+    n++;
+    const tags = Content.RELICS[id].tags || [];
+    if (tags.length && !tags.some(t => held.has(t))) fresh++;
+  }
+  assert.ok(n > 0 && fresh / n > 0.5, `most complement cards are of another kind (${fresh}/${n})`);
+});
+
+test('The horrors earn actions: an elite’s strongest fights with Relentless, a master’s next keeps an attack; the AI draws a kept attack that wins', () => {
+  const g = hand([['runner', 5, 0]], [['captain', 1, 2], ['major', 1, 3]]);
+  const out = Engine.horrorGrants(g, 'boss');
+  assert.equal(out.length, 2);
+  assert.ok(Engine.byId(g, 'ez').quirks.indexOf('relentless') >= 0, 'the warlord is the strongest');
+  assert.ok(Engine.byId(g, 'e0').quirks.indexOf('readiedBlade') >= 0);
+  assert.equal(g.mods.enemy.xf_grants, 1);
+  assert.deepEqual(Engine.horrorGrants(hand([], [['major', 1, 1]]), 'fight'), [], 'a plain fight: nothing');
+  // The AI: a kept attack is drawn when its soldier stands beside a shown piece it beats.
+  const s = hand([['runner', 2, 2]], [['major', 1, 2]]);
+  s.mods.enemy.xf_grants = 1;
+  s.memo.enemy = s.memo.enemy || {};
+  s.memo.enemy.bank = [{ src: 'readiedBlade', type: 'strike', by: 'e0', attackOnly: true, optional: true, standDown: true }];
+  s.turn = 'enemy';
+  const AI = require('../js/ai.js');
+  const a = AI.chooseAction(Engine.viewFor(s, 'enemy'), { rng: Engine.makeRng(1) });
+  assert.equal(a && a.id, 'drawBanked');
+});

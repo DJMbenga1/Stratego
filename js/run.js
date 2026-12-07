@@ -987,7 +987,7 @@
   }
   function springRites(run) {
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'spring tide', run.act, run.pos));
-    const choices = Object.keys(C.RITES).filter(id => !run.ritebook.includes(id));
+    const choices = Object.keys(C.RITES).filter(id => !run.ritebook.includes(id) && C.riteOffered(run.flags, id));
     const picks = [];
     while (picks.length < 2 && choices.length) picks.push(choices.splice(Math.floor(rng() * choices.length), 1)[0]);
     return picks;
@@ -1191,6 +1191,7 @@
     if (!sources[shelf]) return null;
     let entries = Object.keys(sources[shelf]).filter(id => {
       if (shelf === 'rite' && run.startId === 'order' && run.ritebook.includes(id)) return false;
+      if (shelf === 'rite' && !C.riteOffered(run.flags, id)) return false;
       if (shelf === 'lore') return run.maxSanity - C.LORE[id].limit >= C.SANITY.limitFloor && loreCount(run, id) < (C.LORE[id].max || Infinity);
       if (shelf === 'bargain' || shelf === 'sell') return (shelf !== 'sell' || C.BARGAINS[id].price < 0) && bargainAvailable(run, id);
       return true;
@@ -2239,6 +2240,8 @@
       g.memo.player = g.memo.player || {};
       g.memo.player.trapBag = run.trapParts || 0;
     }
+    // The horrors' earned actions (the flag horrorGrants, js/expansions.js): an elite's or master's strongest horrors.
+    if (run.flags && run.flags.horrorGrants && Engine.horrorGrants) Engine.horrorGrants(g, f.kind);
     f.startNotes = Engine.startBattle(g, sev);
     if (run.startId === 'asylum') run.extraCaseFiles = 0;
     if (f.ritePaidAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - 1);
@@ -3310,8 +3313,9 @@
   function relicOffers(run) {
     const out = [];
     const act = Math.max(1, Math.min(C.TRADER_RARE.length, run.act || 1)) - 1;
-    const add = (rarity, affinity) => { const id = relicDraw(run, 'trader', { rarity, affinity, not: out.map(o => o.id) }); if (id) out.push({ kind: 'relic', id }); };
-    add('common'); add('common');
+    const add = (rarity, affinity, complement) => { const id = relicDraw(run, 'trader', { rarity, affinity, complement, not: out.map(o => o.id) }); if (id) out.push({ kind: 'relic', id }); };
+    // Under complementDraw the second common complements what you hold (another dimension of power).
+    add('common'); add('common', false, true);
     add(rand(run) < C.TRADER_RARE[act] ? 'rare' : 'uncommon', true);
     return out;
   }
@@ -3358,6 +3362,11 @@
     const formation = (C.RELICS[id]?.links?.with || []).some(link => link.startsWith('u:') && field[link.slice(2)] >= 2);
     return Math.min(C.AFFINITY.max, 1 + C.AFFINITY.per * n + (formation ? 0.2 : 0));
   }
+  // A relic's weight on a complement card: the most affinity gives when it shares no tag with what you hold.
+  function complementOf(id, held) {
+    const tags = (C.RELICS[id] && C.RELICS[id].tags) || [];
+    return tags.length && !tags.some(t => held.has(t)) ? C.AFFINITY.max : 1;
+  }
   /* The one draw every relic card comes from (docs/ROGUELIKE.md 6). `source` names the pool:
    *   'lane', 'elite', 'master1', 'master3': the reward screens, by C.RELIC_ODDS; they count toward rare pity (at
    *     C.PITY_RARE cards below rare, the next is rare) and may deal a legendary;
@@ -3384,9 +3393,12 @@
     const legOnScreen = not.some(id => C.RELICS[id] && C.RELICS[id].rarity === 'legendary');
     const noLegend = !reward || legOnScreen;
     const noOrders = source === 'find' || source === 'event';
+    // The complement draw (the flag complementDraw, the second addendum's reward mix): a relic none of whose tags you
+    // hold weighs as much as affinity can make one; a relic of the dimensions you hold weighs 1.
+    const comp = opts.complement && run.flags && run.flags.complementDraw ? heldTags(run) : null;
     const held = opts.affinity ? heldTags(run) : null;
     const field = held ? composition(unitsOf(run, defaultFielded(run))) : null;
-    const base = id => held ? affinity(run, id, held, field) : 1;
+    const base = id => comp ? complementOf(id, comp) : held ? affinity(run, id, held, field) : 1;
     const open = r => relicPool(run, r).filter(id => not.indexOf(id) < 0 && !(noOrders && C.RELICS[id].order) && !(r === 'legendary' && noLegend));
     // A rarity's share: what its open relics weigh now over what they would weigh with nothing held (1 when it is empty).
     const share = r => {
@@ -3420,7 +3432,7 @@
         else run[list] = run[list].filter(id => pool.indexOf(id) < 0);   // every one offered: the rotation begins again
       }
       const w = {};
-      let plain = !held;
+      let plain = !held && !comp;
       for (const x of pool) { w[x] = relicWeight(run, x, base(x)); if (w[x] !== 1) plain = false; }
       // Every weight 1 (nothing held, no affinity): the uniform pick it always was.
       const id = plain ? pool[Math.floor(rand(run) * pool.length)] : pickWeighted(run, w);
@@ -3435,7 +3447,7 @@
    * legendary and no Standing Order and nothing counted toward pity; the first drawn with affinity. */
   function findDraw(run) {
     const a = relicDraw(run, 'find', { affinity: true });
-    const b = a ? relicDraw(run, 'find', { not: [a] }) : null;
+    const b = a ? relicDraw(run, 'find', { not: [a], complement: true }) : null;
     return [a, b].filter(Boolean);
   }
   const takeSilver = run => {

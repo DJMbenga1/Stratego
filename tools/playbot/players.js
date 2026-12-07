@@ -1380,7 +1380,7 @@ function makePlayer(kind, cfg) {
       const skip = acts && cfg.skip !== false && skipCall(g);
       if (skip) return { action: skip };
       if (canProd) {
-        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { traded, trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, dispatch: false, survey: false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
+        const a = AI.chooseAction(Engine.viewFor(g, 'player'), { banked: false, traded, trade: !cfg.search || cfg.tradeMode === 'heuristic' ? undefined : false, dispatch: false, survey: false, rng, near: true, minThreat: cfg.tradeThreat != null ? cfg.tradeThreat : 0.15, late: cfg.tradeLate != null ? cfg.tradeLate : 20, belief: playerBelief(g, cfg.blind), minTrap: cfg.minTrap != null ? cfg.minTrap : 0.15, minRisk: cfg.minRisk != null ? cfg.minRisk : 0.1, minHidden: cfg.minHidden != null ? cfg.minHidden : 0.3 });
         if (a) return { action: a };
       }
       if (cfg.search) {
