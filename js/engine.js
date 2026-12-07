@@ -254,6 +254,10 @@
     bostonCallingCard: 0, crookedPurse: 0, stolenInheritance: 0,
     // Batch I5: the Asylum's faction relics in the fight (the Admission Ledger is the run's).
     unfinishedCasebook: 0, leatherRestraints: 0, lucidInterval: 0, doctorsThesis: 0, reversalDiagnosis: 0, collectiveDelusion: 0,
+    // The evolutions, part E1 (js/catalog-relics.js, docs/RELIC_CATALOG.md, Evolutions).
+    bookOfPardons: 0, bookOfCowards: 0, listeningWire: 0, wiremansPurse: 0, peoplesMuster: 0, chosenMuster: 0, wanderingBastion: 0, ironBastion: 0,
+    // Batch I6: the Works' faction relics in the fight (the Gear and the Factory Below are the run's).
+    salvagersPatent: 0, couplingPin: 0, patentImmortality: 0, perpetualEngine: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -1015,9 +1019,10 @@
       // Two pieces of a side become one for the fight (the Hymn): b leaves the board as fallen, a becomes `to` with
       // both pieces' abilities. Both should be revealed first (the act shows them).
       fuse: (aId, bId, to) => q('fuse', aId, bId, to),
-      // A piece's abilities for the rest of the fight (the Flesh of Many): `add` joins them, one copy of each in `drop`
-      // leaves. Never its unit's: the roster keeps its own.
-      lend: (id, add, drop) => q('lend', id, add || [], drop || []),
+      // A piece's abilities for the rest of the fight (the Chosen Muster, the Flesh of Many): `add` (an ability or a
+      // list) joins them, one copy of each in `drop` leaves. Never its unit's, so the roster keeps its own and nothing
+      // outlasts the fight; its side's memo.lent (private) keeps what is lent, for the piece's card.
+      lend: (id, add, drop) => q('lend', id, [].concat(add || []), drop || []),
       spend: (side, id) => q('spend', side, id || g.rule.id),
       pool: (r, c, pieceId) => q('pool', r, c, pieceId || null),
       spread: () => q('spread'),
@@ -1123,7 +1128,13 @@
       else if (k === 'gain') { const u = s.uses[a]; if (u) u[b] = (u[b] || 0) + c; }
       else if (k === 'lend') {
         const p = byId(s, a);
-        if (p) { const out = (p.quirks || []).slice(); for (const x of c) { const i = out.indexOf(x); if (i >= 0) out.splice(i, 1); } p.quirks = out.concat(b); }
+        if (p) {
+          const less = list => { const out = (list || []).slice(); for (const x of c) { const i = out.indexOf(x); if (i >= 0) out.splice(i, 1); } return out; };
+          p.quirks = less(p.quirks).concat(b);
+          const L = s.memo[p.owner].lent = Object.assign({}, s.memo[p.owner].lent);
+          const now = less(L[p.id]).concat(b);
+          if (now.length) L[p.id] = now; else delete L[p.id];
+        }
       }
       else if (k === 'convert') convertPiece(s, a, b, ev);
       else if (k === 'slay') {
@@ -3458,7 +3469,8 @@
           if (result === 'withdrew') { ev.attack.result = 'withdrew'; ev.attack.would = fx.result; p.moved = true; }
         }
         // The faces the two wore as they met (both came off in the fight): False Colors names a dressed trap's.
-        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab, clash: clash || null });
+        // steamHeld: the steam the attacker held as it struck, spent before the clash (the Perpetual Engine gives some back).
+        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab, clash: clash || null, steamHeld });
         const fallen = [];
         // A draw-back, or a piece the First Stitch held up ('held'): both stay where they stood, and nothing is spent.
         if (result === 'withdrew' || result === 'held') { /* both stay where they stood */ }

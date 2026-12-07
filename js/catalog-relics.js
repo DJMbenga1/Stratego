@@ -190,6 +190,23 @@
     catalog('doctorsThesis', 'doctors_thesis', 'The Doctor’s Thesis', 'Every two horrors you identify take 2 sanity off your next Seize, Committal or Delusion.', 'I5');
     catalog('reversalDiagnosis', 'reversal_diagnosis', 'The Reversal of Diagnosis', 'A former horror of yours restores 3 sanity at its first kill in each fight, and learns at every third kill.', 'I5');
     catalog('collectiveDelusion', 'collective_delusion', 'The Collective Delusion', 'Under half your sanity, the first time in each fight, pay 6 sanity to restrain every shown horror with two of your soldiers beside it.', 'I5');
+    // The evolutions, part E1: branches of the Mercy Ledger, Tripwire, Conscription and the Engineer's Kit, offered only as a
+    // master's evolution card while the base is held (js/run.js evolutionCard, Content.EVOLUTIONS).
+    catalog('bookOfPardons', 'book_of_pardons', 'The Book of Pardons', 'Each soldier’s first draw-back in a fight restores a sanity; two fights of them teach it an ability.', 'E1');
+    catalog('bookOfCowards', 'book_of_cowards', 'The Book of Cowards', 'Each soldier’s first draw-back in a fight makes it fight two ranks higher for the rest of the fight.', 'E1');
+    catalog('listeningWire', 'listening_wire', 'The Listening Wire', 'A trap that destroys its attacker shows the two hidden horrors nearest.', 'E1');
+    catalog('wiremansPurse', 'wiremans_purse', 'The Wireman’s Purse', 'A trap that destroys its attacker pays 8 silver.', 'E1');
+    catalog('peoplesMuster', 'peoples_muster', 'The People’s Muster', 'Each conscript stands up with the next lowest of your fallen 1s and 2s.', 'E1');
+    catalog('chosenMuster', 'chosen_muster', 'The Chosen Muster', 'Each conscript stands up with one more ability for the fight and a free step.', 'E1');
+    catalog('wanderingBastion', 'wandering_bastion', 'The Wandering Bastion', 'The Engineer’s Kit has as many uses again, free, that leave the turn’s move.', 'E1');
+    catalog('ironBastion', 'iron_bastion', 'The Iron Bastion', 'A soldier attacked beside a barricade your Kit raised fights two ranks higher.', 'E1');
+    // Batch I6: the faction relics of the Machinist's Works (its gears, its restorations and its steam).
+    catalog('interchangeableGear', 'interchangeable_gear', 'The Interchangeable Gear', 'A fitting bought at the Workshop makes the next one there cost half its parts.', 'I6');
+    catalog('salvagersPatent', 'salvagers_patent', 'The Salvager’s Patent', 'A machine the Overhaul restores starts with a steam; its first kill in a fight gives two parts.', 'I6');
+    catalog('couplingPin', 'coupling_pin', 'The Coupling Pin', 'When the train’s lead engine wins an attack, each engine behind it takes a steam.', 'I6');
+    catalog('factoryBelow', 'factory_below', 'The Factory Below', 'After a won fight, build a machine from one of three patterns, for parts.', 'I6');
+    catalog('patentImmortality', 'patent_immortality', 'The Patent of Immortality', 'A machine the Overhaul restores takes a fitting it lacks, for the fight.', 'I6');
+    catalog('perpetualEngine', 'perpetual_engine', 'The Perpetual Engine', 'An engine that wins an attack spends one steam, not all of it.', 'I6');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -208,6 +225,7 @@
     defineGrant('greatLocomotive', { type: 'act', origin: 'relic', what: 'the lead engine' });
     defineGrant('poachersGlove', { type: 'step', origin: 'relic', what: 'the chosen trap, where traps walk freely', banked: true });
     defineGrant('deadMansWire', { type: 'step', origin: 'relic', what: 'the trap, where traps walk freely', banked: true });
+    defineGrant('chosenMuster', { type: 'step', origin: 'relic', what: 'the soldier Conscription stood up', banked: true });
 
     /* ---------- The clash, from one side ----------
      * A clash your soldier fought with a horror, attacking or attacked: { me, foe, attacking, kind, mine, theirs (the
@@ -2003,7 +2021,189 @@
     });
     Engine.PRIVATE_MEMO.push('casebook', 'casebookShown', 'doctorsThesis', 'reversal');
 
-    const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
+    /* ---------- The evolutions, part E1 ----------
+     * Branches of four base relics (Content.EVOLUTIONS), each played only while its base is held (a branch is dealt only
+     * then, and the rules below read the base's own trigger). A branch's copies scale it; the base's copies keep scaling the
+     * base, so nothing counts twice. The Muster branches live in Conscription's own rule (js/rules.js) and the Wandering
+     * Bastion in the Kit's action (fortify), since they change what those do. */
+    // A draw-back of yours from your own attack, the Mercy Ledger's trigger (js/run.js pays the Ledger's sanity).
+    const drewBack = (ctx, side) => { const p = ctx.attacker; return p && p.owner === side && ctx.result === 'withdrew' && isMover(p) && p.alive ? p : null; };
+    // The Book of Pardons: each soldier's first draw-back in a fight restores 1 sanity a copy, and is written down (memo,
+    // yours alone) for the run: a soldier written down in two fights learns an ability (js/run.js catalogAfterFight).
+    defineRule({
+      id: 'bookOfPardons', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = drewBack(ctx, side);
+        if (!p) return;
+        const was = memoOf(s, side).bookOfPardons || {};
+        if (was[p.id]) return;
+        fx.memo(side, 'bookOfPardons', Object.assign({}, was, { [p.id]: 1 }));
+        return { ids: [p.id], data: { kind: 'sanity', sanity: n(s, side, 'bookOfPardons') } };
+      } },
+    });
+    // The Book of Cowards: each soldier's first draw-back in a fight makes it fight two ranks higher a copy for the rest of
+    // the fight (combatMark.cowardsBook, its own).
+    defineRule({
+      id: 'bookOfCowards', seen: 'owner', mark: { key: 'cowardsBook', when: 'any' },
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = drewBack(ctx, side);
+        if (!p || (p.combatMark && p.combatMark.cowardsBook)) return;
+        const ranks = 2 * n(s, side, 'bookOfCowards');
+        fx.combatMark(p.id, { cowardsBook: ranks });
+        return { ids: [p.id], data: { ranks } };
+      } },
+    });
+    // Tripwire's trigger: a trap of yours destroys a horror that attacked it (js/rules.js tripwire), with Tripwire held.
+    function trapKill(s, ctx, side) {
+      const p = ctx.piece, k = ctx.killer;
+      if (!p || p.owner === side || !k || k.owner !== side || k.type !== 'mine' || ctx.attacked || !ctx.from) return null;
+      return copies(s.mods[side], 'tripwire') ? { p, k } : null;
+    }
+    // The Listening Wire: the two hidden horror movers a copy nearest the square the horror attacked from are shown.
+    defineRule({
+      id: 'listeningWire', seen: 'all',
+      on: { killed(s, ctx, side, fx) {
+        const t = trapKill(s, ctx, side);
+        if (!t) return;
+        const ids = nearestHidden(s, side, ctx.from, 2 * n(s, side, 'listeningWire'), fx, fx.pending().concat([t.p.id]));
+        if (ids.length) return { ids: [t.k.id].concat(ids), data: { n: ids.length } };
+      } },
+    });
+    // The Wireman's Purse: 8 silver a copy for each such kill.
+    defineRule({
+      id: 'wiremansPurse', seen: 'owner',
+      on: { killed(s, ctx, side) {
+        const t = trapKill(s, ctx, side);
+        if (t) return { ids: [t.k.id], data: { silver: 8 * n(s, side, 'wiremansPurse') } };
+      } },
+    });
+    // The People's Muster and the Chosen Muster: their entries, written by Conscription (js/rules.js).
+    defineRule({ id: 'peoplesMuster', seen: 'all' });
+    defineRule({ id: 'chosenMuster', seen: 'owner' });
+    // The Iron Bastion: a soldier of yours attacked while beside a barricade your Kit raised (memo.fortify.raised, still
+    // standing; public) fights two ranks higher a copy.
+    defineRule({
+      id: 'ironBastion', seen: 'all',
+      growth(s, p, foe, offense, mods, type, hyp) {
+        if (offense || !rankOfType(type || p.type)) return 0;
+        const [r, c] = (hyp && hyp.defAt) || [p.r, p.c];
+        const m = s.memo && s.memo[p.owner] && s.memo[p.owner].fortify;
+        const near = ((m && m.raised) || []).some(([br, bc]) => Math.abs(br - r) + Math.abs(bc - c) === 1 && Engine.isLake(s, br, bc));
+        return near ? 2 * nOf(mods, 'ironBastion') : 0;
+      },
+    });
+    Engine.PRIVATE_MEMO.push('bookOfPardons', 'chosenMuster');
+
+    /* ---------- Batch I6: the Machinist's Works ----------
+     * A machine "restored" is one the Overhaul (the Works' signature, key G) stands up again: the acted event names it.
+     * Its steam is the engine's (Engine.steamCap): a machine that is no engine has none to keep. */
+    const restoredBy = (s, ctx, side) => {
+      if (ctx.side !== side || ctx.action !== 'overhaul' || s.phase !== 'battle') return null;
+      const p = byId(s, ctx.target);
+      return p && p.alive && p.owner === side ? p : null;
+    };
+    const engineOf = (s, p) => !!(p && Engine.isEngine(s.mods[p.owner], p.type, p.quirks));
+    /* The Salvager's Patent: a machine restored begins with a steam a copy (an engine; up to full), and its first kill
+     * in each fight gives two parts a copy, which the run adds as the fight is won (js/run.js; memo.salvagersPatent,
+     * yours alone). */
+    defineRule({
+      id: 'salvagersPatent', seen: 'owner',
+      on: {
+        acted(s, ctx, side, fx) {
+          const p = restoredBy(s, ctx, side);
+          if (!p) return;
+          const m = memoOf(s, side).salvagersPatent || { restored: [], paid: [], parts: 0 };
+          if (m.restored.indexOf(p.id) < 0) fx.memo(side, 'salvagersPatent', Object.assign({}, m, { restored: m.restored.concat([p.id]) }));
+          if (!engineOf(s, p)) return;
+          const want = Math.min(Engine.steamCap(s, p), n(s, side, 'salvagersPatent'));
+          if ((p.steam || 0) >= want) return;
+          fx.steam(p.id, want);
+          return { ids: [p.id], data: { kind: 'steam', n: want } };
+        },
+        killed(s, ctx, side, fx) {
+          const k = ctx.killer, p = ctx.piece;
+          if (!k || !p || k.owner !== side || p.owner === side || s.phase !== 'battle') return;
+          const m = memoOf(s, side).salvagersPatent;
+          if (!m || m.restored.indexOf(k.id) < 0 || m.paid.indexOf(k.id) >= 0) return;
+          const parts = 2 * n(s, side, 'salvagersPatent');
+          fx.memo(side, 'salvagersPatent', Object.assign({}, m, { paid: m.paid.concat([k.id]), parts: Math.min(Engine.MANY, (m.parts || 0) + parts) }));
+          return { ids: [k.id], data: { kind: 'parts', parts } };
+        },
+      },
+    });
+    /* The Coupling Pin: the train's lead engine (memo.train's first) wins an attack; each engine behind it with room
+     * takes one steam. Once a winning attack; each engine takes at most a steam a copy in each turn of yours
+     * (memo.couplingPin, yours alone). A steam given is no attack and no move: nothing it gives gives again. */
+    defineRule({
+      id: 'couplingPin', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const lead = ctx.attacker, ids = trainOf(s, side);
+        if (ctx.side !== side || !lead || !ids || ids[0] !== lead.id || (ctx.result !== 'attacker' && ctx.result !== 'capture') || s.phase !== 'battle') return;
+        const k = n(s, side, 'couplingPin'), m = memoOf(s, side).couplingPin;
+        const got = Object.assign({}, m && m.turn === s.turnCount ? m.got : {}), out = [];
+        for (const id of ids.slice(1)) {
+          const q = byId(s, id);
+          if (!q || !q.alive || q.r < 0 || !engineOf(s, q) || (got[id] || 0) >= k || (q.steam || 0) >= Engine.steamCap(s, q)) continue;
+          fx.steam(id, (q.steam || 0) + 1);
+          got[id] = (got[id] || 0) + 1;
+          out.push(id);
+        }
+        if (!out.length) return;
+        fx.memo(side, 'couplingPin', { turn: s.turnCount, got });
+        return { ids: out, data: { kind: 'steam', n: out.length } };
+      } },
+    });
+    /* The Patent of Immortality: a machine restored takes, for the fight, a fitting it does not hold and can (the
+     * Workshop's: armour, gears, plating, a boiler for a machine that is no engine; the steam fittings for an engine;
+     * a flagged fitting only while its flag is on), drawn on the rules' dice; the first restoration of each machine in
+     * each fight a copy (memo.patentImmortality, yours alone). It is the piece's for the fight (fx.lend), never the
+     * soldier's: nothing it gives outlasts the fight or counts as learned. */
+    const PATENT_PLAIN = ['steady', 'quick', 'iron'];
+    const PATENT_STEAM = ['condenser', 'steamTransmission', 'flywheel', 'boilerAttachment', 'pressureChamber', 'reinforcedPiston', 'counterweight', 'emergencyValve', 'auxiliaryDrive', 'salvageArm', 'synchronizedGears'];
+    Engine.patentFittings = (s, p) => {
+      const m = s.mods[p.owner] || {}, eng = engineOf(s, p);
+      const pool = PATENT_PLAIN.concat(eng ? PATENT_STEAM : ['boiler']);
+      return pool.filter(q => {
+        const xf = Engine.flaggedQuirk(q);
+        return (!xf || m[xf]) && Engine.quirkFits && Engine.quirkFits(q, p.type) && !(p.quirks || []).includes(q);
+      });
+    };
+    defineRule({
+      id: 'patentImmortality', seen: 'owner',
+      on: { acted(s, ctx, side, fx) {
+        const p = restoredBy(s, ctx, side);
+        if (!p || p.temp || !p.unit) return;
+        const m = memoOf(s, side).patentImmortality || {}, was = m[p.id] || 0;
+        if (was >= n(s, side, 'patentImmortality')) return;
+        fx.memo(side, 'patentImmortality', Object.assign({}, m, { [p.id]: was + 1 }));
+        const open = Engine.patentFittings(s, p);
+        if (!open.length) return;
+        const q = open[Math.floor(Engine.ruleRand(s) * open.length)];
+        fx.lend(p.id, [q]);
+        // Named on the piece's card as lent for this fight (memo.lent, yours alone, as batch H's lent abilities are).
+        const lent = memoOf(s, side).lent || {};
+        fx.memo(side, 'lent', Object.assign({}, lent, { [p.id]: (lent[p.id] || []).concat([q]) }));
+        return { ids: [p.id], data: { kind: 'fitted', q } };
+      } },
+    });
+    /* The Perpetual Engine: an engine of yours that wins an attack keeps its steam but one (the attack spends it all
+     * otherwise). The roll-on at full steam is read as the engine strikes, so a win at full steam leaves it one short
+     * of full: the threshold comes back only as steam is built again (a turn it waits), never by the attack it gave.
+     * One engine-house is all there is: a second copy adds nothing (stack max 1). */
+    defineRule({
+      id: 'perpetualEngine', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = ctx.attacker;
+        if (ctx.side !== side || !p || p.owner !== side || (ctx.result !== 'attacker' && ctx.result !== 'capture') || !engineOf(s, p) || s.phase !== 'battle') return;
+        const kept = (ctx.steamHeld || 0) - 1;
+        if (kept <= 0) return;
+        fx.steam(p.id, kept);
+        return { ids: [p.id], data: { kind: 'kept', n: kept } };
+      } },
+    });
+    Engine.PRIVATE_MEMO.push('salvagersPatent', 'couplingPin', 'patentImmortality');
+
+    const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder', 'cowardsBook'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };
     Engine.crowned = (v, p) => { const m = v && v.memo && v.memo[p.owner] && v.memo[p.owner].falseKing; return !!(m && m.ids && m.ids.indexOf(p.id) >= 0); };
     Engine.CATALOG_RELICS = CATALOG_RELICS;

@@ -36,7 +36,7 @@ catalog's 54 rare concepts would take the rare pool past 100. So:
 | Mechanic eligibility (never offer a relic the army cannot use) | none | `R.needs`, read by `relicOpen` (section 3) |
 | Relic flags | flags for revisions and abilities only | group `catalog`; `relicOpen` and `relicEffects` read them |
 | Revised reward economy (no relic for an ordinary win, elites a relic, Antiquary shops, the two rarity tables) | **not built**: every win deals a relic card by `C.RELIC_ODDS` | **built, behind the flag `rewardEconomy`** ([REWARD_ECONOMY.md](REWARD_ECONOMY.md); simulations in [REWARD_SIM.md](REWARD_SIM.md)) |
-| Evolutions | one architecture: the Dynamite's two branches on a master's screen | unchanged; the catalog's 16 branches wait for their base relics' revisions |
+| Evolutions | one architecture: the Dynamite's two branches on a master's screen | a registry of bases and branches (`Content.EVOLUTIONS`) on the same card; **eight of the catalog's 16 branches built, part E1** (section 4) |
 | Temporary abilities (Company of One, Assembly of Misfits) | none (a held ability is permanent) | **built, batch H1** (`lendAbilities`) |
 | Explicit permanent sacrifice (Cursed Exchange, Laughing Saint) | none | **built, batch H2** (`useAction`'s exchange, `offerToSaint`; the soldier leaves the roster for good, after you confirm) |
 | Several wires (Widow's Web) and the sweep (Guillotine) | one wire, `wireRedraw` under its flag | not built yet |
@@ -138,7 +138,12 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | The Archaeologist's Folly | Dig | **Built, batch I2** | |
 | Surveyor's Compass | Dig | **Built, batch F** | Name: Surveyor's Chain, Whitlock's Surveyor's Pegs, the Surveyor ability |
 | The Black Auction | Burglars | **Built, batch I3** | Overlap: the Black Market (rare, every third relic fenced); the Auction's is a choice one rarity lower for every relic sold, and never sold again |
-| The Salvager's Patent | Works | Planned | Name: the Salvager's Pact |
+| The Salvager's Patent | Works | **Built, batch I6** | Name: the Salvager's Pact; steam for a restored engine only, its first kill's parts paid at a win |
+| The Interchangeable Gear | Works | **Built, batch I6** | the rest site's Workshop only (not the refit cards); a fitting at half earns no discount |
+| The Coupling Pin | Works | **Built, batch I6** | the train's lead only (its cars cannot attack); one steam a car a turn a copy |
+| The Factory Below | Works | **Built, batch I6** | a recruit's card priced in parts; the Last Page shuts it |
+| The Patent of Immortality | Works | **Built, batch I6** | Overlap: the Overhaul itself; a Workshop fitting lent for the fight (batch I4's `lend`), never the soldier's |
+| The Perpetual Engine | Works | **Built, batch I6** | Overlap: Full steam's roll-on, which stays as it was; `max: 1` |
 | The Breeding Cage, The Endless Litter | Kennel | **Built, batch I1** | Overlap: Den Mother and the Kennel's litters (after a master, at a rest site); the Cage's Terrier is for one fight, the Litter's after any win with three dogs standing |
 | The Alpha's Death | Kennel | **Built, batch I1** | apart from the Black Testament (any soldier, every ability) and the Broken Standard (a veteran, two, chosen) |
 | The Colonel's Epaulettes | Grand Army | **Built, batch I1** | the Veterans' milestones only, never the veteran mark Colours of the Old Regiment reads |
@@ -165,9 +170,25 @@ Every faction concept is **Planned** except those below. A faction relic carries
 
 ### Evolutions
 
-The 16 branches extend the Dynamite's architecture (a master's screen, the base relic held with no branch yet). They
-wait: several name a **revised** base relic the repository does not have (Mercy Ledger's movement, Funeral Bell's
-revision), and Twin Graves' branches wait for Twin Graves to be played. None is dealt by an ordinary draw.
+The 16 branches extend the Dynamite's architecture (a master's screen, the base relic held with no branch yet). None is
+dealt by an ordinary draw. Part E1 built the four bases' branches below on the base as the repository plays it; the
+rest wait (several name a **revised** base the repository does not have, as the Funeral Bell's revision, and Twin
+Graves' branches wait for Twin Graves to be played).
+
+| Branch | Base | Status | Note |
+| --- | --- | --- | --- |
+| The Book of Pardons | Mercy Ledger | **Built, part E1** | on the classic Ledger (sanity); the revised Ledger's movement is not in the repository |
+| The Book of Cowards | Mercy Ledger | **Built, part E1** | the same; it reads the draw-back itself, so it adds to either Ledger |
+| The Listening Wire | Tripwire | **Built, part E1** | shows only horrors still hidden, so none is shown twice |
+| The Wireman's Purse | Tripwire | **Built, part E1** | |
+| The People's Muster | Conscription | **Built, part E1** | built into Conscription's own rising; a muster's soldier raises no more |
+| The Chosen Muster | Conscription | **Built, part E1** | its lent ability and free step; no rank bonus (the catalog drops it) |
+| The Wandering Bastion | Engineer's Kit | **Built, part E1** | the Kit's own uses again, free; clearing never refunds a find |
+| The Iron Bastion | Engineer's Kit | **Built, part E1** | the Kit's barricades only, attacked only |
+| The Toll of Returning, The March of the Dead | Funeral Bell | waits | the Funeral Bell's revision |
+| The Divided Current, The Central Furnace | Broken Spring | waits | the revised Broken Spring (a transfer after full steam) |
+| The Gilded Duel, The Master's Duel | Duelist's Purse | waits | |
+| The Silent Graves, The Open Graves | Twin Graves | waits | Twin Graves played first |
 
 ## 3. Infrastructure built
 
@@ -798,6 +819,130 @@ Decisions:
   nothing for it. The run charges 6 sanity (less the Thesis's credit), refused when the purse cannot pay it and keep
   some; it is sanity lost and spent (the Well counts it).
 
+### Batch I6: the Machinist's Works' gears, restorations and steam
+
+The sixth faction sub-batch, dealt only to the Works (`party: 'works'`). A machine **restored** is one the Overhaul (the
+Works' signature, key G) stands up again, face down on the back row: the `acted` event names it. An **engine** is what
+the steam rule reads (`Engine.isEngine`: the 7 and the 6 of the Works, or a soldier with a boiler); a machine that is no
+engine holds no steam. The **train** is the one coupled at placement (`memo.train`, its lead first); its cars never move
+by themselves. Four play in the fight (js/catalog-relics.js); the Gear is the Workshop's (js/run.js `fitPrice`, `fit`),
+the Factory the won fight's (`worksAfterFight`), and the Patent's parts are paid by the run as the fight is won.
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Interchangeable Gear (`interchangeable_gear`) | common | At a rest site, each fitting you buy at the Workshop for its full parts makes the next fitting you buy there cost half its parts, rounded up. A fitting bought at half makes none cheaper. | Each fitting at full parts makes the next 2 there cost half. |
+| The Salvager’s Patent (`salvagers_patent`) | uncommon | A machine the Overhaul restores comes back with a steam, if it is an engine. Its first kill after that in each fight gives 2 parts as you win. | 2 steam on its return, 4 parts for its first kill. |
+| The Coupling Pin (`coupling_pin`) | uncommon | When your train’s lead engine wins an attack, each engine coupled behind it that is not at full steam takes one steam. Each takes at most one in each turn of yours. | Each engine behind takes up to 2 steam in each turn of yours, one a winning attack. |
+| The Factory Below (`factory_below`) | rare (floor 3) | After a won fight, you may build one machine from three patterns, each a machine with its fittings, for the parts it names. It joins as any recruit does. | 2 cards of patterns after each won fight. |
+| The Patent of Immortality (`patent_immortality`) | rare (floor 3) | A machine the Overhaul restores takes a Workshop fitting it lacks and can take, for that fight only: the first time each machine is restored in each fight. | The first 2 restorations of each machine in each fight. |
+| The Perpetual Engine (`perpetual_engine`) | legendary | An engine of yours that wins an attack spends one steam, not all of it. A win at full steam still rolls on, and leaves the engine one short of full. | One engine-house keeps the steam as much as two (a second copy adds nothing: it is not offered once held). |
+
+Decisions:
+- **The Perpetual Engine** needs the steam an attacker held as it struck, which the engine spends before the clash: the
+  `attackResolved` event now carries it (`steamHeld`, a shared change; nothing else reads it). The roll-on is read as
+  the engine strikes, so a win at full steam still rolls on and leaves it one short of full: the roll-on comes back only
+  as steam is built again (a turn it waits), never by the attack it gave, so no chain runs without end. A second copy
+  could only keep more, past the cap, so it declares `max: 1`. A loss, a tie or a quiet move spend it all, as ever.
+- **The Salvager's Patent** gives its steam only to an engine (a machine that is no engine holds none) and never past its
+  cap. The first kill of each machine it restored banks its parts in your memo (`salvagersPatent`, yours alone); the run
+  adds them only as the fight is won (beside the Salvage Arm), so a lost descent pays nothing.
+- **The Coupling Pin** reads the lead's winning attack only (a car cannot attack). Each car takes one steam a winning
+  attack, and at most a copy's worth in each turn of yours (`memo.couplingPin`, yours alone, by the turn's count), so a
+  lead rolling on wins twice and still fills a car one a copy. A steam given is no attack and no move: nothing it gives
+  gives again. A car at full steam takes none.
+- **The Patent of Immortality** draws on the rules' dice (`Engine.ruleRand`), and only while held, so with it not held
+  no fight draws differently. The fitting is the Workshop's (armour, gears, plating; the steam fittings for an engine; a
+  boiler for a machine that is no engine; a flagged fitting only while its flag is on), one the machine lacks and can
+  hold (`Engine.quirkFits`). It is the piece's for the fight (batch I4's `lend`) and named on its card as lent
+  (`memo.lent`): the roster's soldier never holds it, so nothing it gives outlasts the fight. A piece with no roster
+  soldier (one the fight made) takes none.
+- **The Factory Below** draws its three patterns on the run's stream, and only while held, among the machines the
+  expedition's Overhaul knows (`C.STARTS.works.machines`; six patterns, 5 to 12 parts, in `Run.FACTORY`). A pattern's fittings are checked as
+  any gained ability is (`gainWhy`). It is a recruit's card (the Last Page shuts it, as every recruit) priced in parts:
+  a unit offer may now name `parts`, refused while you hold fewer and paid as it is taken (`unitWhy`, `takeOffer`).
+- **The Interchangeable Gear** is the rest site's Workshop only (the cards that refit after a reward are untouched): the
+  discount waits on the rest site it was earned at and lapses when you leave. The price the Workshop shows and checks is
+  `Run.fitPrice`; a fitting bought at half earns no discount, so the Gear never pays for itself.
+- **Hidden information.** Every firing is seen by its owner only, and the memo's new keys are private
+  (`Engine.PRIVATE_MEMO`). A restored machine comes back face down: the horrors' view hides its steam and its abilities,
+  the lent fitting included, as for any hidden piece.
+
+### Evolutions (part E1): the Mercy Ledger, Tripwire, Conscription and the Engineer's Kit
+
+The first eight of the catalog's evolution branches, each behind its own flag (batch `E1`), on the Dynamite's card
+rather than a new system. `Content.EVOLUTIONS` lists each base and its branches in the order a card shows them, the
+Dynamite's two first; a branch's record carries `evolution` (its base) as the Red Fuse's does.
+
+**The offer** (`Run.evolutionCard`, read by the classic master's spoils and by the reward economy's alike). At a master,
+from Floor III, while no legendary pity is owed (the classic spoils; the economy's card is never held back by pity), a
+card is due in one master's room in three by a hash of the descent's seed, the floor and the room (`'Dynamite
+evolution'`, as before). A base may evolve while it is held, no branch of it is held, and at least one of its branches
+is open: its flag on, its expedition's (a faction branch: none yet) and its floor reached. With one such base the card
+is its own; with several, one is chosen by a second hash of the seed, the floor and the room (`'evolution base'`).
+Neither hash draws from the descent's random stream, so every other draw is as it was. The card shows the base's open
+branches; taking one closes the base (`offerWhy`: "The original relic must be held with no evolution yet."), so the
+two exclude each other. A branch is never dealt by a pool, the trader, the fence (which will not buy one either), the
+Antiquary, an event or the Unfinished Machine (`relicOpen`, `machineCopies`). The pending card is saved with the
+screen and survives a load (`sanitize` keeps an evolution card whose branches it knows). With every E1 flag off, the
+only base that evolves is the Dynamite, on exactly the rooms it did.
+
+| Branch | Base | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Book of Pardons (`book_of_pardons`) | Mercy Ledger | The first time each soldier of yours draws back from an attack in a fight, recover 1 more sanity. A soldier that has drawn back in two different fights learns a compatible ability, and again at every second fight after. | n more sanity for each soldier's first draw-back; n abilities at every second fight. |
+| The Book of Cowards (`book_of_cowards`) | Mercy Ledger | The first time each soldier of yours draws back from an attack in a fight, it fights two ranks higher for the rest of the fight. | 2n ranks. |
+| The Listening Wire (`listening_wire`) | Tripwire | When one of your traps destroys a horror that attacked it, the two hidden horrors that move nearest the square it attacked from are shown. | 2n horrors shown. |
+| The Wireman's Purse (`wiremans_purse`) | Tripwire | When one of your traps destroys a horror that attacked it, take 8 silver. | 8n silver. |
+| The People's Muster (`peoples_muster`) | Conscription | Each time Conscription stands a soldier up, the next lowest of your fallen 1s and 2s stands up with it, face up on your back row, where there is room. | n more with each conscript. |
+| The Chosen Muster (`chosen_muster`) | Conscription | Each soldier Conscription stands up holds one more ability it can take, for the rest of the fight, and keeps a free step to an empty square for your turn. | n abilities and n free steps for each conscript. |
+| The Wandering Bastion (`wandering_bastion`) | Engineer's Kit | In each fight the Kit has as many uses again, and these come first and are free: raising or clearing with one leaves your turn's move. | n free uses for each of the Kit's own. |
+| The Iron Bastion (`iron_bastion`) | Engineer's Kit | A soldier of yours attacked while beside a barricade your Kit raised fights two ranks higher. | 2n ranks. |
+
+**Under the classic and the revised base.** The repository holds only the classic four bases: the Mercy Ledger's 2
+sanity on the first draw-back of each fight, Tripwire's comparison where a trap destroys its attacker, Conscription's
+rising at every third fall, the Kit's barricade (J). No revision of any of them exists behind a flag
+(`js/revisions.js`, `js/expansions.js`), so each branch is built on the classic base and adds to it; none repeats the
+base's own effect. The catalog's revised Mercy Ledger (movement after a draw-back) is not built: when it is, both Books
+still play as written, since they read the draw-back itself and never the Ledger's payout (the Book of Pardons' sanity
+would then be the only sanity a draw-back pays, the Book of Cowards' rank would sit beside the revised Ledger's
+movement). Tripwire, Conscription and the Kit have no revision in the catalog; their branches read their triggers as
+they play now.
+
+Decisions:
+- **Copies.** A branch's own copies scale it (its stack line says how); the base's copies keep scaling the base (the
+  Ledger's sanity, Tripwire's radius, Conscription's risings, the Kit's uses), so nothing is counted twice. This differs
+  from the Red Fuse (uses by effective Dynamite copies), whose base adds nothing more with copies; the Wandering Bastion
+  is the one that reads the base's copies, as its rule is "as many uses again". The doublers double a branch as any
+  relic (`relicEffects`); the Copying Press does not touch it (it is no ability).
+- **The Books** count a draw-back from your own attack by a moving soldier that stands (`result 'withdrew'`, whatever
+  gave it: a seer, Wary, the Lantern, Steel, the Immortal Coward), once a soldier in each fight (memo, yours alone).
+  The Book of Pardons' sanity is paid by the catalog's purse (`catalogPay`); the fights are counted on the soldier's
+  record (`u.dev.pardons`) as a fight ends, won or lost, and every second one teaches an ability a copy (tiers 1 to 3,
+  as the Coward's Medal does) and begins again. The Book of Cowards' ranks are its own mark (`combatMark.cowardsBook`),
+  public only where a fight has shown the soldier, as every mark. The Books play while held; they are dealt only while
+  the Ledger is held.
+- **Tripwire's branches** fire on Tripwire's own trigger (your trap destroys a horror that attacked it, on any turn,
+  Tripwire held), never on a Warden's or a Bell Snare's alone. The Listening Wire shows the hidden horror movers nearest
+  the square the horror attacked from (ties by the fight's own draw), never the Volume or a trap, and never one already
+  shown, so no horror is shown twice for it. The Purse's silver is paid by the catalog's purse.
+- **Conscription's branches** are written into Conscription's rising itself (`js/rules.js`), since a second rule could
+  not see the soldier it stood up in the same event. The People's Muster's soldiers are the next lowest fallen 1s and 2s
+  not yet raised in that event, each on the nearest free square of your back row (none where the row is full); they
+  are no conscripts, so they raise no more, owe nothing and are not counted as falls. The Chosen Muster's abilities are
+  drawn by the run as the fight starts (`lendAbilities`: for each 1 and 2 fielded, an ability of tiers 1 and 2 it can
+  take, by the descent's random stream and only while the Chosen Muster and Conscription are both held), kept in your
+  memo (`memo.chosenMuster`, yours alone) and lent as it stands up, its first rising only (`fx.lend`: on the piece, never
+  its unit, so nothing lasts past the fight; written in `memo.lent` for its card). The free step is kept in the bank
+  (key J, a step to an empty square, no move of the turn's). The catalog drops the old first-engagement rank bonus.
+- **The Wandering Bastion** adds to the Kit's uses (`fortify`: the Kit's copies, times one more a branch copy) and
+  marks the first of them free (`memo.bastion`, public as the Kit's barricades are): a free use is a maneuver
+  (`keepsTurn`), so the turn's move is left; the Kit's own uses then pass the turn as before. Raising and clearing are
+  the Kit's own (never cutting the board in two, beside a 3, in the middle rows); clearing a barricade never uncovers a
+  find, so no use refunds anything.
+- **The Iron Bastion** is a defensive growth: a moving soldier of yours, attacked, with a square beside it (not
+  diagonally) that your Kit raised and that still stands (`memo.fortify.raised`, public), fights 2 ranks higher a copy.
+  Never on its own attack, never beside a lake of the board's own or another faction's wall. The horrors' search reads
+  the same public squares, so it is never a hidden fact.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -880,9 +1025,33 @@ held), its sanity gate, its copies, its hold and its loss, the Casebook read thr
 sanity lost in a descent; the report lines with entries missing their fields; and that the horrors' view holds none of
 the Asylum's memo.
 
+`test/catalog-relics-i6.test.js` checks each batch I6 relic: the Perpetual Engine's kept steam, its roll-on at full
+steam once and not again, and nothing kept by a loss, a quiet move or a machine that is no engine; the Coupling Pin's
+steam for each car with room, one a turn a copy (a lead rolling on, two copies, a later turn), never for a lead that
+loses, a car (which cannot move) or no train; the Salvager's Patent's steam by copies, none for a machine that is no
+engine, its first kill's parts only and the run paying them at a win; the Patent of Immortality's fitting (one it lacks
+and can hold, by copies, flagged fittings only with their flag, the engine's and the plain machine's pools) and the
+roster's soldier untouched through a real Overhaul and a win; the Gear's half price after a full-price fitting, its
+copies and its lapse; the Factory's card of three machine patterns after a won fight, refused without the parts, taken
+with its fittings and paid, two cards for two copies, none for the Last Page; every report line read with an entry
+missing its data; and that the horrors' view holds none of the Works' memo.
+
+`test/evolutions.test.js` checks the evolution card and each E1 branch: the records (base, flag, icon, stack line, a
+mod default of 0, no count a fight in the text), never dealt by a pool, the trader, the fence or an event with the flags
+on or off; with every flag off the Dynamite's card on exactly the rooms it was before; each base's two branches on the
+same rooms, one branch flagged off leaving the other, several bases chosen by a hash and never the run's stream; the
+branches excluding each other, a base evolved offering no more, and the card through a save and a load; the card first
+in the classic and the economy's master spoils. Each branch fires and does not: the Pardons' sanity once a soldier, its
+payment and its lesson at the second fight; the Cowards' ranks once a soldier; the Wire's nearest hidden movers (never
+the Volume) and the Purse's silver, both only with Tripwire held; the People's Muster's next lowest, its copies and a
+full back row; the Chosen Muster's lent ability, its free step drawn and the plan drawn as a descent's fight begins;
+the Wandering Bastion's free uses that keep the turn, then the Kit's own; the Iron Bastion's ranks when attacked beside
+a raised barricade, never attacking or beside a cleared one or a lake of the board's own; the doublers; and that the
+horrors' view holds none of the private memos. They check the rules as printed, not that any branch is fun or balanced.
+
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2, after batch I3, after batch I4 and after batch I5: its hashes are of the whole game's JSON, which holds the catalog's mod
-defaults (0), sixty-nine more of them than at batch D. Before regenerating, every one of its 50 seeded
+after batch F, after batch G, after batch H1, after batch H2, after batch I1, after batch I2, after batch I3, after batch I4, after batch I5, after batch I6 and after batch E1: its hashes are of the whole game's JSON, which holds the catalog's mod
+defaults (0), eighty-one more of them than at batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.
 

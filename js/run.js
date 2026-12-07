@@ -2601,6 +2601,18 @@
       const ids = movers.filter(p => roll(p, door)).map(p => p.id);
       sev.fired.push({ rule: 'doorThatCloses', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
     }
+    // The Chosen Muster (an evolution of Conscription): the abilities each 1 and 2 fielded would hold if Conscription stood
+    // it up, a copy each, drawn now as a lesson is (memo.chosenMuster, yours alone; js/rules.js conscription lends them).
+    const chosen = pm.chosenMuster ? Engine.copies(pm, 'chosenMuster') : 0;
+    if (chosen && pm.conscription) {
+      const plan = {};
+      for (const p of g.pieces.filter(q => q.owner === 'player' && INFO[q.type] && INFO[q.type].mover && INFO[q.type].rank <= 2 && !q.temp)) {
+        const qs = [];
+        for (let i = 0; i < chosen; i++) { const q = rollAbility(run, p.type, (p.quirks || []).concat(qs), 1, 2); if (!q) break; qs.push(q); }
+        if (qs.length) plan[p.id] = qs;
+      }
+      if (Object.keys(plan).length) (g.memo.player ||= {}).chosenMuster = plan;
+    }
     const parl = pm.parliamentFools || 0, motion = g.memo.player && g.memo.player.parliament;
     const q = motion && (motion.pick || motion.offers[0]);
     if (parl && q && C.QUIRKS[q]) {
@@ -2796,11 +2808,39 @@
       }
     }
   }
+  /* The Factory Below (batch I6): after a won fight, a card of three patterns (a copy each), each a machine of the
+   * Works with its fittings, for the parts it names; taken as a recruit is (unitWhy: the Last Page, the Devil's
+   * Commission), passed for nothing. The three are drawn from FACTORY on the run's stream, only while it is held. */
+  const FACTORY = [
+    { type: 'colonel', quirks: ['boiler', 'iron'], parts: 9 },
+    { type: 'captain', quirks: ['condenser', 'flywheel'], parts: 8 },
+    { type: 'runner', quirks: ['quick', 'steady'], parts: 5 },
+    { type: 'assassin', quirks: ['steady', 'quick'], parts: 5 },
+    { type: 'seer', quirks: ['iron'], parts: 5 },
+    { type: 'warlord', quirks: ['boilerAttachment'], parts: 12 },
+  ];
+  function factoryCard(run) {
+    const mult = abilityMultOf(run), machines = (C.STARTS[run.startId] && C.STARTS[run.startId].machines) || [];
+    const pool = FACTORY.filter(f => machines.indexOf(f.type) >= 0), out = [];
+    while (out.length < 3 && pool.length) {
+      const f = pool.splice(Math.floor(rand(run) * pool.length), 1)[0], quirks = [];
+      for (const q of f.quirks) if (C.QUIRKS[q] && !gainWhy(f.type, quirks, q, mult)) quirks.push(q);
+      out.push({ kind: 'unit', lane: 'recruit', type: f.type, quirks, parts: f.parts, factory: true });
+    }
+    return out;
+  }
+  function worksAfterFight(run, summary) {
+    const k = effects(run).run.factoryBelow || 0;
+    if (!k || recruitBlocked(run)) return;
+    for (let i = 0; i < k; i++) queueCard(run, 'factory_below', factoryCard(run));
+    catalogNote(run, 'factory_below', `The Factory Below: ${k === 1 ? 'a machine may be built' : k + ' machines may be built'}, for parts.`, summary);
+  }
   function catalogDevelop(run, g, won, summary) {
     const fx = effects(run).run, f = run.fight;
     if (run.catalogNotes && run.catalogNotes.length) { (summary.catalog ||= []).push(...run.catalogNotes); run.catalogNotes = []; }
     if (!won || !f) return;
     crewAfterFight(run, g, summary);
+    worksAfterFight(run, summary);
     const unitOf = p => (p && p.unit && p.unit !== 'tome' ? run.army.find(u => u.uid === p.unit && !isLevy(u)) || null : null);
     const fielded = g.pieces.filter(p => p.owner === 'player' && unitOf(p));
     const fallen = (f.down || []).map(id => Engine.byId(g, id)).filter(p => p && !p.alive && unitOf(p)).map(unitOf);
@@ -2945,7 +2985,7 @@
   }
   function catalogAfterFight(run, g, won, summary) {
     const fx = effects(run), m = fx.mods, memo = (g.memo && g.memo.player) || {};
-    if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar && !m.anatomistsLens && !m.reversalDiagnosis) return;
+    if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar && !m.anatomistsLens && !m.reversalDiagnosis && !m.bookOfPardons) return;
     const unitOf = id => { const p = Engine.byId(g, id); return p && p.unit && p.unit !== 'tome' ? run.army.find(u => u.uid === p.unit) : null; };
     const teach = (u, n, why) => {
       for (let i = 0; i < n; i++) {
@@ -2964,6 +3004,14 @@
     if (won && m.childrensCrusade) for (const id of Object.keys(memo.childrensCrusade || {})) {
       const u = unitOf(id);
       if (u) teach(u, Engine.copies(m, 'childrensCrusade'), 'childrensCrusade');
+    }
+    // The Book of Pardons (an evolution of the Mercy Ledger): a soldier that drew back in two fights (each fight's first
+    // draw-back written down, memo.bookOfPardons) learns an ability a copy, and the count begins again.
+    if (m.bookOfPardons) for (const id of Object.keys(memo.bookOfPardons || {})) {
+      const u = unitOf(id);
+      if (!u) continue;
+      u.dev = Object.assign({}, u.dev, { pardons: ((u.dev && u.dev.pardons) || 0) + 1 });
+      if (u.dev.pardons >= 2) { u.dev.pardons = 0; teach(u, Engine.copies(m, 'bookOfPardons'), 'bookOfPardons'); }
     }
     // The Anatomist's Lens: a soldier that destroyed a horror it knew, in three fights (won or lost), learns an ability.
     if (m.anatomistsLens) for (const id of Object.keys(memo.anatomistsLens || {})) {
@@ -4011,6 +4059,9 @@
       // The Salvage Arm (a flagged fitting, js/expansions.js): parts for each trap its engines cleared.
       const arm = (g.memo && g.memo.player && g.memo.player.salvageArm) || 0;
       if (arm && fx.run.parts) { run.parts = (run.parts || 0) + arm; summary.parts = (summary.parts || 0) + arm; }
+      // The Salvager's Patent (batch I6): the parts its restored machines' first kills earned in the fight.
+      const patent = (g.memo && g.memo.player && g.memo.player.salvagersPatent && g.memo.player.salvagersPatent.parts) || 0;
+      if (patent && fx.run.parts) { run.parts = (run.parts || 0) + patent; summary.parts = (summary.parts || 0) + patent; catalogNote(run, 'salvagers_patent', `The Salvager’s Patent: +${patent} parts.`, summary); }
       if (fx.run.salvage) {
         const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' &&
           Engine.byId(g, p.killerId)?.owner === 'enemy' && !turned[p.killerId]).length;
@@ -4438,15 +4489,28 @@
     }
     return draft;
   }
-  /* A master's evolution card, when one is due (no legendary pity owed): the Dynamite's two branches, from Floor III,
-   * one master in three by the descent's seed, while Dynamite is held with no evolution yet. Drawn by a hash, never the
-   * run's stream. */
+  /* The branches of a base relic a card may offer (Content.EVOLUTIONS): a flagged branch only while its flag is on, a
+   * faction's only to its expedition, and none before its floor. */
+  function evolutionBranches(run, base) {
+    return (C.EVOLUTIONS[base] || []).filter(id => {
+      const R = C.RELICS[id];
+      return !!R && R.evolution === base && (!R.flag || flagOn(run, R.flag)) && (!R.party || R.party === run.startId) && (!R.floorMin || (run.act || 1) >= R.floorMin);
+    });
+  }
+  // The bases held that may still evolve: held, no branch of theirs held yet, and a branch open.
+  const evolvable = run => Object.keys(C.EVOLUTIONS).filter(b => relicCount(run, b) && !run.relics.some(id => C.RELICS[id]?.evolution === b) && evolutionBranches(run, b).length);
+  /* A master's evolution card, when one is due (no legendary pity owed): from Floor III, one master in three by the
+   * descent's seed, while a base relic is held with no evolution yet (Content.EVOLUTIONS: the Dynamite's two branches, and
+   * the flagged branches of the revised catalog). With several bases that may evolve, one is chosen by another hash of the
+   * seed, the floor and the room. Drawn by hashes, never the run's stream, so every other draw is as it was; with only
+   * the Dynamite held (or every flag off) the card is the Dynamite's, exactly as before. Its branches exclude each other:
+   * taking one closes the base (takeOffer). */
   function evolutionCard(run, pity) {
-    if (!pity && run.act >= 3 && relicCount(run, 'silver_dagger') && !run.relics.some(id => C.RELICS[id]?.evolution === 'silver_dagger') &&
-        Engine.hashOf(run.rngState0, 'Dynamite evolution', run.act, run.pos) % 3 === 0) {
-      return { kind: 'relic', lane: 'relic', evolution: true, choices: ['red_fuse', 'black_powder'].map(id => ({ id })) };
-    }
-    return null;
+    if (pity || run.act < 3) return null;
+    const bases = evolvable(run);
+    if (!bases.length || Engine.hashOf(run.rngState0, 'Dynamite evolution', run.act, run.pos) % 3 !== 0) return null;
+    const base = bases.length === 1 ? bases[0] : bases[Engine.hashOf(run.rngState0, 'evolution base', run.act, run.pos) % bases.length];
+    return { kind: 'relic', lane: 'relic', evolution: true, choices: evolutionBranches(run, base).map(id => ({ id })) };
   }
   function victorySpoils(run, kind) {
     if (kind === 'boss') {
@@ -4534,6 +4598,7 @@
   function unitWhy(run, o) {
     if (recruitBlocked(run)) return LAST_PAGE_WHY;
     if (o && o.loyalty && (run.silver || 0) < o.loyalty) return `It takes ${o.loyalty} silver.`;
+    if (o && o.parts && (run.parts || 0) < o.parts) return `It takes ${o.parts} parts.`;
     if (effects(run).run.devilsCommission && run.sanity <= DEVILS_PRICE) return `The Devil’s Commission asks ${DEVILS_PRICE} sanity; keep at least one.`;
     return null;
   }
@@ -4613,6 +4678,8 @@
       if (!u) return null;
       // The Price of Loyalty: a horror you bribed stays, for its silver (unitWhy has checked the purse).
       if (o.loyalty) silver(run, -o.loyalty);
+      // The Factory Below: a machine built from its pattern, for its parts (unitWhy has checked them).
+      if (o.parts) run.parts = (run.parts || 0) - o.parts;
       const kit = C.watchTrap(u);
       u.quirks = (o.quirks || []).slice();
       if (kit && !C.watchTrap(u)) u.quirks.push(kit);
@@ -5272,7 +5339,8 @@
     const u = run.army.find(x => x.uid === uid);
     if (!u) return GONE;
     if (!INFO[u.type].mover) return 'Only a piece that moves.';
-    if ((run.parts || 0) < F.cost) return `Needs ${F.cost} parts`;
+    const cost = fitPrice(run, what);
+    if ((run.parts || 0) < cost) return `Needs ${cost} parts`;
     // The Works' rank fitting goes up to 7: a 6 becomes its Walking Engine.
     if (what === 'rank') return C.PROMOTE[u.type] ? null : 'It can rise no higher this way.';
     const engine = Engine.isEngine(C.STARTS[run.startId].mods, u.type, u.quirks);
@@ -5280,10 +5348,23 @@
     if ((['condenser', 'transmission', 'flywheel', 'boilerAttachment'].includes(what) || Object.hasOwn(FLAGGED_FITTINGS, what)) && !engine) return 'Fit a Boiler first.';
     return gainWhy(u.type, u.quirks, F.q, abilityMultOf(run));
   }
+  /* The Interchangeable Gear (batch I6): at a rest site, each fitting bought at its full parts makes the next one
+   * bought there (a copy each) cost half, rounded up, at least 1; one bought at half makes none cheaper. What waits is
+   * the rest site's (run.gear: { at, n }) and lapses as you leave it. */
+  const gearAt = run => `${run.act || 0}:${run.pos || ''}`;
+  const gearWaiting = run => (run.gear && run.gear.at === gearAt(run) ? run.gear.n || 0 : 0);
+  function fitPrice(run, what) {
+    const F = fittingsFor(run)[what];
+    if (!F) return 0;
+    return gearWaiting(run) > 0 ? Math.max(1, Math.ceil(F.cost / 2)) : F.cost;
+  }
   function fit(run, uid, what) {
     if (fitWhy(run, uid, what)) return null;
     const u = run.army.find(x => x.uid === uid), F = fittingsFor(run)[what];
-    run.parts -= F.cost;
+    const waiting = gearWaiting(run), cost = fitPrice(run, what), k = effects(run).run.interchangeableGear || 0;
+    run.parts -= cost;
+    if (waiting > 0) run.gear = { at: gearAt(run), n: waiting - 1 };
+    else if (k) run.gear = { at: gearAt(run), n: k };
     if (what === 'rank') { const from = u.type, p = becomes(run, u, C.PROMOTE[u.type]); u.trackSteps = (u.trackSteps || 0) + 1; return `Fitted: your ${C.label('player', from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
     u.quirks.push(F.q);
     return `Fitted: your ${C.label('player', u.type)} has ${F.name.toLowerCase()} (${F.text}).`;
@@ -5513,7 +5594,7 @@
     setFlags, flagsOfRun,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,
@@ -5523,6 +5604,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
-    setReserveLead, recruitPrice, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
+    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
   };
 });
