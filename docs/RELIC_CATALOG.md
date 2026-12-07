@@ -252,8 +252,105 @@ Decisions:
   fell). A horror shown by a rule, or by attacking you, has no witness.
 - **Counts that grow with copies.** The Forgotten Face's once a fight, the Book's three and the Bell's two grow with copies,
   as batch A's counts do. The Omniscient Eye has no count: once it has looked there is nothing left to show.
-- **What the horrors may read.** A relic's memo is public, as the Red Catalogue's is: the horrors could read which of their
-  pieces you have identified. Their search does not read it.
+- **What the horrors may read.** What you know is yours: the memos of the relics that count your identifications (the
+  Coin, the Notes, the Price, the Lens and the Lens's record) are kept from the horrors' view (`Engine.PRIVATE_MEMO`, since
+  batch E). A memo of what both sides saw (the Empty Catalogue's lowered horrors, the Book's count) stays public.
+
+### Batch E: rank
+
+Each relic is a **growth** (a rule's `growth(s, p, foe, offense, mods, type, hyp)`, read by fightPair for every clash, so
+the clash, the odds on screen and the horrors' search agree), a **mark** a rule sets on a piece (`combatMark`, read the
+same way), or a **stage** of the one combat pipeline. A growth or mark counts only against a mover: a trap, the Volume and
+every strike are as they were. The board shows a piece's catalog marks as one badge (`Engine.catalogMarks`).
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Last Recruit (`last_recruit`) | common | A reserve called up after a loss fights two ranks higher in its first attack. Dealt only with a relic that calls reserves (`needs: 'reserve'`). | two more ranks |
+| The Abandoned Face (`abandoned_face`) | common | A soldier whose disguise comes off (shown or broken) fights two ranks higher in its next attack, once a soldier. | two more ranks |
+| The Last Among Men (`last_among_men`) | uncommon | The first rank 1 a clash would destroy in each fight stands: nothing falls where it alone would, the horror alone where both would. | one more soldier |
+| Colours of the Old Regiment (`colours_old_regiment`) | uncommon, Grand Army | A soldier beside a veteran (two kills or more, the first milestone) fights one rank higher. | one more rank |
+| The Inverted Crown (`inverted_crown`) | rare | Ranks 1 to 3 fight two higher, 5 to 7 two lower. | both grow |
+| The Pendulum (`pendulum`) | rare | Attacks fight two higher on the odd rounds, one lower on the even; the swing is told as each turn of yours begins. | the swing grows, the back-swing stays one |
+| The Broken Hierarchy (`broken_hierarchy`) | rare | One rank for each lower-ranked soldier of yours beside it, at most two. | two more at most |
+| The Empty Barracks (`empty_barracks`) | rare | One rank for every two places left empty as the fight starts (the field, within the board's room), at most three. | all of it again |
+| The Blind General (`blind_general`) | rare | Attacks on horrors you have not identified fight two higher. | two more ranks |
+| The Glass Coffin (`glass_coffin`) | rare | Every mover of yours starts shown, and fights one higher while shown. | one more rank |
+| Pact of Equals (`pact_of_equals`) | rare | The first of yours in each fight that would fall in a tie (equal ranks or levelled) stands; the horror alone falls. | one more tie |
+| The Bloodied Crown (`bloodied_crown`) | legendary | Two ranks higher; each piece of yours that falls tolls 2 sanity more. | both grow |
+| The Crown of Delirium (`crown_of_delirium`) | legendary | One rank for every fifth of the most sanity that is gone. | one more rank a fifth |
+| The Last Man Standing (`last_man_standing`) | legendary | Each distinct soldier of yours that has fallen makes the rest fight one rank higher. | one more rank a soldier |
+| The Second Law (`second_law`) | legendary | Your soldiers win at equal ranks; a win by rank over a lower horror destroys both. | one is all |
+| The False King (`false_king`) | legendary | Crown a rank 1 as you arrange (T): it starts shown and fights as a 7. | one more crowned |
+| The Immortal Coward (`immortal_coward`) | legendary | Each soldier draws back from its first losing attack; each draw-back of yours makes that soldier fight one lower. | one more draw-back each |
+| The Order of No Retreat (`order_of_no_retreat`) | legendary, Grand Army | Nothing of yours draws back; a horror that beats your attack by rank fights lower by your soldier's printed rank. | the lowering times the copies |
+| The Rat King’s Crown (`rat_kings_crown`) | legendary, Kennel | A dog on top of a pile fights one higher for each dog under it. | one more rank a dog |
+
+Decisions:
+- **The law stage.** decide gained a stage `law`, after the tie claims and before the revenges. The Second Law runs first
+  (a strike, a trap and the Volume are never touched; its equal-rank win is the clash kind `tieWon`, its "both" the new
+  kind `law`, which no tie relic pays for), then the Pact of Equals, which takes a tie of equal ranks or a levelled one
+  (`levelled` is passed to the later stages now) and never the Second Law's "both" (its ranks were not equal). A
+  martyr's or a Grudge's revenge comes after both and is its own: the Pact does not prevent it and is not spent by it.
+- **The Last Among Men** is a stage after the First Stitch, and its "held" is played as the Stitch's is (a draw-back that
+  spends nothing). No fall happens, so nothing that counts a casualty, a rising or a reserve is moved by it.
+- **The Order of No Retreat** shuts every draw-back off at the engine: the rescues are never asked and no piece is given
+  a counted draw-back (Steel, Wary, a seer's own, the Lantern, the Catalogue, and with them the Mercy Ledger's sanity for drawing back); Steel
+  is not offered. Its card says so.
+- **The Immortal Coward** is a withdraw rule (one draw-back a mover a copy, reported under its own name); its lowering
+  counts every draw-back of yours, whatever gave it.
+- **The Crown of Delirium** reads the purse the fight holds (`g.sanity`, set as the fight starts and after every change),
+  which the horrors' view never carries: their search counts none of it, and nothing of your purse reaches them.
+- **The False King** is public as soon as it is crowned (its memo; the soldier is shown as the fight starts), so the
+  horrors' search fights it as a 7 too.
+- **The Empty Barracks** is counted once, by the run, as the fight starts (`memo.emptyBarracks`, public: both sides see the
+  field); a loss never adds to it. The veterans Colours reads are marked on their pieces by the run at the same moment.
+- **The Abandoned Face's** list of disguises is kept from the horrors' view.
+
+### Batch F: actions
+
+These came only once the grant system and the bank worked (batches A to E play through both). Most **keep** their action
+in the bank (`memo.bank`, drawn with J: js/revisions.js drawBanked): a free step is taken at once and is no move of the
+turn's; a look (recon) compares the soldier with a hidden horror beside it, as a probe does; a kept attack or move is
+armed as the turn's extra move, locked to its soldier (before the turn's first move it waits for that move). A kept
+attack named "on a horror you know" may go only to a horror shown or narrowed to one kind (the extra move's new
+`knownTarget`), never the Volume. Three arm at once and ask the grant system first (`Engine.grantBlocked`,
+`Engine.grantOpen`): the Locksmith's Hand, the Other Voice and the Great Locomotive. A kept action lapses as your next
+turn ends where its rule says so: a turn of yours is mostly one move, so what is kept on it waits for the next.
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Thirteenth Hour (`thirteenth_hour`) | common | The first draw-back in each fight keeps a look for that soldier, until your next turn ends. Needs a way to draw back. | one more draw-back |
+| The Empty Sheath (`empty_sheath`) | common | The first horror you knew (shown, or narrowed to one kind, before the attack) and destroy in each fight keeps a look for the soldier that destroyed it, or for one beside it with a hidden horror in reach. | one more kill |
+| The Poacher’s Glove (`poachers_glove`) | common | Choose a trap as you arrange (P): it may step two squares more as the fight starts (where traps walk freely, two free steps kept). Needs a trap. | one more trap |
+| Dead Man’s Wire (`dead_mans_wire`) | common | The first soldier of yours to fall beside a trap of yours in each fight gives that trap two steps. Needs a trap. | one more fall |
+| The Unbroken Line (`unbroken_line`) | common, Grand Army | The first draw-back by Steel in each fight keeps one free step for a soldier beside it (a choice: drawing one drops the rest). | one more draw-back |
+| The Nesting Instinct (`nesting_instinct`) | common, Kennel | A dog that comes out from under a fallen dog keeps an attack on a horror you know, until your next turn ends. | one more attack a dog |
+| The False Retreat (`false_retreat`) | uncommon | A soldier that draws back fights two higher in its next attack and keeps its Battle Rhythm; the first in each fight keeps an attack on a horror you know, which gives no other. | both grow |
+| The Locksmith’s Hand (`locksmiths_hand`) | uncommon | A trap's first step on each turn of yours gives the turn its move back. Needs a trap. | one more step a turn |
+| The Common Man (`common_man`) | uncommon | As each fight starts, each rank 1 fielded keeps a free step for itself. Needs a rank 1. | one more step each |
+| The Black Communion (`black_communion`) | uncommon | Each rite read in battle keeps a free step or a look for one mutated soldier; the first in each fight may keep an attack on a horror you know instead. Needs a rite. | one more attack |
+| The Gnawed Whistle (`gnawed_whistle`) | uncommon, Kennel | The first dog to destroy a horror on each turn of yours lets another dog within two squares step one square nearer the kill. | one more kill a turn |
+| The Funeral Procession (`funeral_procession`) | rare | When a soldier of yours falls, a soldier beside it may step into its square, once a round. | one more a round |
+| The Other Voice (`other_voice`) | rare | Once in each fight (M), pay 6 sanity for one more move or attack. | one more use, 6 sanity each |
+| The General’s Last Order (`generals_last_order`) | rare, Grand Army | When your highest-ranked soldier falls, every other soldier keeps a free step and fights two higher in its next clash. | one more fall |
+| Surveyor’s Compass (`surveyors_compass`) | rare, Dig | A soldier coming out of a tunnel, a shaft or a burrow for the first time in each fight keeps one more move or attack. | one more each |
+| The Living Perimeter (`living_perimeter`) | rare, Watch | A horror the wire destroys keeps a free step for each trap holding the wire, once a round. Needs the wire. | one more a round |
+| The Moving Fortress (`moving_fortress`) | rare, Watch | Once a turn, when a soldier of yours steps, a trap beside the square it left may step after it. Needs a trap. | one more a turn |
+| The Great Locomotive (`great_locomotive`) | legendary, Works | Once a turn (R), while a train is coupled, its lead engine takes three steam from the engines behind it (the last first) for one more move or attack of its own. | one more a turn |
+
+Decisions:
+- **No new action economy.** Every batch F action goes through what was there: the bank, `armExtra`, the grant gates and
+  the pending list. With the grants flag off the classic single slot refuses an extra move while another is armed, as
+  it always did, so an action armed at once can find the slot taken and give nothing.
+- **"Once in each fight", never "once a fight".** The counts are a copy each (`memo`), so a second copy is a second use;
+  the Other Voice is limited by its price, 6 sanity a use (js/run.js `otherVoiceWhy`, paid as the Omniscient Eye's is).
+- **The Poacher's Glove's choice** and **the Empty Sheath's list** of known horrors are kept from the horrors' view
+  (`Engine.PRIVATE_MEMO`); the bank was private already.
+- **The Gnawed Whistle's step** must close on the kill (`toward`: a square strictly nearer by rows and columns), and the
+  **Funeral Procession's** must be into the fallen soldier's square (`to`). A step whose square is taken waits.
+- **The False Retreat** keeps Battle Rhythm's streak through a draw-back (js/rules.js combatGrowth). An attack made with
+  its kept attack keeps no other (the event's spent extra move names its source).
+- **The General's Last Order** counts "highest" among the movers standing as it falls: a tie for highest counts.
 
 ### Tests and what they do not prove
 
@@ -264,8 +361,19 @@ Standard gives it away), the after-fight lessons and their counts through a save
 whole suite green (1248 tests and the stack sweep). Automated tests say the rules do what they print; they do not say any
 of it is fun or balanced: that needs play with the flags on.
 
-`test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`): its hashes are of the whole
-game's JSON, which now holds the catalog's thirteen mod defaults (0). Before regenerating, every one of its 50 seeded
+`test/catalog-relics-e.test.js` checks each batch E relic: its rank in a clash, with copies, and what it leaves alone (a
+1's strike, a 3 clearing a trap, a trap's own rank), the law stage's order (the Second Law's "both" pays no Twin Graves
+and is not saved by the Pact), the marks and their spending, the run's part (the Empty Barracks' count, the veterans'
+marks, the Bloodied Crown's toll, the purse) and what the horrors' view does and does not hold.
+
+`test/catalog-relics-f.test.js` checks each batch F relic: what it keeps (the bank entry, its soldier, its kind and its
+lapse), what drawing it does (a free step is no move of the turn's; a choice for two soldiers is spent by one; a kept
+attack goes only to a known horror), once in each fight or a round or a turn by copies, the parties and needs that deal
+it, the Other Voice's price, and that with no batch F relic held nothing fires and nothing is kept.
+
+`test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C and again
+after batch F: its hashes are of the whole game's JSON, which holds the catalog's mod defaults (0), fifty more of them
+since batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.
 
@@ -276,9 +384,6 @@ In order (the catalog's section 6):
 1. **The reward economy** under its own flag: ordinary wins without a relic card, elites a relic choice, masters by the
    master table, the Antiquary (five or six relics), the two rarity tables with the hard floor limits, and the
    seeded reward simulations of the catalog's section 11.
-2. **Action relics** (the grant system is in): The Thirteenth Hour, The Empty Sheath, The Common Man, The False Retreat,
-   The Black Communion, The Funeral Procession, The Other Voice, then the faction ones (The Unbroken Line, Surveyor's
-   Compass, The Nesting Instinct, The Gnawed Whistle, The Moving Fortress, The Living Perimeter, The Great Locomotive).
-3. The rest of the first batch: The Nameless Dead, Blood Tithe, The Cracked Mirror, The Poacher's Glove (with its
-   placement pick), The Unfinished Portrait, The Book of Names, The School of the Unpromoted, then the legendaries.
-4. Temporary abilities and permanent sacrifice, then the inheritance and multi-wire effects, then the evolutions.
+2. The rest of the first batch: The Nameless Dead, Blood Tithe, The Cracked Mirror, The Unfinished Portrait, The Book of
+   Names, The School of the Unpromoted, then the legendaries.
+3. Temporary abilities and permanent sacrifice, then the inheritance and multi-wire effects, then the evolutions.

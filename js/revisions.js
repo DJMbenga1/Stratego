@@ -62,9 +62,16 @@
      * move of the turn's). Any other is an extra move: before the turn's first move it primes, and is armed after that
      * move (in the classic rules a turn's one move would otherwise be spent on it); after a move it is armed at once. */
     const firstOfTurn = (v, side) => !(v.movedThisTurn[side] || []).length && !(Engine.coordActs && Engine.coordActs(v, side).length);
+    // A kept step may name its square (b.to: the Funeral Procession's) or a place to close on (b.toward: the Gnawed
+    // Whistle's); the step is then only to that square, or to one nearer the place.
+    const near = (a, at) => Math.abs(a.r - at[0]) + Math.abs(a.c - at[1]);
     const stepsOf = (v, b) => {
       const p = Engine.byId(v, b.by);
       if (!p || !p.alive || Engine.bound(v, p)) return [];
+      if (b.to || b.toward) return stepsTo(v, b, p).filter(t => (!b.to || (t.r === b.to[0] && t.c === b.to[1])) && (!b.toward || near(t, b.toward) < near(p, b.toward)));
+      return stepsTo(v, b, p);
+    };
+    const stepsTo = (v, b, p) => {
       // A trap's kept step honours the Volume's guard (a flagged rule of the Watch's, js/engine.js guardPost).
       return Engine.guardPost(v, p, Engine.DIRS.map(([dr, dc]) => ({ r: p.r + dr, c: p.c + dc }))
         .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&

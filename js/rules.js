@@ -1981,7 +1981,8 @@
           if (p.owner === side && ['blooded', 'battleRhythm', 'brotherhood', 'patientHunter'].some(q => Engine.abilityHeld(s, p, q))) {
             const win = ctx.result === 'attacker' ? 1 : 0;
             markGrowth(p, fx, m => ({
-              wins: (m.wins || 0) + win, streak: win ? (m.streak || 0) + 1 : 0,
+              // The False Retreat (js/catalog-relics.js): a draw-back keeps the streak as it was.
+              wins: (m.wins || 0) + win, streak: win ? (m.streak || 0) + 1 : ctx.result === 'withdrew' && s.mods[side].falseRetreat ? m.streak || 0 : 0,
               huntLoss: Engine.armyLoss(s, opponent(p.owner)), friends: 0,
             }));
           }
@@ -2365,7 +2366,8 @@
     // above). In a descent the run pays its sanity (Run.useAction checks and pays it); mods.steel is set only there.
     defineAction({
       id: 'steel', key: 'E', kind: 'free', uses: m => (m.steel ? 1 : 0),
-      canUse: (view, side) => myTurn(view, side) && (view.uses[side].steel || 0) > 0 && !steeled(view, side),
+      // Never under the Order of No Retreat (docs/RELIC_CATALOG.md batch E): nothing of yours draws back.
+      canUse: (view, side) => myTurn(view, side) && (view.uses[side].steel || 0) > 0 && !steeled(view, side) && !view.mods[side].orderOfNoRetreat,
       targets: () => [null],
       apply(s, side, target, fx) {
         fx.spend(side, 'steel');

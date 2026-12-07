@@ -739,7 +739,7 @@
   /* Whether the army can use a relic that needs something (docs/RELIC_CATALOG.md section 3): traps (a trap in the
    * roster), wire (the Watch's wire), raise (a way for the fallen to rise again in a fight: the Order, the Works'
    * Overhaul, Conscription, the Martyr's Testament, a Recruiter), rank1 (a rank 1 in the roster) or withdraw (a way to
-   * draw back from a losing attack: a seer, or Steel, offered in every descent). */
+   * draw back from a losing attack: a seer, or Steel, offered in every descent) or reserve (a relic that calls reserves up). */
   function needsMet(run, need) {
     const army = run.army || [], fx = effects(run), m = fx.mods;
     if (need === 'traps') return army.some(u => u.type === 'mine');
@@ -747,6 +747,10 @@
     if (need === 'rank1') return army.some(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank === 1);
     if (need === 'raise') return run.startId === 'order' || run.startId === 'works' || !!(m.conscription || m.martyrsTestament) || army.some(u => (u.quirks || []).indexOf('recruiter') >= 0);
     if (need === 'withdraw') return run.mode === 'run' || army.some(u => u.type === 'seer');
+    // reserve: a relic that calls a reserve up after a loss (js/rules.js reservePayoff).
+    if (need === 'reserve') return !!(m.emergencyCommission || m.secondLine || m.reserveBattalion || m.finalMuster);
+    // rites: a rite to read in battle (the Tide-Book, or one bought in the Reading Room).
+    if (need === 'rites') return run.startId === 'order' || (run.ritebook || []).length > 0 || !!m.rite;
     return true;
   }
   // Copies of a relic held for the offer fade: those in run.relics, and one for a doctrine that gives it already.
@@ -2399,6 +2403,24 @@
   /* As a fight starts (beginFight): the Forgotten Regiment's sanity, 2 for each rank 1 fielded, at most 6 a copy. */
   function catalogStart(run, g, sev) {
     if (run.mode !== 'run') return;
+    const pm = (g.mods && g.mods.player) || {};
+    // The Crown of Delirium reads the purse the fight holds (g.sanity, the player's view only).
+    if (pm.crownOfDelirium) g.sanity = { n: run.sanity, max: run.maxSanity };
+    // The Empty Barracks: the places you could have filled (the expedition's field, within the board's room) less the
+    // pieces fielded, counted once as the fight starts (memo, public: both sides see the field).
+    if (pm.emptyBarracks) {
+      const room = Math.min(fieldCap(run), boardRoom(run.act, encounterBoard(run)));
+      const fielded = g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner').length;
+      const slots = Math.max(0, room - fielded);
+      g.memo.player.emptyBarracks = slots;
+      const ranks = Engine.copies(pm, 'emptyBarracks') * Math.min(3, Math.floor(slots / 2));
+      if (ranks) sev.fired.push({ rule: 'emptyBarracks', side: 'player', ids: [], data: { slots, ranks }, seen: 'all' });
+    }
+    // Colours of the Old Regiment: a veteran (two kills or more, the Grand Army's first milestone) is marked on its piece.
+    if (pm.coloursOldRegiment) for (const p of g.pieces) {
+      const u = p.owner === 'player' && p.unit ? run.army.find(x => x.uid === p.unit) : null;
+      if (u && (u.kills || 0) >= VETERAN_AT[0][0]) p.combatMark = Object.assign({}, p.combatMark, { veteran: 1 });
+    }
     const k = effects(run).run.forgottenRegiment || 0;
     if (!k) return;
     const ones = g.pieces.filter(p => p.owner === 'player' && p.alive && INFO[p.type] && INFO[p.type].mover && INFO[p.type].rank === 1).length;
@@ -2634,6 +2656,7 @@
     const g = run.fight && run.fight.game;
     if (!g || g.phase !== 'battle' || !(g.mods.player.steel)) return 'No Steel in this fight.';
     if (Engine.steeled(g, 'player')) return 'Steeled: this turn’s attack draws back if it would lose.';
+    if (g.mods.player.orderOfNoRetreat) return 'The Order of No Retreat: nothing of yours draws back.';
     if (!(Engine.usesLeft(g, 'player', 'steel') > 0)) return 'Steel is spent this fight.';
     if (run.mode === 'run' && run.sanity <= steelCost(run)) return `It takes more than ${steelCost(run)} sanity.`;
     if (!Engine.canAction(g, 'player', 'steel')) return 'Only on your turn.';
@@ -2650,6 +2673,15 @@
     if (!g || g.phase !== 'battle' || !g.mods.player.omniscientEye) return 'No Omniscient Eye in this fight.';
     if (!Engine.canAction(g, 'player', 'omniscientEye')) return 'No hidden horror mover is left to see.';
     if (run.mode === 'run' && run.sanity <= omniscientPrice(run)) return `It takes more than ${omniscientPrice(run)} sanity.`;
+    return null;
+  }
+  /* The Other Voice (the revised catalog, batch F): 6 sanity a use, refused when the purse cannot pay it. */
+  const OTHER_VOICE = 6;
+  function otherVoiceWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !g.mods.player.otherVoice) return 'No Other Voice in this fight.';
+    if (!Engine.canAction(g, 'player', 'otherVoice')) return 'Not now.';
+    if (run.mode === 'run' && run.sanity <= OTHER_VOICE) return `It takes more than ${OTHER_VOICE} sanity.`;
     return null;
   }
   /* Overhaul (the Works' signature): its parts are the run's, paid when it is used. */
@@ -2777,6 +2809,7 @@
     if (id === 'seize' && seizeWhy(run)) return null;
     if (id === 'buyoff' && buyoffWhy(run)) return null;
     if (id === 'omniscientEye' && omniscientWhy(run)) return null;
+    if (id === 'otherVoice' && otherVoiceWhy(run)) return null;
     const steeled = Engine.steeled(g, 'player'), s0 = run.sanity;
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
@@ -2802,6 +2835,7 @@
     if (id === 'buyoff' && run.mode === 'run') { silver(run, -BUYOFF); ev.silverSpent = BUYOFF; }
     // The Omniscient Eye: its price replaces every sighting's (docs/RELIC_CATALOG.md batch D).
     if (id === 'omniscientEye' && run.mode === 'run') { const cost = omniscientPrice(run); sanity(run, -cost); ev.omniscientSanity = cost; ev.freeSights = true; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
+    if (id === 'otherVoice' && run.mode === 'run') { sanity(run, -OTHER_VOICE); ev.voiceSanity = OTHER_VOICE; run.fight.sanityLost = (run.fight.sanityLost || 0) + OTHER_VOICE; }
     actionCosts(run, ev, s0);
     return ev;
   }
@@ -2810,7 +2844,7 @@
     // Seize's price is a loss of sanity like Steel's (the expedition corrections' flag: the grief masters feel it, and the
     // report shows it); without the flag it is paid as before, unreported.
     const g = run.fight && run.fight.game, seize = g && Engine.flagOn(g, 'player', 'expeditionFixes') ? ev.seizeSanity || 0 : 0;
-    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + seize };
+    const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + (ev.voiceSanity || 0) + seize };
     applyRevealCosts(run, ev.reveals, res, ev.freeSights);
     ev.sanityLoss = res.sanityLoss;
     catalogPay(run, ev);
@@ -4554,7 +4588,7 @@
   return {
     setFlags, flagsOfRun,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

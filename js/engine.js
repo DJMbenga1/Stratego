@@ -233,6 +233,13 @@
     travellingSnare: 0, spoolBlackWire: 0, watchmansReel: 0,
     ordersNeverDelivered: 0, davidsStone: 0, pavlovsBell: 0, allSeeingCoin: 0, notesDissection: 0, priceOfKnowledge: 0,
     theWitness: 0, emptyCatalogue: 0, bookReadsBack: 0, omniscientEye: 0, forbiddenIndex: 0, forgottenFace: 0, anatomistsLens: 0,
+    // Batch E: rank.
+    lastRecruit: 0, abandonedFace: 0, invertedCrown: 0, pendulum: 0, brokenHierarchy: 0, emptyBarracks: 0, blindGeneral: 0, glassCoffin: 0,
+    bloodiedCrown: 0, crownOfDelirium: 0, lastManStanding: 0, secondLaw: 0, falseKing: 0, pactOfEquals: 0, lastAmongMen: 0, immortalCoward: 0,
+    orderOfNoRetreat: 0, coloursOldRegiment: 0, ratKingsCrown: 0,
+    thirteenthHour: 0, emptySheath: 0, poachersGlove: 0, deadMansWire: 0, unbrokenLine: 0, nestingInstinct: 0, falseRetreat: 0,
+    locksmithsHand: 0, commonMan: 0, blackCommunion: 0, gnawedWhistle: 0, funeralProcession: 0, otherVoice: 0, generalsLastOrder: 0,
+    surveyorsCompass: 0, livingPerimeter: 0, movingFortress: 0, greatLocomotive: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -766,6 +773,8 @@
    * on it, for the rest of the fight or until spent). Both are read by fightPair's growth, so the clash, the odds on
    * screen and the horrors' search agree. */
   const GROWTH_RULES = [], MARK_RULES = [];
+  // The memo keys a side keeps from the other side's view (what it knows, what it has banked); the rest are public.
+  const PRIVATE_MEMO = ['secondMuster', 'grantLog', 'bank', 'xCatalogue', 'ritesRead'];
   const EVENTS = ['armyReduced', 'reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd', 'acted'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
@@ -1887,6 +1896,8 @@
     const out = [];
     // A branded kind (the Brand) has no draw-back of its own: not its rank's, not an ability's.
     if (branded(s.mods && s.mods[p.owner], p.type)) return out;
+    // The Order of No Retreat (docs/RELIC_CATALOG.md batch E): its side never draws back.
+    if (s.mods && s.mods[p.owner] && s.mods[p.owner].orderOfNoRetreat) return out;
     for (const id of RULE_ORDER) {
       const r = RULES[id];
       if (!r.withdraws) continue;
@@ -2260,7 +2271,7 @@
     if (locked && (!lockAllows(s, p.owner, ex.lock, p.id) || (ex.noHidden && !p.revealed))) return out;
     // Breakthrough steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
     // A Strike (the action economy, js/grants.js) must attack.
-    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.oneStep || ex.attackOnly || ex.diagonalOnly)) {
+    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.knownTarget || ex.oneStep || ex.attackOnly || ex.diagonalOnly)) {
       return rawMoves(Object.assign({}, s, { extra: null }), p).filter(m => {
         // A diagonal Strike (Many-jointed's flagged action form, js/expansions.js) strikes only on the diagonal.
         if (ex.diagonalOnly && !m.diagonal) return false;
@@ -2271,6 +2282,8 @@
         const tgt = pieceAt(s, m.r, m.c);
         if (ex.noVolume && tgt && tgt.type === 'banner') return false;
         if (ex.openTarget && tgt && !tgt.revealed) return false;
+        // A known target (the catalog's kept attacks): a horror shown, or narrowed to one kind by the side's facts.
+        if (ex.knownTarget && tgt && !tgt.revealed && !(GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, tgt))) return false;
         return true;
       });
     }
@@ -2614,7 +2627,7 @@
       for (const ru of list) {
         const cb = ru.combat, k = ru.mod || ru.id;
         if (!(cb.active ? cb.active(o, att, def) : (am[k] || dm[k]))) continue;
-        set(cb.apply(r, att, def, o, { ra, rd, strike: strikeWon, engine: isEngine(dm, def, dq), attEngine: isEngine(am, att, aq), ironA: aN.iron || 0, ironD: dN.iron || 0 }), ru.id);
+        set(cb.apply(r, att, def, o, { ra, rd, strike: strikeWon, engine: isEngine(dm, def, dq), attEngine: isEngine(am, att, aq), ironA: aN.iron || 0, ironD: dN.iron || 0, levelled }), ru.id);
       }
     };
     if (by) {
@@ -2632,8 +2645,10 @@
     // make a tie, before the strikes (which still win), Ironclad and the tie claims (which may win it). It runs only for
     // a fight in which one side holds the Leveller (stage reads the mods).
     const preLevel = r;
+    // Read by the later stages (the Pact of Equals takes a levelled tie for an equal one).
+    let levelled = false;
     if (COMBAT_STAGES.level) stage('level');
-    const levelled = preLevel !== r && r === 'both';
+    levelled = preLevel !== r && r === 'both';
     // The level of a strike by a lower rank that won (7.3): a 1's (the exception, Dynamite) is 1, a Giant-killer's S.
     let strike = 1;
     if (def === 'banner' && att === 'assassin' && dm.tomeWarded) set('defender', 'tomeWarded');
@@ -2682,6 +2697,9 @@
       else if (dT > aT) set('defender', dBy);
     }
     stage('tie');
+    // The catalog's law stage (js/catalog-relics.js): the Second Law, then the Pact of Equals, after the tie claims and
+    // before the revenges.
+    stage('law');
     // Revenge (7.3): the martyr and a piece with a Grudge take their killer with them when their level (Grudge's copies;
     // a martyr's own is 1) is above the killer's resistance (Ironclad's copies, one more for an engine). A martyr
     // never carries a Grudge (it does not fit), so the larger of the two is its level, and every one-copy result stands.
@@ -2718,10 +2736,12 @@
     if (def === 'banner') return 'capture';
     if (def === 'mine') return 'trap';
     if (by.some(x => x === 'martyr' || x === 'grudge' || x === 'hollow')) return 'revenge';
-    if (r === 'held' || by.indexOf('firstStitch') >= 0) return 'other';
+    if (r === 'held' || by.indexOf('firstStitch') >= 0 || by.indexOf('lastAmongMen') >= 0) return 'other';
     // Equal ranks the Gilded Standard decided (it overrules a strike at equal ranks, and clears what came before).
     if (k.equalRanks && by.indexOf('gildedStandard') >= 0) return r === 'both' ? 'tie' : 'tieWon';
     if (k.strikeWon || by.indexOf('exception') >= 0 || by.indexOf('slayer') >= 0 || by.indexOf('assassinKillsCaptain') >= 0) return 'strike';
+    // The Second Law (docs/RELIC_CATALOG.md batch E): its equal-rank win is a won tie; its "both" is no tie at all.
+    if (by.indexOf('secondLaw') >= 0) return r === 'both' ? 'law' : 'tieWon';
     if (k.levelled) return 'levelled';
     // A tie Ironclad or Close Quarters made is a converted tie, not a genuine one (the ranks were not equal).
     if (by.indexOf('iron') >= 0) return 'iron';
@@ -3367,7 +3387,7 @@
         // An attack that goes wrong: a piece that can withdraw draws back, and both stand revealed. The rules
         // with a rescue (the seer's own, Wary, the shared pool: js/rules.js) are asked in order; the first saves it.
         let rescuedBy = null;   // the rule whose draw-back saved the attacker (the Catalogue's and Planchette's third copy hide it)
-        if (!namedFight && !s.mods[defender.owner].composure && (result === 'defender' || result === 'both')) {
+        if (!namedFight && !s.mods[defender.owner].composure && !s.mods[me].orderOfNoRetreat && (result === 'defender' || result === 'both')) {
           for (const id of RULE_ORDER) {
             const ru = RULES[id];
             if (!ru.rescue || !holders(s, ru, me).length || ((abilityHeld(s, p, 'gills') || abilityHeld(s, p, 'saltbound')) && ru.id !== 'firstStitch')) continue;
@@ -4094,7 +4114,7 @@
       // What the rules keep between events (Vengeance's avengers) and how many turns each side has played: public.
       // The action economy (js/grants.js): the other side's pending grants that only their holder sees (Fleet's run
       // again, the owner-only follow-ups) are left out of its list, and its count of grants this turn with them.
-      memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) { delete m.secondMuster; delete m.grantLog; delete m.bank; delete m.xCatalogue; delete m.ritesRead; if (m.xQueue && Array.isArray(m.xQueue.list)) m.xQueue.list = m.xQueue.list.filter(x => !(x.src === 'fleet' || x.ownerOnly)); } return [sd, blindTo(sd) ? blindMemo(m) : m]; })),
+      memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) { for (const key of PRIVATE_MEMO) delete m[key]; if (m.xQueue && Array.isArray(m.xQueue.list)) m.xQueue.list = m.xQueue.list.filter(x => !(x.src === 'fleet' || x.ownerOnly)); } return [sd, blindTo(sd) ? blindMemo(m) : m]; })),
       moves: { player: (s.moves && s.moves.player) || 0, enemy: (s.moves && s.moves.enemy) || 0 },
       pools: (s.pools || []).map(p => ({ r: p.r, c: p.c, owner: p.owner, pieceId: p.pieceId || null, fresh: !!p.fresh })),
       burrow: (s.burrow || []).map(p => p.slice()),
@@ -4171,7 +4191,7 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, uncapped, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    PRIVATE_MEMO, GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,

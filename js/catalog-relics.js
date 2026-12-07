@@ -61,6 +61,65 @@
     catalog('forgottenFace', 'forgotten_face', 'The Forgotten Face', 'One of your shown soldiers may be hidden again in each fight, and the horrors forget what they knew of it.', 'D');
     catalog('anatomistsLens', 'anatomists_lens', 'The Anatomist’s Lens', 'A soldier that destroys a horror it knew in three fights learns an ability.', 'D');
 
+    // Batch E: rank.
+    catalog('lastRecruit', 'last_recruit', 'The Last Recruit', 'A reserve called up after a loss fights two ranks higher in its first attack.', 'E');
+    catalog('abandonedFace', 'abandoned_face', 'The Abandoned Face', 'A soldier whose disguise comes off fights two ranks higher in its next attack.', 'E');
+    catalog('invertedCrown', 'inverted_crown', 'The Inverted Crown', 'Your 1s, 2s and 3s fight two ranks higher; your 5s, 6s and 7s two ranks lower.', 'E');
+    catalog('pendulum', 'pendulum', 'The Pendulum', 'Your attacks swing: two ranks higher on one turn, one rank lower on the next.', 'E');
+    catalog('brokenHierarchy', 'broken_hierarchy', 'The Broken Hierarchy', 'A soldier fights one rank higher for each lower-ranked soldier of yours beside it, at most two.', 'E');
+    catalog('emptyBarracks', 'empty_barracks', 'The Empty Barracks', 'For every two places you leave empty as a fight starts, your soldiers fight one rank higher, at most three.', 'E');
+    catalog('blindGeneral', 'blind_general', 'The Blind General', 'Your attacks on horrors you have not identified fight two ranks higher.', 'E');
+    catalog('glassCoffin', 'glass_coffin', 'The Glass Coffin', 'Your soldiers start shown, and fight one rank higher while shown.', 'E');
+    catalog('bloodiedCrown', 'bloodied_crown', 'The Bloodied Crown', 'Your soldiers fight two ranks higher; each of yours that falls costs 2 sanity more.', 'E');
+    catalog('crownOfDelirium', 'crown_of_delirium', 'The Crown of Delirium', 'Your soldiers fight one rank higher for every fifth of your sanity that is gone.', 'E');
+    catalog('lastManStanding', 'last_man_standing', 'The Last Man Standing', 'Each soldier of yours that falls makes the rest fight one rank higher for the rest of the fight.', 'E');
+    catalog('secondLaw', 'second_law', 'The Second Law', 'Your soldiers win at equal ranks, but a win by rank over a lower horror destroys both.', 'E');
+    catalog('falseKing', 'false_king', 'The False King', 'Crown a rank 1 as you arrange: it starts shown, and fights as a 7.', 'E');
+    catalog('pactOfEquals', 'pact_of_equals', 'Pact of Equals', 'The first of yours that would fall in a tie in each fight stands, and the horror alone falls.', 'E');
+    catalog('lastAmongMen', 'last_among_men', 'The Last Among Men', 'The first rank 1 of yours that would fall in a clash in each fight stands instead.', 'E');
+    catalog('immortalCoward', 'immortal_coward', 'The Immortal Coward', 'Each soldier draws back from its first losing attack in each fight; each draw-back makes it fight one rank lower.', 'E');
+    catalog('orderOfNoRetreat', 'order_of_no_retreat', 'The Order of No Retreat', 'Nothing of yours draws back. A horror that beats your attack fights lower by your soldier’s rank.', 'E');
+    catalog('coloursOldRegiment', 'colours_old_regiment', 'Colours of the Old Regiment', 'Soldiers beside a veteran fight one rank higher.', 'E');
+    catalog('ratKingsCrown', 'rat_kings_crown', 'The Rat King’s Crown', 'A dog fights one rank higher for each other dog in its pile.', 'E');
+
+    // Batch F: actions (kept in the bank and drawn with J, or armed at once; js/revisions.js drawBanked).
+    catalog('thirteenthHour', 'thirteenth_hour', 'The Thirteenth Hour', 'The first draw-back of yours in each fight keeps a look for that soldier until your next turn ends.', 'F');
+    catalog('emptySheath', 'empty_sheath', 'The Empty Sheath', 'The first horror you knew and destroy in each fight keeps a look for the soldier that destroyed it.', 'F');
+    catalog('poachersGlove', 'poachers_glove', 'The Poacher’s Glove', 'Choose a trap as you arrange: it may step twice more in each fight.', 'F');
+    catalog('deadMansWire', 'dead_mans_wire', 'Dead Man’s Wire', 'The first of yours to fall beside a trap in each fight gives that trap two more steps.', 'F');
+    catalog('unbrokenLine', 'unbroken_line', 'The Unbroken Line', 'The first draw-back by Steel in each fight keeps a free step for a soldier beside it.', 'F');
+    catalog('nestingInstinct', 'nesting_instinct', 'The Nesting Instinct', 'A dog that comes out from under a fallen dog keeps an attack on a horror you know.', 'F');
+    catalog('falseRetreat', 'false_retreat', 'The False Retreat', 'A soldier that draws back fights two ranks higher in its next attack; the first in each fight keeps an attack too.', 'F');
+    catalog('locksmithsHand', 'locksmiths_hand', 'The Locksmith’s Hand', 'The first step of a trap of yours each turn gives the turn its move back.', 'F');
+    catalog('commonMan', 'common_man', 'The Common Man', 'Each rank 1 you field keeps a free step for itself.', 'F');
+    catalog('blackCommunion', 'black_communion', 'The Black Communion', 'Each rite you read in battle keeps a free step or a look for one of your mutated soldiers.', 'F');
+    catalog('gnawedWhistle', 'gnawed_whistle', 'The Gnawed Whistle', 'The first dog to destroy a horror each turn lets another dog near it step toward the place.', 'F');
+    catalog('funeralProcession', 'funeral_procession', 'The Funeral Procession', 'When one of yours falls, a soldier beside it may step into its square, once a round.', 'F');
+    catalog('otherVoice', 'other_voice', 'The Other Voice', 'Once in each fight, pay 6 sanity for one more move or attack.', 'F');
+    catalog('generalsLastOrder', 'generals_last_order', 'The General’s Last Order', 'When your highest-ranked soldier falls, every other soldier keeps a free step and fights two ranks higher in its next clash.', 'F');
+    catalog('surveyorsCompass', 'surveyors_compass', 'Surveyor’s Compass', 'A soldier coming out of a tunnel or a burrow for the first time in each fight keeps one more move or attack.', 'F');
+    catalog('livingPerimeter', 'living_perimeter', 'The Living Perimeter', 'A horror the wire destroys keeps a free step for each trap holding the wire, once a round.', 'F');
+    catalog('movingFortress', 'moving_fortress', 'The Moving Fortress', 'Once a turn, when a soldier of yours steps, a trap beside where it stood may step too.', 'F');
+    catalog('greatLocomotive', 'great_locomotive', 'The Great Locomotive', 'Once a turn, the train’s lead engine may take three steam from the engines behind it for one more move or attack.', 'F');
+    defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
+    defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
+    defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
+    defineGrant('nestingInstinct', { type: 'strike', origin: 'relic', what: 'the dog that came out of the pile', banked: true });
+    defineGrant('falseRetreat', { type: 'strike', origin: 'relic', what: 'the soldier that drew back', banked: true });
+    defineGrant('locksmithsHand', { type: 'act', origin: 'relic', what: 'any soldier, after a trap stepped' });
+    defineGrant('commonMan', { type: 'step', origin: 'relic', what: 'each rank 1 fielded', banked: true });
+    defineGrant('blackCommunion', { type: 'step', origin: 'relic', what: 'a mutated soldier, after a rite', banked: true });
+    defineGrant('gnawedWhistle', { type: 'step', origin: 'relic', what: 'a dog near the kill', banked: true });
+    defineGrant('funeralProcession', { type: 'step', origin: 'relic', what: 'a soldier beside the fallen', banked: true });
+    defineGrant('otherVoice', { type: 'act', origin: 'relic', what: 'any soldier' });
+    defineGrant('generalsLastOrder', { type: 'step', origin: 'relic', what: 'every other soldier', banked: true });
+    defineGrant('surveyorsCompass', { type: 'act', origin: 'relic', what: 'the soldier that came out of a tunnel or burrow', banked: true });
+    defineGrant('livingPerimeter', { type: 'step', origin: 'relic', what: 'each trap holding the wire', banked: true });
+    defineGrant('movingFortress', { type: 'step', origin: 'relic', what: 'a trap beside where the soldier stood', banked: true });
+    defineGrant('greatLocomotive', { type: 'act', origin: 'relic', what: 'the lead engine' });
+    defineGrant('poachersGlove', { type: 'step', origin: 'relic', what: 'the chosen trap, where traps walk freely', banked: true });
+    defineGrant('deadMansWire', { type: 'step', origin: 'relic', what: 'the trap, where traps walk freely', banked: true });
+
     /* ---------- The clash, from one side ----------
      * A clash your soldier fought with a horror, attacking or attacked: { me, foe, attacking, kind, mine, theirs (the
      * ranks each fought at), res (the result the ranks gave: a draw-back reads the fight it drew back from), lost, won }.
@@ -475,6 +534,678 @@
       }),
     });
 
+    /* ---------- Batch E: rank ----------
+     * Each is a growth (fightPair reads it for every clash, so the clash, the odds on screen and the horrors' search
+     * agree) or a mark a rule sets on a piece (combatMark). A growth counts only against a mover (decide): a trap, the
+     * Volume and a strike are as they were. */
+    Engine.PRIVATE_MEMO.push('lensKnown', 'anatomistsLens', 'allSeeingCoin', 'notesDissection', 'priceOfKnowledge', 'abandonedFace');
+    const nOf = (mods, id) => copies(mods, id);
+    const rankOfType = t => (t && INFO[t] && INFO[t].mover ? INFO[t].rank : 0);
+    // The Last Recruit: a reserve called up (after a loss: js/rules.js reservePayoff) fights two ranks higher a copy in
+    // its first attack, which spends it.
+    defineRule({
+      id: 'lastRecruit', seen: 'owner', mark: { key: 'lastRecruit', when: 'attack' },
+      on: {
+        reserveEntered(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || ctx.side !== side || !isMover(p)) return;
+          fx.combatMark(p.id, { lastRecruit: 2 * n(s, side, 'lastRecruit') });
+          return { ids: [p.id], data: { kind: 'recruit' } };
+        },
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker;
+          if (p && p.owner === side && p.combatMark && p.combatMark.lastRecruit) fx.combatMark(p.id, { lastRecruit: 0 });
+        },
+      },
+    });
+    // The Abandoned Face: the soldiers of yours that wore a disguise (memo.abandonedFace.faces, kept from the horrors'
+    // view), and, as each one's comes off (shown, or broken), its next attack two ranks higher a copy, once a soldier.
+    function faceCheck(s, side, fx) {
+      const old = memoOf(s, side).abandonedFace || { faces: [], done: [] };
+      const masked = s.pieces.filter(q => q.owner === side && q.alive && q.mask && old.faces.indexOf(q.id) < 0).map(q => q.id);
+      const bare = s.pieces.filter(q => q.owner === side && q.alive && !q.mask && isMover(q) && old.faces.indexOf(q.id) >= 0 && old.done.indexOf(q.id) < 0).map(q => q.id);
+      if (!masked.length && !bare.length) return;
+      fx.memo(side, 'abandonedFace', { faces: old.faces.concat(masked), done: old.done.concat(bare) });
+      for (const id of bare) fx.combatMark(id, { abandonedFace: 2 * n(s, side, 'abandonedFace') });
+      if (bare.length) return { ids: bare, data: { kind: 'bare' } };
+    }
+    defineRule({
+      id: 'abandonedFace', seen: 'owner', mark: { key: 'abandonedFace', when: 'attack' },
+      on: Object.assign(onIdent(faceCheck), {
+        fightStart: (s, ctx, side, fx) => faceCheck(s, side, fx),
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker;
+          if (p && p.owner === side && p.combatMark && p.combatMark.abandonedFace) fx.combatMark(p.id, { abandonedFace: 0 });
+        },
+      }),
+    });
+    // The Inverted Crown: printed ranks 1 to 3 fight two higher a copy, 5 to 7 two lower; a 4 as it is.
+    defineRule({
+      id: 'invertedCrown', seen: 'all',
+      growth(s, p, foe, offense, mods, type) {
+        const r = rankOfType(type || p.type), k = nOf(mods, 'invertedCrown');
+        return !r ? 0 : r <= 3 ? 2 * k : r >= 5 ? -2 * k : 0;
+      },
+    });
+    // The Pendulum: on the odd rounds (s.turnCount, which extra actions never turn) your attacks fight two ranks higher a
+    // copy; on the even ones one rank lower. Its swing is said as each of your turns begins.
+    const swingUp = turn => (turn || 1) % 2 === 1;
+    defineRule({
+      id: 'pendulum', seen: 'all',
+      growth(s, p, foe, offense, mods) { return !offense ? 0 : swingUp(s.turnCount) ? 2 * nOf(mods, 'pendulum') : -1; },
+      on: {
+        fightStart(s, ctx, side) { if (side === 'player') return { ids: [], data: { kind: 'swing', up: swingUp(s.turnCount), n: 2 * n(s, side, 'pendulum') } }; },
+        // The horrors' turn has ended: the round turns over after this, so the next turn of yours is the next round.
+        turnEnd(s, ctx, side) { if (side === 'player' && ctx.side !== side && s.phase === 'battle') return { ids: [], data: { kind: 'swing', up: swingUp(s.turnCount + 1), n: 2 * n(s, side, 'pendulum') } }; },
+      },
+    });
+    // The Broken Hierarchy: one rank higher for each friendly mover of a lower printed rank beside it (a piled dog is not
+    // beside anything: it stands on no square), at most two a copy.
+    defineRule({
+      id: 'brokenHierarchy', seen: 'all',
+      growth(s, p, foe, offense, mods, type, hyp) {
+        const mine = rankOfType(type || p.type);
+        if (!mine) return 0;
+        const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
+        let lower = 0;
+        for (const [dr, dc] of Engine.DIRS) {
+          const q = Engine.pieceAt(s, r + dr, c + dc);
+          if (q && q.owner === p.owner && q.id !== p.id && q.id !== hyp.gone && q.alive && rankOfType(q.type) && rankOfType(q.type) < mine) lower++;
+        }
+        return Math.min(lower, 2 * nOf(mods, 'brokenHierarchy'));
+      },
+    });
+    // The Empty Barracks: the places left empty as the fight starts (the run counts them: js/run.js catalogStart, into
+    // memo.emptyBarracks), one rank a copy for every two, at most three a copy. A loss never adds to it.
+    defineRule({
+      id: 'emptyBarracks', seen: 'all',
+      growth(s, p, foe, offense, mods, type) {
+        const slots = (s.memo && s.memo[p.owner] && s.memo[p.owner].emptyBarracks) || 0;
+        return rankOfType(type || p.type) && slots ? nOf(mods, 'emptyBarracks') * Math.min(3, Math.floor(slots / 2)) : 0;
+      },
+    });
+    // The Blind General: an attack on a horror its side has not identified (not shown, or shown with a false face, and
+    // not narrowed to one kind by its facts) fights two ranks higher a copy.
+    const knownTo = (s, side, q) => (q.revealed && !q.mask) || identified(s, side, q);
+    defineRule({
+      id: 'blindGeneral', seen: 'all',
+      growth(s, p, foe, offense, mods) { return offense && foe && foe.owner !== p.owner && !knownTo(s, p.owner, foe) ? 2 * nOf(mods, 'blindGeneral') : 0; },
+    });
+    // The Glass Coffin: every mover of yours is shown as you finish arranging, and fights one rank higher a copy while shown.
+    defineRule({
+      id: 'glassCoffin', seen: 'all',
+      growth(s, p, foe, offense, mods, type) { return rankOfType(type || p.type) && p.revealed && !p.mask ? nOf(mods, 'glassCoffin') : 0; },
+      on: { deploy(s, ctx, side, fx) {
+        const ids = s.pieces.filter(q => q.owner === side && q.alive && !q.revealed && isMover(q)).map(q => q.id).filter(id => fx.reveal(id, 'rule'));
+        if (ids.length) return { ids, data: { kind: 'glass', n: ids.length } };
+      } },
+    });
+    // The Bloodied Crown: two ranks higher a copy, and each piece of yours that falls (never the Volume) tolls 2 sanity a
+    // copy more (the run pays: js/run.js catalogPay).
+    defineRule({
+      id: 'bloodiedCrown', seen: 'owner',
+      growth(s, p, foe, offense, mods, type) { return rankOfType(type || p.type) ? 2 * nOf(mods, 'bloodiedCrown') : 0; },
+      on: { killed(s, ctx, side) {
+        const p = ctx.piece;
+        if (!p || p.owner !== side || p.type === 'banner' || s.phase !== 'battle') return;
+        return { ids: [p.id], data: { toll: 2 * n(s, side, 'bloodiedCrown') } };
+      } },
+    });
+    // The Crown of Delirium: one rank a copy for every fifth of the most sanity that is gone (s.sanity: the player's purse,
+    // which the horrors' view never holds, so their search counts none of it).
+    defineRule({
+      id: 'crownOfDelirium', seen: 'all',
+      growth(s, p, foe, offense, mods, type) {
+        const sn = s.sanity;
+        if (!sn || !(sn.max > 0) || !rankOfType(type || p.type)) return 0;
+        return nOf(mods, 'crownOfDelirium') * Math.floor(Math.max(0, sn.max - sn.n) * 5 / sn.max);
+      },
+    });
+    // The Last Man Standing: each distinct mover of yours that has fallen in this fight (memo.lastManStanding, by piece:
+    // one raised and fallen again counts once) makes the rest fight one rank higher a copy.
+    defineRule({
+      id: 'lastManStanding', seen: 'all',
+      growth(s, p, foe, offense, mods, type) {
+        const fell = s.memo && s.memo[p.owner] && s.memo[p.owner].lastManStanding;
+        return fell && fell.length && rankOfType(type || p.type) ? nOf(mods, 'lastManStanding') * fell.length : 0;
+      },
+      on: { killed(s, ctx, side, fx) {
+        const p = ctx.piece;
+        if (!p || p.owner !== side || !isMover(p) || s.phase !== 'battle') return;
+        const fell = memoOf(s, side).lastManStanding || [];
+        if (fell.indexOf(p.id) >= 0) return;
+        fx.memo(side, 'lastManStanding', fell.concat([p.id]));
+        return { ids: [p.id], data: { kind: 'fell', n: fell.length + 1 } };
+      } },
+    });
+    // The Second Law: a stage after the tie claims. A clash of two movers that no strike decided: at equal ranks the
+    // holder's soldier wins; a win by rank over a lower horror destroys both (clashKind: 'law', no tie).
+    defineRule({
+      id: 'secondLaw', seen: 'all',
+      combat: { stage: 'law', apply(r, att, def, o, k) {
+        if (k.strike || !INFO[att].mover || !INFO[def].mover) return r;
+        const a = !!(o.attMods && o.attMods.secondLaw), d = !!(o.defMods && o.defMods.secondLaw);
+        if (a === d) return r;
+        const mine = a ? 'attacker' : 'defender', my = a ? k.ra : k.rd, their = a ? k.rd : k.ra;
+        if (my === their) return mine;
+        return r === mine && my > their ? 'both' : r;
+      } },
+    });
+    // The False King (key T, as you arrange): crown a rank 1 of yours, one a copy. As the fight starts each crowned soldier
+    // is shown and fights as a 7 (its printed rank's work is kept: a 1 still strikes, a martyr still takes its killer).
+    // memo.falseKing: { ids } (public: a crowned soldier is shown).
+    const kings = (v, side) => (v.memo && v.memo[side] && v.memo[side].falseKing && v.memo[side].falseKing.ids) || [];
+    Engine.defineAction({
+      id: 'falseKing', key: 'T', kind: 'deploy', held: m => !!m.falseKing,
+      canUse: (v, side) => v.phase === 'deploy' && !!v.mods[side].falseKing,
+      targets: (v, side) => v.pieces.filter(q => q.owner === side && q.alive && q.type && INFO[q.type].mover && INFO[q.type].rank === 1).map(q => q.id),
+      apply(s, side, id) {
+        const was = kings(s, side), k = copies(s.mods[side], 'falseKing');
+        const ids = was.indexOf(id) >= 0 ? was.filter(x => x !== id) : was.concat([id]).slice(-k);
+        s.memo[side].falseKing = { ids, crowned: false };
+        return true;
+      },
+    });
+    defineRule({
+      id: 'falseKing', seen: 'all',
+      growth(s, p, foe, offense, mods, type) {
+        const m = s.memo && s.memo[p.owner] && s.memo[p.owner].falseKing;
+        return m && m.crowned && m.ids.indexOf(p.id) >= 0 ? Math.max(0, 7 - rankOfType(type || p.type)) : 0;
+      },
+      on: { fightStart(s, ctx, side, fx) {
+        const ids = kings(s, side).filter(id => { const q = byId(s, id); return q && q.alive && q.owner === side && rankOfType(q.type) === 1; });
+        fx.memo(side, 'falseKing', { ids, crowned: true });
+        for (const id of ids) fx.reveal(id, 'rule');
+        if (ids.length) return { ids, data: { kind: 'crowned', n: ids.length } };
+      } },
+    });
+    // The Pact of Equals: a stage after the Second Law. The first of yours a copy in each fight that would fall in a tie of
+    // two movers at equal ranks (or one the Great Leveller made) stands, and the horror alone falls. A revenge (a martyr, a
+    // Grudge) comes after and is its own, the Second Law's "both" is no tie, and a strike is left alone.
+    defineRule({
+      id: 'pactOfEquals', seen: 'all',
+      flag: { name: 'pact', of: (s, p) => isMover(p) && (memoOf(s, p.owner).pactOfEquals || 0) < n(s, p.owner, 'pactOfEquals') },
+      combat: {
+        stage: 'law',
+        active: o => !!((o.attFlags && o.attFlags.pact) || (o.defFlags && o.defFlags.pact)),
+        apply(r, att, def, o, k) {
+          if (r !== 'both' || k.strike || !INFO[att].mover || !INFO[def].mover || (k.ra !== k.rd && !k.levelled)) return r;
+          if (o.attFlags && o.attFlags.pact) return 'attacker';
+          if (o.defFlags && o.defFlags.pact) return 'defender';
+          return r;
+        },
+      },
+      on: { attackResolved(s, ctx, side, fx) {
+        if (!ctx.by || ctx.by.indexOf('pactOfEquals') < 0) return;
+        const q = [ctx.attacker, ctx.defender].find(x => x && x.owner === side);
+        if (!q || ctx.result === 'both') return;
+        fx.memo(side, 'pactOfEquals', (memoOf(s, side).pactOfEquals || 0) + 1);
+        return { ids: [q.id], data: { kind: 'pact' } };
+      } },
+    });
+    // The Last Among Men: a stage after the First Stitch. The first rank 1 of yours a copy in each fight that a clash would
+    // destroy stands: where it alone would fall nothing falls and nobody moves ('held'); where both would, the other alone.
+    defineRule({
+      id: 'lastAmongMen', seen: 'all',
+      flag: { name: 'lastAmong', of: (s, p) => rankOfType(p.type) === 1 && (memoOf(s, p.owner).lastAmongMen || 0) < n(s, p.owner, 'lastAmongMen') },
+      combat: {
+        stage: 'stitch',
+        active: o => !!((o.attFlags && o.attFlags.lastAmong) || (o.defFlags && o.defFlags.lastAmong)),
+        apply(r, att, def, o) {
+          if (o.defFlags && o.defFlags.lastAmong && rankOfType(def) === 1) {
+            if (r === 'attacker') return 'held';
+            if (r === 'both') return 'defender';
+          }
+          if (o.attFlags && o.attFlags.lastAmong && rankOfType(att) === 1) {
+            if (r === 'defender') return 'held';
+            if (r === 'both') return 'attacker';
+          }
+          return r;
+        },
+      },
+      on: { attackResolved(s, ctx, side, fx) {
+        if (!ctx.by || ctx.by.indexOf('lastAmongMen') < 0) return;
+        const q = [ctx.attacker, ctx.defender].find(x => x && x.owner === side && rankOfType(x.type) === 1);
+        if (!q) return;
+        fx.memo(side, 'lastAmongMen', (memoOf(s, side).lastAmongMen || 0) + 1);
+        return { ids: [q.id], data: { kind: 'stood', held: ctx.result === 'held' } };
+      } },
+    });
+    // The Immortal Coward: each mover's own draw-back a copy (a withdraw rule: the withdraw rescue spends it and reports
+    // it here), and each draw-back of yours, whatever gave it, one rank lower for the rest of the fight (combatMark.coward).
+    defineRule({
+      id: 'immortalCoward', seen: 'all', mark: { key: 'coward', when: 'any' },
+      withdraws: (s, p) => (isMover(p) ? copies(s.mods[p.owner], 'immortalCoward') : 0),
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = ctx.attacker;
+        if (!p || p.owner !== side || ctx.result !== 'withdrew' || !isMover(p)) return;
+        fx.combatMark(p.id, { coward: ((p.combatMark && p.combatMark.coward) || 0) - 1 });
+      } },
+    });
+    // The Order of No Retreat: nothing of its side draws back (js/engine.js: the rescues are never asked, and no piece is
+    // given a draw-back; Steel is not offered). A horror that beats your attack by rank (no strike, trap or revenge) fights
+    // lower by your soldier's printed rank, a copy, for the rest of the fight (combatMark.noRetreat, on the horror).
+    defineRule({
+      id: 'orderOfNoRetreat', seen: 'all', mark: { key: 'noRetreat', when: 'any' },
+      on: { attackResolved(s, ctx, side, fx) {
+        const c = clashOf(ctx, side);
+        if (!c || !c.attacking || !c.lost || c.kind !== 'rank' || !c.foe.alive) return;
+        const by = rankOfType(c.me.type) * n(s, side, 'orderOfNoRetreat');
+        if (!by) return;
+        fx.combatMark(c.foe.id, { noRetreat: ((c.foe.combatMark && c.foe.combatMark.noRetreat) || 0) - by });
+        return { ids: [c.foe.id], data: { lower: by } };
+      } },
+    });
+    // Colours of the Old Regiment (the Grand Army): a soldier beside a veteran (combatMark.veteran: a soldier of two kills or
+    // more, marked by the run as the fight starts, js/run.js catalogStart) fights one rank higher a copy.
+    defineRule({
+      id: 'coloursOldRegiment', seen: 'all',
+      growth(s, p, foe, offense, mods, type, hyp) {
+        if (!rankOfType(type || p.type)) return 0;
+        const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
+        for (const [dr, dc] of Engine.DIRS) {
+          const q = Engine.pieceAt(s, r + dr, c + dc);
+          if (q && q.owner === p.owner && q.id !== p.id && q.id !== hyp.gone && q.alive && q.combatMark && q.combatMark.veteran) return nOf(mods, 'coloursOldRegiment');
+        }
+        return 0;
+      },
+    });
+    // The Rat King's Crown (the Kennel): the dog on top of a pile fights one rank higher a copy for each dog under it.
+    defineRule({
+      id: 'ratKingsCrown', seen: 'all',
+      growth(s, p, foe, offense, mods) {
+        const under = (p.under && p.under.length) || p.pile || 0;
+        return under ? under * nOf(mods, 'ratKingsCrown') : 0;
+      },
+    });
+
+    /* ---------- Batch F: actions ----------
+     * Most keep their action in the bank (memo.bank, drawn with J: js/revisions.js drawBanked): a free step is taken at
+     * once, a look (recon) compares the soldier with a hidden horror beside it, a kept attack or move is armed as the turn's
+     * extra move, locked to its soldier. A kept action with `until` lapses as that turn of yours ends (its rule clears it).
+     * One that arms at once (the Locksmith's Hand, the Other Voice, the Great Locomotive) asks the grant system first. */
+    const untilOf = (s, side) => (s.turn === side ? s.turnCount : s.turnCount + 1);
+    // The turn a kept action lapses after: your next (s.turnCount counts rounds, and a round ends with the horrors' turn).
+    // A turn of yours is mostly one move, so what is kept on it waits for the next.
+    const nextTurn = s => s.turnCount + 1;
+    function keep(s, side, fx, entries) {
+      if (entries.length) fx.memo(side, 'bank', (memoOf(s, side).bank || []).concat(entries));
+    }
+    // As a turn of yours ends: the kept actions of this source whose time is out lapse.
+    function lapse(s, ctx, side, fx, src) {
+      if (ctx.side !== side) return;
+      const b = memoOf(s, side).bank || [], left = b.filter(x => x.src !== src || x.until == null || x.until > s.turnCount);
+      if (left.length !== b.length) fx.memo(side, 'bank', left);
+    }
+    const besideOf = (s, r, c, side, pred) => Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, r + dr, c + dc)).filter(q => q && q.owner === side && q.alive && (!pred || pred(q)));
+    const hiddenBeside = (s, q) => besideOf(s, q.r, q.c, opponent(q.owner), x => !x.revealed).length > 0;
+    let groupSeq = 0;
+    const groupOf = (s, src) => src + ':' + s.turnCount + ':' + (++groupSeq);
+    // An extra move armed now: before the turn's first move it waits for that move (primed), as a drawn kept action does.
+    const firstOfTurn = (v, side) => !((v.movedThisTurn && v.movedThisTurn[side]) || []).length && !(Engine.coordActs && Engine.coordActs(v, side).length);
+    const slotTaken = (v, side) => !!(v.extra && v.extra[side] && (v.extra[side].armed || v.extra[side].primed));
+    function armNow(s, side, extra) {
+      if (firstOfTurn(s, side) && !slotTaken(s, side)) { s.extra[side] = { primed: true, src: extra.src, type: extra.type, after: extra }; return true; }
+      return Engine.armExtra(s, side, extra);
+    }
+    // Traps: a trap's kept steps are its own steps (moveOnce), or, where traps walk freely, free steps kept in the bank.
+    function trapSteps(s, side, fx, trap, k, src) {
+      if (!Engine.trapsWalk(s.mods[side])) { fx.count(trap.id, 'moveOnce', k); return 'steps'; }
+      keep(s, side, fx, [Object.assign({ src, type: 'step', by: trap.id, free: true }, k > 1 ? { n: k } : {})]);
+      return 'kept';
+    }
+
+    // The Thirteenth Hour: the first draw-back a copy in each fight keeps a look for that soldier, until your next turn ends.
+    defineRule({
+      id: 'thirteenthHour', seen: 'owner',
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker;
+          if (!p || p.owner !== side || ctx.result !== 'withdrew' || !isMover(p)) return;
+          const used = memoOf(s, side).thirteenthHour || 0;
+          if (used >= n(s, side, 'thirteenthHour')) return;
+          fx.memo(side, 'thirteenthHour', used + 1);
+          keep(s, side, fx, [{ src: 'thirteenthHour', type: 'recon', by: p.id, until: nextTurn(s) }]);
+          return { ids: [p.id], data: { kind: 'look' } };
+        },
+        turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'thirteenthHour'),
+      },
+    });
+    // The Empty Sheath: the first horror a copy in each fight that you knew (shown, or narrowed to one kind) before your
+    // attack destroyed it keeps a look for the attacker, or, if no hidden horror stands beside it, for a soldier beside it
+    // that has one.
+    defineRule({
+      id: 'emptySheath', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = ctx.attacker, foe = ctx.defender;
+        if (!p || p.owner !== side || ctx.side !== side || ctx.result !== 'attacker' || !foe || foe.owner === side || !isMover(foe)) return;
+        if (!ctx.defWasRevealed && (memoOf(s, side).sheathKnown || []).indexOf(foe.id) < 0) return;
+        const used = memoOf(s, side).emptySheath || 0;
+        if (used >= n(s, side, 'emptySheath')) return;
+        fx.memo(side, 'emptySheath', used + 1);
+        // The attacker stands on the horror's square now.
+        const at = { r: foe.r, c: foe.c, owner: side };
+        const by = hiddenBeside(s, at) ? p : besideOf(s, foe.r, foe.c, side, q => q.id !== p.id && isMover(q) && hiddenBeside(s, q))[0] || p;
+        keep(s, side, fx, [{ src: 'emptySheath', type: 'recon', by: by.id }]);
+        return { ids: [by.id], data: { kind: 'look' } };
+      } },
+    });
+    defineRule({
+      id: 'emptySheathKnown', mod: 'emptySheath', seen: 'owner',
+      on: onIdent((s, side, fx) => {
+        const old = memoOf(s, side).sheathKnown || [];
+        const now = s.pieces.filter(q => q.owner !== side && q.alive && !q.revealed && isMover(q) && identified(s, side, q) && old.indexOf(q.id) < 0).map(q => q.id);
+        if (now.length) fx.memo(side, 'sheathKnown', old.concat(now));
+      }),
+    });
+    // The Poacher's Glove (key P, as you arrange): choose a trap of yours, one a copy. As the fight starts each chosen trap
+    // may step twice more (or, where traps walk freely, keeps two free steps). memo.poachersGlove: { ids } (yours alone).
+    const gloved = (v, side) => (v.memo && v.memo[side] && v.memo[side].poachersGlove && v.memo[side].poachersGlove.ids) || [];
+    Engine.defineAction({
+      id: 'poachersGlove', key: 'P', kind: 'deploy', held: m => !!m.poachersGlove,
+      canUse: (v, side) => v.phase === 'deploy' && !!v.mods[side].poachersGlove,
+      targets: (v, side) => v.pieces.filter(q => q.owner === side && q.alive && q.type === 'mine').map(q => q.id),
+      apply(s, side, id) {
+        const was = gloved(s, side), k = copies(s.mods[side], 'poachersGlove');
+        s.memo[side].poachersGlove = { ids: was.indexOf(id) >= 0 ? was.filter(x => x !== id) : was.concat([id]).slice(-k) };
+        return true;
+      },
+    });
+    defineRule({
+      id: 'poachersGlove', seen: 'owner',
+      on: { fightStart(s, ctx, side, fx) {
+        const ids = gloved(s, side).filter(id => { const q = byId(s, id); return q && q.alive && q.type === 'mine'; });
+        if (!ids.length) return;
+        let how = null;
+        for (const id of ids) how = trapSteps(s, side, fx, byId(s, id), 2, 'poachersGlove');
+        return { ids, data: { kind: how, n: 2 } };
+      } },
+    });
+    Engine.PRIVATE_MEMO.push('poachersGlove', 'sheathKnown');
+    // Dead Man's Wire: the first of yours a copy in each fight that falls beside a trap of yours gives that trap two steps.
+    defineRule({
+      id: 'deadMansWire', seen: 'owner', each: 'piece',
+      on: { killed(s, ctx, side, fx) {
+        const p = ctx.piece;
+        if (!p || p.owner !== side || p.type === 'mine' || p.type === 'banner' || s.phase !== 'battle' || p.r < 0) return;
+        const used = memoOf(s, side).deadMansWire || 0;
+        if (used >= n(s, side, 'deadMansWire')) return;
+        const trap = besideOf(s, p.r, p.c, side, q => q.type === 'mine')[0];
+        if (!trap) return;
+        fx.memo(side, 'deadMansWire', used + 1);
+        return { ids: [trap.id], data: { kind: trapSteps(s, side, fx, trap, 2, 'deadMansWire'), n: 2 } };
+      } },
+    });
+    // The Unbroken Line (the Grand Army): the first draw-back by Steel a copy in each fight keeps a free step for one
+    // soldier beside the one drawn back (a choice: drawing one drops the others).
+    defineRule({
+      id: 'unbrokenLine', seen: 'owner',
+      on: { attackResolved(s, ctx, side, fx) {
+        const p = ctx.attacker;
+        if (!p || p.owner !== side || ctx.result !== 'withdrew' || ctx.rescuedBy !== 'steel') return;
+        const used = memoOf(s, side).unbrokenLine || 0;
+        if (used >= n(s, side, 'unbrokenLine')) return;
+        const near = besideOf(s, p.r, p.c, side, q => q.id !== p.id && isMover(q));
+        if (!near.length) return;
+        fx.memo(side, 'unbrokenLine', used + 1);
+        const group = groupOf(s, 'unbrokenLine');
+        keep(s, side, fx, near.map(q => ({ src: 'unbrokenLine', type: 'step', by: q.id, free: true, group })));
+        return { ids: near.map(q => q.id), data: { kind: 'step' } };
+      } },
+    });
+    // The Nesting Instinct (the Kennel): a dog that comes out from under a fallen dog keeps an attack on a horror you
+    // know (shown, or narrowed to one kind), one a copy, until your next turn ends.
+    defineRule({
+      id: 'nestingInstinct', seen: 'owner',
+      on: Object.assign(onIdent((s, side, fx) => {
+        const old = memoOf(s, side).nestingInstinct || { piled: [], out: [] };
+        const piled = s.pieces.filter(q => q.owner === side && q.alive && q.piled).map(q => q.id);
+        const out = s.pieces.filter(q => q.owner === side && q.alive && !q.piled && q.r >= 0 && old.piled.indexOf(q.id) >= 0 && old.out.indexOf(q.id) < 0 && isMover(q)).map(q => q.id);
+        if (!out.length && piled.join() === old.piled.join()) return;
+        fx.memo(side, 'nestingInstinct', { piled, out: old.out.concat(out) });
+        const k = n(s, side, 'nestingInstinct');
+        keep(s, side, fx, out.map(id => Object.assign({ src: 'nestingInstinct', type: 'strike', by: id, attackOnly: true, knownTarget: true, noVolume: true, until: nextTurn(s) }, k > 1 ? { n: k } : {})));
+        if (out.length) return { ids: out, data: { kind: 'strike' } };
+      }), {
+        fightStart(s, ctx, side, fx) { fx.memo(side, 'nestingInstinct', { piled: s.pieces.filter(q => q.owner === side && q.alive && q.piled).map(q => q.id), out: [] }); },
+        turnEnd(s, ctx, side, fx) { lapse(s, ctx, side, fx, 'nestingInstinct'); },
+      }),
+    });
+    // The False Retreat: every draw-back of yours makes that soldier fight two ranks higher a copy in its next attack
+    // (combatMark.falseRetreat, spent by it), and keeps its Battle Rhythm (js/rules.js combatGrowth). The first a copy in
+    // each fight also keeps an attack on a horror you know, which cannot itself give another.
+    defineRule({
+      id: 'falseRetreat', seen: 'owner', mark: { key: 'falseRetreat', when: 'attack' },
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker;
+          if (!p || p.owner !== side || !isMover(p)) return;
+          if (ctx.result !== 'withdrew') { if (p.combatMark && p.combatMark.falseRetreat) fx.combatMark(p.id, { falseRetreat: 0 }); return; }
+          fx.combatMark(p.id, { falseRetreat: 2 * n(s, side, 'falseRetreat') });
+          // An attack made under the kept one gives no other (the event's spent extra move names its source).
+          const evx = Engine.currentEvent ? Engine.currentEvent(s) : null;
+          const used = memoOf(s, side).falseRetreat || 0;
+          if (used >= n(s, side, 'falseRetreat') || (evx && evx.extraMove === 'falseRetreat')) return { ids: [p.id], data: { kind: 'rank' } };
+          fx.memo(side, 'falseRetreat', used + 1);
+          keep(s, side, fx, [{ src: 'falseRetreat', type: 'strike', by: p.id, attackOnly: true, knownTarget: true, noVolume: true }]);
+          return { ids: [p.id], data: { kind: 'strike' } };
+        },
+      },
+    });
+    // The Locksmith's Hand: the first step a copy each turn of a trap of yours (its own step, never one already free)
+    // arms one more move or attack by any soldier: the turn has its move back.
+    defineRule({
+      id: 'locksmithsHand', seen: 'owner',
+      on: { moved(s, ctx, side, fx) {
+        const p = ctx.piece;
+        if (!p || p.owner !== side || ctx.side !== side || p.type !== 'mine' || s.phase !== 'battle' || (ctx.how && ctx.how !== 'step')) return;
+        const m = memoOf(s, side).locksmithsHand, turn = s.turnCount, used = m && m.turn === turn ? m.n : 0;
+        if (used >= n(s, side, 'locksmithsHand') || Engine.grantBlocked(s, side, 'locksmithsHand', ctx, slotTaken(s, side))) return;
+        fx.memo(side, 'locksmithsHand', { turn, n: used + 1 });
+        fx.arm(side, { src: 'locksmithsHand', type: 'act' });
+        return { ids: [p.id], data: { kind: 'move' } };
+      } },
+    });
+    // The Common Man: each rank 1 fielded keeps a free step for itself (one a copy) as the fight starts.
+    defineRule({
+      id: 'commonMan', seen: 'owner',
+      on: { fightStart(s, ctx, side, fx) {
+        const k = n(s, side, 'commonMan');
+        const ones = s.pieces.filter(q => q.owner === side && q.alive && !q.piled && rankOfType(q.type) === 1);
+        keep(s, side, fx, ones.map(q => Object.assign({ src: 'commonMan', type: 'step', by: q.id, free: true }, k > 1 ? { n: k } : {})));
+        if (ones.length) return { ids: ones.map(q => q.id), data: { kind: 'step', n: ones.length } };
+      } },
+    });
+    // The Black Communion: each rite read in battle keeps, for one mutated soldier of yours (a choice among them), a free
+    // step or a look; the first a copy in each fight may be an attack on a horror you know instead.
+    const mutated = q => !!(q.quirks && Engine.MUTATION_IDS && q.quirks.some(x => Engine.MUTATION_IDS.indexOf(x) >= 0));
+    defineRule({
+      id: 'blackCommunion', seen: 'owner',
+      on: { acted(s, ctx, side, fx) {
+        if (ctx.side !== side || ctx.action !== 'rite' || s.phase !== 'battle') return;
+        const who = s.pieces.filter(q => q.owner === side && q.alive && !q.piled && q.r >= 0 && isMover(q) && mutated(q));
+        if (!who.length) return;
+        const used = memoOf(s, side).blackCommunion || 0, strike = used < n(s, side, 'blackCommunion');
+        if (strike) fx.memo(side, 'blackCommunion', used + 1);
+        const group = groupOf(s, 'blackCommunion'), out = [];
+        for (const q of who) {
+          out.push({ src: 'blackCommunion', type: 'step', by: q.id, free: true, group }, { src: 'blackCommunion', type: 'recon', by: q.id, group });
+          if (strike) out.push({ src: 'blackCommunion', type: 'strike', by: q.id, attackOnly: true, knownTarget: true, noVolume: true, group });
+        }
+        keep(s, side, fx, out);
+        return { ids: who.map(q => q.id), data: { kind: strike ? 'strike' : 'step' } };
+      } },
+    });
+    // The Gnawed Whistle (the Kennel): the first dog a copy each turn of yours to destroy a horror lets another dog within
+    // two squares (a choice among them) step one square nearer the kill, free, until your next turn ends.
+    defineRule({
+      id: 'gnawedWhistle', seen: 'owner',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, k = ctx.killer;
+          if (!p || p.owner === side || !k || k.owner !== side || s.turn !== side || !isMover(k)) return;
+          const m = memoOf(s, side).gnawedWhistle, used = m && m.turn === s.turnCount ? m.n : 0;
+          if (used >= n(s, side, 'gnawedWhistle')) return;
+          const at = [p.r, p.c];
+          const dogs = s.pieces.filter(q => q.owner === side && q.alive && !q.piled && q.r >= 0 && q.id !== k.id && isMover(q) && Math.abs(q.r - at[0]) + Math.abs(q.c - at[1]) <= 2);
+          if (!dogs.length) return;
+          fx.memo(side, 'gnawedWhistle', { turn: s.turnCount, n: used + 1 });
+          const group = groupOf(s, 'gnawedWhistle');
+          keep(s, side, fx, dogs.map(q => ({ src: 'gnawedWhistle', type: 'step', by: q.id, free: true, toward: at, group, until: nextTurn(s) })));
+          return { ids: dogs.map(q => q.id), data: { kind: 'step' } };
+        },
+        turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'gnawedWhistle'),
+      },
+    });
+    // The Funeral Procession: when a soldier of yours falls, one soldier beside its square (a choice) may step into it,
+    // free, once a round a copy, until your next turn ends.
+    defineRule({
+      id: 'funeralProcession', seen: 'owner', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || !isMover(p) || s.phase !== 'battle' || p.r < 0) return;
+          const round = untilOf(s, side), m = memoOf(s, side).funeralProcession, used = m && m.round === round ? m.n : 0;
+          if (used >= n(s, side, 'funeralProcession')) return;
+          const near = besideOf(s, p.r, p.c, side, q => q.id !== p.id && isMover(q) && !q.piled);
+          if (!near.length) return;
+          fx.memo(side, 'funeralProcession', { round, n: used + 1 });
+          const group = groupOf(s, 'funeralProcession');
+          keep(s, side, fx, near.map(q => ({ src: 'funeralProcession', type: 'step', by: q.id, free: true, to: [p.r, p.c], group, until: nextTurn(s) })));
+          return { ids: near.map(q => q.id), data: { kind: 'step' } };
+        },
+        turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'funeralProcession'),
+      },
+    });
+    // The Other Voice (key M): once in each fight a copy, pay 6 sanity (the run's price, js/run.js useAction) for one more
+    // move or attack by any soldier, armed at once (before your turn's first move, after it).
+    Engine.defineAction({
+      id: 'otherVoice', key: 'M', kind: 'free', held: m => !!m.otherVoice,
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && !!v.mods[side].otherVoice && ((v.memo[side] && v.memo[side].otherVoice) || 0) < copies(v.mods[side], 'otherVoice')
+        && Engine.grantOpen(v, side, 'otherVoice', !slotTaken(v, side)),
+      targets: () => [null],
+      apply(s, side, t, fx) {
+        if (!armNow(s, side, { src: 'otherVoice', type: 'act' })) return false;
+        fx.memo(side, 'otherVoice', ((s.memo[side] && s.memo[side].otherVoice) || 0) + 1);
+        return { rule: 'otherVoice', ids: [], data: { kind: 'voice' } };
+      },
+    });
+    defineRule({ id: 'otherVoice', seen: 'all' });
+    // The General's Last Order (the Grand Army): when your highest-ranked mover falls (no other of yours standing outranks
+    // it), once in each fight a copy, every other mover of yours keeps a free step and fights two ranks higher in its next
+    // clash (combatMark.lastOrder, spent by that clash, attacking or attacked).
+    defineRule({
+      id: 'generalsLastOrder', seen: 'owner', each: 'piece', mark: { key: 'lastOrder', when: 'any' },
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || !isMover(p) || s.phase !== 'battle') return;
+          const used = memoOf(s, side).generalsLastOrder || 0;
+          if (used >= n(s, side, 'generalsLastOrder')) return;
+          const rest = s.pieces.filter(q => q.owner === side && q.alive && q.id !== p.id && isMover(q));
+          if (rest.some(q => rankOfType(q.type) > rankOfType(p.type)) || !rest.length) return;
+          fx.memo(side, 'generalsLastOrder', used + 1);
+          for (const q of rest) fx.combatMark(q.id, { lastOrder: 2 });
+          keep(s, side, fx, rest.filter(q => !q.piled && q.r >= 0).map(q => ({ src: 'generalsLastOrder', type: 'step', by: q.id, free: true })));
+          return { ids: rest.map(q => q.id), data: { kind: 'order', n: rest.length } };
+        },
+        attackResolved(s, ctx, side, fx) {
+          for (const q of [ctx.attacker, ctx.defender]) if (q && q.owner === side && q.combatMark && q.combatMark.lastOrder) fx.combatMark(q.id, { lastOrder: 0 });
+        },
+      },
+    });
+    // Surveyor's Compass (the Dig): a soldier that comes out of a tunnel, a shaft or a burrow for the first time in a
+    // fight keeps one more move or attack (one a copy), drawn with J.
+    defineRule({
+      id: 'surveyorsCompass', seen: 'owner',
+      on: { moved(s, ctx, side, fx) {
+        const p = ctx.piece;
+        if (!p || p.owner !== side || ['tunnel', 'burrow', 'shaft'].indexOf(ctx.how) < 0 || !isMover(p)) return;
+        const was = memoOf(s, side).surveyorsCompass || [];
+        if (was.indexOf(p.id) >= 0) return;
+        fx.memo(side, 'surveyorsCompass', was.concat([p.id]));
+        const k = n(s, side, 'surveyorsCompass');
+        keep(s, side, fx, [Object.assign({ src: 'surveyorsCompass', type: 'act', by: p.id }, k > 1 ? { n: k } : {})]);
+        return { ids: [p.id], data: { kind: 'act' } };
+      } },
+    });
+    // The Living Perimeter (the Watch): a horror the wire destroys keeps a free step for each trap holding the wire (its
+    // anchors), once a round a copy, until your next turn ends.
+    defineRule({
+      id: 'livingPerimeter', seen: 'owner', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner === side || ctx.cause !== 'wire') return;
+          const w = memoOf(s, side).wire;
+          const anchors = w ? [w.a, w.b].map(id => byId(s, id)).filter(q => q && q.alive && q.owner === side) : [];
+          if (!anchors.length) return;
+          const round = untilOf(s, side), m = memoOf(s, side).livingPerimeter, used = m && m.round === round ? m.n : 0;
+          if (used >= n(s, side, 'livingPerimeter')) return;
+          fx.memo(side, 'livingPerimeter', { round, n: used + 1 });
+          keep(s, side, fx, anchors.map(q => ({ src: 'livingPerimeter', type: 'step', by: q.id, free: true, until: nextTurn(s) })));
+          return { ids: anchors.map(q => q.id), data: { kind: 'step', n: anchors.length } };
+        },
+        turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'livingPerimeter'),
+      },
+    });
+    // The Moving Fortress (the Watch): once a turn a copy, when a soldier of yours takes an ordinary step, one trap beside
+    // the square it left (a choice) may step too, free, until your next turn ends. A trap's step never moves another.
+    defineRule({
+      id: 'movingFortress', seen: 'owner',
+      on: {
+        moved(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || ctx.side !== side || !isMover(p) || (ctx.how && ctx.how !== 'step') || !ctx.from || s.phase !== 'battle') return;
+          const m = memoOf(s, side).movingFortress, used = m && m.turn === s.turnCount ? m.n : 0;
+          if (used >= n(s, side, 'movingFortress')) return;
+          const traps = besideOf(s, ctx.from[0], ctx.from[1], side, q => q.type === 'mine');
+          if (!traps.length) return;
+          fx.memo(side, 'movingFortress', { turn: s.turnCount, n: used + 1 });
+          const group = groupOf(s, 'movingFortress');
+          keep(s, side, fx, traps.map(q => ({ src: 'movingFortress', type: 'step', by: q.id, free: true, group, until: nextTurn(s) })));
+          return { ids: traps.map(q => q.id), data: { kind: 'step' } };
+        },
+        turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'movingFortress'),
+      },
+    });
+    // The Great Locomotive (the Works, key R): once a turn a copy, while a train is coupled, its lead engine takes three
+    // steam from the engines behind it (the last car first) for one more move or attack of its own.
+    const trainOf = (v, side) => { const t = v.memo && v.memo[side] && v.memo[side].train; return t && t.ids && t.ids.length > 1 ? t.ids : null; };
+    const trailingSteam = (v, ids) => ids.slice(1).reduce((t, id) => { const q = byId(v, id); return t + (q && q.alive ? q.steam || 0 : 0); }, 0);
+    Engine.defineAction({
+      id: 'greatLocomotive', key: 'R', kind: 'free', held: m => !!m.greatLocomotive,
+      canUse(v, side) {
+        const ids = trainOf(v, side), m = v.memo && v.memo[side] && v.memo[side].greatLocomotive;
+        const lead = ids && byId(v, ids[0]);
+        return v.phase === 'battle' && v.turn === side && !!v.mods[side].greatLocomotive && !!lead && lead.alive && trailingSteam(v, ids) >= 3
+          && (m && m.turn === v.turnCount ? m.n : 0) < copies(v.mods[side], 'greatLocomotive') && Engine.grantOpen(v, side, 'greatLocomotive', !slotTaken(v, side));
+      },
+      targets: () => [null],
+      apply(s, side, t, fx) {
+        const ids = trainOf(s, side);
+        if (!ids) return false;
+        if (!armNow(s, side, { src: 'greatLocomotive', type: 'act', lock: { only: ids[0] } })) return false;
+        let owed = 3;
+        for (const id of ids.slice(1).reverse()) {
+          const q = byId(s, id);
+          if (!q || !q.alive || !q.steam || !owed) continue;
+          const take = Math.min(owed, q.steam);
+          fx.steam(id, q.steam - take);
+          owed -= take;
+        }
+        const m = s.memo[side].greatLocomotive;
+        fx.memo(side, 'greatLocomotive', { turn: s.turnCount, n: (m && m.turn === s.turnCount ? m.n : 0) + 1 });
+        return { rule: 'greatLocomotive', ids: [ids[0]], data: { kind: 'act' } };
+      },
+    });
+    defineRule({ id: 'greatLocomotive', seen: 'all' });
+
+    // What a piece's catalog marks add to its rank as the board shows it (attack-only marks too): the marks of the rules
+    // above, summed. The board's own badge reads this, never the clash.
+    const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
+    Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };
+    Engine.crowned = (v, p) => { const m = v && v.memo && v.memo[p.owner] && v.memo[p.owner].falseKing; return !!(m && m.ids && m.ids.indexOf(p.id) >= 0); };
     Engine.CATALOG_RELICS = CATALOG_RELICS;
     Engine.catalogClashOf = clashOf;
     return Engine;

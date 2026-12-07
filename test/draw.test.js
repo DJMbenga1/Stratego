@@ -128,8 +128,9 @@ test('legendaries: each once before any comes again (they rotate, as rares do), 
   withStubs(stubs(3, 'legendary'), () => {
     const run = fresh(41, 'grandarmy', 4);
     const got = [];
-    // Every legendary in the game: the three stubs and the real ones (Shell Game, roguelike pass 5).
-    const all = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary').length;
+    // Every legendary this run may be dealt: the three stubs and the real ones (Shell Game, roguelike pass 5); a
+    // catalog relic whose flag is off, or another expedition's, is never dealt (Run.relicOpen).
+    const all = Object.keys(C.RELICS).filter(id => rarity(id) === 'legendary' && Run.relicOpen(run, C.RELICS[id])).length;
     for (let k = 0; k < all; k++) { const id = Run.relicDraw(run, 'master3', { rarity: 'legendary' }); if (rarity(id) === 'legendary') got.push(id); }
     assert.equal(got.length, all);
     assert.equal(new Set(got).size, all, 'each legendary offered once before any comes again');

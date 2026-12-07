@@ -5122,8 +5122,11 @@
       const extraRank = (p.combatMark?.secondMuster || 0) + (p.combatMark?.watchChalk || 0);
       if (extraRank) badges += `<span class="relic-rank-mark" title="Bonus combat rank on next attack">+${extraRank}</span>`;
       // The catalog's marks (js/catalog-relics.js): the Borrowed Uniform's next clash and the Gospel of Rebirth's fight.
-      const catRank = (p.combatMark?.uniform || 0) + (p.combatMark?.rebirth || 0);
-      if (catRank) badges += `<span class="relic-rank-mark" title="Fights ${catRank} rank${catRank === 1 ? '' : 's'} higher">+${catRank}</span>`;
+      const catRank = Engine.catalogMarks ? Engine.catalogMarks(p) : 0;
+      if (catRank > 0) badges += `<span class="relic-rank-mark" title="Fights ${catRank} rank${catRank === 1 ? '' : 's'} higher">+${catRank}</span>`;
+      else if (catRank < 0) badges += `<span class="relic-rank-mark" title="Fights ${-catRank} rank${catRank === -1 ? '' : 's'} lower">${catRank}</span>`;
+      // The False King (js/catalog-relics.js): the crowned soldier fights as a 7.
+      if (Engine.crowned && Engine.crowned(g, p)) badges += chalk(7);
       const ord = chalk(fightsAs(g, p)) + frostMark(g, p.type) + ordMarks(g, p);
       const strapped = p.admitted || p.committed;
       return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${pieceSpr(strapped ? 'enemy' : 'player', p)}${rk}${badges}${belief}${ord}${strapped ? '<span class="admission-strap"></span>' : ''}</div>`;
@@ -5134,7 +5137,8 @@
     const tc = (p.revealed || g.phase === 'over') && g.turned && g.turned.ids && g.turned.ids[p.id];
     if (tc) return `<div class="piece foe turncoat ${extra.join(' ')}"${sl}>${stand()}${pieceSpr('player', p)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}<span class="omark turned" title="A turncoat: your own piece, fighting for the horrors">${spr('mk_turned', '', '')}</span></div>`;
     // The Martyr's Finger (js/catalog-relics.js): a horror that fights lower for the rest of the fight.
-    const lowered = p.combatMark?.finger ? `<span class="relic-rank-mark" title="Fights ${-p.combatMark.finger} ranks lower">${p.combatMark.finger}</span>` : '';
+    const low = Engine.catalogMarks ? Engine.catalogMarks(p) : 0;
+    const lowered = low < 0 ? `<span class="relic-rank-mark" title="Fights ${-low} rank${low === -1 ? '' : 's'} lower">${low}</span>` : '';
     if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}${lowered}</div>`;
     // A horror you know by a rule of your own (the Jemmy's peek): its kind shows on it, faintly, while it stays hidden.
     const fk = (g.facts && g.facts.player && g.facts.player[p.id]) || [];
@@ -5291,6 +5295,21 @@
         const on = !!(g.memo && g.memo.player && g.memo.player.train);
         actions.push(fightAction('couple', on ? 'Coupled' : 'Couple', { icon: C.RULE_ICON.train, key: 'C', pressed: on }));
       }
+      // The False King (T, js/catalog-relics.js): crown the selected rank 1, or take its crown off.
+      if (g.mods.player.falseKing) {
+        const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
+        const one = !!(sel && sel.owner === 'player' && INFO[sel.type] && INFO[sel.type].mover && INFO[sel.type].rank === 1);
+        const on = one && Engine.crowned(g, sel);
+        actions.push(fightAction('falseKing', on ? 'Uncrown' : 'Crown', { icon: 'r_false_king', key: 'T', pressed: !!on, disabled: !one, why: one ? '' : 'Select one of your rank 1 soldiers to crown it.' }));
+      }
+      // The Poacher's Glove (P, js/catalog-relics.js): choose the selected trap, or let it go.
+      if (g.mods.player.poachersGlove) {
+        const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
+        const trap = !!(sel && sel.owner === 'player' && sel.type === 'mine');
+        const ids = (g.memo && g.memo.player && g.memo.player.poachersGlove && g.memo.player.poachersGlove.ids) || [];
+        const on = trap && ids.indexOf(sel.id) >= 0;
+        actions.push(fightAction('poachersGlove', on ? 'Let go' : 'Glove', { icon: 'r_poachers_glove', key: 'P', pressed: !!on, disabled: !trap, why: trap ? '' : 'Select one of your traps to choose it.' }));
+      }
       return { hint, extra: maskUi, actions };
     }
     let hint = '';
@@ -5439,6 +5458,11 @@
           const why = run.mode === 'run' ? Run.omniscientWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
             cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Show every hidden horror mover.' }));
+        } else if (A.id === 'otherVoice') {
+          // The Other Voice (the revised catalog): one more move or attack, for its sanity.
+          const why = run.mode === 'run' ? Run.otherVoiceWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
+          acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
+            cost: run.mode === 'run' ? `${Run.OTHER_VOICE} sanity` : '', why: why || 'One more move or attack by any soldier.' }));
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;
@@ -7423,6 +7447,8 @@
       case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('select'); return render(); }
       case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
       case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('select'); return render(); }
+      case 'falseKing': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'falseKing', sel.id)) SND.play('select'); return render(); }
+      case 'poachersGlove': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'poachersGlove', sel.id)) SND.play('select'); return render(); }
       case 'buyoff': {
         const before = snapshot(), ev = Run.useAction(run, 'buyoff', null);
         if (!ev) return render();
