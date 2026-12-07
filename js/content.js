@@ -1405,6 +1405,107 @@
       howto: 'Walking Wards: your traps move as runners do (choose the trap, then any square in a clear straight line), as often as you like. They never attack, and still destroy whatever attacks them. The horrors know: any piece of yours that has moved may be a trap, and a long run no longer proves a runner.',
       links: { with: ['tripwire', 'covered_pit', 'salt_circle', 'u:mine'], against: ['dynamite'] },
       mods: { walkingWards: 1 } },
+    /* ---------- The revised catalog (docs/RELIC_CATALOG.md; js/catalog-relics.js) ----------
+     * Each has a flag of its own (`flag`, group 'catalog'): it is dealt and plays only while that flag is on. */
+    // Batch A: ties and precise defeats.
+    twin_graves: { name: 'Twin Graves', lore: 'Two stones and one inscription. The mason left the second name blank.', icon: 'r_twin_graves', rarity: 'common', price: 55, flag: 'twinGraves',
+      tags: ['attrition'], mods: { twinGraves: 1 },
+      text: 'When one of your soldiers and a horror both fall in a tie (equal ranks, or a tie the Great Leveller made), gain 6 silver.',
+      stack: { kind: 'add', line: n => `Twin Graves x${n}: ${6 * n} silver for each such tie.` },
+      works: 'Soldiers that meet horrors of their own rank.', against: 'Armies that outrank or are outranked by what they meet.',
+      links: { with: ['great_leveller', 'stalemate_bell'], against: [] } },
+    stalemate_bell: { name: 'The Stalemate Bell', lore: 'It rang for every draw on the green, until the green was ploughed for graves.', icon: 'r_stalemate_bell', rarity: 'common', price: 55, flag: 'stalemateBell',
+      tags: ['attrition'], mods: { stalemateBell: 1 },
+      text: 'Once a round, when one of your soldiers fights a horror at equal ranks (a tie, a tie a rule won, or one the Great Leveller made), recover 2 sanity. A revenge is no tie.',
+      stack: { kind: 'add', line: n => `The Stalemate Bell x${n}: ${2 * n} sanity, once a round.` },
+      works: 'Soldiers that meet horrors of their own rank.', against: 'Armies that rarely fight at equal ranks.',
+      links: { with: ['twin_graves', 'great_leveller'], against: [] } },
+    narrow_defeat: { name: 'A Narrow Defeat', lore: 'The regimental history gives it a page of its own, and calls it a near thing.', icon: 'r_narrow_defeat', rarity: 'common', price: 55, flag: 'narrowDefeat',
+      tags: ['probe'], mods: { narrowDefeat: 1 },
+      text: 'When one of your soldiers loses a fight to a horror by exactly one rank, gain 6 silver. Only the first two such defeats in each fight pay.',
+      stack: { kind: 'add', line: n => `A Narrow Defeat x${n}: the first ${2 * n} such defeats in each fight pay 6 silver.` },
+      works: 'Probing hidden horrors with soldiers one rank short.', against: 'Armies that win their fights or lose them badly.',
+      links: { with: ['martyrs_finger'], against: [] } },
+    martyrs_finger: { name: 'The Martyr’s Finger', lore: 'The reliquary card says only: it points at the one who did it.', icon: 'r_martyrs_finger', rarity: 'uncommon', price: 85, flag: 'martyrsFinger',
+      tags: ['attrition', 'probe'], mods: { martyrsFinger: 1 },
+      text: 'When one of your soldiers loses a fight to a horror by exactly two ranks, the horror that beat it fights two ranks lower for the rest of the fight. Each horror only once.',
+      stack: { kind: 'add', line: n => `The Martyr’s Finger x${n}: each horror up to ${n} times, two ranks lower each time.` },
+      works: 'Soldiers two ranks under the horror they meet, and another to follow up.', against: 'The Great Leveller, which makes a two-rank fight a tie.',
+      links: { with: ['narrow_defeat'], against: ['great_leveller'] } },
+    great_leveller: { name: 'The Great Leveller', lore: 'A surveyor’s level, brass and spirit. Wrenhaven used it to prove that all ground was equal.', icon: 'r_great_leveller', rarity: 'rare', floorMin: 3, price: 120, flag: 'greatLeveller',
+      tags: ['attrition', 'swarm'], mods: { greatLeveller: 1 },
+      text: 'A fight between your soldier and a horror whose ranks differ by exactly two is a tie, either way. Rules that win ties may win it. A strike, a trap and a revenge are unchanged.',
+      stack: { kind: 'add', line: n => n > 1 ? `The Great Leveller x${n}: ranks 2 to ${n + 1} apart tie.` : 'The Great Leveller: ranks exactly two apart tie.' },
+      works: 'Low ranks facing high ones; Steady and the other tie-winners.', against: 'High ranks, whose sure wins two apart become ties.',
+      links: { with: ['twin_graves', 'stalemate_bell', 'q:steady'], against: ['martyrs_finger'] } },
+    // Batch B: the army and its development.
+    cartographers_eye: { name: 'The Cartographer’s Eye', lore: 'A glass eye ground from a theodolite lens. It never closes, and it never forgets a street.', icon: 'r_cartographers_eye', rarity: 'common', price: 55, flag: 'cartographersEye',
+      tags: ['intel'], mods: { cartographersEye: 1 },
+      text: 'As each fight starts, two hidden horror movers are revealed (never a trap or the Volume). Each sighting costs its usual sanity.',
+      stack: { kind: 'add', line: n => `The Cartographer’s Eye x${n}: ${2 * n} hidden horror movers revealed as each fight starts.` },
+      works: 'A full purse of sanity, and an army that strikes what it can see.', against: 'A thin purse of sanity.',
+      links: { with: [], against: [] } },
+    beggars_crown: { name: 'The Beggar’s Crown', lore: 'Tin, dented, crowned a king of the almshouse every winter.', icon: 'r_beggars_crown', rarity: 'common', price: 55, flag: 'beggarsCrown',
+      tags: ['swarm'], run: { beggarsCrown: 1 },
+      text: 'The first rank 1 you recruit on each floor learns one more ability.',
+      stack: { kind: 'add', line: n => `The Beggar’s Crown x${n}: the first rank 1 recruited on each floor learns ${n} more abilities.` },
+      works: 'Recruiting rank 1s.', against: 'An army that recruits no rank 1.',
+      links: { with: ['u:assassin', 'u:martyr', 'forgotten_regiment'], against: [] } },
+    forgotten_regiment: { name: 'The Forgotten Regiment', lore: 'A roll of the drummer boys, their names in pencil, the pencil rubbed away.', icon: 'r_forgotten_regiment', rarity: 'common', price: 55, flag: 'forgottenRegiment',
+      tags: ['swarm'], run: { forgottenRegiment: 1 },
+      text: 'As each fight starts, recover 2 sanity for each rank 1 you field, at most 6.',
+      stack: { kind: 'add', line: n => `The Forgotten Regiment x${n}: ${2 * n} sanity for each rank 1 fielded, at most ${6 * n}.` },
+      works: 'Fielding rank 1s.', against: 'An army without rank 1s.',
+      links: { with: ['u:assassin', 'u:martyr', 'beggars_crown'], against: [] } },
+    borrowed_uniform: { name: 'The Borrowed Uniform', lore: 'The coat fits whoever comes back in it. Nobody asks whose it was.', icon: 'r_borrowed_uniform', rarity: 'common', price: 55, flag: 'borrowedUniform', needs: 'raise',
+      tags: ['attrition'], mods: { borrowedUniform: 1 },
+      text: 'The first of your soldiers to rise again in each fight fights two ranks higher in its next clash, attacking or attacked.',
+      stack: { kind: 'add', line: n => `The Borrowed Uniform x${n}: the first ${n} of yours to rise again in each fight.` },
+      works: 'An army whose fallen rise again in the fight.', against: 'An army whose fallen stay down.',
+      links: { with: ['p:order', 'gospel_of_rebirth'], against: [] } },
+    cowards_medal: { name: 'The Coward’s Medal', lore: 'Struck for the men who came home. The ribbon is a white feather.', icon: 'r_cowards_medal', rarity: 'uncommon', price: 85, flag: 'cowardsMedal', needs: 'withdraw',
+      tags: ['probe'], mods: { cowardsMedal: 1 },
+      text: 'A soldier that draws back from a losing attack in three different fights learns an ability, without a promotion.',
+      stack: { kind: 'add', line: n => `The Coward’s Medal x${n}: ${n} abilities at the third fight.` },
+      works: 'Draw-backs: a seer, Wary, the Bull’s-eye Lantern.', against: 'An army that never draws back.',
+      links: { with: ['lantern', 'q:wary'], against: [] } },
+    childrens_crusade: { name: 'The Children’s Crusade', lore: 'They marched from the orphanage singing. Some of them came back taller.', icon: 'r_childrens_crusade', rarity: 'uncommon', price: 85, flag: 'childrensCrusade', needs: 'rank1',
+      tags: ['swarm'], mods: { childrensCrusade: 1 },
+      text: 'When one of your rank 1s beats a horror by its rank (not a strike), it learns an ability once the fight is won. Each soldier learns at most one this way in each fight.',
+      stack: { kind: 'add', line: n => `The Children’s Crusade x${n}: ${n} abilities for each such soldier.` },
+      works: 'Rank 1s that fight above their rank.', against: 'An army without rank 1s.',
+      links: { with: ['u:assassin', 'u:martyr', 'q:steady'], against: [] } },
+    old_collar: { name: 'The Old Collar', lore: 'Brass tag, no name. The leather is worn through where a hand held it.', icon: 'r_old_collar', rarity: 'uncommon', price: 85, flag: 'oldCollar', party: 'kennel',
+      tags: ['swarm'], run: { oldCollar: 1 },
+      text: 'A dog of rank 1 or 2 that stands at the end of three won fights learns an ability, without a promotion.',
+      stack: { kind: 'add', line: n => `The Old Collar x${n}: ${n} abilities at the third won fight.` },
+      works: 'The Kennel’s small dogs, kept alive.', against: 'Small dogs that fall in their fights.',
+      links: { with: ['p:kennel'], against: [] } },
+    gospel_of_rebirth: { name: 'The Gospel of Rebirth', lore: 'The Order reads it at the tide-line. The last chapter is always wet.', icon: 'r_gospel_of_rebirth', rarity: 'rare', floorMin: 3, price: 120, flag: 'gospelOfRebirth', party: 'order',
+      tags: ['attrition'], mods: { gospelOfRebirth: 1 },
+      text: 'Each time one of your soldiers rises again, it fights one rank higher for the rest of the fight, up to three ranks.',
+      stack: { kind: 'add', line: n => `The Gospel of Rebirth x${n}: up to ${3 * n} ranks.` },
+      works: 'The Order’s tide, raising the same soldiers again.', against: 'Fights in which nothing rises.',
+      links: { with: ['p:order', 'borrowed_uniform'], against: [] } },
+    // Batch C: traps and wire.
+    travelling_snare: { name: 'The Travelling Snare', lore: 'A poacher’s gin with a wheel welded to it. The keeper never found where it went.', icon: 'r_travelling_snare', rarity: 'uncommon', price: 85, flag: 'travellingSnare', needs: 'traps',
+      tags: ['trap', 'fort'], mods: { travellingSnare: 1 },
+      text: 'When one of your traps destroys a horror and stands, it may step one square once more this fight. A trap that already walks keeps a free step instead, at most one a round.',
+      stack: { kind: 'add', line: n => `The Travelling Snare x${n}: ${n} more steps each time.` },
+      works: 'Traps where horrors attack them.', against: 'An army without traps.',
+      links: { with: ['u:mine', 'covered_pit'], against: [] } },
+    spool_black_wire: { name: 'Spool of Black Wire', lore: 'Telegraph wire, tarred black, enough to run from the Watch-house to the river.', icon: 'r_spool_black_wire', rarity: 'common', price: 55, flag: 'spoolBlackWire', party: 'watch', needs: 'wire',
+      tags: ['trap', 'fort'], mods: { spoolBlackWire: 1 },
+      text: 'Draw the Wire may be drawn twice more in each fight, to reconnect a cut wire or move a standing one.',
+      stack: { kind: 'add', line: n => `Spool of Black Wire x${n}: ${2 * n} more draws of the wire in each fight.` },
+      works: 'The Watch’s wire between traps that move.', against: 'Traps too far apart to wire.',
+      links: { with: ['p:watch', 'watchmans_reel'], against: [] } },
+    watchmans_reel: { name: 'The Watchman’s Reel', lore: 'An iron drum for paying out wire, the crank worn bright by one hand.', icon: 'r_watchmans_reel', rarity: 'uncommon', price: 85, flag: 'watchmansReel', party: 'watch', needs: 'wire',
+      tags: ['trap'], mods: { watchmansReel: 1 },
+      text: 'Every second time one of your traps moves, Draw the Wire may be drawn once more, up to two more in each fight.',
+      stack: { kind: 'add', line: n => `The Watchman’s Reel x${n}: up to ${2 * n} more draws of the wire in each fight.` },
+      works: 'The Watch’s traps on the move.', against: 'Traps that stand still.',
+      links: { with: ['p:watch', 'spool_black_wire'], against: [] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -1464,7 +1565,10 @@
   /* The run's mods and run flags from the party doctrine (added once, never doubled) and the relics, each relic's
    * values added as many times as its effective count (a `true` counts 1 a copy; a key in its stack.flags stays a
    * switch). Writes mods.relicMult and mods.abilityMult, both public. */
-  function relicEffects(ids, partyId) {
+  /* What the relics held do. flags: the run's experimental flags (Run.effects passes them): a relic with a flag of its
+   * own (the revised catalog) gives nothing while that flag is off. Without flags (a fight set up by hand, the bots'
+   * sweeps) every relic named plays. */
+  function relicEffects(ids, partyId, flags) {
     const mods = {}, run = {};
     const P = partyId && STARTS[partyId];
     if (P) {
@@ -1480,10 +1584,10 @@
     };
     for (const [id, held] of Object.entries(relicCounts(ids))) {
       const R = RELICS[id];
-      if (!R || !held) continue;
-      const n = effCount(ids, id), flags = (R.stack && R.stack.flags) || [];
-      add(mods, R.mods, n, flags);
-      add(run, R.run, n, flags);
+      if (!R || !held || (R.flag && flags && !flags[R.flag])) continue;
+      const n = effCount(ids, id), keep = (R.stack && R.stack.flags) || [];
+      add(mods, R.mods, n, keep);
+      add(run, R.run, n, keep);
     }
     mods.relicMult = relicMult(ids || []);
     mods.abilityMult = abilityMult(ids || []);
@@ -3275,6 +3379,27 @@
   FIRED.forwardTraps = (e, o, g) => `${g?.mods[e.side]?.foundryTraps ? 'Forward deployment' : 'Surveyor’s Pegs'}: ${e.ids.length} forward ${e.ids.length === 1 ? 'trap starts' : 'traps start'} face up.`;
   FIRED.groundreader = e => `Groundreader: ${e.data.n} of ${e.data.total} adjacent hidden horrors ${e.data.n === 1 ? 'is a trap' : 'are traps'}.`;
   FIRED.duelPurse = e => `Duelist’s Purse: +${e.data.amount} silver.`;
+  // The revised catalog (js/catalog-relics.js): its rules' names, icons and report lines.
+  Object.assign(RULE_NAMES, { twinGraves: 'Twin Graves', stalemateBell: 'The Stalemate Bell', narrowDefeat: 'A Narrow Defeat', martyrsFinger: 'The Martyr’s Finger',
+    greatLeveller: 'The Great Leveller', cartographersEye: 'The Cartographer’s Eye', forgottenRegiment: 'The Forgotten Regiment', borrowedUniform: 'The Borrowed Uniform',
+    gospelOfRebirth: 'The Gospel of Rebirth', childrensCrusade: 'The Children’s Crusade', cowardsMedal: 'The Coward’s Medal', travellingSnare: 'The Travelling Snare',
+    watchmansReel: 'The Watchman’s Reel' });
+  Object.assign(RULE_ICON, { twinGraves: 'r_twin_graves', stalemateBell: 'r_stalemate_bell', narrowDefeat: 'r_narrow_defeat', martyrsFinger: 'r_martyrs_finger',
+    greatLeveller: 'r_great_leveller', cartographersEye: 'r_cartographers_eye', forgottenRegiment: 'r_forgotten_regiment', borrowedUniform: 'r_borrowed_uniform',
+    gospelOfRebirth: 'r_gospel_of_rebirth', childrensCrusade: 'r_childrens_crusade', cowardsMedal: 'r_cowards_medal', travellingSnare: 'r_travelling_snare',
+    watchmansReel: 'r_watchmans_reel' });
+  Object.assign(FIRED, {
+    twinGraves: e => `Twin Graves: +${e.data.silver || 0} silver.`,
+    stalemateBell: e => `The Stalemate Bell: restored ${e.data.sanity || 0} sanity.`,
+    narrowDefeat: e => `A Narrow Defeat: +${e.data.silver || 0} silver.`,
+    martyrsFinger: (e, o) => `The Martyr’s Finger: ${e.side === o ? 'the horror that won' : 'your piece that won'} fights two ranks lower for the rest of the fight.`,
+    cartographersEye: e => `The Cartographer’s Eye: ${e.data.n === 1 ? 'a hidden horror is' : (e.data.n || 0) + ' hidden horrors are'} shown.`,
+    forgottenRegiment: e => `The Forgotten Regiment: restored ${e.data.sanity || 0} sanity.`,
+    childrensCrusade: () => 'The Children’s Crusade: this soldier learns an ability if the fight is won.',
+    cowardsMedal: () => 'The Coward’s Medal: this fight counts toward the medal.',
+    travellingSnare: e => e.data.kind === 'kept' ? 'The Travelling Snare: the trap keeps a free step.' : `The Travelling Snare: the trap may step ${e.data.n > 1 ? e.data.n + ' more times' : 'once more'}.`,
+    watchmansReel: () => 'The Watchman’s Reel: the wire may be drawn once more.',
+  });
   FIRED.scavenger = e => `Scavenger: +${e.data.amount} silver.`;
   FIRED.retreatHeal = e => `Mercy Ledger: +${e.data.amount} sanity.`;
   FIRED.transmission = FIRED.tripwire = FIRED.capturedOrders = FIRED.signaller = FIRED.warden = FIRED.bellSnare = compareText;

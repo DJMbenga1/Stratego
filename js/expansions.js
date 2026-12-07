@@ -711,7 +711,8 @@
       const m = v.mods && v.mods[side];
       if (!m || !m.layLine) return 0;
       const spool = trapsOf(v, side).reduce((n, p) => n + (p.quirks && p.quirks.length ? N(v, p, 'extendedSpool') : 0), 0);
-      const have = (m.xf_wireRedraw ? 1 : 0) + spool;
+      // The catalog's Spool of Black Wire and the Watchman's Reel add theirs (js/catalog-relics.js wireExtra).
+      const have = (m.xf_wireRedraw ? 1 : 0) + spool + (Engine.wireExtra ? Engine.wireExtra(v, side) : 0);
       if (!have) return 0;
       // A redraw follows the wire's own drawing (the first is Draw the Wire itself).
       const drawn = !!(v.memo[side] && v.memo[side].wire) || !((v.uses && v.uses[side] && v.uses[side].drawWire) > 0);

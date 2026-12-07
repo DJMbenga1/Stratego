@@ -12,7 +12,7 @@
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
   // The combat rules (js/combat.js: coordinated turns, Probe, supported attacks...) install the same way, after the
   // rules; each is held through its side mod, which every fight of a descent sets (docs/COMBAT.md).
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); }
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -227,6 +227,10 @@
     burrow: false,          // a 3 opens two mouths on shelving or water; either side may step through (the Dig)
     train: false,           // four engines may be coupled into one train at placement (the Works)
     trainBends: false,      // on compact descent boards the cars can follow the front around a corner
+    // The revised relic catalog (js/catalog-relics.js, docs/RELIC_CATALOG.md), each behind its own flag: counts.
+    twinGraves: 0, stalemateBell: 0, narrowDefeat: 0, martyrsFinger: 0, greatLeveller: 0,
+    cartographersEye: 0, borrowedUniform: 0, gospelOfRebirth: 0, childrensCrusade: 0, cowardsMedal: 0,
+    travellingSnare: 0, spoolBlackWire: 0, watchmansReel: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -922,7 +926,8 @@
       // A count a piece keeps for itself this fight (Fleet's runs again), in no view of the other side's; kept only if
       // the extra move armed in the same firing is granted.
       combatMark: (id, mark) => q('combatMark', id, mark),
-      count: (id, key) => q('count', id, key),
+      // by: how many (one by default; the Travelling Snare adds a step a copy).
+      count: (id, key, by) => q('count', id, key, by),
       // opts: { swap: false (a feint: both face down, nothing traded), known: [types none of eligible is], why }.
       trade: (aId, bId, eligible, opts) => q('trade', aId, bId, eligible, opts || {}),
       enter: (side, spec, opts) => q('enter', side, spec, opts || {}),
@@ -1016,7 +1021,7 @@
       else if (k === 'reveal') { const p = byId(s, a); if (p && p.alive && !p.revealed) { reveal(s, p, b, depth + 1); checkMaskContradictions(s, ev.notes); } }
       else if (k === 'hide') { const p = byId(s, a); if (p && hideable(p)) { p.revealed = false; p.seen = null; p.mask = null; forget(s, [p.id]); ev.shaded = p.id; } }
       else if (k === 'combatMark') { const p = byId(s, a); if (p) p.combatMark = { ...p.combatMark, ...b }; }
-      else if (k === 'count') { const p = byId(s, a); if (p) p[b] = (p[b] || 0) + 1; }
+      else if (k === 'count') { const p = byId(s, a); if (p) p[b] = clampMany((p[b] || 0) + (c > 0 ? c : 1)); }
       else if (k === 'barb') { const p = byId(s, a); if (p && p.barbs > 0) p.barbs--; }
       else if (k === 'unzone') { if (s.zones && s.zones[a]) s.zones[a] = s.zones[a].filter(z => z.why !== b); }
       else if (k === 'trade') trade(s, g.side, a, b, c, (d && d.why) || g.rule.id, d);
@@ -2485,10 +2490,16 @@
   const COMBAT_STAGES = {};
   // The fight being explained for the game on the screen (TRACE_NEXT), and the ranks it was fought at (FOUGHT).
   let TRACE_NEXT = false, FOUGHT = null;
+  /* What the clash just explained was (docs/RELIC_CATALOG.md section 3): { ra, rd, kind }, the two ranks fought at after
+   * every growth and what decided it. Written by decide only when it names its stages (explain: the game's own fights,
+   * never the horrors' search), read by applyMove for the attackResolved rules (ctx.clash) and kept nowhere else. */
+  let CLASH = null;
   function explain(att, def, o) {
     const by = [];
     FOUGHT = null;
-    return { result: decide(att, def, o, by), by };
+    CLASH = null;
+    const result = decide(att, def, o, by);
+    return { result, by, clash: CLASH };
   }
   /* The game on the screen (js/ui.js marks it): its clashes record the ranks they were fought at and every named step
    * that raised or lowered them (ev.attack.ranks), for the clash to show. Copies of it (the horrors' search, a view)
@@ -2549,7 +2560,7 @@
   function decide(att, def, o, by) {
     o = o || {};
     if (o.namedRank && def !== 'banner') {
-      if (by) by.push('trueName');
+      if (by) { by.push('trueName'); CLASH = { ra: 0, rd: 0, kind: 'other' }; }
       return o.namedRank === (def === 'mine' ? 'mine' : INFO[def].rank) ? 'attacker' : 'defender';
     }
     const am = o.attMods || MOD_DEFAULTS, dm = o.defMods || MOD_DEFAULTS;
@@ -2607,6 +2618,12 @@
     const ra = RA + boost + attGrowth, rd = RD + defGrowth, dMover = INFO[def].mover;
     // The clash on the screen (Engine.present): the ranks the two fight at and what raised them (never in the search).
     if (by && TRACE_NEXT) FOUGHT = { RA, RD, under, stab, sup, attGrowth, defGrowth, ra, rd, gildedA: o.attRanks ? 0 : gildedA, gildedD: o.defRanks ? 0 : gildedD, strike: strikeHit };
+    // The catalog's level stage (the Great Leveller, js/catalog-relics.js): two movers' ranks that differ by exactly two
+    // make a tie, before the strikes (which still win), Ironclad and the tie claims (which may win it). It runs only for
+    // a fight in which one side holds the Leveller (stage reads the mods).
+    const preLevel = r;
+    if (COMBAT_STAGES.level) stage('level');
+    const levelled = preLevel !== r && r === 'both';
     // The level of a strike by a lower rank that won (7.3): a 1's (the exception, Dynamite) is 1, a Giant-killer's S.
     let strike = 1;
     if (def === 'banner' && att === 'assassin' && dm.tomeWarded) set('defender', 'tomeWarded');
@@ -2680,7 +2697,26 @@
     // Last (docs/ORDEALS.md 4.3): The First Stitch, which may spare a piece from anything above, a revenge included;
     // its result 'held' (nothing falls, nobody moves) is played as a draw-back that spends nothing.
     stage('stitch');
+    if (by) CLASH = { ra, rd, kind: clashKind(r, att, def, by, { levelled, equalRanks, preClose, strikeWon, ra, rd }) };
     return r;
+  }
+  /* The kind of a clash (docs/RELIC_CATALOG.md section 3), from what decided it: 'capture', 'trap', 'revenge' (a martyr,
+   * a Grudge or a Hollow took its killer), 'strike' (a 1, Dynamite or a Giant-killer), 'levelled' (the Great Leveller
+   * made it a tie), 'tie' (equal ranks, both fell: a genuine tie), 'tieWon' (equal ranks, a claim decided it), 'close'
+   * (Close Quarters' "both", no tie), 'iron' (Ironclad changed it: a converted tie or a held strike), 'rank' (the ranks decided it) or 'other' (the First Stitch, a ward). */
+  function clashKind(r, att, def, by, k) {
+    if (def === 'banner') return 'capture';
+    if (def === 'mine') return 'trap';
+    if (by.some(x => x === 'martyr' || x === 'grudge' || x === 'hollow')) return 'revenge';
+    if (r === 'held' || by.indexOf('firstStitch') >= 0) return 'other';
+    if (k.strikeWon || by.indexOf('exception') >= 0 || by.indexOf('slayer') >= 0 || by.indexOf('assassinKillsCaptain') >= 0) return 'strike';
+    if (k.levelled) return 'levelled';
+    // A tie Ironclad or Close Quarters made is a converted tie, not a genuine one (the ranks were not equal).
+    if (by.indexOf('iron') >= 0) return 'iron';
+    if (k.preClose !== 'both' && r === 'both') return 'close';
+    if (k.equalRanks) return r === 'both' ? 'tie' : 'tieWon';
+    if ((r === 'attacker' && k.ra > k.rd) || (r === 'defender' && k.ra < k.rd)) return 'rank';
+    return 'other';
   }
   function outcome(att, def, o) { return decide(att, def, o, null); }
 
@@ -2810,6 +2846,9 @@
         + add('blooded', (counts.blooded || 0) * (mark?.wins || 0))
         + add('battleRhythm', counts.battleRhythm && !mods.xf_battleRhythm ? counts.battleRhythm * (mark?.streak || 0) : 0)
         + add('brotherhood', counts.brotherhood && !mods.xf_brotherhood ? counts.brotherhood * (mark?.friends || 0) : 0);
+      // The catalog's rank marks (js/catalog-relics.js, docs/RELIC_CATALOG.md section 3): the Martyr's Finger and the Gospel of
+      // Rebirth for the rest of the fight, the Borrowed Uniform for the next engagement. Never set without a catalog relic.
+      if (mark && (mark.finger || mark.rebirth || mark.uniform)) n += add('martyrsFinger', mark.finger || 0) + add('gospelOfRebirth', mark.rebirth || 0) + add('borrowedUniform', mark.uniform || 0);
       // The action economy's revisions (js/revisions.js): a relic whose flag is on gives an action instead of a rank.
       if (mods.perfectReading && !mods.xf_perfectReading) {
         const foe = opponent(p.owner);
@@ -3324,7 +3363,7 @@
           if (result === 'withdrew') { ev.attack.result = 'withdrew'; ev.attack.would = fx.result; p.moved = true; }
         }
         // The faces the two wore as they met (both came off in the fight): False Colors names a dressed trap's.
-        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab });
+        fire(s, 'attackResolved', { side: me, attacker: p, defender, result, would: ev.attack.would || null, by: fx.by, attMask: ev.wasMask || null, defMask: ev.attack.defMask || null, defWasRevealed: ev.attack.defWasRevealed, rescuedBy, backstab: ev.attack.backstab, clash: fx.clash || null });
         const fallen = [];
         // A draw-back, or a piece the First Stitch held up ('held'): both stay where they stood, and nothing is spent.
         if (result === 'withdrew' || result === 'held') { /* both stay where they stood */ }

@@ -30,7 +30,7 @@ node tools/power-audit.js                   # docs/POWER_AUDIT.md: every relic a
 ```
 
 ## Code
-`js/engine.js` rules · `js/combat.js` the combat rules, conditions and objectives · `js/grants.js` flags and earned actions · `js/revisions.js` the flagged revisions · `js/deduce.js` pencil marks · `js/ai.js` the horrors · `js/content.js` names, parties, relics, floors, masters · `js/run.js` the descent · `js/ui.js` screens · `js/art-*.js` sprites · `js/skin.js` the interface's pixel art · `tools/playbot/` bots.
+`js/engine.js` rules · `js/combat.js` the combat rules, conditions and objectives · `js/grants.js` flags and earned actions · `js/revisions.js` the flagged revisions · `js/catalog-relics.js` the revised relic catalog, each relic behind its own flag (`docs/RELIC_CATALOG.md`) · `js/deduce.js` pencil marks · `js/ai.js` the horrors · `js/content.js` names, parties, relics, floors, masters · `js/run.js` the descent · `js/ui.js` screens · `js/art-*.js` sprites · `js/skin.js` the interface's pixel art · `tools/playbot/` bots.
 The combat rules every fight plays are written in `docs/COMBAT.md`.
 
 ## Look

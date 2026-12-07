@@ -27,7 +27,8 @@
   }
   const shuffled = (run, arr) => shuffleWith(arr, rngOf(run));
   const range = (run, [a, b]) => a + Math.floor(rand(run) * (b - a + 1));
-  const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? run.startId : null);
+  // A relic with a flag of its own (the revised catalog) plays only while the run holds that flag.
+  const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? run.startId : null, (run && run.flags) || {});
 
   /* ---------- Run creation ---------- */
   // The save's shape (docs/ROGUELIKE.md 3.10): 4 since the rule registry (s.uses, s.extra, run.fight.report and
@@ -403,6 +404,13 @@
     const list = Array.isArray(flags) ? flags : flags && typeof flags === 'object' ? Object.keys(flags).filter(k => flags[k]) : [];
     for (const id of list) {
       if (id === 'all') { for (const k of Object.keys(Engine.XFLAGS)) out[k] = 1; continue; }
+      // A group of flags (group:catalog, the revised relic catalog), with the grant system they lean on.
+      if (typeof id === 'string' && id.indexOf('group:') === 0) {
+        const g = id.slice(6);
+        for (const k of Object.keys(Engine.XFLAGS)) if (Engine.XFLAGS[k].group === g) out[k] = 1;
+        if (Engine.XFLAGS.grants) out.grants = 1;
+        continue;
+      }
       if (Engine.XFLAGS[id]) out[id] = 1;
     }
     if (Object.keys(out).length) run.flags = out; else delete run.flags;
@@ -724,7 +732,23 @@
   }
   // Whether a relic may be offered to this run (docs/ROGUELIKE.md 5 and 6): it may wait for a floor (floorMin),
   // belong to one expedition (party), or wait for VARIETY's Nerve (nerve). Holding it never keeps it back.
-  const relicOpen = (run, R) => !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE);
+  // A relic of the revised catalog is dealt only while its flag is on, and one with `needs` only to an army that can
+  // use it (needsMet).
+  const relicOpen = (run, R) => !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE) &&
+    (!R.flag || !!(run.flags && run.flags[R.flag])) && (!R.needs || needsMet(run, R.needs));
+  /* Whether the army can use a relic that needs something (docs/RELIC_CATALOG.md section 3): traps (a trap in the
+   * roster), wire (the Watch's wire), raise (a way for the fallen to rise again in a fight: the Order, the Works'
+   * Overhaul, Conscription, the Martyr's Testament, a Recruiter), rank1 (a rank 1 in the roster) or withdraw (a way to
+   * draw back from a losing attack: a seer, or Steel, offered in every descent). */
+  function needsMet(run, need) {
+    const army = run.army || [], fx = effects(run), m = fx.mods;
+    if (need === 'traps') return army.some(u => u.type === 'mine');
+    if (need === 'wire') return !!m.layLine;
+    if (need === 'rank1') return army.some(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank === 1);
+    if (need === 'raise') return run.startId === 'order' || run.startId === 'works' || !!(m.conscription || m.martyrsTestament) || army.some(u => (u.quirks || []).indexOf('recruiter') >= 0);
+    if (need === 'withdraw') return run.mode === 'run' || army.some(u => u.type === 'seer');
+    return true;
+  }
   // Copies of a relic held for the offer fade: those in run.relics, and one for a doctrine that gives it already.
   const heldCopies = (run, id) => relicCount(run, id) + doctrineGives(run, C.RELICS[id]);
   // Whether another copy of a relic would change nothing: its effective count is at its stack.max (docs/STACKING.md 4.4).
@@ -829,7 +853,7 @@
     if (!u) return null;
     const o = newcomer(run, type, chance == null ? 0.3 : chance);
     u.quirks = o.quirks.slice();
-    return u;
+    return crowned(run, u);
   }
   function quirkName(q) { return C.QUIRKS[q].name; }
   function articleOf(word) { return /^[aeiou]/i.test(word) ? 'An' : 'A'; }
@@ -983,7 +1007,7 @@
   function mutatedRecruit(run, type) {
     const u = addUnit(run, type), options = Object.keys(C.MUTATIONS);
     u.quirks.push(options[Math.floor(rand(run) * options.length)]);
-    return u;
+    return crowned(run, u);
   }
   function springRites(run) {
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'spring tide', run.act, run.pos));
@@ -2272,6 +2296,7 @@
     }
     houseDrains(run, res, res);
     grieve(run, res);
+    catalogStart(run, g, sev);
     tally(run, res.fired);
     return res;
   }
@@ -2337,6 +2362,77 @@
     if (pl.kinds) for (const id of Object.keys(pl.kinds)) if (hid.has(id)) delete pl.kinds[id];
   }
   /* Wraps Engine.applyMove with ambush detection, sanity costs and silver. */
+  /* The revised catalog's payouts (js/catalog-relics.js): an entry of the player's carrying data.silver or data.sanity is
+   * paid here, and rewritten to what was paid (sanity stops at its limit). */
+  function catalogPay(run, ev) {
+    if (run.mode !== 'run') return;
+    for (const e of ev.fired || []) {
+      const F = e.side === 'player' && e.data ? Engine.XFLAGS[e.rule] : null;
+      if (!F || F.group !== 'catalog' || e.data.paid) continue;
+      e.data.paid = true;
+      if (e.data.silver > 0) { const before = run.silver; silver(run, e.data.silver); e.data.silver = run.silver - before; }
+      if (e.data.sanity > 0) { const before = run.sanity; sanity(run, e.data.sanity); e.data.sanity = run.sanity - before; }
+    }
+  }
+  /* As a fight starts (beginFight): the Forgotten Regiment's sanity, 2 for each rank 1 fielded, at most 6 a copy. */
+  function catalogStart(run, g, sev) {
+    if (run.mode !== 'run') return;
+    const k = effects(run).run.forgottenRegiment || 0;
+    if (!k) return;
+    const ones = g.pieces.filter(p => p.owner === 'player' && p.alive && INFO[p.type] && INFO[p.type].mover && INFO[p.type].rank === 1).length;
+    const want = Math.min(2 * k * ones, 6 * k);
+    if (!want) return;
+    const before = run.sanity;
+    sanity(run, want);
+    sev.fired.push({ rule: 'forgottenRegiment', side: 'player', ids: [], data: { sanity: run.sanity - before, ones, paid: true }, seen: 'owner' });
+  }
+  /* The Beggar's Crown: the first rank 1 recruited on each floor learns one more ability a copy. Called for a recruit
+   * once its abilities are set (an offer, an event, the Asylum's admission, a mutated recruit), never for the start. */
+  function crowned(run, u) {
+    const k = run && run.mode === 'run' && u ? effects(run).run.beggarsCrown || 0 : 0;
+    if (!k || !INFO[u.type] || !INFO[u.type].mover || INFO[u.type].rank !== 1 || run.crownFloor === (run.act || 1)) return u;
+    run.crownFloor = run.act || 1;
+    for (let i = 0; i < k; i++) {
+      const q = rollAbility(run, u.type, u.quirks, 1, 3);
+      if (!q) break;
+      u.quirks.push(q);
+    }
+    return u;
+  }
+  /* After a fight, what the catalog's soldiers learned (docs/RELIC_CATALOG.md batch B): the Coward's Medal (three fights
+   * with a draw-back from a losing attack), the Children's Crusade (a won fight in which a rank 1 won by its rank) and
+   * the Old Collar (a Kennel dog of rank 1 or 2 standing at the end of three won fights). Each soldier's counts are kept
+   * on it (u.dev), so a milestone needs fights of its own. */
+  function catalogAfterFight(run, g, won, summary) {
+    const fx = effects(run), m = fx.mods, memo = (g.memo && g.memo.player) || {};
+    if (!m.cowardsMedal && !m.childrensCrusade && !fx.run.oldCollar) return;
+    const unitOf = id => { const p = Engine.byId(g, id); return p && p.unit && p.unit !== 'tome' ? run.army.find(u => u.uid === p.unit) : null; };
+    const teach = (u, n, why) => {
+      for (let i = 0; i < n; i++) {
+        const q = rollAbility(run, u.type, u.quirks, 1, 3);
+        if (!q) break;
+        u.quirks.push(q);
+        summary.quirks.push({ name: roleName(u), type: u.type, quirk: q, by: why });
+      }
+    };
+    if (m.cowardsMedal) for (const id of Object.keys(memo.cowardsMedal || {})) {
+      const u = unitOf(id);
+      if (!u) continue;
+      u.dev = Object.assign({}, u.dev, { medal: ((u.dev && u.dev.medal) || 0) + 1 });
+      if (u.dev.medal >= 3) { u.dev.medal = 0; teach(u, Engine.copies(m, 'cowardsMedal'), 'cowardsMedal'); }
+    }
+    if (won && m.childrensCrusade) for (const id of Object.keys(memo.childrensCrusade || {})) {
+      const u = unitOf(id);
+      if (u) teach(u, Engine.copies(m, 'childrensCrusade'), 'childrensCrusade');
+    }
+    if (won && fx.run.oldCollar && run.startId === 'kennel') for (const p of g.pieces) {
+      if (p.owner !== 'player' || !p.alive || !INFO[p.type] || !INFO[p.type].mover || INFO[p.type].rank > 2) continue;
+      const u = unitOf(p.id);
+      if (!u) continue;
+      u.dev = Object.assign({}, u.dev, { collar: ((u.dev && u.dev.collar) || 0) + 1 });
+      if (u.dev.collar >= 3) { u.dev.collar = 0; teach(u, fx.run.oldCollar, 'oldCollar'); }
+    }
+  }
   function act(run, move, estimate) {
     const g = run.fight.game, s0 = run.sanity;
     const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
@@ -2379,6 +2475,7 @@
       sanity(run, C.MUTATION.hunger);
       ev.fired.push({ rule: 'paleHunger', side: 'player', data: { feed: true }, ids: [ev.pieceId], seen: 'all' });
     }
+    catalogPay(run, ev);
     treat(run, ev);
     commit(run, ev);
     // A tunnel under a buried find uncovers it (the square passed under).
@@ -2675,6 +2772,7 @@
     const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + seize };
     applyRevealCosts(run, ev.reveals, res);
     ev.sanityLoss = res.sanityLoss;
+    catalogPay(run, ev);
     treat(run, ev);
     commit(run, ev);
     for (const e of ev.fired || []) if (e.rule === 'demolish' && e.side === 'player' && e.data && e.data.at) digAt(run, ev, e.data.at[0], e.data.at[1]);
@@ -3130,6 +3228,7 @@
         const r = promote(run, u.uid, true); if (r) (summary.promoted = summary.promoted || []).push({ name: roleOf(r.from), from: r.from, to: r.to, changed: r.changed });
       }
     }
+    catalogAfterFight(run, g, won, summary);
     let found = [];
     if (won) {
       const capture = g.lastMove;
@@ -3663,6 +3762,7 @@
       if (o.specialist) u.specialist = o.specialist;
       if (o.rarity) u.recruitRarity = o.rarity;
       if (o.levy) u.levy = true;
+      crowned(run, u);
       const name = u.specialist || C.watchTrap(u) ? roleName(u) : C.label('player', u.type);
       const upgrades = u.quirks.filter(q => !C.WATCH_TRAPS.includes(q));
       return `${articleCap(name)}${upgrades.length && !u.specialist ? ` (${upgrades.map(quirkName).join(', ')})` : ''} joins the expedition.`;
@@ -4314,6 +4414,7 @@
     unit.admitted = type;
     unit.quirks.push('relapsing');
     if (q) unit.quirks.push(q);
+    crowned(run, unit);
     return roleName(unit);
   }
 
@@ -4412,7 +4513,7 @@
   return {
     setFlags, flagsOfRun,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogStart, catalogPay, crowned, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

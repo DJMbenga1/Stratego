@@ -61,7 +61,8 @@
   // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
   // play takes it from its next fight.
   const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'off' }, savedSettings || {}, { v: 2 });
-  const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : [];
+  // 'catalog': the revised relic catalog's flags (docs/RELIC_CATALOG.md) and the grant system they lean on.
+  const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : settings.experimental === 'catalog' ? ['group:catalog'] : [];
   if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
@@ -5118,6 +5119,9 @@
       // An ordeal's marks (docs/ORDEALS.md D-art): the chalk "fights as" numeral, and the Frost's rime.
       const extraRank = (p.combatMark?.secondMuster || 0) + (p.combatMark?.watchChalk || 0);
       if (extraRank) badges += `<span class="relic-rank-mark" title="Bonus combat rank on next attack">+${extraRank}</span>`;
+      // The catalog's marks (js/catalog-relics.js): the Borrowed Uniform's next clash and the Gospel of Rebirth's fight.
+      const catRank = (p.combatMark?.uniform || 0) + (p.combatMark?.rebirth || 0);
+      if (catRank) badges += `<span class="relic-rank-mark" title="Fights ${catRank} rank${catRank === 1 ? '' : 's'} higher">+${catRank}</span>`;
       const ord = chalk(fightsAs(g, p)) + frostMark(g, p.type) + ordMarks(g, p);
       const strapped = p.admitted || p.committed;
       return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${pieceSpr(strapped ? 'enemy' : 'player', p)}${rk}${badges}${belief}${ord}${strapped ? '<span class="admission-strap"></span>' : ''}</div>`;
@@ -5127,7 +5131,9 @@
     // A shown turncoat (Turncoats) is one of yours, in your party's art, with the horrors' violet cockade.
     const tc = (p.revealed || g.phase === 'over') && g.turned && g.turned.ids && g.turned.ids[p.id];
     if (tc) return `<div class="piece foe turncoat ${extra.join(' ')}"${sl}>${stand()}${pieceSpr('player', p)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}<span class="omark turned" title="A turncoat: your own piece, fighting for the horrors">${spr('mk_turned', '', '')}</span></div>`;
-    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}</div>`;
+    // The Martyr's Finger (js/catalog-relics.js): a horror that fights lower for the rest of the fight.
+    const lowered = p.combatMark?.finger ? `<span class="relic-rank-mark" title="Fights ${-p.combatMark.finger} ranks lower">${p.combatMark.finger}</span>` : '';
+    if (p.revealed) return `<div class="piece foe ${extra.join(' ')}"${sl}>${stand()}${unitSpr('enemy', p.type)}${rk}${badge}${chalk(fightsAs(g, p))}${ordMarks(g, p)}${lowered}</div>`;
     // A horror you know by a rule of your own (the Jemmy's peek): its kind shows on it, faintly, while it stays hidden.
     const fk = (g.facts && g.facts.player && g.facts.player[p.id]) || [];
     const only = fk.length === TYPES.length - 1 ? TYPES.find(t => fk.indexOf(t) < 0) : null;
@@ -6286,6 +6292,7 @@
         <label class="field" for="opt-experimental"><span>Experimental rules</span><select id="opt-experimental" data-set="experimental">
           <option value="off" ${settings.experimental === 'off' ? 'selected' : ''}>Off</option>
           <option value="grants" ${settings.experimental === 'grants' ? 'selected' : ''}>Earned actions wait their turn</option>
+          <option value="catalog" ${settings.experimental === 'catalog' ? 'selected' : ''}>New relics from the catalog</option>
           <option value="all" ${settings.experimental === 'all' ? 'selected' : ''}>Every revised relic, ability and expedition rule</option></select></label>
         <p class="dim">Experimental rules take effect from the next fight.</p>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
