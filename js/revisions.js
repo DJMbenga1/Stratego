@@ -65,17 +65,24 @@
     // A kept step may name its square (b.to: the Funeral Procession's) or a place to close on (b.toward: the Gnawed
     // Whistle's); the step is then only to that square, or to one nearer the place.
     const near = (a, at) => Math.abs(a.r - at[0]) + Math.abs(a.c - at[1]);
-    const stepsOf = (v, b) => {
+    // seen (optional, one listing's): the squares each soldier may step to, made once however many kept steps it holds.
+    const stepsOf = (v, b, seen) => {
       const p = Engine.byId(v, b.by);
       if (!p || !p.alive || Engine.bound(v, p)) return [];
-      if (b.to || b.toward) return stepsTo(v, b, p).filter(t => (!b.to || (t.r === b.to[0] && t.c === b.to[1])) && (!b.toward || near(t, b.toward) < near(p, b.toward)));
-      return stepsTo(v, b, p);
+      if (b.to || b.toward) return stepsTo(v, p, seen).filter(t => (!b.to || (t.r === b.to[0] && t.c === b.to[1])) && (!b.toward || near(t, b.toward) < near(p, b.toward)));
+      return stepsTo(v, p, seen);
     };
-    const stepsTo = (v, b, p) => {
+    const stepsTo = (v, p, seen) => {
+      if (seen && seen.has(p.id)) return seen.get(p.id);
+      // The soldier's own moves, made once (not once a square) and only if an empty square asks for them.
+      let mv = null;
+      const steps = () => mv || (mv = Engine.movesFor(Object.assign({}, v, { extra: { player: null, enemy: null } }), p));
       // A trap's kept step honours the Volume's guard (a flagged rule of the Watch's, js/engine.js guardPost).
-      return Engine.guardPost(v, p, Engine.DIRS.map(([dr, dc]) => ({ r: p.r + dr, c: p.c + dc }))
+      const out = Engine.guardPost(v, p, Engine.DIRS.map(([dr, dc]) => ({ r: p.r + dr, c: p.c + dc }))
         .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&
-          (p.type === 'mine' || Engine.movesFor(Object.assign({}, v, { extra: { player: null, enemy: null } }), p).some(m => m.r === t.r && m.c === t.c && !m.attack))));
+          (p.type === 'mine' || steps().some(m => m.r === t.r && m.c === t.c && !m.attack))));
+      if (seen) seen.set(p.id, out);
+      return out;
     };
     /* A kept Recon (js/expansions.js): its soldier compares itself, as a probe does, with a hidden horror beside it.
      * A kept Swap: its soldier trades squares with a friend beside it, both seen to move. Both are free (no move of the
@@ -91,18 +98,18 @@
       return Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(v, p.r + dr, p.c + dc))
         .filter(q => q && q.alive && q.owner === p.owner && !q.piled && INFO[q.type] && INFO[q.type].mover && Engine.swapStep(v, p, q) && Engine.swapStep(v, q, p));
     };
-    const drawable = (v, side, b) => b.type === 'recon' ? reconTargets(v, b).length > 0 : b.type === 'swap' ? swapTargets(v, b).length > 0 :
-      b.free ? stepsOf(v, b).length > 0 : !slotTaken(v, side) && (firstOfTurn(v, side) || !Engine.armRefusal(v, side, bankExtra(b)));
+    const drawable = (v, side, b, seen) => b.type === 'recon' ? reconTargets(v, b).length > 0 : b.type === 'swap' ? swapTargets(v, b).length > 0 :
+      b.free ? stepsOf(v, b, seen).length > 0 : !slotTaken(v, side) && (firstOfTurn(v, side) || !Engine.armRefusal(v, side, bankExtra(b)));
     defineAction({
       id: 'drawBanked', key: 'J', kind: 'free', held: m => !!(m && Object.keys(m).some(k => k.indexOf('xf_') === 0 && m[k])),
-      canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'bank', true) && bankOf(v, side).some(b => drawable(v, side, b)),
+      canUse: (v, side) => { const seen = new Map(); return myTurn(v, side) && Engine.grantOpen(v, side, 'bank', true) && bankOf(v, side).some(b => drawable(v, side, b, seen)); },
       targets(v, side) {
-        const out = [];
+        const out = [], seen = new Map();
         bankOf(v, side).forEach((b, i) => {
-          if (!drawable(v, side, b)) return;
+          if (!drawable(v, side, b, seen)) return;
           if (b.type === 'recon') for (const q of reconTargets(v, b)) out.push({ i, by: b.by, src: b.src, r: q.r, c: q.c, at: q.id });
           else if (b.type === 'swap') for (const q of swapTargets(v, b)) out.push({ i, by: b.by, src: b.src, r: q.r, c: q.c, with: q.id });
-          else if (b.free) for (const t of stepsOf(v, b)) out.push({ i, by: b.by, src: b.src, r: t.r, c: t.c });
+          else if (b.free) for (const t of stepsOf(v, b, seen)) out.push({ i, by: b.by, src: b.src, r: t.r, c: t.c });
           else { const p = Engine.byId(v, b.by); out.push({ i, by: b.by, src: b.src, r: p.r, c: p.c }); }
         });
         return out;

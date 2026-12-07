@@ -49,7 +49,11 @@ test('the sweep: everything twenty times, two Twin Glasses and two Copying Press
   // The revised catalog's relics (js/catalog-relics.js) make it heavier again: about 15 ms a step without them, 17.5 to
   // 20 with them (measured on one machine, run to run), chiefly the Cartographer's Eye, which at these counts shows every
   // hidden horror as the fight starts, so the horrors' search weighs a board it knows (the catalog's own code is a
-  // quarter of a percent of the profile). Its allowance is 24 ms, a margin over that noise; a runaway is many times it.
-  const r = check({ seed: 901, floor: 'f4a', sides: { player: { relics: K.RELIC_IDS, n: 20, abilities, glass: 2, press: 2 }, enemy: { relics: K.RELIC_IDS, n: 5 } } }, 'everything', 24);
+  // quarter of a percent of the profile). The catalog's batch F (its kept and given actions) makes it heavier again: the
+  // horrors, holding five Locksmith's Hands, take up to five more moves a turn, and each is weighed twice (stand down,
+  // then the move: js/ai.js chooseStandDown, chooseMove), on a fight that runs 940 steps where it ran 755; with the
+  // bank's listing made once a soldier (js/revisions.js stepsTo) that is 24 to 26 ms a step on one machine. Its allowance
+  // is 32 ms, a margin over that noise; a runaway is many times it.
+  const r = check({ seed: 901, floor: 'f4a', sides: { player: { relics: K.RELIC_IDS, n: 20, abilities, glass: 2, press: 2 }, enemy: { relics: K.RELIC_IDS, n: 5 } } }, 'everything', 32);
   assert.ok(r.plies > 0);
 });
