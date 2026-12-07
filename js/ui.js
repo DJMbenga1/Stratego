@@ -793,6 +793,8 @@
     // Combat rules: Probe and the tactical swap pick their pieces on the board.
     if (ui.pairMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return pairClick(r, c);
     if (ui.layMode && g.phase === 'deploy') return layClick(r, c);
+    // The Moving Earth (batch I2): a shelf, then where it goes.
+    if (ui.earthMode && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.lastFight) return earthClick(r, c);
     const selected = ui.sel && byId(ui.sel);
     if (Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c) &&
         !(selected && Engine.movesFor(g, selected).some(m => m.r === r && m.c === c))) {
@@ -882,7 +884,7 @@
    * parked, with nothing lit, while it may not act now (their turn, a clash, a master's banner, the turn's other
    * action under two actions a turn, an extra move locked to another piece); an armed extra move's lock picks its own
    * piece first. It clears when it falls, stops being yours, or can no longer be chosen. */
-  const anyPick = () => !!(ui.prodMode || ui.surveyMode || ui.dispatchMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.fortifyMode || ui.pairMode);
+  const anyPick = () => !!(ui.prodMode || ui.surveyMode || ui.dispatchMode || ui.tradeMode || ui.sleightMode || ui.sigMode || ui.fortifyMode || ui.pairMode || ui.earthMode);
   function choose(id) { ui.sel = id; ui.keepSel = id; }
   function settleSel() {
     const g = game();
@@ -964,7 +966,7 @@
   function routeStep() {
     // A pick half made (Probe, a sig, a trade...) is put down first, as any other control puts it down.
     if (anyPick()) Object.assign(ui, { sigMode: null, sigBy: null, prodMode: false, prodBy: null, sleightMode: false, sleightFirst: null, tradeMode: false, tradeA: null, tradeB: null,
-      surveyMode: false, dispatchMode: false, fortifyMode: false, fortifyBy: null, pairMode: null, pairBy: null });
+      surveyMode: false, dispatchMode: false, fortifyMode: false, fortifyBy: null, pairMode: null, pairBy: null, earthMode: false, earthFrom: null });
     const rt = ui.route, mv = routeNext();
     if (!rt || !mv) return render(false);
     rt.path = rt.path.slice(1);
@@ -4741,9 +4743,11 @@
     const vols = pb ? bookCands(g, pb) : null, volSet = new Set(vols || []);
     const left = !ui.lastFight ? turnLeft(g) : null, acted = new Set(left ? left.not : []);
     // The Dig's walls at placement: the walls that may move, then where the chosen one may go.
-    const layL = ui.layMode && g.phase === 'deploy' ? (() => { const ts = layTargets(), sq = {};
-      if (!ui.layFrom) for (const t of ts) sq[t.from.join(',')] = 'can-gaze';
-      else { sq[ui.layFrom.join(',')] = 'cursor'; for (const t of ts.filter(x => x.from[0] === ui.layFrom[0] && x.from[1] === ui.layFrom[1])) sq[t.to.join(',')] = 'can-move'; }
+    // The Moving Earth in battle (batch I2) lights its shelves and squares the same way.
+    const earthOn = ui.earthMode && g.phase === 'battle' && g.turn === 'player' && !ui.lastFight;
+    const layL = (ui.layMode && g.phase === 'deploy') || earthOn ? (() => { const ts = earthOn ? earthTargets() : layTargets(), sq = {}, from = earthOn ? ui.earthFrom : ui.layFrom;
+      if (!from) for (const t of ts) sq[t.from.join(',')] = 'can-gaze';
+      else { sq[from.join(',')] = 'cursor'; for (const t of ts.filter(x => x.from[0] === from[0] && x.from[1] === from[1])) sq[t.to.join(',')] = 'can-move'; }
       return sq; })() : null;
     // Barricades raised by an Engineer's Kit (either side's): drawn over the floor, and nothing enters them.
     const bars = Engine.barricades(g);
@@ -4846,7 +4850,7 @@
         let inner = chalked ? '<span class="watch-chalk-mark" title="Watchman’s Chalk: this square is marked." aria-hidden="true">×</span>' : '';
         if (lake && isBar(r, c)) inner += `<span class="barricade-art">${spr('x_barricade', '', '#')}</span>`;
         if (lake && isEye(r, c)) inner += `<span class="wall-eye${turner === 'player' ? ' turned' : ''}">${spr(eyeShut(r, c) ? 'x_eye_shut' : floor === 6 ? 'x_eye_flesh' : 'x_eye', '', 'O')}${staresAt(r, c) ? '<span class="lid-open" title="It stares"></span>' : ''}</span>`;
-        if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${(g.burrow || []).length < 2 ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
+        if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${!Engine.mouthJoined(g, r, c) ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
         if (!lake && rippled(r)) inner += `<span class="ripple" title="The sea takes this row at ${vault.next} losses">${spr('mk_ripple', '', '')}</span>`;
         // Candles for the Dead: a candle stub where a horror fell (public).
         if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
@@ -4893,7 +4897,7 @@
       const slots = [];
       for (let c = 0; c < g.cols; c++) { slots.push([-1, c, 'n']); slots.push([g.rows, c, 's']); }
       for (let r = 0; r < g.rows; r++) { slots.push([r, -1, 'w']); slots.push([r, g.cols, 'e']); }
-      const said = (g.burrow || []).length < 2 ? 'A mouth in the stone. It opens when the second is cut.' : 'A mouth of the burrow, in the stone around the board. Stepping in comes out beside the other. Either side may.';
+      const said = (r, c) => !Engine.mouthJoined(g, r, c) ? 'A mouth in the stone. It opens when the second is cut.' : 'A mouth of the burrow, in the stone around the board. Stepping in comes out beside the other. Either side may.';
       for (const [r, c, side] of slots) {
         const open = (g.burrow || []).some(([br, bc]) => br === r && bc === c);
         const lit = sigL && sigL.sq[r + ',' + c];
@@ -4902,7 +4906,7 @@
         const cls = ['rim', side];
         if (lit) cls.push(lit);
         if (cur) cls.push('cursor');
-        rims += `<button type="button" class="${cls.join(' ')}" data-act="rim" data-r="${r}" data-c="${c}" style="--i:${side === 'n' || side === 's' ? c : r}" aria-label="${esc(Engine.mouthName(g, r, c))}"${open ? ` title="${esc(said)}"` : ''}>${open ? `<span class="mouth wall">${spr('x_mouth_wall', '', '')}</span>` : ''}</button>`;
+        rims += `<button type="button" class="${cls.join(' ')}" data-act="rim" data-r="${r}" data-c="${c}" style="--i:${side === 'n' || side === 's' ? c : r}" aria-label="${esc(Engine.mouthName(g, r, c))}"${open ? ` title="${esc(said(r, c))}"` : ''}>${open ? `<span class="mouth wall">${spr('x_mouth_wall', '', '')}</span>` : ''}</button>`;
       }
     }
     return { game: g, cells, lamp, rims, files, ranks, wireOverlay };
@@ -5201,6 +5205,22 @@
     if (ts.some(x => at(x.from))) { ui.layFrom = [r, c]; SND.play('tick'); return render(); }
     ui.layMode = false; ui.layFrom = null; return render();
   }
+  // The Moving Earth (the revised catalog, batch I2): a kept move of the earth, a shelf and then an empty square, for nothing.
+  const earthTargets = () => { const g = game(); return g && g.phase === 'battle' && Engine.canAction(g, 'player', 'movingEarth') ? Engine.ACTIONS.movingEarth.targets(Engine.viewFor(g, 'player'), 'player') : []; };
+  function earthClick(r, c) {
+    const ts = earthTargets(), at = x => x[0] === r && x[1] === c;
+    if (ui.earthFrom) {
+      const t = ts.find(x => x.from[0] === ui.earthFrom[0] && x.from[1] === ui.earthFrom[1] && at(x.to));
+      if (t) {
+        ui.earthMode = false; ui.earthFrom = null;
+        const before = snapshot(), ev = Run.useAction(run, 'movingEarth', t);
+        if (ev) { SND.play('move'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
+        return render();
+      }
+    }
+    if (ts.some(x => at(x.from))) { ui.earthFrom = [r, c]; SND.play('tick'); return render(); }
+    ui.earthMode = false; ui.earthFrom = null; return render();
+  }
   // Spare letters, for an action that shares a key with another, or whose own key the screen holds (SCREEN_KEYS).
   const ACTION_KEYS = ['V', 'X', 'Z', 'I', 'U', 'J', 'Y', 'E', 'G', 'Q', 'O', 'C'];
   // Keys the fight screen holds for itself: How to play (H), the whole move (L), the menu (M), the army (P), Fight rules
@@ -5486,6 +5506,14 @@
           const why = run.mode === 'run' ? Run.otherVoiceWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
             cost: run.mode === 'run' ? `${Run.OTHER_VOICE} sanity` : '', why: why || 'One more move or attack by any soldier.' }));
+        } else if (A.id === 'movingEarth') {
+          // The Moving Earth (the revised catalog, batch I2): each kept move of the earth, used on the board.
+          const left = Engine.earthOf(g, 'player').banked, can = myTurn && Engine.canAction(g, 'player', A.id) && earthTargets().length > 0;
+          acts.push(fightAction('earth', 'Move the earth', {
+            icon: C.RULE_ICON[A.id], key, active: !!ui.earthMode, pressed: !!ui.earthMode, uses: left, disabled: !can,
+            why: can ? 'Move a shelf of the middle rows to an empty square there. It costs no move.' : left ? 'No shelf can move now.' : 'Dig out a square to keep a move of the earth.',
+            prompt: ui.earthMode ? (ui.earthFrom ? 'Choose a lit square for the shelf.' : 'Choose a shelf in the middle rows to move.') : '',
+          }));
         } else if (A.id === 'cursedExchange') {
           // The Cursed Exchange (the revised catalog): the pair cycles (Another); the first press asks, the second gives.
           const ts = myTurn && Engine.canAction(g, 'player', A.id) ? Engine.ACTIONS.cursedExchange.targets(Engine.viewFor(g, 'player'), 'player') : [];
@@ -5611,6 +5639,8 @@
     for (const x of s.catalog || []) if (C.RELICS[x.relic]) gains.push(spr(C.RELICS[x.relic].icon, '', '') + '<span>' + esc(x.text) + '</span>');
     if (s.find) gains.push(spr('i_silver', '', '') + '<span>' + esc(s.find) + '</span>');
     for (const item of s.dug || []) gains.push(spr('i_silver', '', '') + '<span>Unearthed: ' + esc(item) + '</span>');
+    // The Archaeologist's Folly (batch I2): what the finds kept cost, and any left for want of sanity.
+    if (s.follyPaid || s.follyLeft) gains.push(spr('i_sanity', '', '') + '<span>The Archaeologist’s Folly: ' + [s.follyPaid ? '−' + s.follyPaid + ' sanity for the finds kept' : '', s.follyLeft ? s.follyLeft + ' left in the spoil' : ''].filter(Boolean).join(' · ') + '</span>');
     if (s.rite) gains.push(spr('n_reading', '', '') + '<span>+' + s.rite + ' permanent raising' + (s.rite === 1 ? '' : 's') + ' per fight</span>');
     if (s.salvage || s.salvageSpent) gains.push(spr('i_gear', '', '') + '<span>Salvage: ' + [s.salvage ? '+' + s.salvage + ' recovered' : '', s.salvageSpent ? '−' + s.salvageSpent + ' laid' : ''].filter(Boolean).join(' · ') + '</span>');
     if (s.parts) gains.push(spr('i_gear', '', '') + '<span>+' + s.parts + ' machine parts</span>');
@@ -7255,6 +7285,7 @@
         if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); return paceFree(ev, before); }
         return render();
       }
+      case 'earth': ui.earthMode = !ui.earthMode; ui.earthFrom = null; ui.sel = null; return render();
       case 'exchange-pick': {
         const g = game(), ts = Engine.ACTIONS.cursedExchange.targets(Engine.viewFor(g, 'player'), 'player');
         const i = ts.findIndex(x => ui.exchangePick && x.at === ui.exchangePick.at && x.give === ui.exchangePick.give);
@@ -7645,7 +7676,7 @@
     if (tab === 'army') { tab = 'game'; return; }
     ui.sel = null; ui.deploySel = null; ui.sleightMode = false; ui.sleightFirst = null; ui.prodMode = false; ui.prodBy = null; ui.tradeMode = false; ui.tradeA = null; ui.tradeB = null; ui.maskMode = false; ui.maskFor = null; ui.benchSel = null; ui.luSel = null;
     ui.scoutMode = false; ui.surveyMode = false; ui.dispatchMode = false; ui.fortifyMode = false; ui.fortifyBy = null; ui.sigMode = null; ui.sigBy = null; ui.layMode = false; ui.layFrom = null;
-    ui.pairMode = null; ui.pairBy = null;
+    ui.pairMode = null; ui.pairBy = null; ui.earthMode = false; ui.earthFrom = null;
     ui.keepSel = null; ui.route = null;   // Interaction: a cancel lets the kept soldier and its route go
     ui.queued = null;   // Presentation pace: and a move queued while the board was not yours
     ui.setupsOpen = false; ui.setupRename = null;   // the Setups panel (B) closes too, its name box with it

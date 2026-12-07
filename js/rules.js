@@ -3707,12 +3707,15 @@
     // The Dig's burrow: during the fight, a 3 beside shelving, water, or the stone around the board opens a mouth
     // there, instead of moving, and is revealed. Never an Eye, never a barricade. The second mouth joins the two.
     // A piece that steps into one comes out beside the other. Either side may, so the mouths are public.
+    // The Library Beneath the Library (the revised catalog, batch I2): a second network a copy, two more mouths each,
+    // cut once the network before it is joined (js/engine.js burrowPairs).
+    const burrowNets = m => 1 + Engine.copies(m, 'libraryBeneath');
     defineAction({
-      id: 'burrow', key: 'L', kind: 'turn', uses: m => (m.burrow ? 2 : 0),
+      id: 'burrow', key: 'L', kind: 'turn', uses: m => (m.burrow ? 2 * burrowNets(m) : 0),
       // The flagged maneuvers (js/expansions.js digManeuvers): opening a mouth leaves the turn's move.
       keepsTurn: (s, side) => Engine.flagOn(s, side, 'digManeuvers'),
       // Combat rules (coord): the tactical action, by a 3 that has not acted this turn (turnActionOpen, freshPiece).
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].burrow || 0) > 0 && (view.burrow || []).length < 2,
+      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].burrow || 0) > 0 && (view.burrow || []).length < 2 * burrowNets(view.mods[side]),
       targets(view, side) {
         const out = [];
         for (const p of mine(view, side).filter(q => q.type === 'sapper' && freshPiece(view, side, q.id)).sort((a, b) => (a.id < b.id ? -1 : 1)))
@@ -3730,11 +3733,11 @@
         fx.spend(side, 'burrow');
         // The flagged burrow run (js/expansions.js burrowRun): the network done, the soldier nearest the new mouth keeps
         // a move (the burrow is open to it, as to anyone).
-        if (s.burrow.length === 2 && Engine.flagOn(s, side, 'burrowRun') && Engine.burrowRunner) {
+        if (s.burrow.length % 2 === 0 && Engine.flagOn(s, side, 'burrowRun') && Engine.burrowRunner) {
           const q = Engine.burrowRunner(s, side, t);
           if (q) fx.memo(side, 'bank', Engine.reviseBank(s, side, { src: 'burrowRun', type: 'move', by: q.id, noAttack: true, optional: true, standDown: true }));
         }
-        return { ids: [p.id], data: { kind: s.burrow.length === 1 ? 'open' : 'join', at: [t.r, t.c], n: s.burrow.length } };
+        return { ids: [p.id], data: { kind: s.burrow.length % 2 === 1 ? 'open' : 'join', at: [t.r, t.c], n: s.burrow.length } };
       },
     });
 

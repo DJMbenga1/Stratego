@@ -156,6 +156,13 @@
     catalog('breedingCage', 'breeding_cage', 'The Breeding Cage', 'The third dog of yours to fall in a fight brings a Terrier onto your rows for the fight.', 'I1');
     catalog('endlessLitter', 'endless_litter', 'The Endless Litter', 'Win with three dogs standing, and a Terrier joins the pack.', 'I1');
     catalog('alphasDeath', 'alphas_death', 'The Alpha’s Death', 'The first time each floor your highest dog is down as a won fight ends, each dog standing learns one of its abilities.', 'I1');
+    // Batch I2: the faction relics of the Dig (its finds, its digging and its burrows).
+    catalog('surveyorsJournal', 'surveyors_journal', 'The Surveyor’s Journal', 'Each buried find you uncover restores 3 sanity.', 'I2');
+    catalog('buriedHoard', 'buried_hoard', 'The Buried Hoard', 'The first three squares you dig out in each fight pay 8 silver each.', 'I2');
+    catalog('endlessPick', 'endless_pick', 'The Endless Pick', 'Every second square you dig out gives back a use of Pick and shovel.', 'I2');
+    catalog('movingEarth', 'moving_earth', 'The Moving Earth', 'The first two squares you dig out in each fight each let you move a shelf elsewhere, for nothing.', 'I2');
+    catalog('libraryBeneath', 'library_beneath', 'The Library Beneath the Library', 'A second burrow of two more mouths, apart from the first.', 'I2');
+    catalog('archaeologistsFolly', 'archaeologists_folly', 'The Archaeologist’s Folly', 'Twice the buried finds in each fight; each find you keep costs 3 sanity.', 'I2');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the soldier that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the soldier that destroyed a horror it knew', banked: true });
     defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a soldier beside the one Steel drew back', banked: true });
@@ -1549,6 +1556,86 @@
       } },
     });
     Engine.PRIVATE_MEMO.push('breedingCage');
+
+    /* ---------- Batch I2: the Dig's digging in the fight ----------
+     * A square dug out is one Pick and shovel knocked down (the action 'demolish', read as it resolves: 'acted'). Each
+     * rule keeps the squares it has counted (memo, yours alone), so a square raised again and dug out again counts once:
+     * the same obstacle rebuilt is never a new one. The Surveyor's Journal and the Archaeologist's Folly read the run's
+     * buried finds (js/run.js digAt, endFight), which no side's view holds. */
+    const dugSquare = (ctx, side) => ctx && ctx.side === side && ctx.action === 'demolish' && ctx.target ? [ctx.target.r, ctx.target.c] : null;
+    const counted = (list, at) => (list || []).some(x => x[0] === at[0] && x[1] === at[1]);
+    // The Buried Hoard: the first three different squares dug out in each fight, a copy, pay 8 silver each.
+    defineRule({
+      id: 'buriedHoard', seen: 'owner',
+      on: { acted(s, ctx, side, fx) {
+        const at = dugSquare(ctx, side), m = memoOf(s, side).buriedHoard || { sq: [] };
+        if (!at || s.phase !== 'battle' || counted(m.sq, at) || m.sq.length >= 3 * n(s, side, 'buriedHoard')) return;
+        fx.memo(side, 'buriedHoard', { sq: m.sq.concat([at]) });
+        return { ids: [ctx.target.by], data: { silver: 8, at } };
+      } },
+    });
+    // The Endless Pick: every second different square dug out gives back a use of Pick and shovel a copy, never past what
+    // the fight gave (the one just spent is always there to give back).
+    defineRule({
+      id: 'endlessPick', seen: 'owner',
+      on: { acted(s, ctx, side, fx) {
+        const at = dugSquare(ctx, side), m = memoOf(s, side).endlessPick || { sq: [] };
+        if (!at || s.phase !== 'battle' || counted(m.sq, at)) return;
+        const sq = m.sq.concat([at]);
+        fx.memo(side, 'endlessPick', { sq });
+        if (sq.length % 2) return;
+        const A = Engine.ACTIONS.demolish, full = Math.max(0, (A && A.uses(s.mods[side], s, side)) || 0);
+        const gap = full - ((s.uses[side] && s.uses[side].demolish) || 0), k = Math.min(gap, n(s, side, 'endlessPick'));
+        if (k <= 0) return;
+        fx.gain(side, 'demolish', k);
+        return { ids: [ctx.target.by], data: { kind: 'given', n: k } };
+      } },
+    });
+    /* The Moving Earth: each of the first two squares dug out in each fight, a copy, keeps a move of the earth (memo, yours
+     * alone): on any later turn of yours, for nothing (no move, no action of the turn's), a shelf of the middle rows moves
+     * to an empty square of the middle rows, as Laying the walls moves one at placement. Never an Eye, a barricade, a
+     * burrow's mouth or flood; never onto a piece, a mouth once cut or flood; never so the board is cut in two or either
+     * side is left nothing to do (Engine.barricadeOk). The shelf in its new place is in plain sight. Target { from, to }. */
+    const earthOf = (v, side) => (v.memo && v.memo[side] && v.memo[side].movingEarth) || { n: 0, banked: 0 };
+    defineRule({
+      id: 'movingEarth', seen: 'all',
+      on: { acted(s, ctx, side, fx) {
+        const at = dugSquare(ctx, side), m = earthOf(s, side);
+        if (!at || s.phase !== 'battle' || m.n >= 2 * n(s, side, 'movingEarth')) return;
+        fx.memo(side, 'movingEarth', { n: m.n + 1, banked: m.banked + 1 });
+        return { ids: [ctx.target.by], data: { kind: 'kept' }, seen: 'owner' };
+      } },
+    });
+    const midEarth = (v, r) => r >= v.deployRows && r < v.rows - v.deployRows;
+    const onList = (list, r, c) => (list || []).some(x => x[0] === r && x[1] === c);
+    Engine.defineAction({
+      id: 'movingEarth', key: 'V', kind: 'free', held: m => !!m.movingEarth,
+      canUse: (v, side) => v.phase === 'battle' && v.turn === side && earthOf(v, side).banked > 0,
+      targets(v, side) {
+        const from = [], to = [], bars = Engine.barricades(v), out = [];
+        for (let r = 0; r < v.rows; r++) for (let c = 0; c < v.cols; c++) {
+          if (!midEarth(v, r) || onList(v.eyes, r, c) || onList(v.burrow, r, c) || (Engine.poolAt && Engine.poolAt(v, r, c))) continue;
+          if (Engine.isLake(v, r, c)) { if (!onList(bars, r, c)) from.push([r, c]); }
+          else if (!Engine.pieceAt(v, r, c)) to.push([r, c]);
+        }
+        for (const f of from) {
+          const grid = v.lakeGrid.slice();
+          grid[f[0] * v.cols + f[1]] = 0;
+          const w = Object.assign({}, v, { lakeGrid: grid });
+          for (const t of to) if (Engine.barricadeOk(w, side, t[0], t[1])) out.push({ from: f, to: t });
+        }
+        return out;
+      },
+      apply(s, side, t, fx) {
+        const m = earthOf(s, side);
+        fx.terrain(t.from[0], t.from[1], 0);
+        fx.terrain(t.to[0], t.to[1], 1);
+        fx.memo(side, 'movingEarth', { n: m.n, banked: m.banked - 1 });
+        return { ids: [], data: { kind: 'moved', from: t.from.slice(), to: t.to.slice() } };
+      },
+    });
+    Engine.earthOf = earthOf;
+    Engine.PRIVATE_MEMO.push('buriedHoard', 'endlessPick', 'movingEarth');
 
     const MARK_KEYS = ['finger', 'uniform', 'rebirth', 'emptyCatalogue', 'lastRecruit', 'abandonedFace', 'coward', 'noRetreat', 'falseRetreat', 'lastOrder'];
     Engine.catalogMarks = p => { const m = p && p.combatMark; let t = 0; if (m) for (const k of MARK_KEYS) t += m[k] || 0; return t; };

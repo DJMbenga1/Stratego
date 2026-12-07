@@ -130,7 +130,12 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | The Unbroken Line | Grand Army | **Built, batch F** | overlap: `steelStep` (Steel's own step); this is a friend's |
 | Colours of the Old Regiment | Grand Army | **Built, batch E** | Overlap and Name: the Regimental Colours ability |
 | The Order of No Retreat | Grand Army | **Built, batch E** | Name: the No Retreat ordeal |
-| The Surveyor's Journal | Dig | Planned | Overlap: the Excavator ability (a sanity a find) |
+| The Surveyor's Journal | Dig | **Built, batch I2** | Overlap: the Excavator ability (a sanity a find, at the win); the Journal's 3 come as the find is uncovered |
+| The Buried Hoard | Dig | **Built, batch I2** | the spec's 24 silver a fight as three squares, 8 each |
+| The Endless Pick | Dig | **Built, batch I2** | apart from the charges of batch H1 (Blood Tithe, the Lantern): Pick and shovel only, every second square |
+| The Moving Earth | Dig | **Built, batch I2** | Laying the walls in battle, kept from a square dug out |
+| The Library Beneath the Library | Dig | **Built, batch I2** | the burrow as networks (`burrowPairs`) |
+| The Archaeologist's Folly | Dig | **Built, batch I2** | |
 | Surveyor's Compass | Dig | **Built, batch F** | Name: Surveyor's Chain, Whitlock's Surveyor's Pegs, the Surveyor ability |
 | The Black Auction | Burglars | Planned | Overlap: the Black Market (rare, every third relic fenced) |
 | The Salvager's Patent | Works | Planned | Name: the Salvager's Pact |
@@ -571,6 +576,53 @@ Decisions:
   can take, drawn; a floor's turn is spent only when one learns.
 - **The Endless Litter's Terrier** is a recruit as the Kennel's litters are (`recruitUnit`), so the Last Page shuts it.
 
+### Batch I2: the Dig's finds, its digging and its burrows
+
+The second faction sub-batch, dealt only to the Dig (`party: 'dig'`). A square **dug out** is one Pick and shovel knocks
+down (the action `demolish`, read as it resolves: the `acted` event); a **find** is one of the Dig's buried finds,
+hidden in the shelving as each fight begins and held by the run alone (`run.fight.buried`), never by either side's
+view. Four play in the fight (js/catalog-relics.js, and the burrow in js/rules.js and js/engine.js); the Journal and
+the Folly are the run's (js/run.js `digAt`, `beginFight`, `endFight`).
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Surveyor's Journal (`surveyors_journal`) | common | Each buried find you uncover restores 3 sanity at once, whether or not the fight is won. | 6 sanity a find. |
+| The Buried Hoard (`buried_hoard`) | common | The first three different squares you dig out in each fight pay 8 silver each. A square raised again and dug out again pays nothing more. | The first 6 squares in each fight. |
+| The Endless Pick (`endless_pick`) | uncommon | Every second different square you dig out in a fight gives back a use of Pick and shovel. A square raised again and dug out again counts once. | 2 uses back, never more than you spent. |
+| The Moving Earth (`moving_earth`) | uncommon | Each of the first two squares you dig out in each fight keeps a move of the earth: on a later turn, for no move or action, move a shelf of the middle rows to an empty square there. The board is never cut in two. | The first 4 squares in each fight. |
+| The Library Beneath the Library (`library_beneath`) | rare | Your burrow may be cut twice more in each fight: once the first two mouths are joined, two more make a second burrow of their own. A mouth leads only to the other mouth of its own burrow. Either side may step through. | 2 more burrows. |
+| The Archaeologist's Folly (`archaeologists_folly`) | legendary | Twice as many finds are buried in each fight. Each find you keep as you win costs 3 sanity; one that would leave you none is left in the spoil. | 3 times the finds, 3 sanity each kept. |
+
+Decisions:
+- **Different squares.** The Hoard, the Pick and the Moving Earth each keep the squares they have counted (your memo,
+  never the horrors' view: `Engine.PRIVATE_MEMO`), so an obstacle raised again on the same square (an Engineer's Kit, a
+  move of the earth) and dug out again is never a new one. The spec's 24 silver a fight is the Hoard's three squares a
+  copy, 8 each, paid through the catalog's purse (`catalogPay`).
+- **The Endless Pick** gives back what was just spent (`fx.gain`, never past the uses the fight gave), a use a copy,
+  at the second, fourth, sixth different square.
+- **The Moving Earth** keeps its move instead of spending it at once: Pick and shovel ends the turn (unless the flagged
+  maneuvers keep it), so the move of the earth waits for a later turn of yours, banked with no lapse, and is a free
+  action (no move, no action of the turn's; under two actions a turn it is neither). It moves a shelf of the middle rows,
+  as Laying the walls does at placement: never an Eye, a barricade, a burrow's mouth or flood, never onto a piece or a
+  mouth once cut, and never so the board is cut in two or either side is left nothing to do (the Engineer's Kit's own
+  check, `Engine.barricadeOk`). The move itself is public (the shelf moves in plain sight); what is kept is yours. A
+  buried find in the shelf moves with it, still unknown to anyone (js/run.js `actionCosts`). Shown on the board as the
+  placement walls are (a shelf, then a lit square).
+- **The Library Beneath the Library** makes the burrow a list of networks: the mouths in the order they were cut, each
+  two a network (js/engine.js `burrowPairs`; `burrowPair` is the first). The third mouth is cut only once the first two
+  are joined, so no mouth is ever ambiguous; a step into a mouth comes out by its own network's other mouth only, one
+  square as before, and nothing chains. A network whose shelf is dug out stands no more; the other still stands. Each
+  copy adds two uses of the burrow and one network. With no Library the burrow is what it was (two mouths, one network),
+  and the flagged burrow run now fires as any network is joined (with one network, as before).
+- **The Surveyor's Journal** pays as the find is uncovered (Pick and shovel or a tunnel under it), won or lost; the
+  Excavator ability still pays its own sanity at the win. Under the Well of Madness the recovery is halved, as every
+  recovery is.
+- **The Archaeologist's Folly** buries the finds once more a copy (`buryFinds`, as many as the middle rows' shelving
+  holds), drawn on the run's stream only while held. "Recovering" a find is keeping it as the fight is won: 3 sanity
+  each, counted as spent (the Well of Madness). A find whose price would leave you no sanity is left in the spoil, not
+  taken (the descent is never lost to a find, and the Laughing Saint is never called on for one); a lost fight keeps
+  nothing and costs nothing.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -615,8 +667,16 @@ floor, not for one kill or a lost fight; the Cage's third dog, its shown Terrier
 counts, the Door and the horrors' view; the Litter's three dogs, its copies and the Last Page; the Alpha's highest dog,
 dogs only, once a floor; and that with the flags off nothing fires.
 
+`test/catalog-relics-i2.test.js` checks each batch I2 relic: the Hoard's three different squares (six with two copies)
+and nothing for a square raised and dug again; the Pick's use back at the second square, its copies and never past what
+the fight gave; the Moving Earth's kept moves (the first two), its free move of a shelf (no move spent, the turn kept,
+never cut in two, never a mouth) and the horrors' view; the Library's four mouths, each leading to its own network only,
+a network broken alone, and three mouths never cut without it; the Journal's sanity as a find is dug in a real fight;
+the Folly's doubled finds, its 3 sanity a find kept and a find left rather than leaving no sanity; a find carried with
+its shelf; and that with the flags off nothing digs, keeps or burrows differently.
+
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
-after batch F, after batch G, after batch H1, after batch H2 and after batch I1: its hashes are of the whole game's JSON, which holds the catalog's mod
+after batch F, after batch G, after batch H1, after batch H2, after batch I1 and after batch I2: its hashes are of the whole game's JSON, which holds the catalog's mod
 defaults (0), fifty-six more of them since batch D. Before regenerating, every one of its 50 seeded
 fights and 10 built positions was replayed with those keys left out of the JSON and matched the old record exactly
 (winner, reason, turns, plies and every state's hash), so no fight plays differently.

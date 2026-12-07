@@ -2408,7 +2408,8 @@
     if (f.indexShown) { sev.reveals.push(...f.indexShown); sev.fired.push({ rule: 'forbiddenIndex', side: 'player', ids: f.indexShown.slice(), data: { kind: 'indexShown', n: f.indexShown.length }, seen: 'all' }); delete f.indexShown; }
     if (g.orders && g.orders.player) run.lastOrder = g.orders.player;
     // The Dig's buried finds: hidden in the walls as the fight begins (the walls laid at placement included).
-    if (effects(run).run.buried && run.mode === 'run') f.buried = buryFinds(run, g, effects(run).run.buried);
+    // The Archaeologist's Folly (the revised catalog, batch I2): the finds once more a copy (twice them with one).
+    if (effects(run).run.buried && run.mode === 'run') f.buried = buryFinds(run, g, Math.min(Engine.MANY, effects(run).run.buried * (1 + (effects(run).run.archaeologistsFolly || 0))));
     if (effects(run).mods.layLine) {
       g.memo.player = g.memo.player || {};
       g.memo.player.trapBag = run.trapParts || 0;
@@ -3311,6 +3312,11 @@
     treat(run, ev);
     commit(run, ev);
     for (const e of ev.fired || []) if (e.rule === 'demolish' && e.side === 'player' && e.data && e.data.at) digAt(run, ev, e.data.at[0], e.data.at[1]);
+    // The Moving Earth (batch I2): a shelf moved carries its buried find with it, still unknown to anyone.
+    for (const e of ev.fired || []) if (e.rule === 'movingEarth' && e.side === 'player' && e.data && e.data.kind === 'moved' && run.fight && run.fight.buried) {
+      const x = run.fight.buried.find(b => b[0] === e.data.from[0] && b[1] === e.data.from[1]);
+      if (x) { x[0] = e.data.to[0]; x[1] = e.data.to[1]; }
+    }
     houseDrains(run, ev, ev, s0);
     grieve(run, ev);
     tally(run, ev.fired);
@@ -3334,7 +3340,18 @@
     f.buried.splice(i, 1);
     f.dug = (f.dug || 0) + 1;
     ev.dug = (ev.dug || 0) + 1;
+    // The Surveyor's Journal (batch I2): 3 sanity a copy for each find uncovered, as it is uncovered (won or not).
+    const k = effects(run).run.surveyorsJournal || 0;
+    if (k && run.mode === 'run') {
+      const before = run.sanity;
+      sanity(run, Math.min(Engine.MANY, 3 * k));
+      (ev.fired = ev.fired || []).push({ rule: 'surveyorsJournal', side: 'player', ids: [], data: { sanity: run.sanity - before, paid: true }, seen: 'owner' });
+    }
   }
+  /* The Archaeologist's Folly (batch I2): each find kept as a fight is won costs FOLLY_PRICE sanity, counted as spent (the
+   * Well of Madness). A find whose price would leave no sanity is left in the spoil, never taken: the descent is never
+   * lost to a find. */
+  const FOLLY_PRICE = 3;
   /* Committal's price (the Asylum): C.SANITY.committal for each horror that turns. */
   function commit(run, ev) {
     if (run.mode !== 'run') return;
@@ -3842,7 +3859,17 @@
       // Not after the Floor VI master: the descent is won there and no find screen follows.
       const last = f.kind === 'boss' && run.act >= C.ACTS.length;
       // Buried finds dug out this fight (the Dig): an uncommon relic each, kept now that the fight is won.
-      if (f.dug) { summary.dug = []; for (let i = 0; i < f.dug; i++) { const id = giveRandomRelic(run, 'uncommon'); summary.dug.push(relicName(id)); } }
+      if (f.dug) {
+        summary.dug = [];
+        const folly = effects(run).run.archaeologistsFolly || 0;
+        for (let i = 0; i < f.dug; i++) {
+          if (folly) {
+            if (run.sanity <= FOLLY_PRICE) { summary.follyLeft = (summary.follyLeft || 0) + 1; continue; }
+            sanity(run, -FOLLY_PRICE); wellSpend(run, FOLLY_PRICE); summary.follyPaid = (summary.follyPaid || 0) + FOLLY_PRICE;
+          }
+          const id = giveRandomRelic(run, 'uncommon'); summary.dug.push(relicName(id));
+        }
+      }
       // The Asylum's Specimen Notes (js/expansions.js): a won fight returns 1 sanity for each copy, for each of your
       // mutated soldiers still standing.
       {

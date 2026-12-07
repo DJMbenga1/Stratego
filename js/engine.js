@@ -246,6 +246,8 @@
     emptyUniform: 0, twoDeaths: 0, cursedExchange: 0, mirrorBattalion: 0, companyOfOne: 0, reliquaryFlesh: 0,
     // Batch I1: the faction relics of the Grand Army and the Kennel (the rest are the run's).
     breedingCage: 0,
+    // Batch I2: the Dig's faction relics in the fight (the Journal and the Folly are the run's).
+    buriedHoard: 0, endlessPick: 0, movingEarth: 0, libraryBeneath: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -572,21 +574,35 @@
   function mouthOpen(s, r, c) {
     return mouthStands(s, r, c) && !(s.burrow || []).some(([br, bc]) => br === r && bc === c);
   }
-  /* The Dig's burrow, once both mouths still stand. */
-  function burrowPair(s) {
-    const b = s.burrow;
-    if (!b || b.length < 2) return null;
-    const a = b[0], c = b[1];
-    if (!a || !c || !mouthStands(s, a[0], a[1]) || !mouthStands(s, c[0], c[1])) return null;
-    return [a, c];
+  /* The Dig's burrows: s.burrow lists the mouths in the order they were cut, and each two make one network (the first
+   * and second, then the third and fourth: a second network is the Library Beneath the Library's, the revised catalog's
+   * batch I2). A network stands while both its mouths still stand; one never joins another, and no square is two
+   * mouths (mouthOpen). */
+  function burrowPairs(s) {
+    const b = s.burrow, out = [];
+    if (!b) return out;
+    for (let i = 0; i + 1 < b.length; i += 2) {
+      const a = b[i], c = b[i + 1];
+      if (a && c && mouthStands(s, a[0], a[1]) && mouthStands(s, c[0], c[1])) out.push([a, c]);
+    }
+    return out;
   }
-  /* The other mouth, when (r, c) is one of them. */
+  /* The first standing network (the Dig's own), or null. */
+  function burrowPair(s) {
+    return burrowPairs(s)[0] || null;
+  }
+  /* The other mouth of (r, c)'s network, when (r, c) is a mouth of one that stands. */
   function burrowOther(s, r, c) {
-    const pair = burrowPair(s);
-    if (!pair) return null;
-    if (pair[0][0] === r && pair[0][1] === c) return pair[1];
-    if (pair[1][0] === r && pair[1][1] === c) return pair[0];
+    for (const pair of burrowPairs(s)) {
+      if (pair[0][0] === r && pair[0][1] === c) return pair[1];
+      if (pair[1][0] === r && pair[1][1] === c) return pair[0];
+    }
     return null;
+  }
+  /* Whether the mouth at (r, c) has been joined: its network's other mouth is cut (standing or not). */
+  function mouthJoined(s, r, c) {
+    const b = s.burrow || [], i = b.findIndex(x => x && x[0] === r && x[1] === c);
+    return i >= 0 && !!b[i ^ 1];
   }
   /* Where a step through comes out. A shelf's far side keeps the way you walked in. The stone around the
    * board puts you on the square just inside it. */
@@ -2353,7 +2369,7 @@
     }
     // The Dig's burrow: step into a mouth and come out beside the other, still one square. Either army may.
     // A shelf keeps the way you walked in. The stone around the board puts you on the square just inside it.
-    if (INFO[p.type].mover && burrowPair(s)) {
+    if (INFO[p.type].mover && burrowPairs(s).length) {
       for (const [dr, dc] of DIRS) {
         const other = burrowOther(s, p.r + dr, p.c + dc);
         if (!other) continue;
@@ -3669,7 +3685,7 @@
    * water where one of its movers has Gills; diagonally where one is Many-jointed), and the other side's pieces and reach
    * outside it. A standing burrow, or a piece off the board that may yet stand up (the Kennel's), is never apart. */
   function apartNow(s) {
-    if (burrowPair(s) || meetByStep(s)) return false;
+    if (burrowPairs(s).length || meetByStep(s)) return false;
     const N = s.rows * s.cols, occ = { player: new Uint8Array(N), enemy: new Uint8Array(N) }, reach = {};
     const live = s.pieces.filter(p => p.alive);
     if (live.some(p => (p.r < 0 || !inBounds(s, p.r, p.c)) && !p.piled)) return false;
@@ -4215,7 +4231,7 @@
     PRIVATE_MEMO, GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
-    mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
+    mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, burrowPairs, mouthJoined, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
