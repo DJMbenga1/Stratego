@@ -108,6 +108,8 @@
      * (EMERGENCY_MOVES) is separate and only stops a runaway simulation. */
     const ACTION_CEILING = 8;
     const GRANT_CEILING = 16;
+    // No one source grants more than this in one turn, however its copies stack (Twin Glass, Copying Press).
+    const SOURCE_CEILING = 6;
     const turnKey = (s, side) => (s.moves && s.moves[side]) || 0;
     function grantLog(s, side) {
       const g = s.memo && s.memo[side] && s.memo[side].grantLog;
@@ -156,6 +158,7 @@
         if (P.duringExtra === 'never') return true;
         if (x.src === src && !P.selfChain) return true;
       }
+      if ((grantLog(s, side).src[src] || 0) >= SOURCE_CEILING) return true;
       return ceilingHit(s, side);
     }
     /* Whether a banked free action (a step bought with steam, a banked step) may be taken now. legacy: its old test
@@ -215,12 +218,25 @@
       },
     });
 
+    /* Recon in place of an earned action. With the grants flag, a turn-using reconnaissance (the Prodding Rod, Deep
+     * Reconnaissance) may be taken by a soldier an armed Act, Command or Recon grant allows, in place of that grant's
+     * move; the turn then goes on to the grants still waiting (js/engine.js useAction), instead of passing. Without the
+     * flag such actions are offered only with no extra move armed, as before. */
+    const RECON_TYPES = { act: 1, command: 1, recon: 1 };
+    function reconInGrant(v, side, byId) {
+      if (!grantsOn(v, side) || !myTurn(v, side)) return false;
+      const ex = v.extra && v.extra[side];
+      if (!ex || !ex.armed || !RECON_TYPES[ex.type || (GRANT_SOURCES[ex.src] || {}).type] || ex.attackOnly || ex.oneStep || ex.noAttack) return false;
+      return byId == null ? true : Engine.lockAllows(v, side, ex.lock, byId);
+    }
+    H.reconInGrant = reconInGrant;
+
     H.blocked = grantBlocked;
 
     Object.assign(Engine, {
       XFLAGS, FLAG_PREFIX, flagKey, flagOn, flagsOf, defineFlag, grantsOn,
-      GRANT_TYPES, GRANT_SOURCES, defineGrant, ACTION_CEILING, GRANT_CEILING,
-      grantBlocked, grantOpen, pendingGrants, grantLog,
+      GRANT_TYPES, GRANT_SOURCES, defineGrant, ACTION_CEILING, GRANT_CEILING, SOURCE_CEILING,
+      grantBlocked, grantOpen, pendingGrants, grantLog, reconInGrant,
     });
     return Engine;
   };

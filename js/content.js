@@ -2471,6 +2471,19 @@
     for (const [name, id] of Object.entries(aliases)) byName.set(name, RELICS[id].text);
     return [...byName].sort((a, b) => b[0].length - a[0].length);
   }
+  /* The action economy's flagged revisions (js/revisions.js, docs/ACTION_ECONOMY.md section 3): a run that holds a
+   * relic's flag reads its revised text. applyRevisions(flags) sets every revised relic's text for the run in play (the
+   * screen has one run at a time) and puts back the printed text of the rest; RELICS[id].baseText keeps the original. */
+  function applyRevisions(flags) {
+    const on = flags && typeof flags === 'object' ? flags : {};
+    for (const [fid, f] of Object.entries(Engine.REVISIONS || {})) {
+      const r = RELICS[f.relic];
+      if (!r) continue;
+      if (r.baseText === undefined) r.baseText = r.text;
+      r.text = on[fid] ? f.text : r.baseText;
+      r.revised = !!on[fid];
+    }
+  }
   // A stack line without its leading "Name xN: ", as a sentence (the entry's name already says it).
   const lineBody = l => { const t = l.replace(/^[^:]*x\d+: /, ''); return t[0].toUpperCase() + t.slice(1); };
   function rulesInForce(ctx) {
@@ -2657,6 +2670,13 @@
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
   const RULE_NAMES = { counterfeitObituary: 'The Mourner’s Duplicate Leaf', lullabyLegs: 'The Binder’s Fourth Clasp', seatThief: 'Wrenhaven Countermarch', surveyorsChain: "Surveyor’s Chain", emptyCartridge: "The Empty Cartridge Box", secondMuster: "The Second Muster", clerksCarbon: "The Clerk’s Carbon", tidePsalter: "Tide-stained Psalter", brokenSpring: "The Broken Spring", watchChalk: "The Watchman’s Chalk", unpostedLetter: "The Unposted Letter",  catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'The Opening', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Consult the Catalogue', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Gilded Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'Forced March', conscription: 'Conscription', vengeance: 'Vengeance', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'Pincer', transmission: 'Final Transmission', tripwire: 'Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'A Borrowed Face', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'Counterintelligence', falseColors: 'False Colors', coveredPit: 'Covered Pit', elasticDefense: 'Elastic Defense', shellGame: 'Shell Game', survey: 'Deep Reconnaissance', scoutReport: 'Scout Report', scout: 'Scout Report', lastDispatch: 'Last Dispatch', dispatch: 'Last Dispatch', turnedEye: 'Turned Eye', eyes: 'Turned Eye', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'Walking Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'Lit Corners', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
+  // The action economy (js/grants.js) and its flagged revisions (js/revisions.js).
+  Object.assign(RULE_NAMES, { grantFirst: 'Take another first', declineAll: 'Decline all', drawBanked: 'Draw a kept action', bank: 'A kept action',
+    xForcedMarch: 'Forced March', xBlackPowder: 'The Black Powder', xBayonet: 'Blood on the Bayonet', xWhistle: 'The General’s Whistle',
+    xRedCatalogue: 'The Red Catalogue', xKillingField: 'The Killing Field', xSpearhead: 'The Spearhead', xOfficersGuard: 'The Officer’s Guard',
+    xFourthRegiment: 'The Fourth Regiment', xLastWill: 'The Last Will', xPerfectReading: 'The Perfect Reading', generalsWhistle: 'The General’s Whistle',
+    chain: RULE_NAMES.chain || 'Chain of Command', breakthrough: RULE_NAMES.breakthrough || 'Breakthrough', spearhead: 'The Spearhead', killingField: 'The Killing Field',
+    officersGuard: 'The Officer’s Guard', fourthRegiment: 'The Fourth Regiment', lastWill: 'The Last Will', perfectReading: 'The Perfect Reading', bayonet: 'Blood on the Bayonet' });
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   for (const [id, rite] of Object.entries(RITES)) {
     RULE_NAMES[id] = rite.name;
@@ -2783,6 +2803,21 @@
       reservePayoff: () => 'A reserve mover entered on its back row.',
       hollowReturn: () => 'Hollow Return: the fallen piece stood up on its back row.',
       peoplesArmy: () => 'The People’s Army: a piece took a free step.',
+      // The action economy (js/grants.js, js/revisions.js).
+      grantFirst: () => 'Another earned action is taken first.',
+      declineAll: e => `Every earned action is passed up${e.data && e.data.n > 1 ? ` (${e.data.n})` : ''}.`,
+      drawBanked: e => `A kept action is drawn: ${(RULE_NAMES[e.data && e.data.src] || 'a relic')}.`,
+      xForcedMarch: () => 'Forced March: the soldier may march on.',
+      xBlackPowder: () => 'The Black Powder: another assassin may strike at once.',
+      xBayonet: () => 'Blood on the Bayonet: the soldier may strike again.',
+      xWhistle: () => 'The General’s Whistle: a soldier that has not moved may act at once.',
+      xRedCatalogue: e => `The Red Catalogue: ${e.data && e.data.n > 1 ? e.data.n + ' entries' : 'an entry'} taken.`,
+      xKillingField: () => 'The Killing Field: another soldier around the fallen horror may strike.',
+      xSpearhead: () => 'The Spearhead: the soldier behind may follow.',
+      xOfficersGuard: () => 'The Officer’s Guard: the soldier may step once more.',
+      xFourthRegiment: () => 'The Fourth Regiment: another rank 4 may act at once.',
+      xLastWill: () => 'The Last Will: the nearest soldier keeps an attack for later.',
+      xPerfectReading: () => 'The Perfect Reading: another soldier may move.',
       lockstep: () => 'Lockstep: the sapper can move again.',
       secondCatalogue: () => 'The Second Catalogue reads the squares behind the fallen horror.',
       sellFace: e => e.data.short ? 'The master takes sanity for the face it could not find.' : 'The master collects the face it bought.',
@@ -3472,7 +3507,7 @@
   }
 
   return {
-    NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
+    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, abilityRuns, EARNABLE, RELICS, RETIRED_RELICS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,

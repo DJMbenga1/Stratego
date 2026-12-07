@@ -644,13 +644,15 @@
     defineAction({
       id: 'prod', key: 'K', kind: 'turn', held: m => !!m.prod,
       // Combat rules (coord): the tactical action, first or after the maneuver (turnActionOpen); classic: before any move.
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && !!view.mods[side].prod,
+      // The grants flag (js/grants.js): or in place of an armed Act or Command, by a soldier its lock allows.
+      canUse: (view, side) => myTurn(view, side) && ((!view.extra[side] && turnActionOpen(view, side)) || Engine.reconInGrant(view, side)) && !!view.mods[side].prod,
       // The first piece met in each straight line within n squares (n the copies held, docs/STACKING.md 8.1), if it is a
       // hidden piece of the other side's: the board's edge, a lake or any piece ends the line. One copy: beside it.
       // Combat rules (coord): never by a piece that has acted this turn.
       targets(view, side) {
         const out = [], n = Math.max(1, Math.min(7, Engine.copies(view.mods[side], 'prod')));
-        for (const p of prodders(view, side).filter(q => freshPiece(view, side, q.id))) for (const [dr, dc] of Engine.DIRS) {
+        const inGrant = !!(view.extra[side] && view.extra[side].armed);
+        for (const p of prodders(view, side).filter(q => inGrant ? Engine.reconInGrant(view, side, q.id) : freshPiece(view, side, q.id))) for (const [dr, dc] of Engine.DIRS) {
           for (let k = 1; k <= n; k++) {
             const r = p.r + dr * k, c = p.c + dc * k;
             if (!Engine.inBounds(view, r, c) || Engine.isLake(view, r, c)) break;
@@ -1046,8 +1048,8 @@
     defineAction({
       id: 'survey', key: 'Y', kind: 'turn', uses: m => Engine.copies(m, 'survey'),
       // Combat rules (coord): the tactical action, by a 3 that has not acted this turn (turnActionOpen, freshPiece).
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && turnActionOpen(view, side) && (view.uses[side].survey || 0) > 0,
-      targets: (view, side) => mine(view, side).filter(p => p.type === 'sapper' && freshPiece(view, side, p.id)).map(p => p.id).sort(),
+      canUse: (view, side) => myTurn(view, side) && ((!view.extra[side] && turnActionOpen(view, side)) || Engine.reconInGrant(view, side)) && (view.uses[side].survey || 0) > 0,
+      targets: (view, side) => mine(view, side).filter(p => p.type === 'sapper' && (view.extra[side] && view.extra[side].armed ? Engine.reconInGrant(view, side, p.id) : freshPiece(view, side, p.id))).map(p => p.id).sort(),
       apply(s, side, id, fx) {
         const p = Engine.byId(s, id), o = opponent(side);
         fx.reveal(p.id, 'act');
@@ -1508,7 +1510,12 @@
       canUse: (v, side) => myTurn(v, side) && !!v.memo[side]?.secondMuster?.choices?.length,
       targets(v, side) { return mine(v, side).filter(p => INFO[p.type]?.mover && v.memo[side]?.secondMuster?.choices?.includes(p.id)).map(p => p.id); },
       apply(s, side, id, fx) {
-        fx.combatMark(id, { secondMuster: Engine.copies(s.mods[side], 'secondMuster') });
+        // The flagged Muster (js/revisions.js): the chosen soldier banks one Strike a copy instead of a rank.
+        if (s.mods[side].xf_secondMuster) {
+          let bank = Engine.bankOf(s, side);
+          for (let i = 0; i < Engine.copies(s.mods[side], 'secondMuster'); i++) bank = bank.concat([{ src: 'secondMuster', type: 'strike', by: id, attackOnly: true, optional: true, standDown: true }]);
+          fx.memo(side, 'bank', bank);
+        } else fx.combatMark(id, { secondMuster: Engine.copies(s.mods[side], 'secondMuster') });
         fx.memo(side, 'secondMuster', { used: true, choices: [] });
         return { ids: [id], data: { kind: 'chosen', rank: Engine.copies(s.mods[side], 'secondMuster') } };
       },
@@ -1528,7 +1535,7 @@
     });
     defineAction({
       id: 'brokenSpring', key: 'V', kind: 'free', held: m => !!m.brokenSpring,
-      canUse: (v, side) => myTurn(v, side) && v.extra[side]?.armed && v.extra[side].src === 'steam',
+      canUse: (v, side) => myTurn(v, side) && v.extra[side]?.armed && v.extra[side].src === 'steam' && !v.extra[side].sprung,
       targets(v, side) {
         const p = Engine.byId(v, v.extra[side]?.lock?.only);
         if (!p?.alive || p.owner !== side) return [];
@@ -1538,6 +1545,8 @@
       apply(s, side, id, fx) {
         const q = Engine.byId(s, id);
         fx.steam(id, Math.min(Engine.STEAM_FULL, (q.steam || 0) + 1));
+        // The flagged Spring (js/revisions.js): the roll-on stays armed, once a roll.
+        if (s.mods[side].xf_brokenSpring) { s.extra[side] = Object.assign({}, s.extra[side], { sprung: true }); return { ids: [id], data: { kind: 'transfer', kept: true } }; }
         s.extra[side] = null;
         s.passTurn = side;
         return { ids: [id], data: { kind: 'transfer' } };
@@ -1547,6 +1556,17 @@
       const marks = s.memo[side]?.watchChalk || [];
       if (!p?.alive || p.piled || p.owner !== side || !INFO[p.type]?.mover || !marks.some(m => m.r === p.r && m.c === p.c)) return;
       fx.memo(side, 'watchChalk', marks.filter(m => m.r !== p.r || m.c !== p.c));
+      // The flagged Chalk (js/revisions.js): a Strike at once on the side's own turn, or banked when it entered on the other's.
+      if (s.mods[side].xf_watchChalk) {
+        const n = Engine.copies(s.mods[side], 'watchChalk'), g = { src: 'watchChalk', type: 'strike', attackOnly: true, optional: true, standDown: true };
+        let bank = Engine.bankOf(s, side), now = s.turn === side && s.phase === 'battle' && !(s.extra[side] && (s.extra[side].armed || s.extra[side].primed));
+        for (let i = 0; i < n; i++) {
+          if (now && !Engine.armRefusal(s, side, Object.assign({ lock: { only: p.id } }, g))) { fx.arm(side, Object.assign({ lock: { only: p.id } }, g)); now = false; }
+          else bank = bank.concat([Object.assign({ by: p.id }, g)]);
+        }
+        fx.memo(side, 'bank', bank);
+        return { ids: [p.id], data: { kind: 'claimed', strike: n }, seen: 'owner' };
+      }
       fx.combatMark(p.id, { watchChalk: (p.combatMark?.watchChalk || 0) + Engine.copies(s.mods[side], 'watchChalk') });
       return { ids: [p.id], data: { kind: 'claimed', rank: Engine.copies(s.mods[side], 'watchChalk') }, seen: 'owner' };
     }
@@ -1665,7 +1685,7 @@
       id: 'redCatalogue', each: 'piece',
       on: {
         revealed(s, ctx, side, fx) {
-          if (s.phase !== 'battle' || ctx.cause !== 'fight' || ctx.piece.owner === side || !INFO[ctx.piece.type].mover) return;
+          if (s.phase !== 'battle' || ctx.cause !== 'fight' || ctx.piece.owner === side || !INFO[ctx.piece.type].mover || s.mods[side].xf_redCatalogue) return;
           const old = s.memo[side]?.redCatalogue || {}, seen = old.seen || [];
           if (seen.includes(ctx.piece.id)) return;
           const grant = (seen.length + 1) % 4 === 0 ? Engine.copies(s.mods[side], 'redCatalogue') : 0;
@@ -1673,15 +1693,28 @@
         },
       },
     });
+    // The flagged Catalogue: an entry owed, the slot free, and a soldier that has not moved this turn able to act.
+    const catalogueAct = (v, side) => myTurn(v, side) && !(v.extra[side] && (v.extra[side].armed || v.extra[side].primed)) &&
+      (v.memo[side]?.xCatalogue?.owed || 0) > 0 && (!v.movedThisTurn[side].length || !Engine.armRefusal(v, side, { lock: { not: v.movedThisTurn[side].slice() } }));
     // Combat rules (coord): Consult the Catalogue stays first-only, as Forward! does (see there): it takes no baseline
     // action but primes a follow-up by a different piece that arms after the turn's next move, so it is taken before
     // the turn's first move.
     defineAction({
       id: 'redCatalogue', key: 'X', kind: 'free', held: m => !!m.redCatalogue,
-      canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'redCatalogue', !v.extra[side]) && !(v.extra[side] && v.extra[side].primed) && !v.movedThisTurn[side].length && !!v.memo[side]?.redCatalogue?.owed &&
+      canUse: (v, side) => v.mods[side].xf_redCatalogue ? catalogueAct(v, side) :
+        myTurn(v, side) && Engine.grantOpen(v, side, 'redCatalogue', !v.extra[side]) && !(v.extra[side] && v.extra[side].primed) && !v.movedThisTurn[side].length && !!v.memo[side]?.redCatalogue?.owed &&
         mine(v, side).filter(p => Engine.movesFor(v, p).length).length >= 2,
       targets: () => [null],
       apply(s, side, target, fx) {
+        // The flagged Catalogue (js/revisions.js): an entry spent arms one action, a move or an attack, at once.
+        if (s.mods[side].xf_redCatalogue) {
+          const x = s.memo[side].xCatalogue;
+          // Before the turn's first move it primes (the action comes after that move, by any soldier); after it, it arms.
+          if (!s.movedThisTurn[side].length) s.extra[side] = { primed: true, anyone: true, src: 'redCatalogue', type: 'act' };
+          else if (!Engine.armExtra(s, side, { lock: { not: s.movedThisTurn[side].slice() }, src: 'redCatalogue', type: 'act', optional: true, standDown: true })) return false;
+          fx.memo(side, 'xCatalogue', { ...x, owed: x.owed - 1 });
+          return { data: { kind: 'entry' } };
+        }
         const old = s.memo[side].redCatalogue;
         fx.arm(side, { primed: true, lock: 'different', src: 'redCatalogue' });
         fx.memo(side, 'redCatalogue', { ...old, owed: old.owed - 1 });
@@ -1778,7 +1811,7 @@
           const p = ctx.mover;
           if (ctx.side !== side || !assassination(p, ctx) || !p.alive) return;
           const n = Engine.copies(s.mods[side], 'blackPowder') * Engine.copies(s.mods[side], 'assassinKillsCaptain');
-          if (!n) return;
+          if (!n || s.mods[side].xf_blackPowder) return;
           const friends = nearbyMovers(s, p, side).filter(q => q.type === 'assassin');
           if (!friends.length) return;
           for (const q of friends) fx.combatMark(q.id, { assassinOrder: (q.combatMark?.assassinOrder || 0) + n });
@@ -1848,7 +1881,9 @@
           if (m.investigatorsReward && didWin && ctx.defWasRevealed) {
             after.silver = (before.silver || 0) + 4 * Engine.copies(m, 'investigatorsReward');
           }
-          if (m.bloodOnBayonet) after.bayonet = didWin ? { id: a.id, turn: s.turnCount } : null;
+          // Each soldier's own bonus (fixed: a single ledger let another soldier's attack wipe it).
+          if (m.bloodOnBayonet) { after.bayonets = Object.assign({}, before.bayonets); if (didWin) after.bayonets[a.id] = s.turnCount; else delete after.bayonets[a.id]; delete after.bayonet; }
+          // The flagged Whistle (js/revisions.js) gives its order after the move and returns the Forward! there too.
           if (m.generalsWhistle && didWin && after.attacks % 3 === 0) {
             const capacity = Math.min(Engine.fightBound(s, side), Engine.copies(m, 'forward'));
             const spent = capacity - (s.uses[side].forward || 0);
@@ -1860,7 +1895,7 @@
           const m = s.mods[side], old = catalogBattle(s, side);
           const p = ctx.piece, killer = ctx.killer;
           if (s.phase !== 'battle' || !p || !INFO[p.type].mover || ctx.cause === 'hymn') return;
-          if (m.lastWill && p.owner === side) {
+          if (m.lastWill && !m.xf_lastWill && p.owner === side) {
             const q = nearestMover(s, side, p);
             if (q) {
               fx.combatMark(q.id, { lastWill: (q.combatMark?.lastWill || 0) + Engine.copies(m, 'lastWill') });
@@ -1911,7 +1946,9 @@
           const friends = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc))
             .filter(q => q?.owner === side && INFO[q.type].mover);
           if (!friends.length) return;
-          fx.arm(side, { lock: { among: friends.map(q => q.id) }, src: 'theOpening', ifEmpty: true, ownerOnly: true, standDown: true });
+          // The flagged Opening (js/revisions.js): an Advance, a move and then an attack by the same soldier.
+          fx.arm(side, Object.assign({ lock: { among: friends.map(q => q.id) }, src: 'theOpening', ifEmpty: true, ownerOnly: true, standDown: true },
+            s.mods[side].xf_theOpening ? { type: 'advance', optional: true, then: { attackOnly: true, type: 'strike', optional: true, standDown: true } } : {}));
           fx.spend(side, 'theOpening');
           return { ids: [p.id], data: { kind: 'theOpening' } };
         },
@@ -2036,10 +2073,11 @@
     defineAction({
       id: 'forward', key: 'Q', kind: 'free', uses: m => m.forward || 0,
       canUse: (view, side) => myTurn(view, side) && Engine.grantOpen(view, side, 'forward', !view.extra[side]) && !(view.extra[side] && view.extra[side].primed) && !view.movedThisTurn[side].length && (view.uses[side].forward || 0) > 0 &&
-        mine(view, side).filter(p => Engine.movesFor(view, p).length).length >= (view.mods[side].forcedMarch ? 1 : 2),
+        mine(view, side).filter(p => Engine.movesFor(view, p).length).length >= (view.mods[side].forcedMarch && !view.mods[side].xf_forcedMarch ? 1 : 2),
       targets: () => [null],
       apply(s, side, target, fx) {
-        const march = !!s.mods[side].forcedMarch;
+        // The flagged Forced March (js/revisions.js) marches on through its own action instead of lifting this lock.
+        const march = !!s.mods[side].forcedMarch && !s.mods[side].xf_forcedMarch;
         // The bonus uses are the last n, n the copies of Forced March (docs/STACKING.md 8.1): one copy, the last.
         const bonus = march && (s.mods[side].forward || 0) >= 2 && (s.uses[side].forward || 0) <= Engine.copies(s.mods[side], 'forcedMarch');
         fx.spend(side, 'forward');
@@ -2331,11 +2369,12 @@
       const r = p.r + dr, c = p.c + dc;
       return Engine.inBounds(s, r, c) && !Engine.isLake(s, r, c) && !Engine.pieceAt(s, r, c);
     });
-    const chainExtra = (s, side) => ({
+    // The flagged Chain of Command (js/revisions.js): a Strike, by any soldier that has not moved, hidden or not.
+    const chainExtra = (s, side) => Object.assign({
       lock: { not: (s.movedThisTurn[side] || []).slice() },
       noHidden: true, noVolume: true, openTarget: true, src: 'chain',
       standDown: Engine.copies(s.mods[side], 'chain') >= 2,
-    });
+    }, s.mods[side].xf_chainCommand ? { noHidden: false, attackOnly: true, type: 'strike', standDown: true, optional: true } : {});
     // The killer, when this side destroyed a piece by attacking and still stands.
     const killerOf = (ctx, side) => {
       if (!ctx || (ctx.cause && ctx.cause !== 'fight') || ctx.side !== side || !ctx.attacked) return null;

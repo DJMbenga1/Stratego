@@ -3113,8 +3113,10 @@
         p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => ({ id: p.id, type: p.type }));
       const gain = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
       const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) + pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
-      const flawless = !Object.values(g.falls.player).some(Boolean) ? 12 * (fx.run.perfectExpedition || 0) : 0;
-      const hunt = g.reason === 'movers' ? 18 * (fx.run.grandHunt || 0) : 0;
+      // The flagged revisions (js/revisions.js): the Hunt pays for a decisive win, the Expedition forgives one grave.
+      const falls = Object.values(g.falls.player).reduce((n, x) => n + (Number(x) || 0), 0);
+      const flawless = Engine.perfectExpeditionPays(!!(run.flags && run.flags.perfectExpedition), falls) * (fx.run.perfectExpedition || 0);
+      const hunt = Engine.grandHuntPays(!!(run.flags && run.flags.grandHunt), g.reason) ? 18 * (fx.run.grandHunt || 0) : 0;
       const credit = run.victoryCredit || 0;
       summary.silver = total + flawless + hunt + credit + (g.memo.player?.catalogBattle?.silver || 0);
       silver(run, summary.silver);
