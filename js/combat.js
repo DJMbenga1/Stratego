@@ -109,7 +109,10 @@
       list.push(extra);
       s.memo[side].xQueue = { key: turnKey(s, side), list };
     }
-    function popQueue(s, side) {
+    // lapsed(extra): called for each follow-up dropped because no piece its lock allows has a legal move. Whether one
+    // has may turn on hidden kinds (a boxed-in mover beside hidden traps), so the engine says such a follow-up as offered
+    // and passed up, as a declined one is (expArmQueued), never as nothing.
+    function popQueue(s, side, lapsed) {
       const q = s.memo && s.memo[side] && s.memo[side].xQueue;
       if (!q) return null;
       if (q.key !== turnKey(s, side) || !q.list.length) { delete s.memo[side].xQueue; return null; }
@@ -121,6 +124,7 @@
           if (!q.list.length) delete s.memo[side].xQueue;
           return next;
         }
+        if (lapsed && Engine.armRefusal(s, side, next) === 'no legal move') lapsed(next);
       }
       delete s.memo[side].xQueue;
       return null;
@@ -147,14 +151,14 @@
     if (Engine.ACTIONS.standDown) Engine.ACTIONS.standDown.refusesExtra = true;
     defineAction({
       id: 'decline', key: 'Z', kind: 'free', held: () => false,
-      // An optional extra move of these rules (Exploitation's follow-up) may be declined. The turn then goes on if the
-      // baseline still has an action, and passes otherwise.
-      canUse: (v, side) => myTurn(v, side) && on(v, side, 'exploit') && !!(v.extra[side] && v.extra[side].armed && v.extra[side].optional),
+      // An optional extra move of these rules (the follow-ups of Exploitation and the Forbidden Manuscript) may be
+      // declined. The turn then goes on to the next follow-up queued (said as the engine says one: expArmQueued), or to
+      // the baseline's action left, and passes otherwise (Engine.useAction's hand-on, refusedGoesOn).
+      canUse: (v, side) => myTurn(v, side) && (on(v, side, 'exploit') || on(v, side, 'manuscript')) && !!(v.extra[side] && v.extra[side].armed && v.extra[side].optional),
       targets: () => [null],
       apply(s, side) {
         s.extra[side] = null;
-        if (popQueue(s, side)) return { data: { kind: 'decline', next: true } };
-        if (!coordContinues(s, side)) s.passTurn = side;
+        s.passTurn = side;
         return { data: { kind: 'decline' } };
       },
     });
@@ -471,10 +475,12 @@
         afterMove(s, ctx, side, fx) {
           const M = s.memo.enemy && s.memo.enemy.manuscript;
           if (s.seizeHold || side !== ctx.side || !M || M.by || !ctx.mover || !ctx.mover.alive || ctx.mover.r !== M.r || ctx.mover.c !== M.c) return;
-          if (!INFO[ctx.mover.type].mover) return;
+          // Any piece that ends a move here reads it, a trap that walks (Walking Wards, Chalk in the Pocket, Creeping) too:
+          // a square that ignored one would tell the other side it is a trap. Its follow-up may be declined (Z), so one
+          // with no legal move is said as passed up (popQueue), never as nothing.
           fx.memo('enemy', 'manuscript', { r: M.r, c: M.c, by: side });
           fx.reveal(ctx.mover.id, 'rule');
-          queueExtra(s, side, { lock: { not: [ctx.mover.id] }, src: 'manuscript' });
+          queueExtra(s, side, { lock: { not: [ctx.mover.id] }, optional: true, src: 'manuscript' });
           return { ids: [ctx.mover.id], data: { kind: 'manuscript' } };
         },
       },

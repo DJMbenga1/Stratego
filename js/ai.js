@@ -712,8 +712,8 @@
       const q = at(r, c);
       if (!q || !q.alive || q.owner !== att.owner || q.id === att.id || q.id === hyp.gone) continue;
       if (m.underdogs) f |= 1;
-      // Supported: a mover as the reading side knows it, by its kind when in view, else by having moved.
-      if (m.support && (q.type ? INFO[q.type] && INFO[q.type].mover : q.moved)) f |= 4;
+      // Supported: a piece both sides know as a mover (Engine.knownMover), the same on every view and the state.
+      if (m.support && Engine.knownMover(view, q)) f |= 4;
     }
     if (m.backstab) {
       const a = hyp.attAt || [att.r, att.c];
@@ -2780,8 +2780,7 @@
       return ps.length ? mk(ps, vol) : null;
     }
     if (type === 'press') {
-      let tq = null, tb = -1;
-      for (const q of theirs) { if (q.revealed && !(belief.pieces[q.id] && belief.pieces[q.id].doubted)) continue; const b = distQ(q).banner || 0; if (b > tb + 1e-9) { tb = b; tq = q; } }
+      const tq = pressTarget(view, belief);
       if (!tq) return null;
       const ps = intentPool(view, plan, 'press', tq, val).slice(0, 2);
       return ps.length ? mk(ps, tq) : null;
@@ -2801,6 +2800,21 @@
     }
     if (!tq) return null;
     return mk(intentPool(view, plan, 'probe', tq, val).slice(0, 2), tq);
+  }
+  /* A press's target as a fresh press takes it (intentFresh): the piece of the other side, hidden or shown with its kind
+   * doubted, their marks hold likeliest the Volume. The horrors' marks of the other side's pieces alone (never their
+   * own hidden kinds), so the press's clue may read it (publicClue). belief: beliefs(view), made here when not given. */
+  function pressTarget(view, belief) {
+    const opp = Engine.opponent(view.side);
+    belief = belief || beliefs(view);
+    let tq = null, tb = -1;
+    for (const q of view.pieces) {
+      if (!q.alive || !(q.r >= 0) || q.owner !== opp) continue;
+      if (q.revealed && !(belief.pieces[q.id] && belief.pieces[q.id].doubted)) continue;
+      const b = (q.revealed && q.type ? { [q.type]: 1 } : Deduce.distOf(belief, q)).banner || 0;
+      if (b > tb + 1e-9) { tb = b; tq = q; }
+    }
+    return tq;
   }
   /* An intention's places made whole (the same rule that chose its pieces, intentPool, from the horrors' own view and
    * plan): a piece of it that fell, changed sides or left the board gives its place to the next mover the rule takes
@@ -2898,8 +2912,8 @@
     if (t - I.start >= I.duration) return end(I.type === 'hold' || (I.type === 'bait' && I.fell == null) ? 'done' : 'failed', 'time');
     return I;
   }
-  /* The clue the player is given when the horrors form a new intention (js/run.js sets it on the event, once an
-   * intention; the words are js/content.js INTENT_CLUES): null, or { type, side } with side 'left', 'centre', 'right'
+  /* The clue an intention would give (the words are js/content.js INTENT_CLUES): null, or { type, side } with side
+   * 'left', 'centre', 'right'
    * (thirds of the board's columns, as the player sees it) or 'wide' (no side told: the words name no place).
    * Honest but vague, and public: a function of the intention's type and, for press alone, its target's square. The
    * side is never read from the intention's own pieces: they were chosen by the horrors' hidden kinds (hold: the two
@@ -2922,21 +2936,44 @@
     const x = (t.c + 0.5) / cols;
     return { type: intent.type, side: x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : 'centre' };
   }
+  /* The clue said at a scheduled round (clueDue), from public facts alone: the kind of intention their temperament forms
+   * (Fight rules prints the temperament), a cunning host's bait falling back to a probe once no 6 or 7 of theirs can
+   * still stand by the public count (their army less the 6s and 7s shown fallen); a press's side the third of the piece
+   * of yours a press of theirs would take now (pressTarget: their marks of your pieces), the others 'wide'. Never the
+   * intention in force: whether one is (and which piece a probe went for, and when it ended) turns on their hidden kinds
+   * (review, 7 Dec 2026: a probe whose target was just shown left a scheduled round silent in one world and said in
+   * another the player could not tell from it). */
+  function publicClue(view, plan) {
+    if (!view || !(view.cols > 0)) return null;
+    const me = view.side;
+    let type = INTENT_OF[plan && plan.temper] || 'probe';
+    if (type === 'bait') {
+      const left = Object.assign({}, view.armies && view.armies[me]);
+      for (const p of view.pieces) if (p.owner === me && !p.alive && p.revealed && p.type) left[p.type] = (left[p.type] || 0) - 1;
+      if (!((left.captain || 0) > 0 || (left.warlord || 0) > 0)) type = 'probe';
+    }
+    if (type !== 'press') return { type, side: 'wide' };
+    const t = pressTarget(view);
+    if (!t) return { type, side: 'wide' };
+    const x = (t.c + 0.5) / view.cols;
+    return { type, side: x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : 'centre' };
+  }
   /* When the clue is said (js/run.js enemyCommit), on a public schedule: at the horrors' first decision at or after
-   * every XP.intent.clueEvery-th turn of theirs (their public turn count, view.moves: turns 0, 3, 6, ...), the intention
-   * then in force is read (intentClue), and said only when it differs, by type or side, from the last clue said
-   * (plan.clued, their own record). The round a clue can come on is the count's alone, and what it says the intention
-   * in force: never the round an intention formed or ended, which their own pieces' fates decided (review, 7 Dec 2026:
+   * every XP.intent.clueEvery-th turn of theirs (their public turn count, view.moves: turns 0, 3, 6, ...), the public
+   * clue then (publicClue) is said only when it differs, by type or side, from the last clue said (plan.clued, their
+   * own record). The round a clue can come on is the count's alone, and what it says public: never the round an
+   * intention formed or ended, nor whether one is in force, which their own pieces' fates decided (review, 7 Dec 2026:
    * "a clue came the round after their piece fell" told where that piece stood). Returns null when this decision is
    * not the scheduled one, else { clued, clue }: clued, what plan.clued becomes ({ at: the slot read, and the type and
-   * side of the last clue said }); clue, the clue to say, or null. Never under the classic rules (no intent switch). */
+   * side of the last clue said }); clue, the clue to say, or null. Never under the classic rules (no intent switch).
+   * The intention in force (js/run.js passes it) is not read. */
   const CLUE_SIDES = ['left', 'centre', 'right', 'wide'];
-  function clueDue(view, plan, intent) {
+  function clueDue(view, plan) {
     if (!view || !plan || typeof plan !== 'object' || !xon(view, view.side, 'intent')) return null;
     const slot = Math.floor(((view.moves && view.moves[view.side]) || 0) / XP.intent.clueEvery);
     const last = clueKept(plan.clued);
     if (last && last.at >= slot) return null;
-    const clue = intent ? intentClue(view, intent, null) : null;
+    const clue = publicClue(view, plan);
     const said = !!clue && !(last && last.type === clue.type && last.side === clue.side);
     const was = said ? clue : last && last.type ? last : null;
     return { clued: Object.assign({ at: slot }, was ? { type: was.type, side: was.side } : {}), clue: said ? clue : null };
@@ -3353,5 +3390,5 @@
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
     intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0,
     // Combat rules: the pursuit, the objectives, the intention's clue
-    OBJ, walkCost, walkInt, walkWalls, firstOnWalk, combatHeld, intentClue, clueDue, clueKept, intentRefill, intentPool, turnTargets, chooseProd };
+    OBJ, walkCost, walkInt, walkWalls, firstOnWalk, combatHeld, intentClue, publicClue, pressTarget, clueDue, clueKept, intentRefill, intentPool, turnTargets, chooseProd };
 });

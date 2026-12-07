@@ -1394,7 +1394,7 @@
         title: warn ? 'The Shifting Shelves: this passage changes as the next round begins.' : `The Shifting Shelves: this passage changes as round ${S.next} begins.` };
     }
     if (M) out[M.r + ',' + M.c] = { cls: 'manu' + (M.by ? ' read' : ''), label: M.by ? 'the Forbidden Manuscript, read' : 'the Forbidden Manuscript',
-      title: M.by ? 'The Forbidden Manuscript: read.' : 'The Forbidden Manuscript: the first soldier to end a move here reads it.' };
+      title: M.by ? 'The Forbidden Manuscript: read.' : 'The Forbidden Manuscript: the first piece to end a move here reads it.' };
     return out;
   }
   // Pressure's public count beside the turn, once a round has gone by with nothing lost, nothing shown and no ground gained.
@@ -1738,7 +1738,7 @@
   const say = (text, cls) => setReport([line(text, 'other', cls)]);
   /* A rule firing as a report line, in the rule's colour with its icon (a relic of yours that carries it, or the
    * rule's own). text: a fuller sentence the screen already has, in place of Content.FIRED's. */
-  /* The horrors' intention clue (js/ai.js AI.intentClue sets ev.clue on the event that forms a new intention; the words
+  /* The horrors' intention clue (js/ai.js AI.clueDue sets ev.clue on a public schedule, from public facts alone; the words
    * are C.clueLine's): only theirs, only while they play intentions (never the classic rules), picked by a hash of the
    * fight's seed and the turn, so a skip or a reload says the same. Nothing without ev.clue or C.clueLine. */
   function clueText(ev, g) {
@@ -2387,7 +2387,7 @@
     const burst = (ev.shuffled ? [line(`${shuffleWords()}: its hidden horrors have traded places, and your notes on them are void.`, 'fact', 'eld')] : []).concat(twistLines(ev));
     items.push(...burst);
     for (const e of fired) if (!(e.data && e.data.kind === 'withdraw' && !e.data.tooDeep)) items.push(firedLine(e));
-    // Combat rules (intent): the horrors' new intention gives one vague, public clue, said once in the turn's report
+    // Combat rules (intent): the horrors' intention clue, vague and public, said in the turn's report on its schedule
     // (never a banner or a mark); none under the classic rules. A skip tells it all the same.
     const clue = clueText(ev, g);
     if (clue) items.push(line(clue, 'other', 'eld', { icon: C.RULE_ICON.intent || null, rule: 'intent' }));
@@ -4730,7 +4730,7 @@
       else if (ex && ex.armed && ex.src === 'chain') hint = 'Chain of Command: move a piece that has not moved. It may attack only a revealed horror, never the Volume.';
       // Combat rules: the follow-ups of Exploitation and the Forbidden Manuscript.
       else if (ex && ex.armed && ex.src === 'exploit') hint = `Exploitation: another piece may step one square, without attacking, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
-      else if (ex && ex.armed && ex.src === 'manuscript') hint = 'The Forbidden Manuscript: another piece moves at once.';
+      else if (ex && ex.armed && ex.src === 'manuscript') hint = `The Forbidden Manuscript: another piece may move at once, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Vengeance: one of the lit pieces, beside your fallen officer, may move twice this turn.';
       if (Engine.legalMoves(g, 'player').some(m => m.pass)) {
         hint = hint || 'Pinned: the only attacks are on the pieces that hold you. Pass (B) waits.';
@@ -5574,7 +5574,7 @@
           <li>${C.plural('player', 'runner')} (and their ${C.plural('enemy', 'runner')}) run any distance in a straight line.</li>
           <li>Traps and books never move, unless a relic says so (Chalk in the Pocket, Walking Wards: traps only).</li>
           <li><b>Attack</b> by moving onto a horror. Both pieces are turned face up. The higher rank wins and the loser is destroyed; equal ranks both fall.</li>
-          <li><b>Supported attack.</b> Attack a piece that already has another of your movers beside it and you fight one rank higher. Never against a trap or their ${E('banner')}.</li>
+          <li><b>Supported attack.</b> Attack a piece that already has another of your movers beside it and you fight one rank higher. Never against a trap or their ${E('banner')}. A mover counts once both sides know it as one: shown, or hidden and moved where your traps cannot walk.</li>
           <li><b>Tactical swap</b> (C). Two of your movers side by side trade squares, in plain view. It is the turn’s maneuver.</li>
           <li><b>Exploitation.</b> Once a turn, when a piece of yours beats a horror that was already face up, another of your pieces may step one square without attacking. <b>Decline</b> (Z) passes it up.</li></ul>
         <h3>The ranks</h3>
@@ -5594,7 +5594,7 @@
         <h3>Long fights and the field</h3>
         <ul><li><b>Pressure.</b> Rounds in which nothing falls, nothing is shown and neither side gains ground close in on your ${P('banner')} and their ${E('banner')}: a warning after 4 such rounds, then each side learns a group of four pieces that holds the other’s (after 6), a group of two (after 9), and both are shown (after 12). Each time a group is given, every disguise on both sides falls first. The count stands beside the turn.</li>
           <li><b>Forward ranks.</b> The horrors may set up to three movers one row ahead of their own, never where your first move could reach them.</li>
-          <li><b>Battlefield conditions.</b> An ordinary or elite fight may have one. <span class="howto-mark manu" aria-hidden="true"></span> <b>The Forbidden Manuscript</b>: a marked square in the middle; the first piece to end a move on it is shown, and its side moves another piece at once. <span class="howto-mark" aria-hidden="true"></span> <b>The Shifting Shelves</b>: two marked passages open and close every four rounds, marked in red <span class="howto-mark warn" aria-hidden="true"></span> the round before; a passage with a piece on it waits. A master brings its ordeal instead.</li></ul>
+          <li><b>Battlefield conditions.</b> An ordinary or elite fight may have one. <span class="howto-mark manu" aria-hidden="true"></span> <b>The Forbidden Manuscript</b>: a marked square in the middle; the first piece to end a move on it is shown, and its side may move another piece at once. <span class="howto-mark" aria-hidden="true"></span> <b>The Shifting Shelves</b>: two marked passages open and close every four rounds, marked in red <span class="howto-mark warn" aria-hidden="true"></span> the round before; a passage with a piece on it waits. A master brings its ordeal instead.</li></ul>
         <h3>Objectives</h3>
         <p>Some ordinary and elite fights carry a second way to win, besides taking the book: one objective, named on the fight’s plaque before it starts and in Fight rules (T). It holds for both sides alike.</p>
         <ul>${OBJECTIVE_IDS.map(id => { const t = C.RULE_TIPS[id] || '', at = t.indexOf(': '); return `<li>${spr(C.RULE_ICON[id] || 'i_star', '', '')} <b>${esc(C.RULE_NAMES[id] || id)}</b>: ${esc(at > 0 ? t.slice(at + 2).replace(/^an objective\.\s*/i, '') : t)}${id === 'breach' ? ' Both back rows carry a mark at their edge.' : ' The count of both sides stands beside the turn.'}</li>`; }).join('')}</ul>

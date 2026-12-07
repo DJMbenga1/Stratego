@@ -3260,11 +3260,14 @@
   const MIRROR = { name: 'Mirror', say: 'It dreams your own way of fighting back at you:', line: 'It dreamed your own way of fighting back at you:' };
   // The phase lines (docs/AI.md 3.9), each said once a fight in the report when the horrors turn to it.
   const TEMPER_PHASE = { hunting: 'The horrors begin to hunt.', holding: 'The horrors hold what they have.' };
-  /* ---------- Combat rules: intention clues (js/ai.js AI.intentClue; js/run.js sets ev.clue) ----------
-   * When the horrors form a new intention, the report says one line, once: what their movement looks like and, for a
-   * press alone, on which side of the board, never what it means or what to do. {where} is the side as you see the
-   * board; 'wide' names no place (the line is said without it). [AI agent, review 6 Dec 2026: the side is public only
-   * for a press, AI.intentClue] */
+  /* ---------- Combat rules: intention clues (js/ai.js AI.clueDue and AI.publicClue; js/run.js sets ev.clue) ----------
+   * On a public schedule (the horrors' first decision at or after every third turn of theirs, and only when the clue
+   * changed since the last said) the report says one line: what their movement looks like and, for a press alone, on
+   * which side of the board, never what it means or what to do. The clue is read from public facts (their temperament,
+   * the public count of their 6s and 7s, a press's target from their marks of your pieces), never from whether an
+   * intention is in force or when one ended. {where} is the side as you see the board; 'wide' names no place (the line
+   * is said without it). [AI agent, reviews 6 and 7 Dec 2026: the side is public only for a press; the clue's round
+   * and words follow public facts alone] */
   const INTENT_WHERE = { left: 'on your left', centre: 'before you', right: 'on your right', wide: '' };
   const INTENT_CLUES = {
     press: ['Something gathers {where}.', 'The dark leans in {where}.', 'Shapes crowd together {where}.'],
@@ -3342,13 +3345,13 @@
     coord: 'Two actions a turn: each turn two different soldiers act, in either order. One action is a maneuver, a move that does not attack; the other may be a move, an attack or a turn action (a prod, a survey and the like), by a soldier that has not acted. End turn (F) gives up the second.',
     endTurn: 'End turn (F): end your turn after its first action.',
     exploit: 'Exploitation: once a turn, when one of your soldiers beats a horror that was already revealed, another may step one square without attacking. Decline (Z) passes it up.',
-    decline: 'Decline (Z): pass up an offered follow-up step.',
+    decline: 'Decline (Z): pass up an offered follow-up move.',
     probe: 'Probe (O): once a fight, free. A soldier of yours beside a hidden horror learns whether that horror, if it moves at all, ranks above, level with or below it. A trap or the Volume answers as a mover in its place would, so a probe never tells them apart. The horrors learn the same of your soldier.',
-    support: 'Supported attack: when you attack a piece that already has another of your movers beside it, you fight one rank higher. Never against a trap or the Volume.',
+    support: 'Supported attack: when you attack a piece that already has another of your movers beside it, you fight one rank higher. Never against a trap or the Volume. A mover counts once both sides know it as one: shown, or hidden and moved where your traps cannot walk.',
     swap: 'Tactical swap (C): two of your movers side by side trade squares, in plain view, as the turn\u2019s maneuver. The pair you swapped on your last turn cannot swap straight back.',
     forwardDeploy: 'Forward ranks: the horrors may set up to three movers in the first row past their own, never where your first move could reach them.',
     pressure: 'Pressure: rounds in which nothing falls, nothing is shown and no ground is gained close in on both books: a warning after 4, then each side learns a group of four that holds the other\u2019s book after 6, a group of two after 9, and both books are shown after 12. Each time a group is given, every disguise on both sides falls first.',
-    manuscript: 'The Forbidden Manuscript: a battlefield condition. A marked square in the middle: the first soldier to end a move on it reads it, is shown, and another soldier of its side moves at once.',
+    manuscript: 'The Forbidden Manuscript: a battlefield condition. A marked square in the middle: the first piece to end a move on it reads it and is shown, and another soldier of its side may move at once. Decline (Z) passes it up.',
     shelves: 'The Shifting Shelves: a battlefield condition. Two marked passages open and close every four rounds; they turn red the round before. A passage with a soldier on it waits.',
   });
   Object.assign(RULE_NAMES, { coord: 'Two actions a turn', endTurn: 'End turn', exploit: 'Exploitation', decline: 'Decline', probe: 'Probe',
@@ -3372,8 +3375,8 @@
       manuscript: (e, o) => {
         const k = e.data && e.data.kind;
         if (k === 'manuscriptPlaced') return 'The Forbidden Manuscript lies in the middle: the first soldier to stand on it reads it.';
-        if (k === 'followUp') return `The Forbidden Manuscript: another of ${whose(e.side, o)} soldiers moves at once.`;
-        return `The Forbidden Manuscript: ${whose(e.side, o)} soldier reads it and is shown.`;
+        if (k === 'followUp') return e.side === o ? 'The Forbidden Manuscript: another of your soldiers may move at once (Z declines).' : 'The Forbidden Manuscript: another of their soldiers may move at once.';
+        return `The Forbidden Manuscript: ${whose(e.side, o)} piece reads it and is shown.`;
       },
       shelves: e => {
         const k = e.data && e.data.kind;

@@ -2900,14 +2900,15 @@
     const intentOn = !!(profile && g.aiPlan && g.mods.enemy && g.mods.enemy.intent && AI.intentOf);
     const intentView = intentOn ? Engine.viewFor(g, 'enemy') : null;
     const intentUsed = intentOn ? AI.intentOf(intentView, g.aiPlan) : null;
-    // [AI agent, intention clue] The player's one vague, public clue (AI.intentClue: its type, and a press's target's side
-    // alone; words in C.INTENT_CLUES), on a public schedule (AI.clueDue): at their first decision at or after every third
-    // turn of theirs, the intention in force then, said when it differs from the last clue said (g.aiPlan.clued).
+    // [AI agent, intention clue] The player's one vague, public clue (AI.publicClue: the kind of intention their
+    // temperament forms, and a press's target's side alone; words in C.INTENT_CLUES), on a public schedule (AI.clueDue):
+    // at their first decision at or after every third turn of theirs, said when it differs from the last clue said
+    // (g.aiPlan.clued). Never read from the intention in force, whose start and end turn on their hidden kinds.
     const intentNext = ev => {
       if (!ev || !intentOn || !g.aiPlan) return;
       const it = AI.nextIntent(Engine.viewFor(g, 'enemy'), g.aiPlan, intentUsed);
       if (it) g.aiPlan.intent = it; else delete g.aiPlan.intent;
-      const due = AI.clueDue && AI.clueDue(intentView, g.aiPlan, intentUsed);
+      const due = AI.clueDue && AI.clueDue(intentView, g.aiPlan);
       if (due) { g.aiPlan.clued = due.clued; if (due.clue) ev.clue = due.clue; }
     };
     if (T.action) {

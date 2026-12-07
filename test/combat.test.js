@@ -91,8 +91,9 @@ test('coordinated turns: both sides alike, and the horrors\' view carries the ba
 });
 
 test('supported attacks: +1 against a mover with a friend beside it; never against a trap; the strike unchanged', () => {
-  // A 4 (major) attacks a 5 (colonel) that stands beside another mover of the attacker's: it fights as a 5 and trades.
-  const s = setup([['major', 4, 2], ['sapper', 3, 3], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { support: true });
+  // A 4 (major) attacks a 5 (colonel) that stands beside another mover of the attacker's (one that has moved, so both
+  // sides know it as a mover): it fights as a 5 and trades.
+  const s = setup([['major', 4, 2], ['sapper', 3, 3, { moved: true }], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { support: true });
   const o = Engine.fightOpts(s, 'p0', 'e0');
   assert.equal(o.attSupport, true);
   assert.equal(Engine.explain('major', 'colonel', o).result, 'both');
@@ -106,7 +107,7 @@ test('supported attacks: +1 against a mover with a friend beside it; never again
   const m = setup([['major', 4, 2], ['sapper', 3, 3], ['banner', 5, 5]], [['mine', 3, 2], ['banner', 0, 5]], { support: true });
   assert.equal(Engine.outcome('major', 'mine', Engine.fightOpts(m, 'p0', 'e0')), 'defender');
   // The 1's strike on the 7 is the strike, supported or not; a supported 1 against a 2 trades.
-  const k = setup([['assassin', 4, 2], ['sapper', 3, 3], ['banner', 5, 5]], [['warlord', 3, 2], ['banner', 0, 5]], { support: true });
+  const k = setup([['assassin', 4, 2], ['sapper', 3, 3, { moved: true }], ['banner', 5, 5]], [['warlord', 3, 2], ['banner', 0, 5]], { support: true });
   assert.equal(Engine.outcome('assassin', 'warlord', Engine.fightOpts(k, 'p0', 'e0')), 'attacker');
 });
 
@@ -119,6 +120,61 @@ test('supported attacks: the other side reads a hidden supporter as a mover only
   const v2 = Engine.viewFor(s, 'enemy');
   const p2 = v2.pieces.find(x => x.id === 'p0'), q2 = v2.pieces.find(x => x.id === 'e0');
   assert.equal(Engine.fightOpts(v2, Object.assign({}, p2, { type: 'major' }), q2).attSupport, true);
+});
+
+test('supported attacks: a clash counts a supporter by public facts alone, so a hidden, unmoved mover and a trap beside the foe fight the same', () => {
+  // Two worlds that differ only in the kind of one hidden, unmoved piece beside the foe (a sapper or a trap); the other
+  // side's views are deep-equal before the attack. The clash, its result and its words must agree.
+  const views = (A, B, side) => assert.deepEqual(Engine.viewFor(A, side), Engine.viewFor(B, side), 'the ' + side + '\'s views agree before the attack');
+  for (const attacker of ['enemy', 'player']) {
+    const world = beside => {
+      const mine = attacker === 'enemy'
+        ? [['major', 2, 3, { moved: true }], ['banner', 5, 0], ['sapper', 5, 3]]
+        : [['major', 2, 2, { moved: true }], [beside, 1, 3], ['banner', 5, 0], [beside === 'mine' ? 'sapper' : 'mine', 5, 6]];
+      const theirs = attacker === 'enemy'
+        ? [['major', 2, 2, { moved: true }], [beside, 1, 3], ['banner', 0, 0], [beside === 'mine' ? 'sapper' : 'mine', 0, 6]]
+        : [['major', 2, 3, { moved: true }], ['banner', 0, 0], ['sapper', 0, 6]];
+      const s = setup(mine, theirs, { coord: true, exploit: true, support: true });
+      s.turn = attacker;
+      return s;
+    };
+    const A = world('sapper'), B = world('mine');
+    const watcher = Engine.opponent(attacker);
+    views(A, B, watcher);
+    const att = attacker === 'enemy' ? 'e0' : 'p0', def = attacker === 'enemy' ? 'p0' : 'e0';
+    assert.equal(Engine.fightOpts(A, att, def).attSupport, false, attacker + ': a hidden, unmoved sapper is no known mover');
+    const mv = { pieceId: att, r: 2, c: 3, attack: def };
+    const eA = Engine.applyMove(A, mv), eB = Engine.applyMove(B, mv);
+    assert.equal(eA.attack.result, eB.attack.result, attacker + ': the same result in both worlds');
+    assert.deepEqual(eA.attack.by, eB.attack.by, attacker + ': the same reasons');
+    assert.equal(eA.attack.result, 'both', attacker + ': a 4 on a 4, unsupported');
+    assert.deepEqual(Engine.viewFor(A, watcher).pieces, Engine.viewFor(B, watcher).pieces, attacker + ': the watcher sees the same board after');
+  }
+  // Once the piece beside has moved (a mover, where its side's traps cannot walk) it supports, on the state and in the
+  // other side's view alike; a shown mover supports, a shown trap never does.
+  const mk = (x, mods) => {
+    const s = setup([['major', 2, 3, { moved: true }], ['banner', 5, 0]], [['major', 2, 2, { moved: true }], x, ['banner', 0, 0]], { support: true });
+    Object.assign(s.mods.enemy, mods || {});
+    s.turn = 'enemy';
+    return s;
+  };
+  const both = s => {
+    const v = Engine.viewFor(s, 'player');
+    const fromView = Engine.fightOpts(v, Object.assign({}, v.pieces.find(p => p.id === 'e0'), { type: 'major' }), v.pieces.find(p => p.id === 'p0'), { attType: 'major', defType: 'major' }).attSupport;
+    const onState = Engine.fightOpts(s, 'e0', 'p0').attSupport;
+    assert.equal(fromView, onState, 'the player\'s view and the state agree');
+    return onState;
+  };
+  assert.equal(both(mk(['sapper', 1, 3, { moved: true }])), true, 'a moved hidden piece supports');
+  assert.equal(both(mk(['sapper', 1, 3, { revealed: true, seen: 'fight' }])), true, 'a shown mover supports');
+  assert.equal(both(mk(['mine', 1, 3, { revealed: true, seen: 'fight' }])), false, 'a shown trap never supports');
+  // Walking Wards: any piece of theirs that has moved may be a trap, so a hidden moved piece supports in neither the
+  // clash nor the view, whatever it is.
+  assert.equal(both(mk(['mine', 1, 3, { moved: true }], { walkingWards: 1 })), false, 'a walking trap that moved: no support');
+  assert.equal(both(mk(['sapper', 1, 3, { moved: true }], { walkingWards: 1 })), false, 'a moved sapper where traps walk: no support either');
+  // A face (a disguise) is not a kind shown: the piece counts by having moved.
+  assert.equal(both(mk(['mine', 1, 3, { mask: 'sapper' }])), false, 'a trap wearing a mover\'s face: no support');
+  assert.equal(both(mk(['sapper', 1, 3, { mask: 'sapper', moved: true }])), true, 'a disguised piece that moved supports');
 });
 
 test('probe: truthful comparison facts for both sides, once a fight, never touching the stationary kinds', () => {
@@ -260,13 +316,13 @@ test('coordinated turns: a seized move (the Asylum) is not a baseline action of 
 
 test('supported attacks never reach a trap: a supported 4 does not clear a Wet Powder trap (min 5)', () => {
   for (const exp of [{}, { support: true }]) {
-    const s = setup([['major', 4, 2], ['sapper', 3, 1], ['banner', 5, 5]], [['mine', 3, 2], ['captain', 0, 0], ['banner', 0, 5]], exp);
+    const s = setup([['major', 4, 2], ['sapper', 3, 1, { moved: true }], ['banner', 5, 5]], [['mine', 3, 2], ['captain', 0, 0], ['banner', 0, 5]], exp);
     s.mods.enemy.ord_wetPowder = { min: 5 };
     const o = Engine.fightOpts(s, 'p0', 'e0');
     assert.equal(Engine.outcome('major', 'mine', o), 'defender', JSON.stringify(exp));
   }
   // The same supported 4 against a mover still fights as a 5.
-  const s = setup([['major', 4, 2], ['sapper', 3, 1], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { support: true });
+  const s = setup([['major', 4, 2], ['sapper', 3, 1, { moved: true }], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 5]], { support: true });
   assert.equal(Engine.outcome('major', 'colonel', Engine.fightOpts(s, 'p0', 'e0')), 'both');
 });
 
@@ -824,4 +880,100 @@ test('pressure: the narrower group is drawn inside the wider one, so the two nev
       assert.ok(d.pieces[vol.id].probs.banner < 0.99, `seed ${seed}: the Volume is not yet singled out`);
     }
   }
+});
+
+/* ---------- Honesty of the turn's report: nothing said or left unsaid turns on whether a hidden piece can move ---------- */
+
+// Two worlds the player cannot tell apart: the hidden, unmoved horror at (0,0) is a mover with an empty square beside it
+// in A, a trap in B (where their other hidden mover, at (0,5), is boxed in). Their 4 at (1,2) has moved.
+function boxedWorlds(exp, extraPlayer) {
+  const world = (at00, at05) => {
+    const s = setup([['banner', 5, 0], ['captain', 5, 3], ['sapper', 5, 5]].concat(extraPlayer || []),
+      [['major', 1, 2, { moved: true, steps: 1 }], [at00, 0, 0], [at05, 0, 5], ['banner', 0, 4], ['mine', 1, 5], ['mine', 0, 1], ['mine', 0, 2], ['mine', 0, 3]], exp);
+    s.turn = 'enemy';
+    return s;
+  };
+  return [world('sapper', 'mine'), world('mine', 'sapper')];
+}
+const C = require('../js/content.js');
+const told = (evs, obs) => evs.flatMap(ev => Engine.firedFor(ev, obs).map(e => C.firedText(e, obs, null)));
+
+test('report honesty: two actions a turn: a turn that passes with an action left is said as End turn, whether or not a piece could take it', () => {
+  const [A, B] = boxedWorlds({ coord: true, exploit: true, probe: true, support: true, swap: true });
+  assert.deepEqual(Engine.viewFor(A, 'player'), Engine.viewFor(B, 'player'), 'the player cannot tell the worlds apart');
+  const mv = { pieceId: 'e0', r: 2, c: 2 };
+  const a1 = Engine.applyMove(A, mv), b1 = Engine.applyMove(B, mv);
+  assert.equal(A.turn, 'enemy', 'A: their sapper may take the second action');
+  assert.equal(B.turn, 'player', 'B: no piece of theirs can: the turn passes');
+  // In A they may end the turn instead: the player reads the same words, and the same board, either way.
+  const a2 = Engine.useAction(A, 'enemy', 'endTurn', null);
+  assert.ok(a2);
+  assert.deepEqual(told([a1, a2], 'player'), ['They end the turn.']);
+  assert.deepEqual(told([b1], 'player'), told([a1, a2], 'player'), 'the pass is said whether chosen or forced');
+  assert.deepEqual(Engine.viewFor(A, 'player'), Engine.viewFor(B, 'player'), 'and the player\'s views agree after');
+  // A turn's second action taken, or a classic fight: nothing more is said.
+  const [C2] = boxedWorlds({ coord: true });
+  Engine.applyMove(C2, mv);
+  const c2 = Engine.applyMove(C2, { pieceId: 'e1', r: 1, c: 0 });
+  assert.equal(C2.turn, 'player');
+  assert.deepEqual(told([c2], 'player'), [], 'the second action passes the turn as it always did');
+  const [K] = boxedWorlds({});
+  assert.deepEqual(told([Engine.applyMove(K, mv)], 'player'), [], 'classic: the turn passes after one move, unsaid');
+});
+
+test('report honesty: a follow-up (Exploitation, the Manuscript) with no legal move is said as offered and passed up, as a declined one is', () => {
+  for (const exp of [{ exploit: true }, { coord: true, exploit: true, probe: true, support: true, swap: true }]) {
+    // Their 4 wins on your shown 2 beside it: Exploitation offers another of theirs one step.
+    const [A, B] = boxedWorlds(exp);
+    for (const s of [A, B]) {
+      s.pieces.push(Object.assign(piece('p9', 'player', 'sapper', 2, 2), { moved: true, revealed: true, seen: 'fight' }));
+      s.armies.player.sapper = (s.armies.player.sapper || 0) + 1;
+    }
+    assert.deepEqual(Engine.viewFor(A, 'player'), Engine.viewFor(B, 'player'), JSON.stringify(exp) + ': worlds alike');
+    const mv = { pieceId: 'e0', r: 2, c: 2, attack: 'p9' };
+    const a1 = Engine.applyMove(A, mv), b1 = Engine.applyMove(B, mv);
+    assert.equal(a1.attack.result, 'attacker');
+    assert.ok(A.extra.enemy && A.extra.enemy.armed && A.extra.enemy.src === 'exploit', 'A: the follow-up is armed');
+    assert.ok(!(B.extra.enemy && B.extra.enemy.armed), 'B: no piece of theirs can take it');
+    const a2 = Engine.useAction(A, 'enemy', 'decline', null);
+    assert.ok(a2, 'A: they decline it');
+    const evsA = [a1, a2];
+    // Under two actions a turn the attack was the first action; A ends the turn as B's passes.
+    if (A.turn === 'enemy') evsA.push(Engine.useAction(A, 'enemy', 'endTurn', null));
+    assert.deepEqual(told([b1], 'player'), told(evsA, 'player'), JSON.stringify(exp) + ': the same words');
+    assert.ok(told([b1], 'player').indexOf('They pass up the follow-up.') >= 0);
+    assert.deepEqual(Engine.viewFor(A, 'player'), Engine.viewFor(B, 'player'), JSON.stringify(exp) + ': the same board after');
+  }
+  // The Manuscript's follow-up may be declined too.
+  const s = setup([['banner', 5, 0], ['sapper', 3, 3, { moved: true }], ['captain', 5, 5]], [['banner', 0, 0], ['major', 0, 3]], { manuscript: true });
+  const M = s.memo.enemy.manuscript = { r: 2, c: 3, by: null };
+  Engine.applyMove(s, { pieceId: 'p1', r: M.r, c: M.c });
+  assert.equal(s.extra.player && s.extra.player.src, 'manuscript');
+  assert.ok(Engine.canAction(s, 'player', 'decline'), 'the Manuscript\'s follow-up may be declined');
+  assert.ok(Engine.useAction(s, 'player', 'decline', null));
+  assert.equal(s.turn, 'enemy');
+});
+
+test('report honesty: the Manuscript is read by any piece that ends a move on it, a walking trap too, so it never tells a trap from a soldier', () => {
+  const world = kind => {
+    const s = setup([['banner', 5, 0], [kind, 3, 3, { moved: true, steps: 1 }], [kind === 'mine' ? 'sapper' : 'mine', 5, 5]], [['banner', 0, 0], ['major', 0, 3]], { coord: true, manuscript: true });
+    s.mods.player.walkingWards = 1;
+    for (const p of s.pieces) if (p.type === 'mine' && p.owner === 'player') p.moveOnce = 1;
+    return s;
+  };
+  const A = world('mine'), B = world('sapper');
+  const M = { r: 2, c: 3 };
+  for (const s of [A, B]) s.memo.enemy.manuscript = { r: M.r, c: M.c, by: null };
+  assert.deepEqual(Engine.viewFor(A, 'enemy'), Engine.viewFor(B, 'enemy'), 'the horrors cannot tell the worlds apart');
+  const mv = { pieceId: 'p1', r: M.r, c: M.c };
+  assert.ok([A, B].every(s => Engine.legalMoves(s, 'player').some(m => m.pieceId === 'p1' && m.r === M.r && m.c === M.c)));
+  Engine.applyMove(A, mv); Engine.applyMove(B, mv);
+  for (const s of [A, B]) {
+    assert.equal(s.memo.enemy.manuscript.by, 'player', 'read');
+    assert.ok(Engine.byId(s, 'p1').revealed, 'and its reader shown');
+  }
+  // What the horrors see differs only in the kind the read showed (the rule shows it).
+  const vA = Engine.viewFor(A, 'enemy'), vB = Engine.viewFor(B, 'enemy');
+  vA.pieces.find(p => p.id === 'p1').type = vB.pieces.find(p => p.id === 'p1').type = '?';
+  assert.deepEqual(vA, vB);
 });

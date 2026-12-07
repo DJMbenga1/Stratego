@@ -264,7 +264,8 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
       ['prober', 'player', mover(q => q.type !== 'major'), 4, 1],
       ['mate', 'player', mover(q => q.type !== 'major'), 4, 2],
       ['four', 'player', q => q.type === 'major', 5, 4],
-      ['beside', 'player', mover(q => q.type !== 'major'), 4, 5],
+      // A soldier that has moved: both sides know it as a mover, so it supports (Engine.knownMover).
+      ['beside', 'player', mover(q => q.type !== 'major'), 4, 5, { moved: true }],
       ['theirFour', 'enemy', q => q.type === 'major', 4, 4, { revealed: true }],
       ['hidden', 'enemy', mover(), 3, 1],
       ['other', 'enemy', mover(), 1, 3],

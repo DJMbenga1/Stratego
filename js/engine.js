@@ -2665,8 +2665,8 @@
       // Underdogs (the Kennel): another piece of the attacker's already stands beside the defender's square. Public
       // positions only, so every view agrees; decide() applies it to the attacker's 1s and 2s.
       attFlank: !!(def && attM.underdogs && flanked(s, att, def, hyp)),
-      // Combat rules (support): another mover of the attacker's already stands beside the defender. Public positions; a
-      // hidden piece of the other side counts as a mover once it has moved (a trap or the Volume never supports).
+      // Combat rules (support): another mover of the attacker's already stands beside the defender. Public facts only
+      // (knownMover): shown as a mover, or hidden and moved where traps cannot walk; the same on the state and any view.
       attSupport: !!(def && attM.support && supported(s, att, def, hyp)),
       attBehind: !!(def && attM.backstab && behind(s, att, def, hyp)),
       attSteam: att.steam || 0,
@@ -2698,8 +2698,7 @@
     return false;
   }
   /* Combat rules (support): a piece of the attacker's side, other than the attacker, orthogonally beside the defender's
-   * square, that is a mover as the side reading this knows it: by its kind when the kind is in view, else by having
-   * moved. */
+   * square, that both sides know as a mover (knownMover). */
   function supported(s, att, def, hyp) {
     const at = hyp.defAt || [def.r, def.c];
     for (const [dr, dc] of DIRS) {
@@ -2707,9 +2706,20 @@
       if (!inBounds(s, r, c)) continue;
       const q = pieceAt(s, r, c);
       if (!q || !q.alive || q.owner !== att.owner || q.id === att.id || q.id === hyp.gone) continue;
-      if (q.type ? INFO[q.type] && INFO[q.type].mover : q.moved) return true;
+      if (knownMover(s, q)) return true;
     }
     return false;
+  }
+  /* A piece both sides know as a mover, by public facts alone, so a clash never turns on a hidden kind and reads the
+   * same on the state and on every view (the Combat rules' support): shown as a mover (truly face up: not a face, not
+   * shown from the start, not known only to the side that sold it), or hidden and moved where its side's traps cannot
+   * walk (Walking Wards, Chalk in the Pocket) and its movement is in view (not the unreadable Asylum). A trap that
+   * walks by an ability of its own (Creeping) counts once it has moved, as Deduce reads it; a Drop Grate is shown as
+   * it moves. */
+  function knownMover(s, q) {
+    if (q.revealed && !q.mask && !q.sold && q.seen !== 'start') return !!(q.type && INFO[q.type] && INFO[q.type].mover);
+    const m = s.mods && s.mods[q.owner];
+    return !!q.moved && !trapsWalk(m) && !(m && m.unreadable);
   }
   function moverCount(s, side) {
     let n = 0;
@@ -2853,8 +2863,11 @@
   function expArmQueued(s, side, ev) {
     const q = s.memo && s.memo[side] && s.memo[side].xQueue;
     if (!q || !COMBAT_HOOKS.popQueue || s.seizeHold || s.phase !== 'battle' || s.turn !== side) return null;
-    const x = COMBAT_HOOKS.popQueue(s, side);
-    if (x && ev) ev.fired.push({ rule: x.src, side, ids: x.by ? [x.by] : [], data: { kind: 'followUp' }, seen: 'all' });
+    const said = x => { if (ev) ev.fired.push({ rule: x.src, side, ids: x.by ? [x.by] : [], data: { kind: 'followUp' }, seen: 'all' }); };
+    // A follow-up with no legal move is said as offered and passed up, the words of Decline: whether any piece its lock
+    // allows can move may turn on hidden kinds, and silence would tell the other side that none can.
+    const x = COMBAT_HOOKS.popQueue(s, side, gone => { said(gone); if (ev) ev.fired.push({ rule: 'decline', side, ids: [], data: { kind: 'decline' }, seen: 'all' }); });
+    if (x) said(x);
     return x;
   }
   function applyMove(s, move, playerEyeSights = Infinity) {
@@ -3263,6 +3276,7 @@
     if (s.seizeHold) { endChecks(s, ev, ev.side); return; }
     const me = ev.side, them = opponent(me);
     if (endChecks(s, ev, me)) return;
+    coordPassSaid(s, ev, me);
 
     s.moves[me]++;
     fire(s, 'turnEnd', { side: me });
@@ -3277,6 +3291,17 @@
     if (me === 'enemy') s.turnCount++;
     // The wins read once the turn has passed: the side to move has no legal move ('stuck'), and those of the conditions.
     victoryAt(s, ev, me, 'turnEnd', 'begun');
+  }
+
+  /* Combat rules (coord): a turn that passes with one of its two actions left, after its side has acted, is said as End
+   * turn is ("They end the turn."). Whether any piece could still have taken that action may turn on hidden kinds (a
+   * boxed-in mover beside hidden traps): a pass said only when chosen would tell the other side that none could. */
+  function coordPassSaid(s, ev, me) {
+    if (!ev || ev.endTurn || s.turn !== me || !COMBAT_HOOKS.coordActs || !combatOn(s, me, 'coord')) return;
+    const acts = COMBAT_HOOKS.coordActs(s, me) || [];
+    if (acts.length >= 2 || !(acts.length || ((s.movedThisTurn && s.movedThisTurn[me]) || []).length)) return;
+    if ((ev.fired || []).some(e => e.rule === 'endTurn' && e.side === me)) return;
+    ev.fired.push({ rule: 'endTurn', side: me, ids: [], data: { kind: 'endTurn' }, seen: 'all' });
   }
 
   // The Volume is always one slot. Hidden ranks are irrelevant to this public headcount.
@@ -3671,13 +3696,13 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, defineVictory, VICTORIES, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, defineVictory, VICTORIES, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, heldNow, heldDown, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
-    COMBAT_HOOKS, combatOn, supported, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,
+    COMBAT_HOOKS, combatOn, supported, knownMover, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,
   };
 });

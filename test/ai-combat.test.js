@@ -481,14 +481,16 @@ test('tactical swap: a run of swaps is worth more each time (the margin, and as 
 /* ---------- Supported attacks and coordinated threats ---------- */
 
 test('supported attacks: AI.estimate and the one-ply score read the +1, and a hidden supporter of theirs counts only once it has moved', () => {
-  // The horrors' 4 strikes a shown 4 of yours; another mover of theirs stands beside it.
-  const mk = (support, exp) => {
+  // The horrors' 4 strikes a shown 4 of yours; another mover of theirs, one that has moved (so both sides know it as
+  // a mover), stands beside it.
+  const mk = (support, exp, stillHidden) => {
     const enemy = [['major', 3, 2], ['banner', 0, 5]];
     if (support) enemy.push(['sapper', 4, 1]);
     else enemy.push(['sapper', 1, 1]);
     const s = setup([['major', 4, 2], ['banner', 5, 5], ['colonel', 5, 0]], enemy, exp);
     s.turn = 'enemy';
     shown(s, 'p0');
+    if (!stillHidden) Engine.byId(s, 'e2').moved = true;
     return s;
   };
   const est = s => AI.estimate(Engine.viewFor(s, 'enemy'), 'e0', 'p0');
@@ -496,6 +498,8 @@ test('supported attacks: AI.estimate and the one-ply score read the +1, and a hi
   assert.equal(est(mk(true, { support: true })), 1, 'supported: the 4 fights as a 5 and wins');
   assert.equal(est(mk(false, { support: true })), 0, 'unsupported: a tie');
   assert.equal(est(mk(true, {})), 0, 'without the switch: a tie');
+  // Their own sapper, hidden and unmoved, is no mover you know of: the clash would not count it, and neither do they.
+  assert.equal(est(mk(true, { support: true }, true)), 0, 'an unmoved hidden supporter of theirs: a tie');
   assert.ok(att(mk(true, { support: true })) > att(mk(true, {})) + 1, 'the one-ply score sees the win');
   // Your 4 strikes their shown 4 with a piece of yours beside it: in the horrors' view it counts once it has moved.
   const s = setup([['major', 4, 2], ['sapper', 3, 3], ['banner', 5, 5]], [['major', 3, 2], ['banner', 0, 5], ['sapper', 1, 1]], { support: true });

@@ -545,13 +545,28 @@ test('the intention\'s endings read only public facts: a fallen piece\'s place i
 });
 
 /* The clue's public schedule, kept apart from AI.clueDue: a decision is scheduled when it is the horrors' first (with
- * an event) in a slot of three of their turns (their public turn count); the clue it says is the intention in force's,
- * when that differs from the last said. */
+ * an event) in a slot of three of their turns (their public turn count); the clue it says is the public one (publicClue,
+ * modelled here: the temperament's kind of intention, a cunning host's bait a probe once no 6 or 7 of theirs can stand
+ * by the public count, a press's side the third of the piece of yours their marks hold likeliest their goal), when that
+ * differs from the last said. Review (7 Dec 2026): the clue once read the intention in force, whose start, end and
+ * targets turn on their hidden kinds. */
+const INTENT_OF = { hungry: 'press', searching: 'probe', patient: 'hold', cunning: 'bait' };
+function clueModel(v, plan) {
+  let type = INTENT_OF[plan && plan.temper] || 'probe';
+  if (type === 'bait') {
+    const shownFallen = t => v.pieces.filter(p => p.owner === v.side && !p.alive && p.revealed && p.type === t).length;
+    if (!['captain', 'warlord'].some(t => ((v.armies[v.side] || {})[t] || 0) - shownFallen(t) > 0)) type = 'probe';
+  }
+  if (type !== 'press') return { type, side: 'wide' };
+  const t = AI.pressTarget(v);
+  const x = t ? (t.c + 0.5) / v.cols : null;
+  return { type, side: x == null ? 'wide' : x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : 'centre' };
+}
 function clueBook() {
   let lastSlot = -1, lastSaid = null;
   return {
-    // Before their decision (view: theirs; used: the intention it decides by); then after it, with its event.
-    expect(v, used) { const slot = Math.floor(((v.moves && v.moves.enemy) || 0) / 3), first = slot > lastSlot; const want = first && used ? AI.intentClue(v, used, null) : null; return { slot, first, want, changed: !!want && !(lastSaid && lastSaid.type === want.type && lastSaid.side === want.side) }; },
+    // Before their decision (view: theirs; plan: their plan); then after it, with its event.
+    expect(v, plan) { const slot = Math.floor(((v.moves && v.moves.enemy) || 0) / 3), first = slot > lastSlot; const want = first ? clueModel(v, plan) : null; return { slot, first, want, changed: !!want && !(lastSaid && lastSaid.type === want.type && lastSaid.side === want.side) }; },
     after(x, ev) { if (!ev) return; if (x.first) lastSlot = x.slot; if (ev.clue) lastSaid = ev.clue; },
   };
 }
@@ -568,8 +583,7 @@ test('the intention clue: said on a public schedule (the first decision at or af
     for (let ply = 0; ply < 80 && g.phase === 'battle'; ply++) {
       if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
       const v = Engine.viewFor(g, 'enemy');
-      const used = AI.intentOf(v, g.aiPlan);
-      const x = book.expect(v, used);
+      const x = book.expect(v, g.aiPlan);
       // Now and then a save and a reload (Run.sanitize keeps the plan's record): the same clue, the same record after.
       const saved = ply % 9 === 0 ? Run.sanitize(clone(run)) : null;
       if (saved) { saved.aiSearchScale = run.aiSearchScale; assert.deepEqual(saved.fight.game.aiPlan.clued, g.aiPlan.clued); }
@@ -586,7 +600,7 @@ test('the intention clue: said on a public schedule (the first decision at or af
         assert.ok(x.first, 'a clue only at the first decision of a slot of three turns, ply ' + ply);
         assert.ok(x.changed, 'a clue only when it differs from the last said, ply ' + ply);
         assert.deepEqual(Object.keys(ev.clue).sort(), ['side', 'type']);
-        assert.equal(ev.clue.type, used.type);
+        assert.equal(ev.clue.type, temper === 'cunning' && ev.clue.type === 'probe' ? 'probe' : INTENT_OF[temper], 'the temperament\'s kind of intention');
         assert.deepEqual(ev.clue, x.want);
       } else assert.ok(!x.changed, 'a changed clue at a scheduled decision is said, ply ' + ply);
       book.after(x, ev);
@@ -689,7 +703,7 @@ test('the intention clue over whole fights: said exactly on the scheduled rounds
     for (let ply = 0; ply < 160 && g.phase === 'battle'; ply++) {
       if (g.turn !== 'enemy') { if (!playerPly(run, pick)) break; continue; }
       const v = Engine.viewFor(g, 'enemy');
-      const x = book.expect(v, AI.intentOf(v, g.aiPlan));
+      const x = book.expect(v, g.aiPlan);
       const ev = Run.enemyMove(run);
       if (!ev) continue;
       if (ev.clue) said.push(v.moves.enemy);
@@ -720,7 +734,7 @@ test('the intention clue over whole fights: said exactly on the scheduled rounds
         if (w.g.phase !== 'battle') return undefined;
         if (w.g.turn !== 'enemy') { playerPly(w.r, w.pick); return undefined; }
         const v = Engine.viewFor(w.g, 'enemy');
-        const x = w.book.expect(v, AI.intentOf(v, w.g.aiPlan));
+        const x = w.book.expect(v, w.g.aiPlan);
         const ev = Run.enemyMove(w.r);
         if (ev && ev.clue) { assert.ok(x.first && v.moves.enemy % 3 === 0, `${temper} k=${k}: a clue off the schedule at their turn ${v.moves.enemy}`); w.clues.push(v.moves.enemy); }
         w.book.after(x, ev);
@@ -733,9 +747,116 @@ test('the intention clue over whole fights: said exactly on the scheduled rounds
   assert.ok(out.fights === 8 && out.clues >= 8 && out.pairs >= 8 && out.pairClues >= 16 && out.lockstep >= 8, JSON.stringify(out));
 });
 
+test('the intention clue in lockstep: worlds that differ only in the horrors\' hidden kinds, the horrors in one made to play the other\'s decisions, say the same clues all fight', () => {
+  // Review (7 Dec 2026): the clue read the intention in force, and an intention ends on hidden facts (a probe's target,
+  // weighed by their cheap movers, ends it once shown): in one world a scheduled round fell in the round after the end and
+  // said nothing, in the other it said "probe" (a cunning Order fight, seed 27 below). Here the horrors' hidden kinds are
+  // dealt otherwise among pieces with the same public record, and the horrors of world B make world A's every decision,
+  // so the two stay alike to the player until a clash, a probe or the movement itself tells them apart; every clue said
+  // till then must agree.
+  const way = t => (t === 'runner' ? 'R' : INFO[t].mover ? 'M' : 'S');
+  const pub = p => [way(p.type), p.moved, p.movedFar, p.far || 0, p.steps || 0, !!p.mask, !!p.piled, !!p.borrowed, p.revealed].join('|');
+  function redealSame(run, rng) {
+    const g = run.fight.game, groups = {}, mp = {}, changed = [];
+    for (const p of g.pieces) if (p.owner === 'enemy' && p.alive && !p.revealed && !p.mask && !p.piled && p.r >= 0) (groups[pub(p)] = groups[pub(p)] || []).push(p);
+    for (const key in groups) {
+      const ps = groups[key], order = ps.map((p, i) => i);
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      const f = ps.map(p => ({ type: p.type, quirks: p.quirks, unit: p.unit, moveOnce: p.moveOnce }));
+      ps.forEach((p, i) => { mp[ps[order[i]].id] = p.id; if (p.type !== f[order[i]].type) changed.push(p.id); Object.assign(p, f[order[i]]); });
+    }
+    const P = g.aiPlan, sw = id => (id in mp ? mp[id] : id);
+    if (P) {
+      if (P.volume != null) P.volume = sw(P.volume);
+      const roles = {}; for (const id in P.roles || {}) roles[sw(id)] = P.roles[id]; P.roles = roles;
+      if (P.bait != null) P.bait = sw(P.bait);
+      if (P.kinds) { const kk = {}; for (const id in P.kinds) kk[sw(id)] = P.kinds[id]; P.kinds = kk; }
+      if (P.intent && Array.isArray(P.intent.pieces)) { P.intent.pieces = P.intent.pieces.map(sw); if (P.intent.target) P.intent.target.id = sw(P.intent.target.id); }
+    }
+    return changed;
+  }
+  // The player: now and then an action when offered (End turn, Decline, the swap, the probe), else a move.
+  const player = seed => {
+    const rng = Engine.makeRng(seed);
+    return g => {
+      const v = Engine.viewFor(g, 'player');
+      const acts = ['endTurn', 'decline', 'swap', 'probe'].filter(id => Engine.canAction(g, 'player', id));
+      if (acts.length && rng() < 0.25) {
+        const id = acts[Math.floor(rng() * acts.length)], ts = Engine.ACTIONS[id].targets(v, 'player');
+        if (ts.length) return { action: id, target: ts[Math.floor(rng() * ts.length)] };
+      }
+      const legal = Engine.legalMoves(v, 'player').filter(m => m.pieceId);
+      if (!legal.length) return Engine.canAction(g, 'player', 'endTurn') ? { action: 'endTurn', target: null } : null;
+      const att = legal.filter(m => m.attack), pool = att.length && rng() < 0.5 ? att : legal, m = pool[Math.floor(rng() * pool.length)];
+      return { move: { pieceId: m.pieceId, r: m.r, c: m.c } };
+    };
+  };
+  const view = g => JSON.stringify(Engine.viewFor(g, 'player'));
+  const out = { pairs: 0, decisions: 0, clues: 0 };
+  for (const k of [27, 24, 26, 29, 30, 32]) {
+    const cfg = { start: Kit.STARTS[k % Kit.STARTS.length], act: 1 + (k % 6), kind: ['fight', 'elite'][k % 2], army: ['opening', 'moderate', 'full'][k % 3], temper: ['hungry', 'searching', 'patient', 'cunning'][k % 4] };
+    const run = Kit.buildFight(cfg, 7100 + k * 17);
+    delete run.combat;   // every rule, as a descent's fight plays them
+    run.aiSearchScale = 0;
+    assert.ok(Run.lockLineup(run), Run.lockWhy(run));
+    Run.beginFight(run);
+    const g = run.fight.game, pick0 = player(k + 3);
+    for (let stage = 0; stage < 4 && g.phase === 'battle'; stage++) {
+      const A = clone(run), B = clone(run);
+      const changed = redealSame(B, Engine.makeRng(k * 97 + stage));
+      const gA = A.fight.game, gB = B.fight.game;
+      if (changed.length && view(gA) === view(gB)) {
+        out.pairs++;
+        const pick = player(k * 5 + stage);
+        for (let ply = 0; ply < 200 && gA.phase === 'battle' && gB.phase === 'battle' && view(gA) === view(gB) && gA.turn === gB.turn; ply++) {
+          let touched = [], evA, evB;
+          if (gA.turn === 'player') {
+            const d = pick(gA);
+            if (!d) break;
+            if (d.action === 'probe' && d.target && changed.indexOf(d.target.at) >= 0) break;
+            if (d.action) { evA = Run.useAction(A, d.action, d.target); evB = Run.useAction(B, d.action, d.target); }
+            else { evA = Run.playerMove(A, d.move); evB = Run.playerMove(B, d.move); }
+            if (evA && evA.attack) touched = [d.move.pieceId, evA.attack.defenderId];
+          } else {
+            const TA = Run.enemyThink(A, { guardMs: Infinity }); while (!TA.done) TA.step(Infinity);
+            const TB0 = Run.enemyThink(B, { guardMs: Infinity }); while (!TB0.done) TB0.step(Infinity);
+            let TB;
+            if (TA.action) {
+              if (!Engine.canAction(gB, 'enemy', TA.action.id)) break;
+              TB = { done: true, stamp: TB0.stamp, profile: TB0.profile, action: TA.action, key: (gB.moves && gB.moves.enemy) || 0, was: [], rng: Engine.makeRng(1) };
+            } else {
+              const RA = TA.result || TA.job.result(), m = RA.move;
+              // Movement is a hint: a move of A's that B's piece could not make ends the pair.
+              if (!Engine.legalMoves(gB, 'enemy').some(x => x.pieceId === m.pieceId && x.r === m.r && x.c === m.c && (x.attack || null) === (m.attack || null))) break;
+              TB = { done: true, stamp: TB0.stamp, profile: TB0.profile, result: RA };
+              touched = [m.pieceId, m.attack].filter(Boolean);
+            }
+            evA = Run.enemyCommit(A, TA); evB = Run.enemyCommit(B, TB);
+            if (!evA || !evB) break;
+            out.decisions++;
+            assert.deepEqual(evB.clue || null, evA.clue || null, `k=${k} stage ${stage} ply ${ply}: the same clue`);
+            if (evA.clue) out.clues++;
+          }
+          // A clash on a re-dealt piece shows it: from there the worlds may differ.
+          if (touched.some(id => changed.indexOf(id) >= 0) && evA && evA.attack) break;
+        }
+      }
+      // The fight itself moves on.
+      for (let i = 0; i < 6 && g.phase === 'battle'; i++) {
+        if (g.turn === 'enemy') { Run.enemyMove(run); continue; }
+        const d = pick0(g);
+        if (!d) break;
+        if (d.action) Run.useAction(run, d.action, d.target); else Run.playerMove(run, d.move);
+      }
+    }
+  }
+  assert.ok(out.pairs >= 12 && out.decisions >= 150 && out.clues >= 8, JSON.stringify(out));
+});
+
 test('the intention clue names a side only for a press, the third of its target (a piece of yours); hold, probe and bait name none', () => {
   // Review (6 Dec 2026): a hold clue named the third of the horrors' hidden Volume more often than chance (53% against
-  // 36%): hold, probe and bait now say 'wide', and their words name no place.
+  // 36%): hold, probe and bait now say 'wide', and their words name no place. Review (7 Dec 2026): a press's side is the
+  // third of the target a press of theirs would take at the clue's round (AI.pressTarget), not the one in force's.
   const seen = {};
   for (let k = 0; k < 8; k++) {
     const temper = ['hungry', 'searching', 'patient', 'cunning'][k % 4];
@@ -743,14 +864,15 @@ test('the intention clue names a side only for a press, the third of its target 
     const g = run.fight.game, pick = seededPlayer(k + 5);
     for (let ply = 0; ply < 80 && g.phase === 'battle'; ply++) {
       if (g.turn !== 'enemy') { playerPly(run, pick); continue; }
-      const used = AI.intentOf(Engine.viewFor(g, 'enemy'), g.aiPlan);
+      const tq = AI.pressTarget(Engine.viewFor(g, 'enemy'));
       const ev = Run.enemyMove(run);
       if (!ev || !ev.clue) continue;
       seen[ev.clue.type] = (seen[ev.clue.type] || 0) + 1;
-      if (ev.clue.type === 'press') {
-        const t = Engine.byId(g, used.target.id);
+      if (ev.clue.type === 'press' && !tq) assert.equal(ev.clue.side, 'wide', 'a press with no piece of yours to go for names no side');
+      else if (ev.clue.type === 'press') {
+        const t = Engine.byId(g, tq.id);
         assert.equal(t.owner, 'player', 'a press targets a piece of yours');
-        assert.equal(ev.clue.side, third(used.target.c, g.cols), 'its target\'s third');
+        assert.equal(ev.clue.side, third(tq.c, g.cols), 'its target\'s third');
       } else assert.equal(ev.clue.side, 'wide', ev.clue.type + ': no side');
     }
   }
