@@ -37,13 +37,13 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
   every source, a pending list, per-source policy, ceilings), eighteen relic revisions, two ability revisions and an
   action engine for each expedition (`js/revisions.js`), the fixes, the power audit (`tools/power-audit.js`,
   `docs/POWER_AUDIT.md`) and the Battle Laboratory (`tools/playbot/lab.js`, `docs/combat-results/LAB.md`).
-- **Nothing changes unless a flag is on.** Flags live in `run.flags` (`Run.setFlags`; Settings, Experimental rules) and
-  reach a fight as the player's side mods `xf_<id>`. Tests: `test/grants.test.js`, `test/revisions.test.js`.
+- **Every rule was built behind a flag.** Flags live in `run.flags` (`Run.setFlags`) and reach a fight as the player's
+  side mods `xf_<id>`; every flag is now a base rule (below). Tests: `test/grants.test.js`, `test/revisions.test.js`.
 - Fixed for everyone: The Uncleaned Bayonet’s bonus is each soldier's own; the Living Mine's own step keeps Creeping's charge.
 - Pass 2 (`js/expansions.js`, `test/expansions.test.js`, docs/ACTION_ECONOMY.md section 12): the eleven new abilities,
   the eleven conversions, each expedition's flagged items (the Works' fittings, the Watch's refits, the Order's
   tide-marks and the rest), the mutation forms, three rites that buy an action, the complement draw and the horrors'
-  grants: 122 flags in all, every one off. A flagged ability plays only while its side's flag is on (`Engine.quirkN`).
+  grants: 122 flags in all (now base rules, below). A flagged ability plays only while its side's flag is on (`Engine.quirkN`).
   The lab has seventeen builds (`docs/combat-results/LAB.md`, `LAB-floor5.md`).
 - Your turn has no cap of moves or extra actions (owner, 7 Dec 2026; `Engine.uncapped`): the classic three or four
   moves, the flagged ceilings and the emergency guard bind the horrors alone. Each of your sources keeps its printed
@@ -53,12 +53,19 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
   (R) a waiting Committal (`committalConsent`); the global sanity rebalance (`sanityRebalance`, docs/SANITY.md section
   22: the stare paid on arrival, the dearer sightings on V and VI, the stair restoring its rise from IV down). Fixed:
   `committalRecords` had never committed in play.
-- **The standard rules** (owner, 7 Dec 2026: "add them all as defaults"): those three flags are `standard`
-  (`Engine.standardFlags`). `Run.setFlags` puts them on every descent whatever Settings says; `{ id: 0 }` or `'-id'`
-  names one off (kept as 0 through a save). The Settings select governs only the other 122, which stay off. The banked
-  action (J) and the bot's kept-action policy look only at experimental flags (`Engine.experimentalOn`,
-  `Run.experimentalOf`). Quick fights carry no flags. The fixtures that record the game before them name them off.
-- Open: the owner's approval of each of the other 122 flags.
+- **The standard rules** (owner, 7 Dec 2026: "add them all as defaults"): those three flags were made `standard` first.
+- **There are no experimental rules** (owner, 7 Dec 2026: "I want everything implemented into the game as the base rules
+  that all other features will be built upon"): every flag (294: the action economy, its revisions and prototypes, the
+  revised relic catalog, the grant system, the reward economy, the horrors' grants) is a base rule
+  (`Engine.standardFlags` is every flag), played in every descent, the bots' and the tests' included. Settings has no
+  Experimental rules; a setting saved with one is dropped and an old save takes every rule as it loads. A flag survives
+  only as a switch: `'classic'` names every flag off (a test or a fixture comparing with the classic rules), `{ id: 0 }`
+  or `'-id'` one (kept as 0 through a save). An expedition's own rule (a faction flag naming its party) plays only in
+  that expedition's descent (`Run.factionFlagOpen`). A grant's id is counted in the game's state (`s.grantSeq`), so a
+  reload numbers grants as the game did. The banked action (J) and the bot's kept-action policy still read
+  `Engine.experimentalOn` / `Run.experimentalOf` (any flag but the first three). Quick fights carry no flags. The
+  fixtures that record the classic game name 'classic'; the lab's off arm and the reward simulator's name it too
+  (`batch.js --flags classic`).
 
 ## Reading Room and trader stock
 
