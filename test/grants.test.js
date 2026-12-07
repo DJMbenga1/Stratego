@@ -31,11 +31,23 @@ const G = { xf_grants: 1 };
 const srcs = s => Engine.pendingGrants(s, 'player').map(x => x.src + (x.armed ? '*' : ''));
 
 test('the flags: a run carries the ones it names, every fight puts them on the player, unknown ids are dropped', () => {
+  // The standard rules (the owner approved them, 7 Dec 2026) come with every run; the rest only when named.
+  const std = Engine.standardFlags().sort();
+  assert.deepEqual(std, ['committalConsent', 'sanityRebalance', 'wireSegments']);
   const run = Run.newRun({ seed: 9, start: 'grandarmy', flags: ['grants', 'nonsense'] });
-  assert.deepEqual(run.flags, { grants: 1 });
-  assert.deepEqual(Run.flagsOfRun(run), ['grants']);
+  assert.deepEqual(Object.keys(run.flags).sort(), ['grants'].concat(std).sort());
+  assert.deepEqual(Run.flagsOfRun(run).sort(), ['grants'].concat(std).sort());
+  assert.equal(Run.experimentalOf(run), true);
   const plain = Run.newRun({ seed: 9, start: 'grandarmy' });
-  assert.equal(plain.flags, undefined, 'no flag unless asked for: the game as it was');
+  assert.deepEqual(Run.flagsOfRun(plain).sort(), std, 'no experimental flag unless asked for: the standard rules only');
+  assert.equal(Run.experimentalOf(plain), false);
+  // A standard rule named off stays off, and a save remembers it.
+  const off = Run.newRun({ seed: 9, start: 'grandarmy', flags: { sanityRebalance: 0 } });
+  assert.equal(off.flags.sanityRebalance, 0);
+  assert.deepEqual(Run.flagsOfRun(off).sort(), ['committalConsent', 'wireSegments']);
+  Run.setFlags(off, off.flags);
+  assert.equal(off.flags.sanityRebalance, 0, 'kept off through a load');
+  assert.deepEqual(Run.flagsOfRun(Run.newRun({ seed: 9, start: 'grandarmy', flags: ['-wireSegments'] })).sort(), ['committalConsent', 'sanityRebalance']);
   const all = Run.newRun({ seed: 9, start: 'grandarmy', flags: ['all'] });
   assert.deepEqual(Object.keys(all.flags).sort(), Object.keys(Engine.XFLAGS).sort());
   const s = hand([['captain', 4, 2], ['banner', 5, 3]], [['runner', 0, 2], ['banner', 0, 0]], { player: G });

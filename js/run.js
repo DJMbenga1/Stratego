@@ -396,21 +396,30 @@
   }
   function terror(run) { return run ? (run.terror != null ? run.terror | 0 : (run.depth | 0)) : 0; }
   /* The action economy's flags (js/grants.js, Engine.XFLAGS): run.flags is { id: 1 } for each flag the descent plays,
-   * read by fightGame into the player's mods (xf_<id>). An unknown id is dropped; 'all' switches on every flag. */
+   * read by fightGame into the player's mods (xf_<id>). An unknown id is dropped; 'all' switches on every flag. The
+   * standard rules (Engine.standardFlags: the owner approved them, 7 Dec 2026) play in every descent unless named off:
+   * { id: 0 } in an object or '-id' in a list, kept as 0 so a save remembers it (the tests and the bot use it). */
   function setFlags(run, flags) {
     if (!run) return {};
-    const out = {};
-    const list = Array.isArray(flags) ? flags : flags && typeof flags === 'object' ? Object.keys(flags).filter(k => flags[k]) : [];
+    const out = {}, off = {};
+    const obj = flags && typeof flags === 'object' && !Array.isArray(flags);
+    const list = Array.isArray(flags) ? flags : obj ? Object.keys(flags).filter(k => flags[k]) : [];
+    if (obj) for (const k of Object.keys(flags)) if (!flags[k] && Engine.XFLAGS[k]) off[k] = 1;
+    for (const id of Engine.standardFlags()) out[id] = 1;
     for (const id of list) {
       if (id === 'all') { for (const k of Object.keys(Engine.XFLAGS)) out[k] = 1; continue; }
+      if (typeof id === 'string' && id[0] === '-' && Engine.XFLAGS[id.slice(1)]) { off[id.slice(1)] = 1; continue; }
       if (Engine.XFLAGS[id]) out[id] = 1;
     }
+    for (const id of Object.keys(off)) out[id] = 0;
     if (Object.keys(out).length) run.flags = out; else delete run.flags;
     // The revised relics read their flagged text while this run is in play (js/content.js applyRevisions).
     if (C.applyRevisions) C.applyRevisions(run.flags);
     return out;
   }
   const flagsOfRun = run => Object.keys((run && run.flags) || {}).filter(k => run.flags[k] && Engine.XFLAGS[k]);
+  // Does the descent play any flag that is not a standard rule (Settings, Experimental rules)?
+  const experimentalOf = run => flagsOfRun(run).some(k => !Engine.XFLAGS[k].standard);
   function hasTerror(run, n) {
     if (!run) return false;
     if (Array.isArray(run.terrorSet)) return run.terrorSet.indexOf(n) >= 0;
@@ -4427,7 +4436,7 @@
   }
 
   return {
-    setFlags, flagsOfRun,
+    setFlags, flagsOfRun, experimentalOf,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,

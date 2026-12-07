@@ -230,7 +230,7 @@ So the Kennel's swarm and the Works' engines feel the toll mostly through the ro
 - At the end of each of your turns, for each open Eye with at least one piece of yours (hidden or shown) on a square orthogonally beside it: 1. One for each Eye, not for each piece, so the rule is a lane's toll and not a punishment for crowding.
 - A piece passing through mid-turn (a runner's run, the first move of Forward!) is not counted; only where pieces stand when the turn ends.
 - The first sight is unchanged: a hidden piece beside an open Eye is revealed for 1 sanity, as now.
-- Under the sanity rebalance (an experimental rule, section 22) the stare is paid on arrival: only a piece that moved this turn is stared at.
+- Under the sanity rebalance (a standard rule since 7 December 2026, section 22) the stare is paid on arrival: only a piece that moved this turn is stared at.
 - **Hand Mirror** (`mods.player.mirror`): no sight and no stare. On Floor VI's three Eyes it saves 5 to 10 sanity a fight. Its card gains "and they do not stare".
 - **Turned Eye**, switched on: an Eye watching the horrors does not stare at you, and once it closes after its sight it is shut for the fight. Its card gains the same clause.
 - Horrors beside an Eye cost nothing: the Eyes are theirs.
@@ -461,7 +461,7 @@ The Asylum's part of the game is denial, control and sanity (FACTION_CONTENT 1).
 
 Case files, Treatment, the Restraint, Held down and Committal are unchanged.
 
-**Committal's word** (the experimental rule `committalConsent`, off by default; docs/ACTION_ECONOMY.md section 13): a strapped-down horror whose loss has come does not turn at once. It stays strapped down while you authorise its committal (Authorise committal, key L), paying its 4 sanity, or decline it (Decline committal, key R), paying nothing; it stays theirs. Authorising needs more sanity than it costs, as Steel does. An offer not answered by the end of your next whole turn is declined. The offer and the lapse cost nothing, so every sanity point Committal takes is one you chose to spend.
+**Committal's word** (the rule `committalConsent`, standard since 7 December 2026; docs/ACTION_ECONOMY.md section 13): a strapped-down horror whose loss has come does not turn at once. It stays strapped down while you authorise its committal (Authorise committal, key L), paying its 4 sanity, or decline it (Decline committal, key R), paying nothing; it stays theirs. Authorising needs more sanity than it costs, as Steel does. An offer not answered by the end of your next whole turn is declined. The offer and the lapse cost nothing, so every sanity point Committal takes is one you chose to spend.
 
 ### 9.5 Its events
 - **The Locked Ward.** "Let them out": lose 8 sanity; a Runaway and a Crazed join, each with a mutation. "Keep the keys": recover 4.
@@ -735,12 +735,14 @@ Read against the owner's request, CLAUDE.md on `main` and in the frozen copy, `j
 - The Asylum starts at 48 and gains from Treatment and Transference: it may sit Lucid most of the descent. Admission (8 or 12) and staff at double are its sinks. Levers: `C.TRANSFER`, `C.ADMIT`.
 - The pass adds many words (toll, rout, roll call, stare, Haunt, four states, six kinds of card). Stages 1 to 4 already answer the request. Stages 5 to 8 can wait if the screen and the Rules page feel crowded after stage 4.
 
-## 22. The sanity rebalance (an experimental rule, off by default)
+## 22. The sanity rebalance (a standard rule since 7 December 2026)
 
-The owner asked for it on 7 December 2026, after the action-economy addenda had left it out. It is one flag,
-`sanityRebalance` (group core; Settings, Experimental rules), off in the shipped game. Without it every number above
-stands, and a run that turns it off gets the shipped values back exactly (`C.applySanity`, called from
-`C.applyRevisions` with the run's flags; `test/sanity.test.js` checks both ways).
+The owner asked for it on 7 December 2026, after the action-economy addenda had left it out, and the same day made it
+a default ("add them all as defaults"). It is one flag, `sanityRebalance` (group core), now a standard rule
+(`Engine.standardFlags`): every descent plays it unless the flag is named off (`{ sanityRebalance: 0 }`, kept through a
+save; the tests and the bot use that to measure the old numbers). The numbers in the sections above are the old ones,
+and stand with the rule off; the levers below replace them while it is on, and the old values come back exactly when it
+is off (`C.applySanity`, called from `C.applyRevisions` with the run's flags; `test/sanity.test.js` checks both ways).
 
 **Why.** The target is 40 to 70% of the limit at the start of Floors IV to VI (docs/VARIETY.md, table 1). The bot
 missed it from IV down, and the stare was most of the miss. The stare charges every turn a piece stands beside an Eye,
@@ -765,13 +767,13 @@ sightings together.
 Not touched: the toll, the rout and the roll call (the price on sacrifice), the wakes, the rest site, the inn, the
 Reading Room, every rite and pact, and every expedition's own reading of the toll.
 
-**Measured** (the quick bot, `search: false`, 40 descents for each expedition, matched seeds, flag off and on; the
-script is `tools/playbot/batch.js` with `--cfg '{"search":false,"start":"<id>","flags":["sanityRebalance"]}'`):
+**Measured** before it became standard (the quick bot, `search: false`, 40 descents for each expedition, matched seeds, rule off and on; the
+script is `tools/playbot/batch.js` with `--cfg '{"search":false,"start":"<id>"}'`, and `"flags":["-sanityRebalance"]` for the old numbers):
 
 Start sanity by floor (share of the limit; descents that reached the floor in brackets). Floors I and II have no
 Eyes, so the two arms play them identically.
 
-| Floor | shipped, all eight (320) | rebalance, all eight (320) | shipped, Order, Kennel, Dig (360) | rebalance, Order, Kennel, Dig (360) |
+| Floor | rule off, all eight (320) | rule on, all eight (320) | rule off, Order, Kennel, Dig (360) | rule on, Order, Kennel, Dig (360) |
 |---|---|---|---|---|
 | II | 83% (109) | 83% (110) | 83% (190) | 83% (189) |
 | III | 77% (61) | 77% (61) | 78% (131) | 78% (130) |

@@ -51,9 +51,14 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - Pass 3 (7 Dec 2026, docs/ACTION_ECONOMY.md section 13): the Spare Spool, a Watch relic that draws further wire
   segments (`wireSegments`; a relic naming a flag is offered only under it); Committal's word, authorise (L) or decline
   (R) a waiting Committal (`committalConsent`); the global sanity rebalance (`sanityRebalance`, docs/SANITY.md section
-  22: the stare paid on arrival, the dearer sightings on V and VI, the stair restoring its rise from IV down). 125 flags,
-  every one off. Fixed: `committalRecords` had never committed in play.
-- Open: the owner's approval of each flag.
+  22: the stare paid on arrival, the dearer sightings on V and VI, the stair restoring its rise from IV down). Fixed:
+  `committalRecords` had never committed in play.
+- **The standard rules** (owner, 7 Dec 2026: "add them all as defaults"): those three flags are `standard`
+  (`Engine.standardFlags`). `Run.setFlags` puts them on every descent whatever Settings says; `{ id: 0 }` or `'-id'`
+  names one off (kept as 0 through a save). The Settings select governs only the other 122, which stay off. The banked
+  action (J) and the bot's kept-action policy look only at experimental flags (`Engine.experimentalOn`,
+  `Run.experimentalOf`). Quick fights carry no flags. The fixtures that record the game before them name them off.
+- Open: the owner's approval of each of the other 122 flags.
 
 ## Reading Room and trader stock
 

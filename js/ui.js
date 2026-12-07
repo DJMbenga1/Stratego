@@ -59,9 +59,12 @@
   // framed tiles instead of standing figures; lamp: the lantern's light over the board (owner, 2 Dec 2026).
   // experimental: the action economy's flags (docs/ACTION_ECONOMY.md), off until the owner approves them: 'off', 'grants'
   // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
-  // play takes it from its next fight.
+  // play takes it from its next fight. The standard rules (flags the owner approved, Engine.standardFlags) play in every
+  // descent whatever this says.
   const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'off' }, savedSettings || {}, { v: 2 });
   const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : [];
+  // The standard rules are the game's own: the rules pages read them before any descent is begun or loaded.
+  if (C.applyRevisions) C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
   if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;

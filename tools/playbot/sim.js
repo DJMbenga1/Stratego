@@ -96,8 +96,9 @@ function playFight(run, player, rng) {
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
       // The action economy (docs/ACTION_ECONOMY.md): with its flags the bot takes a kept action, a march or Overdrive
-      // as soon as one is open (a plain policy, for the Battle Laboratory, tools/playbot/lab.js). Without flags none is held.
-      const ga = run.flags ? grantAct(run, g) : null;
+      // as soon as one is open (a plain policy, for the Battle Laboratory, tools/playbot/lab.js). Without experimental
+      // flags none is held (the standard rules hold none).
+      const ga = Run.experimentalOf(run) ? grantAct(run, g) : null;
       if (ga) {
         const ev = Run.useAction(run, ga.id, ga.target);
         if (ev) { t.grantActs = (t.grantActs || 0) + 1; t.actions = t.actions || {}; t.actions[ga.id] = (t.actions[ga.id] || 0) + 1; tally(t, ev); record(t, g, ev, known); continue; }

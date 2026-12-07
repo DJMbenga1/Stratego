@@ -342,7 +342,8 @@ test('the sanity rebalance (a flag): an Eye stares only at a piece that moved be
     assert.equal(ev.fired.filter(e => e.rule === 'stare').length, on ? 0 : 1, 'parked, flag ' + on);
     assert.equal(run.sanity, on ? 29 : 28);
   }
-  // The printed lines follow the rules in force, and the shipped lines come back exactly.
+  // The printed lines follow the rules in force, and the old lines come back exactly with the rule off.
+  C.applyRevisions({});
   const shipped = JSON.parse(JSON.stringify(C.FLOOR_RULES)), floor3 = C.FLOOR_RULES[3];
   const costs = () => [1, 2, 3, 4, 5, 6].map(f => ['captain', 'warlord', 'runner'].map(t => C.revealCost(t, f)).join('/'));
   const before = costs();
@@ -360,6 +361,12 @@ test('the sanity rebalance (a flag): an Eye stares only at a piece that moved be
   } finally { C.applyRevisions({}); }
   assert.deepEqual(JSON.parse(JSON.stringify(C.FLOOR_RULES)), shipped); assert.deepEqual(costs(), before);
   assert.ok(!('stareMoved' in C.SANITY) && !('sightRamp' in C.SANITY) && !('stairRestore' in C.SANITY));
+  // A standard rule: every descent plays it unless it is named off.
+  Run.newRun({ seed: 3 });
+  assert.equal(C.SANITY.stareMoved, true); assert.deepEqual(costs(), ['1/0/0', '1/0/0', '1/0/0', '1/0/0', '2/1/0', '3/2/1']);
+  Run.newRun({ seed: 3, flags: { sanityRebalance: 0 } });
+  assert.deepEqual(costs(), before);
+  C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
 });
 
 test('the sanity rebalance: from Floor IV down, the stair restores what it adds to the limit; above it, nothing', () => {
@@ -372,10 +379,11 @@ test('the sanity rebalance: from Floor IV down, the stair restores what it adds 
     assert.equal(run.maxSanity, 50 + C.SANITY.maxSteady);
     assert.equal(run.sanity, restored ? 20 + C.SANITY.maxSteady : 20, 'stair to ' + (from + 1));
   }
-  const run = Run.newRun({ seed: 5 });   // without the flag: nothing restored, on any floor
+  const run = Run.newRun({ seed: 5, flags: { sanityRebalance: 0 } });   // with the rule named off: nothing restored, on any floor
   run.act = 4; run.pending = { boss: true, options: [] }; run.screen = 'reward'; run.sanity = 20;
   Run.chooseReward(run, null);
   assert.equal(run.sanity, 20); assert.ok(!('stairRestore' in C.SANITY));
+  Run.newRun({ seed: 5 });   // the standard rules back in force for what follows
 });
 
 test('the Hand Mirror shuts the stare; a turned Eye never stares at you', () => {

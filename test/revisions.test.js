@@ -45,7 +45,7 @@ test('every revision is a flag of its own, names a relic that exists, and says w
   Content.applyRevisions({});
   assert.equal(Content.RELICS.spearhead.text, was);
   const run = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['spearhead', 'grants'] });
-  assert.deepEqual(Run.flagsOfRun(run).sort(), ['grants', 'spearhead']);
+  assert.deepEqual(Run.flagsOfRun(run).filter(k => !Engine.XFLAGS[k].standard).sort(), ['grants', 'spearhead']);
 });
 
 test('Forced March: Forward! keeps its lock under the flag; March primes the same soldier, after a move that is not an attack', () => {

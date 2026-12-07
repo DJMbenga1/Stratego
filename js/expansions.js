@@ -565,8 +565,8 @@
     /* ---------- The Asylum: understand and manipulate (the third addendum, section 6) ---------- */
     // The global sanity rebalance (docs/SANITY.md section 22): its levers live in js/content.js (SANITY_REBALANCE,
     // applySanity, put in force with the run's flags); the stare's change is the stare rule's (js/rules.js).
-    defineFlag('sanityRebalance', { group: 'core', name: 'The sanity rebalance', text: 'An Eye, or a shown Cyclops, stares only at a piece of yours that moved this turn and stands beside it: a piece left beside it is not paid for again. Seeing a horror costs on Floors III and IV what it costs on I and II, on V what it cost on III, and on VI as before. From Floor IV down, each new floor restores what it adds to your limit. Each floor’s printed lines say so.' });
-    party('committalConsent', 'asylum', { name: 'Committal: your word', text: 'A strapped-down horror whose loss has come does not turn at once: it stays strapped down while you authorise its committal (L), paying its sanity, or decline it (R), paying nothing. An offer not answered by the end of your next turn is declined.' });
+    defineFlag('sanityRebalance', { group: 'core', standard: true, name: 'The sanity rebalance', text: 'An Eye, or a shown Cyclops, stares only at a piece of yours that moved this turn and stands beside it: a piece left beside it is not paid for again. Seeing a horror costs on Floors III and IV what it costs on I and II, on V what it cost on III, and on VI as before. From Floor IV down, each new floor restores what it adds to your limit. Each floor’s printed lines say so.' });
+    party('committalConsent', 'asylum', { standard: true, name: 'Committal: your word', text: 'A strapped-down horror whose loss has come does not turn at once: it stays strapped down while you authorise its committal (L), paying its sanity, or decline it (R), paying nothing. An offer not answered by the end of your next turn is declined.' });
     party('committalRecords', 'asylum', { name: 'Committal: a record for each', text: 'Each horror the Restraint straps down keeps its own record: a second Restraint never overwrites the first, and each commits when its loss comes.' });
     party('clinicalInsight', 'asylum', { name: 'Clinical Insight', text: 'Once a turn, when your reconnaissance identifies a horror you had never identified, the soldier nearest it keeps a free step for later. Horrors known as the fight starts never count.' },
       { type: 'step', what: 'the soldier nearest the horror identified', origin: 'doctrine', banked: true });
@@ -723,7 +723,7 @@
     };
     // The Spare Spool (a Watch relic, mods.wireSegments): once the wire is drawn, each copy draws one more segment in the
     // fight between another pair of aligned traps. The segments stand together; each breaks when one of its traps falls.
-    party('wireSegments', 'watch', { group: 'relic', name: 'The Spare Spool', text: 'A Watch relic: once the wire is drawn, each copy of the Spare Spool draws it once more in the fight between another pair of aligned traps. Every segment stands at once and breaks alone when one of its traps falls.' });
+    party('wireSegments', 'watch', { group: 'relic', standard: true, name: 'The Spare Spool', text: 'A Watch relic: once the wire is drawn, each copy of the Spare Spool draws it once more in the fight between another pair of aligned traps. Every segment stands at once and breaks alone when one of its traps falls.' });
     Engine.wireSegments = (v, side) => {
       const m = v.mods && v.mods[side];
       if (!m || !m.layLine || !m.wireSegments || !m.xf_wireSegments) return 0;

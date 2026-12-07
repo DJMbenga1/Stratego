@@ -301,7 +301,7 @@ strike; nothing in the lab reached the turn's ceiling.
 
 ## 11. What is left
 
-- The owner's approval of each flag (all are off in the shipped game).
+- The owner's approval of each flag (three are standard since 7 December 2026, section 13; the rest are off).
 - Balance: the larger lab run (section 9) gives direction, not size; the gates are unmeasured.
 
 The wire segments, the Committal authorise-or-decline step and the global sanity rebalance, listed here before, are built
@@ -484,8 +484,8 @@ stays hidden from the other side.
 | `runt` | ability | Kennel | Runt | A pack ability: defends one rank higher against a higher rank while a friend stands beside it. |
 | `denMother` | ability | Kennel | Den Mother | A pack ability: once a fight, when it falls, the next piece in the kennel comes out at once as well. |
 | `packLeader` | ability | Kennel | Pack Leader | A pack ability: once a fight, after it moves, each dog within two squares of it steps one square toward it. |
-| `sanityRebalance` | core | any | The sanity rebalance | An Eye, or a shown Cyclops, stares only at a piece of yours that moved this turn and stands beside it: a piece left beside it is not paid for again. Seeing a horror costs on Floors III and IV what it costs on I and II, on V what it cost on III, and on VI as before. From Floor IV down, each new floor restores what it adds to your limit. Each floor’s printed lines say so. |
-| `committalConsent` | faction | Asylum | Committal: your word | A strapped-down horror whose loss has come does not turn at once: it stays strapped down while you authorise its committal (L), paying its sanity, or decline it (R), paying nothing. An offer not answered by the end of your next turn is declined. |
+| `sanityRebalance` | core, standard | any | The sanity rebalance | An Eye, or a shown Cyclops, stares only at a piece of yours that moved this turn and stands beside it: a piece left beside it is not paid for again. Seeing a horror costs on Floors III and IV what it costs on I and II, on V what it cost on III, and on VI as before. From Floor IV down, each new floor restores what it adds to your limit. Each floor’s printed lines say so. |
+| `committalConsent` | faction, standard | Asylum | Committal: your word | A strapped-down horror whose loss has come does not turn at once: it stays strapped down while you authorise its committal (L), paying its sanity, or decline it (R), paying nothing. An offer not answered by the end of your next turn is declined. |
 | `committalRecords` | faction | Asylum | Committal: a record for each | Each horror the Restraint straps down keeps its own record: a second Restraint never overwrites the first, and each commits when its loss comes. |
 | `clinicalInsight` | faction | Asylum | Clinical Insight | Once a turn, when your reconnaissance identifies a horror you had never identified, the soldier nearest it keeps a free step for later. Horrors known as the fight starts never count. |
 | `admissionAbility` | faction | Asylum | Admission: what it knew | Admitting a horror, you may pay 4 sanity more for it to keep one ability: one it held, or one your study of its kind finds. |
@@ -513,7 +513,7 @@ stays hidden from the other side.
 | `trapCounterweight` | ability | Watch | Counterweight (trap) | A refit: your movers beside this trap defend one rank higher. |
 | `extendedSpool` | ability | Watch | Extended Spool | A refit: while this trap stands, the wire may be drawn once more in the fight (to reconnect or move it). |
 | `foldingMechanism` | ability | Watch | Folding Mechanism | A refit: when this trap may move, it may step one square diagonally, once a fight a copy. |
-| `wireSegments` | relic | Watch | The Spare Spool | A Watch relic: once the wire is drawn, each copy of the Spare Spool draws it once more in the fight between another pair of aligned traps. Every segment stands at once and breaks alone when one of its traps falls. |
+| `wireSegments` | relic, standard | Watch | The Spare Spool | A Watch relic: once the wire is drawn, each copy of the Spare Spool draws it once more in the fight between another pair of aligned traps. Every segment stands at once and breaks alone when one of its traps falls. |
 | `gillsStep` | mutation | any | Gills: through the water | Once a fight, after a soldier with Gills moves onto water without attacking, it may step one square more at once, without attacking. |
 | `manyJointedStrike` | mutation | any | Many-jointed: the diagonal Strike | Once a fight, after a Many-jointed soldier moves without attacking, it may attack one square diagonally at once. |
 | `lidlessWatch` | mutation | any | Lidless: the unblinking eye | Once a fight, when a Lidless soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight. |
@@ -525,7 +525,11 @@ stays hidden from the other side.
 ## 13. Pass 3: the wire's segments, Committal's word, the sanity rebalance
 
 The three items section 11 had left, built on the owner's word of 7 December 2026 ("Add these"), each behind its own
-flag and off until the owner approves it. Without them every fight and every descent plays as before.
+flag. The same day the owner made all three defaults ("add them all as defaults"): they are the first **standard
+rules**, flags marked `standard` (`Engine.standardFlags`) that `Run.setFlags` puts on every descent whatever the
+Settings say. A test or the bot names one off with `{ id: 0 }` or `'-id'` (kept through a save as 0). The banked action
+(J) and the bot's kept-action policy read only the experimental flags (`Engine.experimentalOn`, `Run.experimentalOf`), so
+the standard rules hold no kept action. Quick fights carry no flags.
 
 ### 13.1 The Spare Spool (`wireSegments`, relic, the Watch)
 

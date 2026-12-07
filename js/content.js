@@ -805,7 +805,7 @@
       tags: ["fort","flank"], mods: { watchChalk: 1 }, text: "When an enemy clears your trap, mark its square until another friendly piece falls. The first friendly mover entering that square gains one combat rank on its next attack.",
       stack: { kind: 'add', line: n => `The Watchman’s Chalk x${n}: a cleared friendly trap square marks the first friendly mover entering it before another friendly piece falls. It gains ${n} combat ranks on its next attack.` },
       works: "Friendly traps and movers close enough to reclaim their squares.", against: "Armies with few traps or no nearby follow-up movers.", links: { with: ["u:mine","covered_pit","u:major"], against: [] } },
-    // An experimental rule (Settings: Experimental rules, the flag wireSegments): offered only while it is on.
+    // A standard rule (the flag wireSegments, approved by the owner 7 Dec 2026): offered while it is on, as in every descent.
     spare_spool: { name: 'The Spare Spool', lore: 'Every watchman carries a second coil, and a third for the nights that need it.', icon: 'r_spare_spool', rarity: 'uncommon', price: 85,
       party: 'watch', flag: 'wireSegments', tags: ['trap', 'fort'], mods: { wireSegments: 1 },
       text: 'Once your wire is drawn, draw it once more each fight as a further segment between two other aligned traps. Every segment stands at once; each breaks alone when one of its traps falls.',
@@ -2421,7 +2421,7 @@
       text: 'The alienist from the hill asylum descends with his attendants and patients, hoping the discoveries below will explain the singing they all heard.',
       names: { warlord: 'Attendant', captain: 'Alienist', colonel: 'Warder', major: 'Matron', sapper: 'Apothecary', runner: 'Runaway', seer: 'Somnambulist', assassin: 'Crazed', martyr: 'Nurse', mine: 'Locked Door' },
       doctrine: { name: 'Unreadable', text: 'They learn nothing from your moves. A horror beside two of yours can only attack. Under half sanity, once a fight, move one horror, even into its own side (4 sanity; free while Shaken).' },
-      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act until its army loses another piece. If it survives, it fights for you (4 sanity).' },
+      signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act until its army loses another piece. If it survives, you may commit it to fight for you (4 sanity) or let it go.' },
       track: { name: 'Case files and Treatment', text: 'Each master: one more horror revealed per fight (up to 3). +2 sanity per held horror destroyed. Sightings cost half.' },
       mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, treatment: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
       units: ['warlord', 'major', 'sapper', 'runner', 'seer', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 48 },

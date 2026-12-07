@@ -868,14 +868,13 @@ test('Watch: the Spare Spool (wireSegments): each copy adds a segment beside the
   assert.ok(!Engine.ACTIONS.drawWire.canUse(Engine.viewFor(u, 'player'), 'player'));
 });
 
-test('the Spare Spool is offered only to the Watch, and only while its flag is on', () => {
+test('the Spare Spool is offered only to the Watch, and only while its flag is on (a standard rule: on in every descent)', () => {
   const run = Run.newRun({ seed: 7, start: 'watch' });
   const pool = () => Run.relicPool(run);
-  assert.ok(pool().indexOf('spare_spool') < 0, 'off by default');
-  Run.setFlags(run, ['wireSegments']);
-  assert.ok(pool().indexOf('spare_spool') >= 0, 'offered with its flag');
+  assert.ok(pool().indexOf('spare_spool') >= 0, 'on by default: a standard rule');
+  Run.setFlags(run, { wireSegments: 0 });
+  assert.ok(pool().indexOf('spare_spool') < 0, 'not offered with its rule named off');
   const other = Run.newRun({ seed: 7, start: 'grandarmy' });
-  Run.setFlags(other, ['wireSegments']);
   assert.ok(Run.relicPool(other).indexOf('spare_spool') < 0, 'the Watch’s alone');
   assert.equal(Content.relicEffects(['spare_spool', 'spare_spool']).mods.wireSegments, 2);
 });
