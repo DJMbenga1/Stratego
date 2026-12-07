@@ -82,6 +82,12 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
 - **Movement is eased** (the exception to steps): a move slides with a small hop and overshoot and lands with a
   squash and a puff of dust; a horror's piece lifts and waits a moment before it moves, so you see it coming.
   Sprites stay whole and pixelated while they move.
+- **Turns are announced on plaques** (owner, 7 Dec 2026): a plaque drops over the board's head frame and names the
+  turn or the action about to play, brass for yours (`turn-you`), violet for theirs (`turn-foe`), and steps out again.
+  The turn plate under the fight's name uses the same two plates, with the turn's slots as tags (`turn-slot-*`,
+  `tag-brass`, `tag-eld`) and their icons (`slot-m` an arrow for the maneuver, `slot-t` a blade for the tactical
+  action, `slot-x` a plus for an extra move). The piece about to act is held in brackets (violet; amber on the square
+  it attacks) for a beat before it moves.
 - **An attack is a short scene** (under a second, a little longer when a hidden piece turns over; `playClash` in
   `js/ui.js`; the owner found 1.5 s clunky): the attacker lifts, draws back and
   lunges; everything holds on a white frame for a beat; a hidden piece turns over; both ranks slam up large

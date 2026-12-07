@@ -196,6 +196,8 @@
       pres: null, paceTurn: null, paceSkip: false, probed: [], queued: null, endLate: 0,
       // Gratification: the fight's record of what you saw, where a long route just ended, the end card's accolades.
       grat: null, routeDone: null, accolades: null,
+      // The turn on the screen: the horrors' staged turn while it plays, and your turn's last slots as it was handed over.
+      foeTurn: null, youSlots: null,
     };
   }
 
@@ -1660,9 +1662,25 @@
       const g = run && run.fight && run.fight.game;
       return t === fightToken && g && g.phase === 'battle' && g.turn === 'enemy';
     };
+    // The staged turn (owner, 7 Dec 2026): the first think of their turn hands it over (a banner once your last action
+    // has played, then a beat before their first action); a later one holds their last action a moment before the next.
+    const first = foeTurnBegin(t);
+    const lead = (first ? PACE.handoverWait + PACE.handover : PACE.foeHold) * presK();
+    const base = () => (slide ? slide.start + slide.duration : t0 + pause);
+    if (first) {
+      const F = ui.foeTurn;
+      const hand = () => {
+        if (!live() || ui.foeTurn !== F || !F.pending) return;
+        F.pending = false;
+        if (presK()) showBanner('foe', 'The horrors’ turn');
+        updateFightStatus();
+      };
+      if (!F.pending) hand();
+      else (slide ? slide.painted : Promise.resolve()).then(() => setTimeout(hand, Math.max(0, base() + PACE.handoverWait * presK() - performance.now())));
+    }
     const hint = setTimeout(() => {
       if (live()) { ui.thinking = true; updateFightStatus(); }
-    }, (slide?.duration ?? pause) + THINK.show);
+    }, (slide?.duration ?? pause) + lead + THINK.show);
     holdIdle(t);
     function slice() {
       if (!live()) return releaseIdle(t);
@@ -1679,17 +1697,34 @@
       paceMark('thought', { ms: performance.now() - t0, worker: !!onWorker, pause });
       if (slide) await slide.painted;
       if (!live()) return;
-      const deadline = slide ? slide.start + slide.duration : t0 + pause;
       // A skip (skipPresentation) plays their action at once, waiting or not.
-      const wait = ui.paceSkip ? 0 : deadline - performance.now();
+      const wait = ui.paceSkip ? 0 : base() + lead - performance.now();
       if (wait > 0) {
-        const go = () => { clearTimeout(timer); if (paceWait === go) paceWait = null; enemyTurn(t, thought); };
+        const go = () => { clearTimeout(timer); if (paceWait === go) paceWait = null; foeCue(t, thought); };
         const timer = setTimeout(go, wait);
         paceWait = go;
-      } else enemyTurn(t, thought);
+      } else foeCue(t, thought);
     }
     const onWorker = !workerFailed && thinkOnWorker(Run.enemyInput(run), finish, () => setTimeout(slice, 0));
     if (!onWorker) setTimeout(slice, 0);
+  }
+  /* Before each action of theirs, the banner names it and the piece that will act is marked (violet brackets, and the
+   * square it attacks), for a moment (cue); then it plays. What it shows is what the action shows a moment later. */
+  function foeCue(t, T) {
+    const g = run && run.fight && run.fight.game;
+    if (t !== fightToken || !g || g.phase !== 'battle' || g.turn !== 'enemy') return;
+    if (ui.scene) { ui.scene.then(() => foeCue(t, T)); return; }
+    const k = presK(), F = foeStage(g), plan = k && F ? thoughtPlan(g, T) : null;
+    if (!plan) return enemyTurn(t, T);
+    if (F.pending) { F.pending = false; }
+    F.cue = plan;
+    if (plan.slot && F.slots) F.slots[plan.slot] = 'now';
+    showBanner('foe', plan.words);
+    ui.thinking = false;
+    renderBattleSelection();
+    const go = () => { clearTimeout(timer); if (paceWait === go) paceWait = null; F.cue = null; enemyTurn(t, T); };
+    const timer = setTimeout(go, PACE.cue * k);
+    paceWait = go;
   }
   function enemyTurn(t, T) {
     const g = run && run.fight && run.fight.game;
@@ -1697,21 +1732,128 @@
     if (ui.scene) { ui.scene.then(() => enemyTurn(t, T)); return; }
     ui.thinking = false;
     const before = snapshot();
+    const F = foeStage(g);
+    if (F) F.cue = null;
     // A thought made for another position (it never should be) is not played: they think again, with the clock's guard.
     const ev = (T && Run.enemyCommit(run, T)) || Run.enemyMove(run, undefined, { guardMs: THINK.guard });
     // Forward!'s first move does not use the turn, so the horrors may still have their move to make.
     const again = g.phase === 'battle' && g.turn === 'enemy';
-    ui.busy = again;
+    // Their last action: the board waits for it to land (endFoeTurn), so you see it before the turn is yours.
+    const hold = !again && g.phase === 'battle' && !!F;
+    ui.busy = again || hold;
     handleEvent(ev, before, '');
-    // Presentation pace: their next action follows as soon as this one has played (its tier's time, 60-100 ms when quiet).
+    // Presentation pace: their next action follows once this one has played and held a moment (foeHold).
     if (again && !ui.woke) horrorsThink(t, presLeft());
+    else if (hold) endFoeTurn(t, g);
+    else if (!again) ui.foeTurn = null;
   }
+  // After their last action: once it has played, a beat (settle), then the board is yours, with "Your turn".
+  function endFoeTurn(t, g) {
+    const F = foeStage(g);
+    if (ui.woke || !F) { ui.foeTurn = null; ui.busy = false; updateFightStatus(); return; }   // the master's banner reads first
+    if (F.slots) for (const k of ['maneuver', 'tactical']) if (F.slots[k] !== 'done') F.slots[k] = 'skip';
+    if (F.slots && F.slots.extra) F.slots.extra = F.slots.extra === 'now' ? 'done' : F.slots.extra;
+    const go = () => {
+      clearTimeout(timer);
+      if (paceWait === go) paceWait = null;
+      if (ui.scene) { ui.scene.then(go); return; }
+      if (ui.foeTurn !== F || game() !== g) return;
+      ui.foeTurn = null;
+      if (g.phase !== 'battle') return;
+      ui.busy = false;
+      if (g.turn === 'player' && !ui.woke && presK()) showBanner('you', 'Your turn', PACE.banner);
+      render(false);
+    };
+    const wait = ui.paceSkip ? 0 : presLeft() + PACE.settle * presK();
+    const timer = wait > 0 ? setTimeout(go, wait) : null;
+    paceWait = go;
+    if (!timer) go();
+  }
+
+  /* ---------- The turn on the screen (owner, 7 Dec 2026) ----------
+   * Whose turn it is and which of its two actions each side has taken, read from what both sides saw (the turn's
+   * actions are public: js/combat.js coordActs). Under the classic rules (one move a turn) there are no slots. */
+  // The turn's actions so far: { n, first: whether the first was the tactical action, armed: an extra move waits }.
+  function coordNow(g, side) {
+    if (!g || g.phase !== 'battle' || g.turn !== side || !(g.mods[side] && g.mods[side].coord) || !Engine.coordActs) return null;
+    const acts = Engine.coordActs(g, side), ex = g.extra && g.extra[side];
+    return { n: acts.length, first: acts.length ? !!acts[0].tactical : null, armed: !!(ex && ex.armed) };
+  }
+  // Which action the next one is: a first attack or turn action is the tactical action, a first quiet move (or a swap)
+  // the maneuver, and the second takes whichever is left. A move an armed extra move gives is neither ('extra').
+  const slotNext = (c, tactical) => !c ? null : c.armed ? 'extra' : c.n === 0 ? (tactical ? 'tactical' : 'maneuver') : c.n === 1 ? (c.first ? 'maneuver' : 'tactical') : 'extra';
+  const actTactical = id => ((Engine.ACTIONS[id] && Engine.ACTIONS[id].coordAs) || 'tactical') === 'tactical';
+  // Which action an event was ('maneuver', 'tactical', 'extra'), or null (a free action, End turn, a pass, the classic rules).
+  function slotOf(ev, before) {
+    const c = before && before.coord;
+    if (!c || !ev || ev.endTurn || ev.pass) return null;
+    if (ev.coordAct) return slotNext(Object.assign({}, c, { armed: false }), ev.action ? actTactical(ev.action) : !!ev.attack);
+    return ev.from && ev.to && !ev.action ? 'extra' : null;
+  }
+  // The slots of a turn so far: 'open', 'done' ('now' while theirs plays; 'skip' when the turn passed with it unused).
+  function slotsFrom(c) {
+    if (!c) return null;
+    const both = c.n >= 2;
+    return { maneuver: both || (c.n === 1 && !c.first) ? 'done' : 'open', tactical: both || (c.n === 1 && c.first) ? 'done' : 'open', extra: c.armed ? 'open' : null };
+  }
+  const SLOT_WORDS = { maneuver: 'maneuver', tactical: 'tactical action', extra: 'extra move' };
+  const slotWords = (slot, side) => slot ? `${side === 'enemy' ? 'Their' : 'Your'} ${SLOT_WORDS[slot]}` : side === 'enemy' ? 'Their move' : 'Your move';
+  // The horrors' staged turn, while it plays and until the board is yours again.
+  const foeStage = g => (ui.foeTurn && g && ui.foeTurn.game === g ? ui.foeTurn : null);
+  function foeTurnBegin(t) {
+    const g = game(), key = `${g.turnCount || 0}:${(g.moves && g.moves.enemy) || 0}`, F = foeStage(g);
+    if (F && F.key === key) { F.token = t; return false; }
+    const you = ui.youSlots && ui.youSlots.game === g ? ui.youSlots.slots : null;
+    ui.youSlots = null;
+    ui.foeTurn = { game: g, key, token: t, slots: slotsFrom(coordNow(g, 'enemy')), pending: !!presK(), you, cue: null };
+    return true;
+  }
+  /* What their thought will do, before it is played: the action's name on the banner, the square of the piece that will
+   * act, and the square it attacks. Only what the action itself shows as it plays (the piece that moves, and where). */
+  function thoughtPlan(g, T) {
+    if (!T || !T.done) return null;
+    const c = coordNow(g, 'enemy'), on = q => q && q.alive && q.r >= 0;
+    if (T.action) {
+      const a = T.action, A = Engine.ACTIONS[a.id];
+      if (a.id === 'endTurn') return { slot: null, words: 'They end the turn', at: [], aim: null };
+      if (!A || A.kind !== 'turn') return null;   // a free action: told as it is made
+      const tg = a.target, ids = typeof tg === 'string' ? [tg] : tg && typeof tg === 'object' ? ['by', 'a', 'b', 'id'].map(k => tg[k]).filter(x => typeof x === 'string') : [];
+      const at = ids.map(byId).filter(q => on(q) && q.owner === 'enemy').map(q => [q.r, q.c]);
+      const slot = slotNext(c, actTactical(a.id));
+      return { slot, words: slotWords(slot, 'enemy'), at, aim: null };
+    }
+    let R = null;
+    try { R = T.result || (T.job && T.job.result()); } catch (e) { return null; }
+    const m = R && R.move, p = m && byId(m.pieceId);
+    if (!m || m.pass || !on(p)) return null;
+    const slot = slotNext(c, !!m.attack);
+    return { slot, words: slotWords(slot, 'enemy'), at: [[p.r, p.c]], aim: m.attack ? [m.r, m.c] : null };
+  }
+  /* The banner at the head of the board: brass for you, violet for the horrors. Without a life it stays until the next
+   * one (their turn, action by action); with one it goes by itself. Nothing with animation off or during a skip. */
+  function showBanner(side, text, life) {
+    const housing = $('.housing'), k = presK();
+    housing?.querySelector('.turn-banner')?.remove();
+    if (!housing || !k) return;
+    const el = document.createElement('div');
+    el.className = `turn-banner ${side === 'foe' ? 'foe' : 'you'}${life ? ' brief' : ''}`;
+    el.setAttribute('aria-hidden', 'true');
+    el.textContent = text;
+    if (life) {
+      el.style.setProperty('--life', `${Math.round(life * k)}ms`);
+      setTimeout(() => el.remove(), life * k);
+    }
+    housing.append(el);
+  }
+  const clearBanner = () => document.querySelectorAll('.housing .turn-banner').forEach(el => el.remove());
 
   function snapshot() {
     const g = game();
     // turn: whose turn it was, and which of theirs (a turn's later actions add to its report, its trails stay drawn).
     return { revealed: new Set(g.pieces.filter(p => p.revealed).map(p => p.id)), alive: new Set(g.pieces.filter(p => p.alive).map(p => p.id)),
       turn: g.phase === 'battle' ? `${g.turn}:${(g.moves && g.moves[g.turn]) || 0}:${g.turnCount || 0}` : null, round: g.turnCount || 0,
+      // The turn on the screen: the actions of the side to move so far (public), to tell which one the event was.
+      side: g.phase === 'battle' ? g.turn : null, coord: g.phase === 'battle' ? coordNow(g, g.turn) : null,
       // Gratification: the clashes and the falls seen so far (the point the fight's record was kept at).
       hist: (g.history || []).length, blood: bloodSeen(g),
       // Interaction: what each hidden horror could be before the event (your view), for the callouts.
@@ -1790,19 +1932,24 @@
       relics: run && run.mode === 'run' ? run.relics : [], startId: run && run.startId, bossId: f.boss });
   }
 
-  /* ---------- Presentation pace (owner, 6 Dec 2026; docs/COMBAT.md 15, "Presentation audit (main game)") ----------
+  /* ---------- Presentation pace (owner, 6 Dec 2026; slowed and staged, owner, 7 Dec 2026; docs/COMBAT.md 15) ----------
    * Each event plays for as long as it matters. The figures are ms at full speed; Quick halves them, Off plays nothing:
-   *   quiet   a move or an action that shows nothing new                  60-100 (theirs from 80; by the distance)
-   *   attack  a clash the ranks on view foretold                          150
-   *   reveal  a horror shown for the first time                           230
-   *   upset   a lower rank wins, a trap bites, a draw-back or a stitch    360
-   *   combo   two or more rules acting in one turn                        420
-   *   master  a master's fall                                             800 (a 500 ms clash, then the end card)
-   * The clash, the slide and the pause before the horrors' next action take their length from it, so their second
-   * action follows the first as soon as it has landed. It reads only the event and what both sides saw (a clash shows
-   * both ranks), never a hidden kind, and it never writes to the game. While the board is not yours, a click or a key
-   * skips the rest of the turn's presentation (skipPresentation): every event is still told, in the same order. */
-  const PACE = { quiet: 60, foeQuiet: 80, quietMax: 100, attack: 150, reveal: 230, upset: 360, combo: 420, master: 800, masterScene: 500,
+   *   quiet   a move or an action that shows nothing new      yours 200 (+40 a square, at most 360); theirs 420 (+60, 700)
+   *   attack  a clash the ranks on view foretold              650
+   *   reveal  a horror shown for the first time               850
+   *   upset   a lower rank wins, a trap bites, a draw-back    1000
+   *   combo   two or more rules acting in one turn            1050
+   *   master  a master's fall                                 1500 (a 1000 ms clash, then the end card)
+   * The horrors' turn is staged so each of their actions can be followed (foeStage): the turn is handed over with a
+   * banner ("The horrors' turn", handover), then each action is announced by name on the banner ("Their maneuver",
+   * "Their tactical action") while the piece that will act is marked (cue), it plays, and it stays a moment (foeHold)
+   * before the next. After their last the board waits a beat (settle) and comes back with "Your turn". It reads only
+   * the event and what both sides saw (a clash shows both ranks), never a hidden kind, and it never writes to the game.
+   * While the board is not yours, a click or a key skips the rest of the turn's presentation (skipPresentation): every
+   * event is still told, in the same order. */
+  const PACE = { quiet: 200, quietStep: 40, quietMax: 360, foeQuiet: 420, foeStep: 60, foeQuietMax: 700,
+    attack: 650, reveal: 850, upset: 1000, combo: 1050, master: 1500, masterScene: 1000,
+    handoverWait: 350, handover: 550, cue: 420, foeHold: 450, settle: 300, banner: 1100, bannerYou: 900,
     light: 900, rareLight: 1500, chip: 1300, comboLight: 1200 };
   const presK = () => (ui.paceSkip ? 0 : animK());
   const paceRank = t => (INFO[t] && INFO[t].mover ? INFO[t].rank : 0);
@@ -1838,7 +1985,8 @@
     const shown = !!(ev.attack && (ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed))
       || g.pieces.some(p => p.owner === 'enemy' && p.revealed && !before.revealed.has(p.id));
     const d = ev.from && ev.to && !ev.action ? Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) : 0;
-    const slide = d ? Math.min(PACE.quietMax, (ev.side === 'enemy' ? PACE.foeQuiet : PACE.quiet) + 10 * (d - 1)) : 0;
+    const foe = ev.side === 'enemy';
+    const slide = d ? Math.min(foe ? PACE.foeQuietMax : PACE.quietMax, (foe ? PACE.foeQuiet : PACE.quiet) + (foe ? PACE.foeStep : PACE.quietStep) * (d - 1)) : 0;
     const tier = fell ? 'master' : acts.length && T.all >= 2 ? 'combo' : upsetOf(ev) ? 'upset' : shown ? 'reveal' : ev.attack ? 'attack' : 'quiet';
     // The rare moments: a master's fall, your supported attack over a higher rank, a probe of yours that decided the fight.
     const a = ev.attack, won = !!(a && ev.side === 'player' && (a.result === 'attacker' || a.result === 'capture'));
@@ -1924,6 +2072,7 @@
     document.querySelectorAll('.board .piece.slide').forEach(el => el.getAnimations().forEach(a => { try { a.finish(); } catch (e) { /* gone */ } }));
     clearLights();
     document.querySelectorAll('#fx > *, body > .bigtext').forEach(el => el.remove());
+    clearBanner();
     if (paceWait) paceWait();
     return true;
   }
@@ -2318,6 +2467,8 @@
   function handleEvent(ev, before, note) {
     const after = ui.busy;
     const pres = ui.pres = presOf(ev, before);
+    pres.slot = slotOf(ev, before);
+    yourActionTold(ev, before, pres);
     const scene = ev.attack && !ev.action ? playClash(ev, pres) : null;
     paceMark('event', { side: ev.side, attack: !!ev.attack, action: ev.action || null, scene: !!scene, tier: pres.tier, ms: pres.ms * pres.k });
     paceWasReady = false;   // the next time the board is found open counts from this event
@@ -2331,6 +2482,20 @@
       if (run?.fight?.game === fight) tellEvent(ev, before, note, done, pres);
     });
     updateFightStatus();
+  }
+
+  /* The turn on the screen: your action named on the banner as it begins to play, and your turn's slots kept as they
+   * ended while the turn is handed over (before a clash plays, so the plate never runs ahead of the board). */
+  function yourActionTold(ev, before, pres) {
+    const g = game(), slot = pres.slot;
+    if (ev.side !== 'player' || before.side !== 'player') return;
+    if (slot && pres.k) showBanner('you', slotWords(slot, 'player'), PACE.bannerYou);
+    if (!before.coord || g.phase !== 'battle' || g.turn === 'player') return;
+    const S = slotsFrom(before.coord);
+    if (slot === 'extra') S.extra = 'done'; else if (slot) S[slot] = 'done';
+    for (const k of ['maneuver', 'tactical']) if (S[k] !== 'done') S[k] = 'skip';
+    if (S.extra === 'open') S.extra = 'skip';
+    ui.youSlots = { game: g, slots: S };
   }
 
   function tellEvent(ev, before, note, scened, pres) {
@@ -2356,8 +2521,12 @@
     // a turn, every move of their turn.
     // Their tactical swap, made in plain view, is drawn as the two steps it is.
     const swapped = ev.side === 'enemy' && ev.action === 'swap' ? (Engine.firedFor(ev, 'player').find(e => e.rule === 'swap') || {}).ids || [] : [];
-    const steps = ev.side === 'enemy' && ev.from && ev.to && !ev.action ? [{ from: ev.from, to: ev.to }]
-      : swapped.length === 2 ? (([a, b]) => a && b ? [{ from: [b.r, b.c], to: [a.r, a.c] }, { from: [a.r, a.c], to: [b.r, b.c] }] : [])(swapped.map(byId)) : [];
+    // The turn on the screen: which of the turn's actions this was, on the trail, the report and the turn's slots.
+    const slot = pres.slot !== undefined ? pres.slot : slotOf(ev, before);
+    const steps = ev.side === 'enemy' && ev.from && ev.to && !ev.action ? [{ from: ev.from, to: ev.to, slot }]
+      : swapped.length === 2 ? (([a, b]) => a && b ? [{ from: [b.r, b.c], to: [a.r, a.c], slot }, { from: [a.r, a.c], to: [b.r, b.c] }] : [])(swapped.map(byId)) : [];
+    const F = ev.side === 'enemy' ? foeStage(g) : null;
+    if (F && F.slots && slot) { if (slot === 'extra') F.slots.extra = 'done'; else F.slots[slot] = 'done'; }
     if (steps.length) {
       const was = ui.foeMove && before.turn && ui.foeMove.turn === before.turn ? ui.foeMove.list : [];
       ui.foeMove = { turn: before.turn, list: was.concat(steps) };
@@ -2368,13 +2537,13 @@
     else if (ev.attack) {
       // A draw-back is told by the clash itself; the line carries the rule's icon (the Lantern, say).
       const { text, cls } = describeClash(ev), by = clashByLines(ev), w = fired.find(e => e.data && e.data.kind === 'withdraw');
-      items.push(line(text + note, 'reveal', cls, w ? { icon: C.ruleIcon(w.rule, w.side, run.relics), rule: w.rule } : null));
+      items.push(line(text + note, 'reveal', cls, Object.assign({ slot, side: ev.side }, w ? { icon: C.ruleIcon(w.rule, w.side, run.relics), rule: w.rule } : null)));
       for (const why of by) items.push(line(why, 'other', 'rule'));
     } else if (ev.pass) {
       items.push(line(ev.side === 'player' ? 'You pass.' : 'The horrors pass.', 'other'));
     } else {
       const taught = ev.side === 'enemy' && !ev.wasRevealed && (ev.far || ev.firstMove) && deduceMode() !== 'off';
-      items.push(line(describeMove(ev) + note, taught ? 'fact' : 'other'));
+      items.push(line(describeMove(ev) + note, taught ? 'fact' : 'other', '', { slot, side: ev.side }));
     }
     for (const n of ev.notes) {
       const p = byId(n.id);
@@ -2388,6 +2557,8 @@
     const burst = (ev.shuffled ? [line(`${shuffleWords()}: its hidden horrors have traded places, and your notes on them are void.`, 'fact', 'eld')] : []).concat(twistLines(ev));
     items.push(...burst);
     for (const e of fired) if (!(e.data && e.data.kind === 'withdraw' && !e.data.tooDeep)) items.push(firedLine(e));
+    // A turn action (a prod, a swap): its own firing is its line, and carries the action it was.
+    if (ev.action && slot) { const it = items.find(x => x.rule === ev.action) || items.find(x => x.rule); if (it && !it.slot) Object.assign(it, { slot, side: ev.side }); }
     // Combat rules (intent): the horrors' intention clue, vague and public, said in the turn's report on its schedule
     // (never a banner or a mark); none under the classic rules. A skip tells it all the same.
     const clue = clueText(ev, g);
@@ -2505,6 +2676,8 @@
   function finishFight() {
     const g = game();
     ui.busy = false;
+    ui.foeTurn = ui.youSlots = null;   // the turn on the screen: nothing more to stage
+    clearBanner();
     const f = run.fight;
     // What Fight rules and the enemy-view overlay read once the fight is over, taken while the fight still stands: the
     // skill, profile and Lullaby memory for the optional enemy-view overlay.
@@ -2748,9 +2921,11 @@
     if (!A || !D) return null;
     const def = byId(ev.attack.defenderId), att = byId(ev.pieceId);
     if (!def || !att) return null;
-    // Presentation pace: the scene plays in its tier's time (a master's fall in 500 ms, then a moment before the end card).
-    const want = pres ? (pres.tier === 'master' ? PACE.masterScene : pres.ms) : 0;
-    const scale = want ? want / sceneLength(ev, A.classList.contains('carried')) : 1, t0 = performance.now();
+    // Presentation pace: the scene plays in its tier's time (a master's fall in 1000 ms, then a moment before the end
+    // card). The motion keeps near its own speed (at most a third slower); the rest of the time is the hold on both
+    // ranks, so a longer clash is one that can be read, not one that drags.
+    const want = pres ? (pres.tier === 'master' ? PACE.masterScene : pres.ms) : 0, base = sceneLength(ev, A.classList.contains('carried'));
+    const scale = want ? Math.min(want / base, 1.35) : 1, hold = want ? Math.max(0, want - base * scale) / scale : 0, t0 = performance.now();
     return (async () => {
       SCENE.skip = false; SCENE.k = k * scale;
       SCENE.deadline = want ? t0 + want * k : Infinity;
@@ -2800,7 +2975,7 @@
       vs.style.left = Math.round(Math.min(innerWidth - 110, Math.max(110, mx))) + 'px'; vs.style.top = Math.round(Math.max(40, top - 6)) + 'px';
       fxLayer().append(vs);
       await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 65, 'ease-out');
-      await sWait(unseen ? 110 : 72);
+      await sWait((unseen ? 110 : 72) + hold);
       if (SCENE.skip) { vs.remove(); return skipped(); }
       const yLost = mine ? (res === 'defender' || res === 'both') : (res === 'attacker' || res === 'capture' || res === 'both');
       const tLost = mine ? (res === 'attacker' || res === 'capture' || res === 'both') : (res === 'defender' || res === 'both');
@@ -3700,36 +3875,55 @@
   function fightStatus(g) {
     if (inLineup()) return 'Arrange';
     if (g.phase === 'deploy') return 'Arrange';
-    if (ui.scene) return 'Clash';
     if (ui.woke) return 'The master wakes';
     if (g.phase === 'over') return endTitle(g).title;
-    if (g.turn === 'enemy') return ui.thinking ? 'The horrors weigh their move.' : 'The horrors move…';
-    if (ui.busy) return 'Resolving the move…';
-    const selected = ui.sel && byId(ui.sel);
-    // Two actions a turn: what is left once the first is taken (whether the second may still attack).
-    const coord = !!(g.mods.player && g.mods.player.coord && Engine.coordActs), v = coord ? Engine.viewFor(g, 'player') : null;
-    const left = coord ? turnLeft(g, v) : null;
-    if (left) {
-      const no = left.attack ? '' : ', no attack';
-      return selected ? `Move your ${nm('player', selected.type)}${no}` : `One more action${no}`;
-    }
-    if (selected) return `Move your ${nm('player', selected.type)}`;
-    const ex = v && v.extra && v.extra.player;
-    return coord && !(ex && ex.armed) && !Engine.coordActs(v, 'player').length ? 'Your move: two actions' : 'Your move';
+    const T = turnSlots(g);
+    return T && T.side === 'enemy' ? 'Their turn' : 'Your turn';
   }
-  // Whether the board waits for you (the turn line in amber).
+  // Whether the board waits for you (the turn plate lit).
   const fightReady = g => !!g && !inLineup() && g.phase === 'battle' && g.turn === 'player' && !ui.busy && !ui.woke && !ui.scene && !ui.lastFight;
-  const turnText = status => `${status === 'The horrors weigh their move.' ? '<span class="think" aria-hidden="true"></span>' : ''}${esc(status)}`;
+  /* The turn plate (owner, 7 Dec 2026): whose turn it is, on a plate in the side's colour, and its two actions, the
+   * maneuver and the tactical action, each still to take, taken, or (theirs) being taken. An extra move that waits
+   * shows as a third. While their turn is handed over it still shows yours as it ended. */
+  function turnSlots(g) {
+    const F = foeStage(g);
+    if (F) return F.pending && F.you ? { side: 'player', slots: F.you } : { side: 'enemy', slots: F.slots };
+    if (!g || g.phase !== 'battle') return null;
+    // Your last action is still playing and the turn not yet handed over: your turn as it ended.
+    const Y = ui.youSlots;
+    if (Y && Y.game === g && g.turn === 'enemy' && presK()) return { side: 'player', slots: Y.slots };
+    return { side: g.turn, slots: slotsFrom(coordNow(g, g.turn)) };
+  }
+  const SLOT_LABEL = { maneuver: 'Maneuver', tactical: 'Tactical', extra: 'Extra' };
+  const SLOT_SAY = { maneuver: 'Maneuver: a move that does not attack.', tactical: 'Tactical action: a move, an attack, or an action such as a prod.', extra: 'Extra move: a move a rule or relic gave.' };
+  const SLOT_STATE = { open: 'still to take', done: 'taken', now: 'being taken', skip: 'not taken' };
+  const SLOT_IC = { maneuver: 'm', tactical: 't', extra: 'x' };
+  function turnPlate(g, status, ready) {
+    const T = inLineup() || g.phase !== 'battle' || ui.lastFight ? null : turnSlots(g);
+    const who = T ? (T.side === 'enemy' ? 'foe' : 'you') : 'none';
+    const think = ui.thinking && who === 'foe' ? '<span class="think" aria-hidden="true"></span>' : '';
+    const slots = T && T.slots ? ['maneuver', 'tactical', 'extra'].filter(k => T.slots[k]).map(k => {
+      const st = T.slots[k], say = `${SLOT_SAY[k]} ${who === 'foe' ? 'Theirs' : 'Yours'}: ${SLOT_STATE[st]}.`;
+      return `<span class="tp-slot ${k} ${st}" role="img" aria-label="${esc(say)}" title="${esc(say)}"><i class="ic ${SLOT_IC[k]}" aria-hidden="true"></i>${SLOT_LABEL[k]}</span>`;
+    }).join('') : '';
+    return `<span class="turn-plate ${who}"><span class="st" data-ready="${ready}">${think}${esc(status)}</span>${slots ? `<span class="tp-slots">${slots}</span>` : ''}</span>`;
+  }
   function announceFightStatus(status) {
     const live = $('#fight-status');
     if (live.textContent !== status) live.textContent = status;
   }
   function updateFightStatus() {
-    const line = $('.fight-id .turn .st');
-    if (!line) return;
-    const status = fightStatus(game());
-    line.dataset.ready = String(fightReady(game()));
-    if (line.textContent !== status) line.innerHTML = turnText(status);
+    const plate = $('.fight-id .turn-plate');
+    if (!plate) return;
+    const g = game(), status = fightStatus(g), html = turnPlate(g, status, fightReady(g));
+    // The plate the page shows remembers what it was drawn from; it is drawn again only when that changes.
+    if (plate.__plate !== html) {
+      const t = document.createElement('template');
+      t.innerHTML = html;
+      const el = t.content.firstElementChild;
+      el.__plate = html;
+      plate.replaceWith(el);
+    }
     announceFightStatus(status);
     paceNoteReady();
   }
@@ -3750,29 +3944,40 @@
     };
   }
   function fightActionPanel({ actions, extra, hint }, g) {
-    const main = actions.filter(a => a.core || a.active);
+    let main = actions.filter(a => a.core || a.active);
     const optional = actions.filter(a => !main.includes(a));
     if (g.phase === 'battle' && !inLineup() && !ui.lastFight) {
       const slots = Math.max(0, 2 - main.length);
       // Keep the same buttons in place when the turn passes, even though their readiness changes.
       const resting = g.turn !== 'player' || ui.busy;
       const ready = optional.filter(a => !a.disabled);
-      const quick = resting ? (ui.quickFightActions || []).map(uid => optional.find(a => a.uid === uid)).filter(Boolean).slice(0, slots) : [
-        ...ready.filter(a => a.preferred), ...ready.filter(a => !a.preferred),
-      ].slice(0, slots);
-      if (!resting) ui.quickFightActions = quick.map(a => a.uid);
-      main.push(...quick);
+      if (resting && ui.fightMain && ui.fightMain.game === g) {
+        // Their turn: every button keeps the place it had on yours, and one that is gone (End turn) leaves its place
+        // empty, so nothing beside the board moves while the horrors act.
+        const kept = ui.fightMain.uids.map(uid => actions.find(a => a.uid === uid) || null);
+        main = [...kept, ...main.filter(a => !kept.includes(a))];
+      } else {
+        const quick = resting ? (ui.quickFightActions || []).map(uid => optional.find(a => a.uid === uid)).filter(Boolean).slice(0, slots) : [
+          ...ready.filter(a => a.preferred), ...ready.filter(a => !a.preferred),
+        ].slice(0, slots);
+        if (!resting) ui.quickFightActions = quick.map(a => a.uid);
+        main.push(...quick);
+      }
+      // Two places at least, held empty when there is less to show, so the column below them stays put.
+      while (main.length < 2) main.push(null);
+      if (!resting) ui.fightMain = { game: g, uids: main.map(a => a && a.uid) };
     }
-    const rest = optional.filter(a => !main.includes(a));
+    const shown = main.filter(Boolean);
+    const rest = optional.filter(a => !shown.includes(a));
     const enabled = rest.filter(a => !a.disabled), disabled = rest.filter(a => a.disabled);
     if (!rest.length) ui.fightActionsOpen = false;
     const open = rest.length > 0 && !!ui.fightActionsOpen;
-    const buttons = list => list.map(a => a.html).join('');
+    const buttons = list => list.map(a => a ? a.html : '<span class="fight-action-held" aria-hidden="true"></span>').join('');
     return `<section class="fight-acts" aria-label="Battle actions">
       ${main.length ? `<div class="fight-action-main">${buttons(main)}</div>` : ''}
-      ${hint && !main.some(a => a.prompt) ? `<div class="action-guidance">${hint}</div>` : ''}
+      ${hint && !shown.some(a => a.prompt) ? `<div class="action-guidance">${hint}</div>` : ''}
       ${ui.lastFight ? '' : `<div class="fight-action-tools">
-        ${rest.length ? `<button type="button" class="btn ghost action-tools-toggle" data-act="fight-actions" aria-label="${main.length ? 'More actions' : 'Actions'}" aria-expanded="${open}" aria-controls="fight-action-extra">Actions</button>` : ''}
+        ${rest.length ? `<button type="button" class="btn ghost action-tools-toggle" data-act="fight-actions" aria-label="${shown.length ? 'More actions' : 'Actions'}" aria-expanded="${open}" aria-controls="fight-action-extra">Actions</button>` : ''}
         <button type="button" class="btn ghost" data-act="rulesin" aria-label="Fight rules"><span class="fight-rules-prefix">Fight</span> Rules</button>
       </div>`}
       ${rest.length ? `<div id="fight-action-extra" class="fight-action-extra" ${open ? '' : 'hidden'}>
@@ -3791,7 +3996,7 @@
     const turn = lu || g.phase === 'deploy' ? `${Engine.armySize(g.armies.player)} vs ${Engine.armySize(g.armies.enemy)} pieces` : `Turn ${g.turnCount}`;
     const rep = ui.report && ui.report.items ? ui.report : { items: [] };
     const first = rep.items[0], more = rep.items.length - 1;
-    const lead = first && first.icon ? `<span class="rep-icon">${spr(first.icon, '', '◆')}</span>` : '<span class="dot"></span>';
+    const lead = (first && first.icon ? `<span class="rep-icon">${spr(first.icon, '', '◆')}</span>` : '<span class="dot"></span>') + repSlot(first);
     const acts = renderActions();
     const wake = isBoss ? C.wakeOf(g, C.BOSSES[f.boss]) : null;
     // The wake's live counter, beside the turn: what is left before the master wakes, or that it is awake.
@@ -3802,7 +4007,7 @@
     /* On a wide screen the report stands above your army and the action controls above theirs. */
     return {
       info: `<section class="box fight-info ${isBoss ? 'boss' : ''}" aria-label="The fight">
-          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="name">${esc(f.name)}</span><span class="turn"><span class="st" data-ready="${ready}">${turnText(status)}</span><span class="tc">${turn}</span>${wakeChip}${findChip}${fieldChip}${pressChip}</span></div></div>
+          <div class="fight-id">${isBoss ? `<span class="tile foe">${spr(C.BOSSES[f.boss].sprite, '', '☠')}</span>` : ''}<div><span class="fid-top"><span class="name">${esc(f.name)}</span><span class="tc">${turn}</span></span><span class="turn">${turnPlate(g, status, ready)}${wakeChip}${findChip}${fieldChip}${pressChip}</span></div></div>
           <button type="button" class="report ${first ? first.cls : ''} ${ui.fresh ? 'fresh' : ''}" data-tip="report" data-act="report-more" aria-label="Show full move report" aria-describedby="fight-report-preview">${lead}<span class="rep-line"><span id="fight-report-preview" class="rep-text">${esc(first ? first.text : '')}</span>${more > 0 ? `<span class="rep-more" aria-hidden="true">+${more}</span>` : ''}</span></button>
           <span class="sr" aria-live="polite">${esc(rep.items.map(x => x.text).join(' '))}</span>
         </section>`,
@@ -4068,6 +4273,13 @@
       for (let i = fm ? fm.length - 1 : -1; i >= 0; i--) { const t = trailOf(fm[i], r, c); if (t) return t; }   // the newest move first
       return '';
     };
+    // The turn on the screen: where each of their actions ended carries its slot's mark (the maneuver's stride, the
+    // tactical action's blade), as on the turn's slots; and while one is announced, the piece that will act is marked.
+    const trailSlot = (r, c) => {
+      for (let i = fm ? fm.length - 1 : -1; i >= 0; i--) if (fm[i].slot && fm[i].to[0] === r && fm[i].to[1] === c) return fm[i].slot;
+      return '';
+    };
+    const cue = (F => (F && F.cue) || null)(foeStage(g));
     const notes = (run && run.fight && run.fight.notes) || {};
     const cells = [];
     for (let r = 0; r < g.rows; r++) {
@@ -4119,6 +4331,8 @@
         if (pairL) { const sp = Engine.pieceAt(g, r, c); if (sp && pairL[sp.id]) cls.push(pairL[sp.id]); }
         if (avengers.length) { const sp = Engine.pieceAt(g, r, c); if (sp && avengers.indexOf(sp.id) >= 0) cls.push('can-gaze'); }
         if (ui.clashAt && ui.clashAt[0] === r && ui.clashAt[1] === c) cls.push('clash');
+        if (cue && cue.at.some(([cr, cc]) => cr === r && cc === c)) cls.push('foe-cue');
+        if (cue && cue.aim && cue.aim[0] === r && cue.aim[1] === c) cls.push('foe-aim');
         const wired = wire.has(r + ',' + c);
         const chalked = g.phase === 'battle' && (g.memo.player?.watchChalk || []).some(m => m.r === r && m.c === c);
         let inner = chalked ? '<span class="watch-chalk-mark" title="Watchman’s Chalk: this square is marked." aria-hidden="true">×</span>' : '';
@@ -4139,6 +4353,8 @@
         const p = Engine.pieceAt(g, r, c);
         const tr = trailAt(r, c);
         if (tr) inner += `<span class="trail ${tr}" aria-hidden="true"></span>`;
+        const ts = tr === 'to' ? trailSlot(r, c) : '';
+        if (ts) inner += `<span class="trail-slot ${ts}" aria-hidden="true"></span>`;
         // Interaction: a route's squares (small brass dots, a ring where it ends).
         const rd = routeAt[r + ',' + c];
         if (rd) inner += `<span class="route-dot${rd === 'end' ? ' end' : ''}" aria-hidden="true"></span>`;
@@ -4156,7 +4372,7 @@
         const key = p?.id === ui.slide?.id && ui.slide ? inner.replace(/--slide-delay:[^;"]+/, '') : inner;
         const marked = tm ? ', ' + MARK_WORD[tm.out] + (tm.know ? ', ' + MARK_WORD[tm.know] : '') : '';
         const routed = rd ? (rd === 'end' ? ', where your route ends' : ', on your route') : '';
-        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (p && acted.has(p.id) ? ', it has acted this turn' : '') + (wired ? ', live tripwire' : '') + (chalked ? ', marked by Watchman’s Chalk' : '') + (fmk ? ', ' + fmk.label : '') + (bm ? breachWords(bm) : '') + (p && volSet.has(p.id) ? (volSet.size === 1 ? ', the only horror that may be their book' : ', a horror that may be their book') : '') + marked + routed, inner, key });
+        cells.push({ classes: cls.join(' '), style, r, c, label: sq([r, c]) + words + (p && acted.has(p.id) ? ', it has acted this turn' : '') + (wired ? ', live tripwire' : '') + (chalked ? ', marked by Watchman’s Chalk' : '') + (fmk ? ', ' + fmk.label : '') + (bm ? breachWords(bm) : '') + (p && volSet.has(p.id) ? (volSet.size === 1 ? ', the only horror that may be their book' : ', a horror that may be their book') : '') + marked + routed + (ts ? `, where their ${SLOT_WORDS[ts]} ended` : ''), inner, key });
       }
     }
     // Coordinates are engraved in the stone round the board.
@@ -5967,11 +6183,13 @@
     return tipHead('foe hidden-kind', unitSpr('enemy', t), esc(pl('enemy', t)), 'A horror not found yet · ' + kindWord(t, 'enemy')) + loreLine('enemy', t) + rulesList('enemy', t) + typeRuled(t) + facts + notes;
   }
   /* The move's whole report, for the details-card slot: every sentence whole, the most important first. */
+  // The turn on the screen: a report line's action (the maneuver's stride, the tactical action's blade), in the side's colour.
+  const repSlot = it => it && it.slot && SLOT_WORDS[it.slot] ? `<span class="rep-slot ${it.slot} ${it.side === 'enemy' ? 'foe' : 'you'}" role="img" aria-label="${esc(slotWords(it.slot, it.side))}" title="${esc(slotWords(it.slot, it.side))}"></span>` : '';
   function reportTip() {
     const rep = ui.report;
     if (!rep || !rep.items || !rep.items.length) return '';
     return `<div class="tip-sub">${esc(rep.head || 'This move')}</div><ul class="rep-list">${rep.items.map(it =>
-      `<li class="${it.cls || ''}">${it.icon ? `<span class="rep-icon">${spr(it.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span>${glossaryText(it.text)}</span></li>`).join('')}</ul>`;
+      `<li class="${it.cls || ''}">${it.icon ? `<span class="rep-icon">${spr(it.icon, '', '◆')}</span>` : '<span class="dot"></span>'}${repSlot(it)}<span>${glossaryText(it.text)}</span></li>`).join('')}</ul>`;
   }
   function tipHtml(el) {
     if (!el || !el.isConnected) return '';

@@ -436,7 +436,7 @@
     p: { top: [M.violet.h], left: [M.violet.l], right: [M.violet.o], bottom: [M.violet.o, M.violet.o] },
   });
   // Small tags (odds, labels).
-  for (const [k, m] of [['good', M.moss], ['warn', M.amber], ['bad', M.blood], ['eld', M.violet], ['bone', M.bone], ['iron', M.iron]]) A['tag-' + k] = plaque(m);
+  for (const [k, m] of [['good', M.moss], ['warn', M.amber], ['bad', M.blood], ['eld', M.violet], ['bone', M.bone], ['iron', M.iron], ['brass', M.brass]]) A['tag-' + k] = plaque(m);
 
   // Selection brackets: four corners and nothing between (no fill). They breathe in CSS.
   function brackets(m) {
@@ -528,6 +528,26 @@
     t: 2, r: 2, b: 2, l: 2, e: 8, fill: '#100d16',
     p: { top: ['#07060b', '#0a0810'], left: ['#07060b', '#0a0810'], bottom: ['#2a2338', '#15111c'], right: ['#2a2338', '#15111c'] },
   });
+  /* The turn (owner, 7 Dec 2026): whose turn it is and its two actions. The banner at the head of the board and the
+   * turn plate's name: a bevelled plate with notched corners, brass for yours, violet for theirs. An action still to
+   * take: the report's dark slot with a rim in the side's colour (turn-slot-*). An action taken: a filled tag (tag-brass
+   * yours, tag-eld theirs). */
+  function turnBanner(m) {
+    return frame({
+      t: 3, r: 3, b: 4, l: 3, e: 8, shadow: 1, fill: m.m,
+      p: { top: [m.o, m.h, m.l], left: [m.o, m.h, m.l], right: [m.o, m.d, m.m], bottom: [m.o, m.o, m.d, m.m] },
+      post: g => notch(g, 2, [[0, 0], [1, 0], [0, 1], [1, 1]], m.o, g.w - 1, g.h - 1),
+    });
+  }
+  A['turn-you'] = turnBanner(M.brass);
+  A['turn-foe'] = turnBanner(M.violet);
+  const turnSlot = m => frame({
+    t: 2, r: 2, b: 2, l: 2, e: 8, fill: '#100d16',
+    p: { top: [m.m, '#0a0810'], left: [m.m, '#0a0810'], bottom: [m.d, '#15111c'], right: [m.d, '#15111c'] },
+    post: g => notch(g, 1, [[0, 0], [1, 0], [0, 1], [1, 1]]),
+  });
+  A['turn-slot-you'] = turnSlot(M.brass);
+  A['turn-slot-foe'] = turnSlot(M.violet);
 
   /* ---------- Plain images ---------- */
   const I = {};
@@ -1364,6 +1384,22 @@
   I['mk-passage-warn'] = arch(M.blood);
   for (const [k, m] of [['on', M.blood], ['off', M.iron]]) {
     I['pip-' + k] = (() => { const g = grid(8, 7); shade(g, ['.GGGG.', 'GGGGGG', 'GGGGGG', 'GGGGGG', '.GGGG.'], { G: m }, 1, 1); return g; })();
+  }
+  /* The turn's two actions (owner, 7 Dec 2026), on the turn plate, the horrors' trail and the report: the maneuver a
+   * stride (an arrow), the tactical action a blade; an extra move a small plus. Lit in the side's colour on a dark slot
+   * (-you brass, -foe violet), in ink on a brass tag (-ink) and in bone on a violet one (-lit). */
+  const SLOT_ART = {
+    m: ['....B...', '....BB..', 'BBBBBBB.', 'BBBBBBBB', 'BBBBBBB.', '....BB..', '....B...'],
+    t: ['......BB', '.....BBB', '....BBB.', '.B.BBB..', '..BBB...', '..BB....', '.B..B...', 'B.......'],
+    x: ['..BB..', '..BB..', 'BBBBBB', 'BBBBBB', '..BB..', '..BB..'],
+  };
+  const SLOT_INK = { o: '#07060b', d: '#1a1008', m: '#2a1a0c', l: '#3a2614', h: '#4a3218' };
+  for (const [k, rows] of Object.entries(SLOT_ART)) {
+    for (const [v, m] of [['you', M.brass], ['foe', M.violet], ['ink', SLOT_INK], ['lit', M.bone]]) {
+      const g = grid(rows[0].length + 2, rows.length + 2);
+      shade(g, rows, { B: m }, 1, 1, v === 'ink' || v === 'lit' ? { outline: false } : undefined);
+      I['slot-' + k + '-' + v] = g;
+    }
   }
   I['acted'] = (() => { const g = grid(10, 8); shade(g, ['.......B', '......BB', 'B....BB.', 'BB..BB..', '.BBBB...', '..BB....'], { B: M.brass }, 1, 1); return g; })();
 

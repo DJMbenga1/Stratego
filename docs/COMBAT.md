@@ -368,23 +368,51 @@ Every way a fight ends is one entry of `Engine.defineVictory({ id, order, mod?, 
 
 ### Pacing by significance
 
-Each event plays for as long as it matters. The times are at full speed; **Quick** halves them, and **Off** plays none
-of it (results at once).
+Each event plays for as long as it matters, slow enough to follow (owner, 7 Dec 2026: the motion was "way too fast",
+and the horrors' turn above all must be slow and clear). The times are at full speed; **Quick** halves them, and
+**Off** plays none of it (results at once).
 
 | Tier | What happened | Time |
 | --- | --- | --- |
-| quiet | a move or an action that shows nothing new | yours 60 ms, theirs 80 ms, +10 a square, at most 100 |
-| attack | a clash the ranks on view foretold | 150 ms |
-| reveal | a horror shown for the first time | 230 ms |
-| upset | a lower rank wins, a trap bites, a draw-back or a stitch | 360 ms |
-| combo | two or more rules acting in one turn | 420 ms |
-| master | a master's fall | 800 ms (a 500 ms clash, then 300 ms with the board ringed before the end card) |
+| quiet | a move or an action that shows nothing new | yours 200 ms, +40 a square, at most 360; theirs 420 ms, +60 a square, at most 700 |
+| attack | a clash the ranks on view foretold | 650 ms |
+| reveal | a horror shown for the first time | 850 ms |
+| upset | a lower rank wins, a trap bites, a draw-back or a stitch | 1000 ms |
+| combo | two or more rules acting in one turn | 1050 ms |
+| master | a master's fall | 1500 ms (a 1000 ms clash, then the board ringed before the end card) |
 
 - The clash keeps its steps, scaled to its tier, and has a deadline: a step that would run past it is cut and the rest
-  drawn at once.
-- There are no fixed pauses. The horrors play as soon as your last event has played, and their second action as soon
-  as their first has. With Off nothing waits but their think.
-- The tier reads only the event and what both sides saw, never a hidden kind, and writes nothing to the game.
+  drawn at once. A longer tier holds its reveal longer rather than stretching every step.
+- Your own turn is never held up: the board opens as soon as your action has played. All the waiting is in theirs.
+
+### The horrors' turn, staged
+
+The horrors' turn plays one action at a time, each named before it moves (`horrorsThink`, `foeCue`, `endFoeTurn`):
+
+1. **Hand-over.** After your last action has played, a beat (350 ms), then a violet plaque on the board's head says
+   "The horrors' turn" and the turn plate turns violet.
+2. **Cue.** For each action: the plaque names it ("Their maneuver", "Their tactical action", "Their extra move",
+   "They end the turn"), the turn plate lights that slot, and violet brackets close on the piece that will act, with
+   amber brackets on the square it attacks. It holds 420 ms before the piece moves.
+3. **The action plays** at its tier's time (their quiet moves are the slowest, so the eye can follow them), then a hold
+   of 450 ms before the next cue.
+4. **Settle.** When their turn is over, 300 ms, then a brass plaque says "Your turn" and the board opens.
+
+At full speed a quiet turn of theirs takes about 3.5 s from your last click to your turn; Quick halves it, Off plays
+none of it (their think only). Their think overlaps the staging: it only adds where it runs longer. A click or a key
+skips the rest (below). Your own actions get a short brass plaque ("Your maneuver", "Your tactical action").
+
+### The turn plate
+
+Under the fight's name, the turn plate says whose turn it is ("Your turn", brass; "Their turn", violet) and shows the
+turn's two actions as slots: **Maneuver** (an arrow: a move that does not attack) and **Tactical** (a blade: a move, an
+attack or a turn action). An extra move (Forward! and the like) adds a third slot while it is armed. A slot is open,
+lit while it plays, then filled once used; a slot given up with End turn is struck through. The plate keeps your turn's
+slots, filled, until the hand-over plaque, so you see the turn you just played before theirs begins. Under the classic
+rules (one move a turn) the plate shows no slots.
+
+On the board, the square where each of their actions ended carries a small violet tag with that slot's icon, and the
+report line and its list carry the same icon, so a glance says which of their two actions did what.
 
 ### Skipping, looking and queueing
 
@@ -428,7 +456,7 @@ motion) and go with a skip. Sounds follow **Sound**. docs/ART_DIRECTION.md (Moti
 
 ### Presentation audit (main game)
 
-Measured 6 December 2026, after the combat rules joined every fight (the horrors take up to two actions a turn). The
+Measured 6 December 2026, before the slower pacing and the staged turn of 7 December (above), after the combat rules joined every fight (the horrors take up to two actions a turn). The
 question: where does the time go between your input and the next moment you can act?
 
 **Method.** `node tools/pace-audit.js --turns 10 --fights 2 --anim full,quick,off --file` serves the game over http

@@ -64,6 +64,27 @@ The four Terror reserves stay switched off. Their ideas are Reading Room bargain
 
 Still to build: pass 9 checkpoint. Pass 8 is built: seven specialist abilities (Signaller, Decoy, Recruiter, Cartographer, Mason, Bodyguard, Warden), named specialists at recruit rooms and the trader, per-ability badges, Levy weighing 0 (`test/specialists.test.js`). Do not turn on Light Sleepers, Known Faces, Dread or Harsh Ordeals.
 
+## Readable turns: slower motion, a staged horrors' turn (7 Dec 2026)
+
+The owner found fights confusing: the motion was "way too fast", and it was not clear whether a side had made its
+maneuver or its tactical action. Their turn above all had to be slow and clear, with no more information on the
+screen. What changed (docs/COMBAT.md section 15 has the times):
+- **Slower pacing** (`PACE` in js/ui.js): your quiet move 200 ms, theirs 420 ms and up; clashes 650 to 1500 ms by tier.
+  Your own turn is never held up; all the waiting is in theirs. Quick halves it, Off plays none of it; a click skips.
+- **Their turn is staged** (`horrorsThink`, `foeCue`, `endFoeTurn`): a hand-over plaque ("The horrors' turn"), then
+  for each action a plaque naming it ("Their maneuver", "Their tactical action") with brackets on the piece about to
+  act (and on the square it attacks) before it moves, then a brass "Your turn" plaque when the board opens.
+- **The turn plate** (`turnPlate`, `turnSlots`) replaces the status words ("Move your...", "One more action",
+  "Clash"): "Your turn" or "Their turn" with the turn's two slots, Maneuver (arrow) and Tactical (blade), open, lit,
+  filled or struck through (given up with End turn). The square where each of their actions ended carries a small
+  violet tag with that slot's icon; the report line carries it too. `slotOf` reads which slot an event used.
+- **Nothing beside the board moves during their turn:** the buttons over the horrors' column keep the places they had
+  on yours, an empty place held where End turn was (`ui.fightMain`, `.fight-action-held`); the report line holds three
+  lines on a wide screen.
+- New skin art (js/skin.js): `turn-you`/`turn-foe` plates, `turn-slot-you`/`-foe`, `tag-brass`, and the slot icons
+  `slot-{m,t,x}-{you,foe,ink,lit}`.
+- Tests: test/ui-pace.test.js (the staged turn's timeline), test/ui-combat.test.js (the plate through a turn).
+
 ## UI pass: less on the screen (1 Dec 2026)
 The owner: tips kept resizing the screen and put too much text on it; the board was still too small; expeditions should be a wheel; less clutter, with learning on separate pages.
 - **No coach.** `tip()`, `coachBox`, the setting and its key are gone. The `TIPS` texts stay and fill the **Tips** page (How to play has two tabs, Rules R and Tips T; `TIP_GROUPS`, `ruleTipList`, `tipsPage`).

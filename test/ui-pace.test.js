@@ -88,7 +88,7 @@ const cell = (page, r, c) => page.locator(`.cell[data-r="${r}"][data-c="${c}"]`)
 const ready = page => page.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 30000 });
 const pace = page => page.evaluate(() => window.__pace.slice());
 
-test('a quiet move plays short and the board stays open; the horrors\' second action follows the first without a long gap', async t => {
+test('your quiet move plays and the board stays open; the horrors\' turn is staged, each action named before it plays', async t => {
   const browser = await launch(t);
   if (!browser) return;
   try {
@@ -98,7 +98,18 @@ test('a quiet move plays short and the board stays open; the horrors\' second ac
     await page.locator('[data-act="start"]').waitFor();
     await page.keyboard.press('F');
     await ready(page);
-    // One quiet step: the slide is a quiet move's length (60-100 ms at full speed), and the board is open at once.
+    // The turn on the screen (owner, 7 Dec 2026): every banner at the head of the board, and every square marked before a
+    // horror acts from it, with the time.
+    await page.evaluate(() => {
+      window.__said = [];
+      new MutationObserver(list => {
+        for (const m of list) {
+          for (const n of m.addedNodes) if (n.classList?.contains('turn-banner')) window.__said.push({ t: performance.now(), banner: n.textContent });
+          if (m.type === 'attributes' && m.target.classList?.contains('foe-cue')) window.__said.push({ t: performance.now(), cue: m.target.dataset.r + ',' + m.target.dataset.c });
+        }
+      }).observe(document.querySelector('.housing'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    });
+    // One quiet step: the slide is a quiet move's length (200 ms for one square at full speed), and the board is open at once.
     const step = await page.evaluate(() => {
       for (const c of document.querySelectorAll('.board .cell')) {
         if (!c.querySelector('.piece.you')) continue;
@@ -110,35 +121,52 @@ test('a quiet move plays short and the board stays open; the horrors\' second ac
         if (!to) continue;
         to.click();
         const sprite = document.querySelector('.board .piece.slide');
-        return { slide: sprite ? parseFloat(sprite.style.getPropertyValue('--slide-time')) : null, ready: document.querySelector('.fight-id .st').dataset.ready };
+        return { slide: sprite ? parseFloat(sprite.style.getPropertyValue('--slide-time')) : null, ready: document.querySelector('.fight-id .st').dataset.ready,
+          banner: document.querySelector('.housing .turn-banner')?.textContent || null };
       }
       return null;
     });
     assert.ok(step, 'a soldier could step one square');
-    assert.ok(step.slide >= 60 && step.slide <= 100, `a one-square quiet slide lasts 60-100 ms (${step.slide})`);
+    assert.equal(step.slide, 200, `a one-square quiet slide lasts 200 ms (${step.slide})`);
     assert.equal(step.ready, 'true', 'the board stays open through your own quiet move');
+    assert.equal(step.banner, 'Your maneuver', 'your action is named as it plays');
     const mine = (await pace(page)).filter(e => e.name === 'event' && e.side === 'player');
     assert.equal(mine.length, 1);
     assert.equal(mine[0].tier, 'quiet');
-    // End turn: the horrors play their turn, each quiet action 60-100 ms, the next one as soon as the last has played.
-    await page.evaluate(() => { window.__pace.length = 0; });
+    // End turn: the horrors' turn is handed over with its banner, and each of their actions is named on the banner, its
+    // piece marked, a moment before it plays; it holds a moment after; then the board is yours again, with "Your turn".
+    await page.evaluate(() => { window.__pace.length = 0; window.__said.length = 0; });
     await page.keyboard.press('F');
     await page.waitForFunction(() => { const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game; return g.turn === 'player' && g.moves.enemy >= 1; });
     await ready(page);
-    const log = await pace(page);
+    const log = await pace(page), said = await page.evaluate(() => window.__said.slice());
     const foe = log.filter(e => e.name === 'event' && e.side === 'enemy');
+    const banners = said.filter(x => x.banner);
     assert.ok(foe.length >= 1, 'the horrors acted');
-    for (const e of foe.filter(x => x.tier === 'quiet' && !x.action)) assert.ok(e.ms >= 60 && e.ms <= 100, `their quiet move plays 60-100 ms (${e.ms})`);
-    // Between two of their actions: no more than the first one's presentation, or their think if longer, and a little slack
-    // for the timers of a busy machine. (Before: the slide's 197 ms and 35 more, every time.)
+    assert.equal(banners[0].banner, 'The horrors’ turn', 'the turn is handed over first');
+    assert.equal(banners[banners.length - 1].banner, 'Your turn', 'and handed back');
+    const ready0 = log.find(e => e.name === 'ready' && e.t >= foe[foe.length - 1].t);
+    assert.ok(ready0, 'the board opens again after their last action');
+    assert.ok(Math.abs(banners[banners.length - 1].t - ready0.t) < 50, 'as "Your turn" is said');
+    for (const e of foe.filter(x => !x.action || x.action === 'swap')) {
+      // The action's name, and its piece marked, before it plays: the cue (420 ms), timers never early.
+      const named = banners.filter(b => b.t <= e.t && /^(Their (maneuver|tactical action|extra move)|They end the turn)$/.test(b.banner)).pop();
+      assert.ok(named, 'their action is named before it plays');
+      assert.ok(e.t - named.t >= 400, `the name comes a moment before (${Math.round(e.t - named.t)} ms)`);
+      assert.ok(said.some(x => x.cue && x.t <= e.t && x.t >= named.t - 20), 'and the piece that acts is marked');
+    }
+    for (const e of foe.filter(x => x.tier === 'quiet' && !x.action)) assert.ok(e.ms >= 420 && e.ms <= 700, `their quiet move plays 420-700 ms (${e.ms})`);
+    // Between two of their actions: the first one's presentation, a hold (450 ms) and the next one's cue (420 ms), or their
+    // think if longer, and some slack for the timers of a busy machine.
     for (let i = 1; i < foe.length; i++) {
       const thought = log.filter(e => e.name === 'thought' && e.t > foe[i - 1].t && e.t <= foe[i].t).pop();
-      const due = Math.max(foe[i - 1].t + foe[i - 1].ms, thought ? thought.t : 0);
-      assert.ok(foe[i].t - due < 250, `their next action follows (${Math.round(foe[i].t - due)} ms late)`);
+      const due = Math.max(foe[i - 1].t + foe[i - 1].ms + 450 + 420, thought ? thought.t + 420 : 0);
+      assert.ok(foe[i].t >= foe[i - 1].t + foe[i - 1].ms + 800, `their next action waits for the last to be seen (${Math.round(foe[i].t - foe[i - 1].t)} ms)`);
+      assert.ok(foe[i].t - due < 400, `and then follows (${Math.round(foe[i].t - due)} ms late)`);
     }
-    assert.ok(log.some(e => e.name === 'ready' && e.t >= foe[foe.length - 1].t), 'the board opens again after their last action');
     // And you can act: a soldier is chosen with a click.
     assert.equal(await page.locator('.fight-id .st').getAttribute('data-ready'), 'true');
+    assert.equal(await page.locator('.fight-id .st').textContent(), 'Your turn');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
@@ -332,7 +360,7 @@ test('the squares a rule acted on light and go, two of your rules show a count, 
     assert.deepEqual(errors, []);
     await page.close();
 
-    // A master's fall: your 7 takes their book. A 500 ms clash, the whole board ringed, and the end card waits a moment
+    // A master's fall: your 7 takes their book. A 1000 ms clash, the whole board ringed, and the end card waits a moment
     // more, hidden; a click shows it at once.
     const boss = masterFight();
     sparse(boss, [
@@ -349,7 +377,7 @@ test('the squares a rule acted on light and go, two of your rules show a count, 
     await second.page.locator('.endcard').waitFor({ state: 'attached' });
     const fell = (await pace(second.page)).filter(e => e.name === 'event').pop();
     assert.equal(fell.tier, 'master');
-    assert.equal(fell.ms, 800);
+    assert.equal(fell.ms, 1500);
     assert.equal(await second.page.locator('.board .hl.rare.all').count(), 1, 'the whole board is ringed');
     assert.equal(await second.page.locator('.board .hl.rare[data-at="0,6"]').count(), 1, 'and the square it fell on');
     assert.ok(await second.page.locator('.endcard').evaluate(el => el.classList.contains('late')), 'the end card waits');
