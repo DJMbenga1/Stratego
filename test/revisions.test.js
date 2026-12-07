@@ -44,8 +44,13 @@ test('every revision is a flag of its own, names a relic that exists, and says w
   assert.equal(Content.RELICS.spearhead.text, Engine.REVISIONS.spearhead.text);
   Content.applyRevisions({});
   assert.equal(Content.RELICS.spearhead.text, was);
-  const run = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['spearhead', 'grants'] });
-  assert.deepEqual(Run.flagsOfRun(run).filter(k => !Engine.XFLAGS[k].standard).sort(), ['grants', 'spearhead']);
+  // Every revision is a base rule: a run naming none prints them all.
+  Run.newRun({ seed: 3, start: 'grandarmy' });
+  for (const id of ids) assert.equal(Content.RELICS[Engine.REVISIONS[id].relic].text, Engine.REVISIONS[id].text, id + ' printed in the base game');
+  // The classic rules with two named: those two alone.
+  const run = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic', 'spearhead', 'grants'] });
+  assert.deepEqual(Run.flagsOfRun(run).sort(), ['grants', 'spearhead']);
+  assert.equal(Content.RELICS.spearhead.text, Engine.REVISIONS.spearhead.text);
 });
 
 test('The Hobnailed Boots: Forward! keeps its lock under the flag; March primes the same soldier, after a move that is not an attack', () => {

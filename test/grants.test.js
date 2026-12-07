@@ -31,25 +31,47 @@ const G = { xf_grants: 1 };
 const srcs = s => Engine.pendingGrants(s, 'player').map(x => x.src + (x.armed ? '*' : ''));
 
 test('the flags: a run carries the ones it names, every fight puts them on the player, unknown ids are dropped', () => {
-  // The standard rules (the owner approved them, 7 Dec 2026) come with every run; the rest only when named.
-  const std = Engine.standardFlags().sort();
-  assert.deepEqual(std, ['committalConsent', 'sanityRebalance', 'wireSegments']);
+  // Every flag is a base rule (the owner, 7 Dec 2026: "I want everything implemented into the game as the base rules"):
+  // every run plays them all unless one is named off; 'classic' names every flag off but those the list names.
+  const every = Object.keys(Engine.XFLAGS).sort();
+  assert.deepEqual(Engine.standardFlags().sort(), every);
+  // The first three made standard still carry .standard: they bank no action (experimentalOf reads the rest).
+  assert.deepEqual(every.filter(k => Engine.XFLAGS[k].standard), ['committalConsent', 'sanityRebalance', 'wireSegments']);
   const run = Run.newRun({ seed: 9, start: 'grandarmy', flags: ['grants', 'nonsense'] });
-  assert.deepEqual(Object.keys(run.flags).sort(), ['grants'].concat(std).sort());
-  assert.deepEqual(Run.flagsOfRun(run).sort(), ['grants'].concat(std).sort());
+  assert.deepEqual(Object.keys(run.flags).sort(), every, 'every flag, and the unknown id dropped');
+  assert.deepEqual(Run.flagsOfRun(run).sort(), every);
   assert.equal(Run.experimentalOf(run), true);
   const plain = Run.newRun({ seed: 9, start: 'grandarmy' });
-  assert.deepEqual(Run.flagsOfRun(plain).sort(), std, 'no experimental flag unless asked for: the standard rules only');
-  assert.equal(Run.experimentalOf(plain), false);
-  // A standard rule named off stays off, and a save remembers it.
+  assert.deepEqual(Run.flagsOfRun(plain).sort(), every, 'a run naming none plays every base rule');
+  assert.equal(Run.experimentalOf(plain), true, 'the base rules bank actions');
+  // The classic rules: every flag off but the ones named; an unknown id is still dropped.
+  const classic = Run.newRun({ seed: 9, start: 'grandarmy', flags: ['classic', 'grants', 'nonsense'] });
+  assert.deepEqual(Run.flagsOfRun(classic), ['grants']);
+  assert.ok(Object.keys(classic.flags).every(k => Engine.XFLAGS[k]), 'no unknown id kept');
+  assert.equal(Run.experimentalOf(classic), true);
+  const bare = Run.newRun({ seed: 9, start: 'grandarmy', flags: ['classic'] });
+  assert.deepEqual(Run.flagsOfRun(bare), []);
+  assert.equal(Run.experimentalOf(bare), false);
+  assert.equal(Run.experimentalOf(Run.newRun({ seed: 9, start: 'grandarmy', flags: ['classic', 'committalConsent', 'sanityRebalance', 'wireSegments'] })), false,
+    'the first three made standard bank no action');
+  // A rule named off stays off, and a save remembers it.
   const off = Run.newRun({ seed: 9, start: 'grandarmy', flags: { sanityRebalance: 0 } });
   assert.equal(off.flags.sanityRebalance, 0);
-  assert.deepEqual(Run.flagsOfRun(off).sort(), ['committalConsent', 'wireSegments']);
+  assert.deepEqual(Run.flagsOfRun(off).sort(), every.filter(k => k !== 'sanityRebalance'));
   Run.setFlags(off, off.flags);
   assert.equal(off.flags.sanityRebalance, 0, 'kept off through a load');
-  assert.deepEqual(Run.flagsOfRun(Run.newRun({ seed: 9, start: 'grandarmy', flags: ['-wireSegments'] })).sort(), ['committalConsent', 'sanityRebalance']);
+  assert.deepEqual(Run.flagsOfRun(Run.newRun({ seed: 9, start: 'grandarmy', flags: ['-wireSegments'] })).sort(), every.filter(k => k !== 'wireSegments'));
   const all = Run.newRun({ seed: 9, start: 'grandarmy', flags: ['all'] });
-  assert.deepEqual(Object.keys(all.flags).sort(), Object.keys(Engine.XFLAGS).sort());
+  assert.deepEqual(Object.keys(all.flags).sort(), every);
+  // Every fight puts the run's flags on the player (xf_<id>), and none named off.
+  for (const [r, on, gone] of [[plain, 'grants', null], [classic, 'grants', 'rewardEconomy'], [off, 'grants', 'sanityRebalance']]) {
+    Run.enterNode(r, r.map.rows[0].find(x => x.kind === 'fight').id);
+    assert.ok(Run.lockLineup(r), Run.lockWhy(r));
+    const m = r.fight.game.mods.player;
+    for (const k of Run.flagsOfRun(r)) assert.equal(m['xf_' + k], 1, k);
+    assert.equal(m['xf_' + on], 1);
+    if (gone) assert.ok(!m['xf_' + gone], gone + ' named off');
+  }
   const s = hand([['captain', 4, 2], ['banner', 5, 3]], [['runner', 0, 2], ['banner', 0, 0]], { player: G });
   assert.equal(Engine.flagOn(s, 'player', 'grants'), true);
   assert.equal(Engine.flagOn(s, 'enemy', 'grants'), false);

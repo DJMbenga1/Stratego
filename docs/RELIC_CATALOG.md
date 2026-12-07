@@ -8,11 +8,11 @@ records how the game answers it and every change made on the way.
 Everything here is **behind a flag**, as the action economy is (docs/ACTION_ECONOMY.md section 3): each new relic has a
 flag of its own in the group `catalog` (`js/catalog-relics.js`, `Engine.XFLAGS`), is dealt only while its flag is on, and plays
 only while its flag is on (a held catalog relic whose flag is off gives nothing: `Content.relicEffects` reads the run's
-flags). A descent with no flag plays exactly as before. Settings, Experimental rules, has **New relics from the catalog**
-(every catalog flag, and the grant system they lean on) beside Off, Earned actions and Every new rule. The owner
-turned every new rule on by default (7 Dec 2026): the setting starts at Every new rule, relic and reward (`all`, which
-holds the catalog), and a setting saved at an earlier default is moved to it once (js/ui.js, settings v 4); Off plays
-the classic relics. The flags stay flags: the tests, the bots and a descent begun without them play as before.
+flags). A descent with every flag named off plays the classic relics. Settings, Experimental rules, had **New relics from
+the catalog** (every catalog flag, and the grant system they lean on) until 7 Dec 2026. Since then every flag is a base rule of the game (the
+owner: "I want everything implemented into the game as the base rules that all other features will be built upon"):
+`Engine.standardFlags` is every flag, every descent plays the catalog, and Settings has no Experimental rules. A test
+compares with the classic relics by naming the flags off (`flags: ['classic']`, or `'-id'` for one).
 
 ## 1. What the repository held
 
@@ -38,7 +38,7 @@ catalog's 54 rare concepts would take the rare pool past 100. So:
 | Faction-only relics | `R.party` read by `relicOpen`, never used | used by the faction relics (`party`) |
 | Mechanic eligibility (never offer a relic the army cannot use) | none | `R.needs`, read by `relicOpen` (section 3) |
 | Relic flags | flags for revisions and abilities only | group `catalog`; `relicOpen` and `relicEffects` read them |
-| Revised reward economy (no relic for an ordinary win, elites a relic, Antiquary shops, the two rarity tables) | **not built**: every win deals a relic card by `C.RELIC_ODDS` | **built, behind the flag `rewardEconomy`** ([REWARD_ECONOMY.md](REWARD_ECONOMY.md); simulations in [REWARD_SIM.md](REWARD_SIM.md)) |
+| Revised reward economy (no relic for an ordinary win, elites a relic, Antiquary shops, the two rarity tables) | **not built**: every win deals a relic card by `C.RELIC_ODDS` | **built, a base rule** (the flag `rewardEconomy`, on in every descent; [REWARD_ECONOMY.md](REWARD_ECONOMY.md); simulations in [REWARD_SIM.md](REWARD_SIM.md)) |
 | Evolutions | one architecture: the Quarrymen’s Dynamite’s two branches on a master's screen | a registry of bases and branches (`Content.EVOLUTIONS`) on the same card; **all 16 of the catalog's branches built, parts E1 and E2** (section 4) |
 | Temporary abilities (the Struck-Through Roll (spec: The Company of One), the Misfits’ Tintype (spec: The Assembly of Misfits)) | none (a held ability is permanent) | **built, batch H1** (`lendAbilities`) |
 | Explicit permanent sacrifice (the Pawnbroker’s Ticket (spec: The Cursed Exchange), Laughing Saint) | none | **built, batch H2** (`useAction`'s exchange, `offerToSaint`; the soldier leaves the roster for good, after you confirm) |
@@ -221,8 +221,8 @@ part E2 the other four's (section 4): every branch is built.
   public (`VIEW_PUBLIC`), as Blooded's wins are: they say what happened in the open, never a hidden rank.
 - **The level stage.** `decide` runs a combat stage `level` (registered only by the Wrenhaven Spirit Level) after the plain
   comparison and every growth, before the strikes, Ironclad, the tie claims and the revenges.
-- **The Settings option.** Experimental rules has **New relics from the catalog** (`group:catalog`: every catalog
-  flag and `grants`). Every new rule (`all`), the default since 7 Dec 2026, holds them too.
+- **The base rules.** The catalog's flags were switched by Settings, Experimental rules (`group:catalog`: every
+  catalog flag and `grants`) until 7 Dec 2026, when every flag became a base rule and the setting went.
 - **Soldier development.** `u.dev[key]` on a roster soldier: counts and the fights they came from, written after a fight
   (`Run.catalogAfterFight`), so a milestone needs new fights (the Coward's Medal counts distinct fights).
 - **Payouts.** A catalog rule's entry carries `data.silver` or `data.sanity`; the run pays it (`Run.act`), and the entry
@@ -1291,8 +1291,8 @@ fights and 10 built positions was replayed with those keys left out of the JSON 
 
 In order (the catalog's section 6):
 
-1. **The reward economy** is built behind its own flag, `rewardEconomy` ([REWARD_ECONOMY.md](REWARD_ECONOMY.md)): ordinary
+1. **The reward economy** is built and a base rule of every descent (its flag, `rewardEconomy`, survives as a test's switch; [REWARD_ECONOMY.md](REWARD_ECONOMY.md)): ordinary
    wins without a relic card, elites a choice of three, masters by the master table, the Antiquary (five or six
    relics), the curio, the two rarity tables with their hard floor limits; `node tools/reward-sim.js` writes the
-   seeded simulations of the catalog's section 11 ([REWARD_SIM.md](REWARD_SIM.md)). It waits for the owner's approval.
+   seeded simulations of the catalog's section 11 ([REWARD_SIM.md](REWARD_SIM.md)). The owner made it, with every other flag, a base rule on 7 December 2026.
 2. The faction relics still planned. The evolutions are all built (parts E1 and E2).

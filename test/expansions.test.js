@@ -527,8 +527,11 @@ test('Order: the Raise takes the strongest by default; under raiseChoice another
     const other = list[1];
     return { order, list, other, out: Run.raise(order, other.id) };
   };
-  const off = pick(null);
+  const off = pick(['-raiseChoice']);
   assert.equal(off.out.raised, off.list[0].id, 'without the flag the choice is ignored');
+  // The base rules (raiseChoice among them): the choice is taken.
+  const base = pick(null);
+  assert.equal(base.out.raised, base.other.id);
   const on = pick(['raiseChoice']);
   assert.equal(on.out.raised, on.other.id);
 });
@@ -710,7 +713,7 @@ test('Asylum: Admission may keep an ability under its flag, for 4 sanity more', 
   const u = run.army[run.army.length - 1];
   assert.ok(u.quirks.indexOf(q) >= 0 && u.quirks.indexOf('relapsing') >= 0);
   assert.equal(before - run.sanity, Run.admissionPrice('major') + Content.ADMIT_ABILITY);
-  const plain = Run.newRun({ seed: 9, start: 'asylum' });
+  const plain = Run.newRun({ seed: 9, start: 'asylum', flags: ['-admissionAbility'] });
   assert.equal(Run.admissionAbility(plain, { id: 'e3', type: 'major' }), null, 'no flag, no ability');
 });
 
@@ -778,10 +781,11 @@ test('Works: Synchronized Gears gives engines beside one steam after a full-stea
 });
 
 test('Works: the flagged fittings are at the Workshop only under their flags, and only for an engine', () => {
-  const run = Run.newRun({ seed: 3, start: 'works' });
+  // The base rules with the fittings' flags named off; then on again.
+  const run = Run.newRun({ seed: 3, start: 'works', flags: Engine.EXPANSIONS.fittings.map(q => '-' + q) });
   run.screen = 'camp';
   run.parts = 30;
-  assert.ok(!Run.fittingsFor(run).pressureChamber);
+  for (const q of Engine.EXPANSIONS.fittings) assert.ok(!Run.fittingsFor(run)[q], q);
   Run.setFlags(run, Engine.EXPANSIONS.fittings);
   const all = Run.fittingsFor(run);
   for (const q of Engine.EXPANSIONS.fittings) assert.ok(all[q] && all[q].cost > 0 && all[q].q === q, q);
@@ -953,8 +957,9 @@ test('Watch refits: False Housing turns a rule’s look aside once; Counterweigh
 });
 
 test('Watch: the flagged refits are at the Trapworks only under their flags, and are never drawn', () => {
-  const run = Run.newRun({ seed: 5, start: 'watch' });
-  assert.ok(!Run.trapFittingsFor(run).ratchet);
+  // The base rules with the refits' flags named off; then on again.
+  const run = Run.newRun({ seed: 5, start: 'watch', flags: Engine.EXPANSIONS.refits.map(q => '-' + q) });
+  for (const q of Engine.EXPANSIONS.refits) assert.ok(!Run.trapFittingsFor(run)[q], q);
   Run.setFlags(run, Engine.EXPANSIONS.refits);
   for (const q of Engine.EXPANSIONS.refits) assert.ok(Run.trapFittingsFor(run)[q], q);
   run.screen = 'camp';
@@ -994,9 +999,11 @@ test('Mutations: Gills steps on from the water; Many-jointed strikes on the diag
 });
 
 test('Rites that buy actions: offered only under riteActions; read, each keeps its action for the soldier it names', () => {
-  const plain = Run.newRun({ seed: 4, start: 'order' });
+  const plain = Run.newRun({ seed: 4, start: 'order', flags: ['-riteActions'] });
   assert.ok(!Content.riteOffered(plain.flags, 'hastenedStep'));
   assert.ok(Content.riteOffered(plain.flags, 'lateHour'));
+  // The base rules: offered.
+  assert.ok(Content.riteOffered(Run.newRun({ seed: 4, start: 'order' }).flags, 'hastenedStep'));
   const s = hand([['major', 4, 2], ['runner', 5, 5]], [['runner', 0, 2]], { xf_riteActions: 1, rite: 3 });
   Engine.fillUses(s);
   for (const id of ['hastenedStep', 'drawnBlade', 'openedEye']) {

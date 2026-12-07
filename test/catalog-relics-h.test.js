@@ -48,7 +48,13 @@ test('batch H1: every relic has its flag, icon, stack line and mod defaults, and
   assert.ok(pool.indexOf('gibbering_idol') < 0, 'the Idol waits for a rite to read');
   const asylum = descent([], 7, 'asylum');
   assert.ok(Run.relicPool(asylum).indexOf('contract_silence') < 0, 'never to the Asylum: its movement is unreadable already');
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), []);
+  for (const id of BATCH) {
+    const off = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['-' + C.RELICS[id].flag] });
+    off.act = 3;
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 test('The Garrison Collection Plate: every third of yours to fall gives back a spent use; none spent, it waits for the next one spent', () => {
@@ -240,14 +246,17 @@ test('The Inkless Contract: the horrors read nothing from your movement; every l
 });
 
 test('batch H1: a descent with the flags off plays as before (no lent ability, no price, no bar)', () => {
-  const run = Run.newRun({ seed: 7, start: 'grandarmy' });
-  run.relics.push('forbidden_muster', 'door_closes', 'assembly_misfits');
-  const cap = Run.fieldCap(Run.newRun({ seed: 7, start: 'grandarmy' }));
-  assert.equal(Run.fieldCap(run), cap);
-  const g = fightOf(run);
-  const res = Run.beginFight(run);
-  assert.ok(!res.fired.some(x => ['forbiddenMuster', 'doorThatCloses', 'assemblyMisfits'].indexOf(x.rule) >= 0));
-  assert.ok(!(g.memo.player && g.memo.player.lent));
+  // The classic rules, and the base game with only these relics' own flags named off.
+  for (const flags of [['classic'], ['-forbiddenMuster', '-doorThatCloses', '-assemblyMisfits']]) {
+    const run = Run.newRun({ seed: 7, start: 'grandarmy', flags });
+    run.relics.push('forbidden_muster', 'door_closes', 'assembly_misfits');
+    const cap = Run.fieldCap(Run.newRun({ seed: 7, start: 'grandarmy', flags }));
+    assert.equal(Run.fieldCap(run), cap, flags.join());
+    const g = fightOf(run);
+    const res = Run.beginFight(run);
+    assert.ok(!res.fired.some(x => ['forbiddenMuster', 'doorThatCloses', 'assemblyMisfits'].indexOf(x.rule) >= 0), flags.join());
+    assert.ok(!(g.memo.player && g.memo.player.lent), flags.join());
+  }
 });
 
 /* ---------- Batch H2: the fallen that rise, the reserve given up, the copy, the champion, the relic in the flesh ---------- */
@@ -267,6 +276,14 @@ test('batch H2: every relic has its flag, icon, stack line and mod defaults, and
   for (const id of BATCH2.filter(x => x !== 'reliquary_flesh')) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
   assert.ok(pool.indexOf('reliquary_flesh') < 0, 'the Reliquary waits for a rank relic');
   assert.ok(Run.relicPool(descent(['bloodied_crown'])).indexOf('reliquary_flesh') >= 0);
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Object.assign(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] }), { act: 3 })).filter(id => BATCH2.indexOf(id) >= 0), []);
+  for (const id of BATCH2) {
+    const off = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['-' + C.RELICS[id].flag] });
+    off.act = 3;
+    off.relics.push('bloodied_crown');
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 test('The Empty Uniform: beaten by exactly one rank, the soldier comes back shown on the back row, once a copy', () => {
@@ -412,10 +429,13 @@ test('The Reliquary of Flesh: a rank relic laid on one soldier counts twice for 
 });
 
 test('batch H2: with the flags off nothing rises, nothing is copied and no relic is laid', () => {
-  const run = Run.newRun({ seed: 7, start: 'grandarmy' });
-  run.relics.push('mirror_battalion', 'two_deaths', 'cursed_exchange');
-  const g = fightOf(run);
-  assert.ok(!g.mods.player.mirrorBattalion && !g.mods.player.twoDeaths && !g.mods.player.cursedExchange);
-  Run.beginFight(run);
-  assert.ok(!g.pieces.some(p => p.temp));
+  // The classic rules, and the base game with only these relics' own flags named off.
+  for (const flags of [['classic'], ['-mirrorBattalion', '-twoDeaths', '-cursedExchange']]) {
+    const run = Run.newRun({ seed: 7, start: 'grandarmy', flags });
+    run.relics.push('mirror_battalion', 'two_deaths', 'cursed_exchange');
+    const g = fightOf(run);
+    assert.ok(!g.mods.player.mirrorBattalion && !g.mods.player.twoDeaths && !g.mods.player.cursedExchange, flags.join());
+    Run.beginFight(run);
+    assert.ok(!g.pieces.some(p => p.temp), flags.join());
+  }
 });

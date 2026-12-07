@@ -2554,8 +2554,8 @@
   /* The run's mods and run flags from the party doctrine (added once, never doubled) and the relics, each relic's
    * values added as many times as its effective count (a `true` counts 1 a copy; a key in its stack.flags stays a
    * switch). Writes mods.relicMult and mods.abilityMult, both public. */
-  /* What the relics held do. flags: the run's experimental flags (Run.effects passes them): a relic with a flag of its
-   * own (the revised catalog) gives nothing while that flag is off. Without flags (a fight set up by hand, the bots'
+  /* What the relics held do. flags: the run's flags (Run.effects passes them; every one is a base rule, on unless a test
+   * names it off): a relic with a flag of its own (the revised catalog) gives nothing while that flag is off. Without flags (a fight set up by hand, the bots'
    * sweeps) every relic named plays. */
   function relicEffects(ids, partyId, flags) {
     const mods = {}, run = {};
@@ -3781,7 +3781,7 @@
   /* The action economy's flagged revisions (js/revisions.js, docs/ACTION_ECONOMY.md section 3): a run that holds a
    * relic's flag reads its revised text. applyRevisions(flags) sets every revised relic's text for the run in play (the
    * screen has one run at a time) and puts back the printed text of the rest; RELICS[id].baseText keeps the original. */
-  /* The global sanity rebalance (the experimental rule sanityRebalance, docs/SANITY.md section 22): while a run that holds
+  /* The global sanity rebalance (the rule sanityRebalance, a base rule, docs/SANITY.md section 22): while a run that holds
    * it is in play, these levers replace the shipped ones in SANITY (and its neighbours); otherwise the shipped values
    * stand, put back exactly. The stare's own change (only a piece that moved this turn is stared at) is the rule's,
    * read from the side's flag in js/rules.js. */

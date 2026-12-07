@@ -100,10 +100,10 @@ test('E2: a held base offers its two branches; the Broken Spring’s only to the
     assert.ok(got.length > 5, base + ': the card falls due');
     for (const c of got) { assert.equal(c.evolution, true); assert.deepEqual(ids(c), branches, base); }
     // One flag off: the other branch alone.
-    const one = descent([base], { start, flags: [C.RELICS[branches[1]].flag] });
+    const one = descent([base], { start, flags: ['-' + C.RELICS[branches[0]].flag] });
     assert.ok(cards(one).filter(Boolean).every(c => ids(c).join() === branches[1]), base);
-    // Every flag off: no card for it.
-    assert.ok(cards(descent([base], { start, flags: [] })).every(c => c === null), base + ': flags off');
+    // Every flag off (the classic rules): no card for it.
+    assert.ok(cards(descent([base], { start, flags: ['classic'] })).every(c => c === null), base + ': flags off');
   }
   // The Broken Spring held by any other expedition: never a card (its branches are the Works').
   for (const start of ['grandarmy', 'burglars', 'order', 'kennel']) {
@@ -264,7 +264,7 @@ test('The Bell Tower’s Fee Box: the first paid raising a copy in each fight co
     assert.equal(fired(b, 'tollReturning').length, k === 1 ? 0 : 1);
   }
   // Without the Bell, or with the flag off: full price.
-  const off = orderFight(['toll_of_returning'], []);
+  const off = orderFight(['toll_of_returning'], ['-tollReturning']);
   fell(off.g, 1);
   const o0 = off.run.sanity;
   Run.raise(off.run);
@@ -417,8 +417,8 @@ test('Crane’s Gold-Stitched Purse: the Purse’s bounty again a copy', () => {
     assert.equal(run.silver - s0, 4 * (1 + k));
     assert.deepEqual(fired(ev, 'gildedDuel').map(e => e.data.amount), k ? [4 * k] : []);
   }
-  // Flags off: the Purse alone.
-  const off = duel(['gilded_duel'], undefined, []);
+  // Its flag off: the Purse alone.
+  const off = duel(['gilded_duel'], undefined, ['-gildedDuel']);
   const s0 = off.run.silver;
   strike(off.run, off.g);
   assert.equal(off.run.silver - s0, 4);
@@ -457,8 +457,8 @@ test('Crane’s Blank Coin: a soldier’s every third victory over a higher rank
   const { run, g } = duel(['masters_duel'], null);
   strike(run, g);
   assert.ok(run.army.every(x => !(x.dev && x.dev.duels)));
-  // Flags off, or without the Purse: no count.
-  const off = duel(['masters_duel'], undefined, []);
+  // Its flag off, or without the Purse: no count.
+  const off = duel(['masters_duel'], undefined, ['-mastersDuel']);
   strike(off.run, off.g);
   assert.ok(!(off.u.dev && off.u.dev.duels));
 });

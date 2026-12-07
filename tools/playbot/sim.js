@@ -95,9 +95,9 @@ function playFight(run, player, rng) {
       if (g.memo && g.memo.player && g.memo.player.frost && (g.memo.player.frost.now || []).length) t.frozenTurns = (t.frozenTurns || 0) + 1;
       t.leads.push(material(g, 'player') - material(g, 'enemy'));
       if (t.cands15 == null && g.turnCount >= 15) t.cands15 = meanCands(g);
-      // The action economy (docs/ACTION_ECONOMY.md): with its flags the bot takes a kept action, a march or Overdrive
-      // as soon as one is open (a plain policy, for the Battle Laboratory, tools/playbot/lab.js). Without experimental
-      // flags none is held (the standard rules hold none).
+      // The action economy (docs/ACTION_ECONOMY.md, a base rule of every descent): the bot takes a kept action, a march
+      // or Overdrive as soon as one is open (a plain policy, for the Battle Laboratory, tools/playbot/lab.js). Under the
+      // classic rules (a run with flags 'classic') none is held.
       const ga = Run.experimentalOf(run) ? grantAct(run, g) : null;
       if (ga) {
         const ev = Run.useAction(run, ga.id, ga.target);

@@ -57,8 +57,9 @@ Lullaby on the screen. The code is in section 19.
 - A move is still one square, up, down, left or right; runners still run a straight line.
 - Your turn has no cap of moves: extra moves run as long as their sources give them, each within its own printed
   limits (the owner, 7 December 2026: "the AI needs a limit for amount of extra actions they can make per turn, but
-  the player should not"). The horrors' turn holds four moves at most (three, as before, and one more for the second
-  action); a counted the Fallen Officer’s Sword chain still goes past it, as its card says.
+  the player should not"). The horrors' turn holds eight moves at most under the grant system, a base rule of every
+  descent (section 20); under the classic rules, four (three, as before, and one more for the second action). A counted
+  the Fallen Officer’s Sword chain still goes past it, as its card says.
 - The horrors play the same turn. Their two decisions are made one after the other, each from their own view.
 
 ## 3. Turn actions, gates, and when a turn passes
@@ -710,13 +711,13 @@ fight under these rules is more fun, tenser or clearer.
 | Tests | `test/combat.test.js`, `test/coord-actions.test.js`, `test/victory.test.js`, `test/ai-combat.test.js`, `test/ai-endgame.test.js`, `test/combat-compare.test.js`, `test/ui-combat.test.js`, `test/ui-objectives.test.js`, `test/ui-pace.test.js`, `test/ui-interaction.test.js`, `test/ui-gratification.test.js`; `test/combat-kit.js` builds fights for them |
 | Measurements | `docs/combat-results/`, `tools/playbot/compare.js`, `tools/playbot/compare-report.js`, `tools/pace-audit.js` |
 
-## 20. Earned actions (the action economy, flagged)
+## 20. Earned actions (the action economy, a base rule)
 
-With the `grants` flag (docs/ACTION_ECONOMY.md) the queue of section 5 holds every source's extra action, not only
+Under the grant system (the `grants` rule, docs/ACTION_ECONOMY.md, a base rule of every descent) the queue of section 5 holds every source's extra action, not only
 Exploitation's and the Manuscript's: a grant that arrives while another is armed waits on the list, in order, in the same
 turn; Decline (Z) passes up any armed grant, Take another first (U) reorders, Decline all (Y) passes them all up. A
 horrors' turn holds eight moves at most, sixteen extra actions and six from any one source; yours has no ceiling.
-Without the flag this page is the whole of the combat rules.
+Under the classic rules (the flag named off, for a test that compares) this page is the whole of the combat rules.
 
 Pass 2 (docs/ACTION_ECONOMY.md section 12) adds, each under its own flag: a kept action (the bank, J) for every
 ability that keeps one, merged when two rules keep one on the same event; a diagonal-only Strike (Many-jointed); two

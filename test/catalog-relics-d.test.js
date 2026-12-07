@@ -35,7 +35,13 @@ test('batch D: every relic has its flag, icon, stack line and a mod default', ()
   on.act = 3;
   const pool = Run.relicPool(on);
   for (const id of BATCH.filter(x => x !== 'pavlovs_bell' || on.army.some(u => u.type === 'mine'))) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), []);
+  for (const id of BATCH) {
+    const off = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['-' + C.RELICS[id].flag] });
+    off.act = 3;
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 test('The Unopened Dispatch Case: a draw-back from a horror already shown pays 6 silver, the first two in each fight (two more a copy)', () => {

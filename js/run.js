@@ -385,8 +385,8 @@
     run.ordeals = dealOrdeals(run);
     // The combat rules a test or a bot plays instead of the game's (combatOf): {} for the classic rules.
     if (opts.combat && typeof opts.combat === 'object') run.combat = Object.assign({}, opts.combat);
-    // The action economy's feature flags (docs/ACTION_ECONOMY.md, js/grants.js): the experimental rules this descent
-    // plays, from the settings page or a test. None by default: the game as it was.
+    // The rules' flags (docs/ACTION_ECONOMY.md, js/grants.js): every flag is a base rule, played by default; a test may
+    // name one off ('-id') or play the classic rules ('classic').
     setFlags(run, opts.flags);
     // The bot's "one Terror alone", and a reserve switched on for a measurement. A player's save drops both.
     if (opts.bot && Array.isArray(opts.terrorSet)) run.terrorSet = opts.terrorSet.map(n => n | 0);
@@ -396,17 +396,19 @@
     return run;
   }
   function terror(run) { return run ? (run.terror != null ? run.terror | 0 : (run.depth | 0)) : 0; }
-  /* The action economy's flags (js/grants.js, Engine.XFLAGS): run.flags is { id: 1 } for each flag the descent plays,
-   * read by fightGame into the player's mods (xf_<id>). An unknown id is dropped; 'all' switches on every flag. The
-   * standard rules (Engine.standardFlags: the owner approved them, 7 Dec 2026) play in every descent unless named off:
-   * { id: 0 } in an object or '-id' in a list, kept as 0 so a save remembers it (the tests and the bot use it). */
+  /* The rules' flags (js/grants.js, Engine.XFLAGS): run.flags is { id: 1 } for each flag the descent plays, read by
+   * fightGame into the player's mods (xf_<id>). Every flag is a base rule (Engine.standardFlags, the owner, 7 Dec 2026)
+   * and plays in every descent unless named off: { id: 0 } in an object or '-id' in a list, kept as 0 so a save
+   * remembers it. 'classic' in a list names every flag off but those the list names (the classic rules, for a test or
+   * a fixture that compares with them); 'all' switches on every flag. An unknown id is dropped. */
   function setFlags(run, flags) {
     if (!run) return {};
     const out = {}, off = {};
     const obj = flags && typeof flags === 'object' && !Array.isArray(flags);
     const list = Array.isArray(flags) ? flags : obj ? Object.keys(flags).filter(k => flags[k]) : [];
+    const classic = list.indexOf('classic') >= 0;
     if (obj) for (const k of Object.keys(flags)) if (!flags[k] && Engine.XFLAGS[k]) off[k] = 1;
-    for (const id of Engine.standardFlags()) out[id] = 1;
+    if (!classic) for (const id of Engine.standardFlags()) out[id] = 1;
     for (const id of list) {
       if (id === 'all') { for (const k of Object.keys(Engine.XFLAGS)) out[k] = 1; continue; }
       // A group of flags (group:catalog, the revised relic catalog), with the grant system they lean on.
@@ -420,13 +422,14 @@
       if (Engine.XFLAGS[id]) out[id] = 1;
     }
     for (const id of Object.keys(off)) out[id] = 0;
+    if (classic) for (const k of Object.keys(Engine.XFLAGS)) if (!(k in out)) out[k] = 0;
     if (Object.keys(out).length) run.flags = out; else delete run.flags;
     // The revised relics read their flagged text while this run is in play (js/content.js applyRevisions).
     if (C.applyRevisions) C.applyRevisions(run.flags);
     return out;
   }
   const flagsOfRun = run => Object.keys((run && run.flags) || {}).filter(k => run.flags[k] && Engine.XFLAGS[k]);
-  // Does the descent play any flag that is not a standard rule (Settings, Experimental rules)?
+  // Does the descent play any flag but the first three made standard (which bank no action: js/grants.js)?
   const experimentalOf = run => flagsOfRun(run).some(k => !Engine.XFLAGS[k].standard);
   function hasTerror(run, n) {
     if (!run) return false;
@@ -846,8 +849,8 @@
     return rules.length > 0 && rules.every(([k, key]) => P[k] && P[k][key] != null && P[k][key] !== false && P[k][key] !== 0) ? 1 : 0;
   }
   // Whether a relic may be offered to this run (docs/ROGUELIKE.md 5 and 6): it may wait for a floor (floorMin),
-  // belong to one expedition (party), wait for VARIETY's Nerve (nerve), or for its experimental rule (flag, Settings:
-  // Experimental rules). Holding it never keeps it back.
+  // belong to one expedition (party), wait for VARIETY's Nerve (nerve), or for its rule's flag (flag, a base rule on in
+  // every descent unless a test names it off). Holding it never keeps it back.
   // A relic of the revised catalog is dealt only while its flag is on, and one with `needs` only to an army that can
   // use it (needsMet).
   const relicOpen = (run, R) => !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE) &&

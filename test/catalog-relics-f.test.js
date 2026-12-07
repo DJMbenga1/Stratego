@@ -55,7 +55,13 @@ test('batch F: every relic has its flag, icon, stack line and a mod default, and
   // The Black Glass Chalice waits for a rite to read.
   assert.ok(pool.indexOf('black_communion') < 0);
   assert.ok(Run.needsMet(Object.assign({}, on, { ritebook: ['quietMind'] }), 'rites'));
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), []);
+  for (const id of BATCH) {
+    const off = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['-' + C.RELICS[id].flag] });
+    off.act = 3;
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 test('The Thirteen-Hour Watch: the first draw-back in each fight keeps a look until your next turn ends', () => {

@@ -3,9 +3,10 @@
  * Feature flags, the registry of every source of extra actions (grants), and the policy that lets several earned
  * actions wait for one another instead of cancelling one another.
  *
- * Flags. Every experimental rule is switched by a flag of its own, held as a side mod `xf_<id>` (public: both views
- * print it, the horrors' sampled worlds carry it, a save keeps it). Run.fightGame sets them from run.flags; a game made
- * without them plays exactly as before. Engine.flagOn(s, side, id) reads one.
+ * Flags. Every rule built on the action economy was made behind a flag of its own, held as a side mod `xf_<id>` (public:
+ * both views print it, the horrors' sampled worlds carry it, a save keeps it). Every flag is now a base rule, played in
+ * every descent (standardFlags, below); Run.fightGame sets them from run.flags. A game made without them (a test's
+ * hand-built fight, the classic rules a run names with 'classic') plays the classic rules. Engine.flagOn(s, side, id) reads one.
  *
  * Grants. A grant is an extra action a side has earned this turn: { src, type, lock, ...restrictions }. The engine's
  * one slot (s.extra[side]) is still where the action being taken waits, so every move filter, view and save reads it
@@ -50,9 +51,12 @@
       return f;
     }
     const grantsOn = (s, side) => flagOn(s, side, 'grants');
-    // The standard rules: flags the owner approved (f.standard), played in every descent unless named off. The rest stay
-    // experimental (Settings, Experimental rules). experimentalOn: does the side hold any flag that is not standard?
-    const standardFlags = () => Object.keys(XFLAGS).filter(k => XFLAGS[k].standard);
+    // The base rules: every flag is a standard rule, played in every descent unless named off (the owner, 7 Dec 2026:
+    // "I want everything implemented into the game as the base rules that all other features will be built upon").
+    // There are no experimental rules. f.standard still marks the first three made standard (the Spare Spool's segments,
+    // Committal's word, the sanity rebalance), which bank no action: experimentalOn, any flag but those, says a side may
+    // hold kept actions (the J action and the bots read it).
+    const standardFlags = () => Object.keys(XFLAGS);
     const experimentalOn = (s, side) => flagsOf(s, side).some(id => !(XFLAGS[id] && XFLAGS[id].standard));
 
     /* ---------- Grant types ----------
@@ -127,7 +131,10 @@
     }
     // The ceilings bind the horrors alone: your turn has none (Engine.uncapped, the owner's word of 7 December 2026).
     const ceilingHit = (s, side) => !Engine.uncapped(side) && grantLog(s, side).n >= GRANT_CEILING;
-    let seq = 0;
+    /* A grant's id (gid) is counted in the game's own state (s.grantSeq), so a save and its reload, and a copy the
+     * horrors think on, number their grants as the game does. A counter kept in this module ran on across games, and a
+     * reloaded fight numbered its next grant differently (the ordeals' replay checks found it once every flag was a base
+     * rule). The field appears only once the grant system has armed a grant. */
 
     /* ---------- The engine's hooks ---------- */
     const H = Engine.GRANT_HOOKS;
@@ -139,7 +146,7 @@
       const G = GRANT_SOURCES[extra && extra.src];
       const out = Object.assign({}, extra);
       if (!out.type && G) out.type = G.type;
-      if (!out.gid) out.gid = ++seq;
+      if (!out.gid) out.gid = s.grantSeq = (Number.isSafeInteger(s.grantSeq) ? s.grantSeq : 0) + 1;
       return out;
     };
     // The slot is taken: the grant waits its turn on the pending list.

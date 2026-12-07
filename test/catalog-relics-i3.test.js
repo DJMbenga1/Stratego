@@ -48,7 +48,13 @@ test('batch I3: every relic has its flag, icon, stack line and mod defaults, and
   }
   const crew = Run.relicPool(descent([])), army = Run.relicPool(descent([], 'grandarmy'));
   for (const id of BATCH) assert.ok(crew.indexOf(id) >= 0 && army.indexOf(id) < 0, id);
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'burglars' })).filter(id => BATCH.indexOf(id) >= 0), [], 'no flag, none dealt');
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'burglars', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), [], 'the classic rules: none dealt');
+  for (const id of BATCH) {
+    const off = descent([], C.RELICS[id].party);
+    Run.setFlags(off, ['-' + C.RELICS[id].flag]);
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 /* ---------- The Boston Calling Card ---------- */
@@ -238,10 +244,13 @@ test('The Two-Handed Bill of Sale: a relic bought takes a quarter off the next r
   const plain = descent([]);
   plain.contract = { unit: true, relic: true };
   assert.equal(Run.contractCut(plain, 'unit'), 0);
-  const off = Run.newRun({ seed: 3, start: 'burglars' });
-  off.relics.push('crooked_contract');
-  off.contract = { unit: true, relic: true };
-  assert.equal(Run.contractCut(off, 'unit'), 0);
+  // The classic rules, and the base game with only its own flag named off.
+  for (const flags of [['classic'], ['-crookedContract']]) {
+    const off = Run.newRun({ seed: 3, start: 'burglars', flags });
+    off.relics.push('crooked_contract');
+    off.contract = { unit: true, relic: true };
+    assert.equal(Run.contractCut(off, 'unit'), 0, flags.join());
+  }
 });
 
 /* ---------- The Unpriced Auction Catalogue ---------- */
@@ -385,7 +394,11 @@ test('The Turncoats’ Ledger: a bribed horror standing at a won fight’s end m
 
 /* ---------- Flags off ---------- */
 test('batch I3, flags off: held without their flags, the relics do nothing', () => {
-  const off = Run.newRun({ seed: 3, start: 'burglars' });
+  // The classic rules, and the base game with only these relics' own flags named off.
+  for (const flags of [['classic'], BATCH.map(id => '-' + C.RELICS[id].flag)]) heldOff(flags);
+});
+function heldOff(flags) {
+  const off = Run.newRun({ seed: 3, start: 'burglars', flags });
   off.act = 3;
   off.relics.push(...BATCH);
   const fx = Run.effects(off);
@@ -398,4 +411,4 @@ test('batch I3, flags off: held without their flags, the relics do nothing', () 
   assert.ok(!(off.catalogQueue && off.catalogQueue.length));
   Run.catalogDevelop(off, ending(off, [{ id: 'e3', owner: 'player', borrowed: true, wasOwner: 'enemy', alive: true, type: 'major', quirks: [] }]), true, summary());
   assert.ok(!(off.catalogQueue && off.catalogQueue.length));
-});
+}

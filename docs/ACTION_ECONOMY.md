@@ -5,8 +5,11 @@ that comes from **opportunities** as well as from ranks: extra moves, steps, att
 officers, terrain, deception, sacrifice, packs, deduction, steam and traps, each expedition by its own road. This page is
 the design, the audit that came before it, what was built, how it is switched, and what is left.
 
-Pieces are called by their role and rank, 7 down to 1. Everything new is **behind a feature flag** (section 3), off in
-the shipped game until the owner approves it, so a descent plays exactly as before unless a flag is switched on.
+Pieces are called by their role and rank, 7 down to 1. Everything new was built **behind a feature flag** (section 3).
+Since 7 December 2026 every flag is a base rule of the game (the owner: "I want everything implemented into the game as
+the base rules that all other features will be built upon"): `Engine.standardFlags` is every flag, every descent plays
+them, and Settings has no Experimental rules. A flag survives as a switch a test uses to compare with the classic rules
+(`flags: ['classic']`, or `'-id'` for one).
 
 ## 1. The audit: one slot for every extra move
 
@@ -217,10 +220,8 @@ Each expedition's audit and its prototype (flag group `faction`), by its own roa
 No dialog per grant (the owner's "little on the screen"). The hint under the board says the armed grant on one line:
 its source, its kind, who may take it, and how to pass it up; the grants waiting are named after it ("Then: ..."). The
 actions panel shows Take another first, Decline all, Draw and the prototypes' actions only while they may be used, with
-the keys the engine gives them. Settings has **Experimental rules**: Off, Earned actions wait their turn (`grants`), the
-catalog's options, or Every new rule, relic and reward (`all`), the default since 7 Dec 2026 (the owner: "I want all new
-features on for default"; a setting saved at an earlier default moves to it once); a new descent takes it, a descent in
-play from its next fight.
+the keys the engine gives them. Every flag is a base rule (7 Dec 2026), so there is no setting for them: every
+descent plays them, and a descent saved without one takes it as it loads.
 
 ## 8. The power audit
 
@@ -303,7 +304,8 @@ strike; nothing in the lab reached the turn's ceiling.
 
 ## 11. What is left
 
-- The owner's approval of each flag (three are standard since 7 December 2026, section 13; the rest are off).
+- Every flag is a base rule since 7 December 2026 (the owner: "I want everything implemented into the game as the base
+  rules that all other features will be built upon"); none waits for approval.
 - Balance: the larger lab run (section 9) gives direction, not size; the gates are unmeasured.
 
 The wire segments, the Committal authorise-or-decline step and the global sanity rebalance, listed here before, are built
@@ -528,10 +530,11 @@ stays hidden from the other side.
 
 The three items section 11 had left, built on the owner's word of 7 December 2026 ("Add these"), each behind its own
 flag. The same day the owner made all three defaults ("add them all as defaults"): they are the first **standard
-rules**, flags marked `standard` (`Engine.standardFlags`) that `Run.setFlags` puts on every descent whatever the
-Settings say. A test or the bot names one off with `{ id: 0 }` or `'-id'` (kept through a save as 0). The banked action
-(J) and the bot's kept-action policy read only the experimental flags (`Engine.experimentalOn`, `Run.experimentalOf`), so
-the standard rules hold no kept action. Quick fights carry no flags.
+rules**, flags marked `standard` that `Run.setFlags` puts on every descent. Later that day every flag became a standard
+rule (`Engine.standardFlags` is every flag); the `standard` mark still names these three. A test or the bot names one
+off with `{ id: 0 }` or `'-id'` (kept through a save as 0), or every one with `'classic'`. The banked action (J) and the
+bot's kept-action policy read the flags but these three (`Engine.experimentalOn`, `Run.experimentalOf`), which bank no
+action. Quick fights carry no flags.
 
 ### 13.1 The Spare Spool (`wireSegments`, relic, the Watch)
 

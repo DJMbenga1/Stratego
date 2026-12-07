@@ -54,7 +54,13 @@ test('batch I5: every relic has its flag, icon, stack line and mod defaults, and
   }
   const a = Run.relicPool(descent([])), ga = Run.relicPool(descent([], 'grandarmy'));
   for (const id of BATCH) assert.ok(a.indexOf(id) >= 0 && ga.indexOf(id) < 0, id);
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'asylum' })).filter(id => BATCH.indexOf(id) >= 0), [], 'no flag, none dealt');
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'asylum', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), [], 'the classic rules: none dealt');
+  for (const id of BATCH) {
+    const off = descent([], C.RELICS[id].party);
+    Run.setFlags(off, ['-' + C.RELICS[id].flag]);
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
   // Flags off: the records give nothing.
   const off = C.relicEffects(BATCH, 'asylum', {});
   for (const k of KEYS) assert.ok(!off.mods[k] && !off.run[k], k);
@@ -336,7 +342,9 @@ test('The Admission Ledger: an admission gives back its price and 2 sanity more 
   assert.equal(one.sanity, 32);
   assert.ok((one.catalogNotes || []).some(x => x.relic === 'admission_ledger'));
   assert.equal(admitOne(['admission_ledger', 'admission_ledger']).sanity, 34);
-  assert.equal(admitOne(['admission_ledger'], []).sanity, 30 - price, 'flag off: paid as ever');
+  // The classic rules, and the base game with only its own flag named off: paid as ever.
+  assert.equal(admitOne(['admission_ledger'], ['classic']).sanity, 30 - price, 'the classic rules: paid as ever');
+  assert.equal(admitOne(['admission_ledger'], ['-admissionLedger']).sanity, 30 - price, 'flag off: paid as ever');
   // The purse must still hold the price to admit.
   const poor = descent(['admission_ledger'], 'asylum', 21);
   poor.screen = 'reward';

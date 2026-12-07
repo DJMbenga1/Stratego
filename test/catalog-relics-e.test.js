@@ -35,7 +35,13 @@ test('batch E: every relic has its flag, icon, stack line and a mod default, and
   assert.ok(pool.indexOf('rat_kings_crown') < 0 && pool.indexOf('last_recruit') < 0);
   on.relics.push('reserve_battalion');
   assert.ok(Run.relicPool(on).indexOf('last_recruit') >= 0);
-  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy' })).filter(id => BATCH.indexOf(id) >= 0), []);
+  // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
+  assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), []);
+  for (const id of BATCH) {
+    const off = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['-' + C.RELICS[id].flag] });
+    off.act = 3;
+    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+  }
 });
 
 test('The Boy’s Enlistment Card: a reserve called up fights two ranks higher in its first attack, which spends it', () => {
