@@ -671,9 +671,12 @@
       destR = car.r; destC = car.c;
     }
     destR = from[0]; destC = from[1];
+    // The flagged corrections (js/revisions.js expeditionFixes): a dragged engine has moved, for steam as for the rest.
+    const fixes = !!(s.mods[p.owner] && s.mods[p.owner].xf_expeditionFixes);
     for (const car of plan) {
       const nr = car.r, nc = car.c;
       car.r = destR; car.c = destC; car.moved = true;
+      if (fixes) { car.steamShift = s.moves[p.owner]; if (car.steam) car.steam = 0; }
       destR = nr; destC = nc;
     }
     return true;
@@ -2636,8 +2639,8 @@
       const mark = p.combatMark;
       let n = (counts.boilerAttachment || 0) * (p.steam || 0)
         + (counts.blooded || 0) * (mark?.wins || 0)
-        + (counts.battleRhythm || 0) * (mark?.streak || 0)
-        + (counts.brotherhood || 0) * (mark?.friends || 0);
+        + (mods.xf_battleRhythm ? 0 : (counts.battleRhythm || 0) * (mark?.streak || 0))
+        + (mods.xf_brotherhood ? 0 : (counts.brotherhood || 0) * (mark?.friends || 0));
       // The action economy's revisions (js/revisions.js): a relic whose flag is on gives an action instead of a rank.
       if (mods.perfectReading && !mods.xf_perfectReading) {
         const foe = opponent(p.owner);
@@ -3104,6 +3107,8 @@
         // The flagged Forced March (js/revisions.js): the same soldier marches on, no attack, only after a move that
         // was not an attack.
         if (primed.same) { if (!ev.attack && p.alive && !endChecks(s, ev, me)) armExtra(s, me, { lock: { only: p.id }, noAttack: true, src: primed.src, type: primed.type, optional: true, standDown: true }); }
+        // A banked grant drawn before the turn's first move (js/revisions.js drawBanked) is armed after it, as it was kept.
+        else if (primed.after) { if (!endChecks(s, ev, me)) armExtra(s, me, Object.assign({}, primed.after)); }
         else
         // The grants flag: the follow-up keeps the primed grant's id and type, so it is counted once (js/grants.js).
         if (!endChecks(s, ev, me) && armExtra(s, me, Object.assign({ lock, src: primed.src, bonus: !!primed.bonus }, primed.gid ? { gid: primed.gid, type: primed.type } : {}))) ev.forward = primed.src === 'forward';

@@ -741,3 +741,11 @@ The other seven follow from his words or from keeping every one-copy result, and
 ## 17. The owner's answers (2 December 2026)
 
 Asked about Q6 (the Witch Bottle as charges at 110, 165, 250 silver, setting aside "once a descent") and Q3 (the Copying Press leaves curses such as Marked undoubled), the owner answered "both are fine". The two one-copy changes (legendaries may be offered again; tie claims take the strongest single claim) and every other default in section 15 drew no objection. The build takes every default.
+
+## 18. The action economy's ceilings (7 December 2026)
+
+The flagged revisions (docs/ACTION_ECONOMY.md section 3) stack as every relic does: each copy raises its own limit (a
+use a fight, a turn, a kept action), read through `Engine.copies`, so the Twin Glass and the Copying Press multiply them.
+What no count can pass: a source never triggers itself, a source grants at most six times a turn, a side sixteen times,
+a turn holds eight moves, and the emergency guard ends any turn of 48 (test/revisions.test.js runs a Bayonet held
+`Engine.MANY` times against them).

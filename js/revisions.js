@@ -53,16 +53,38 @@
       return x;
     };
     // Draw (J): arm a banked grant. It is a free action; the grant it arms is then the turn's extra move.
+    /* Draw (J): take a banked grant. A banked Step marked free is taken at once, as the free steps are (a shift: no
+     * move of the turn's). Any other is an extra move: before the turn's first move it primes, and is armed after that
+     * move (in the classic rules a turn's one move would otherwise be spent on it); after a move it is armed at once. */
+    const firstOfTurn = (v, side) => !(v.movedThisTurn[side] || []).length && !(Engine.coordActs && Engine.coordActs(v, side).length);
+    const stepsOf = (v, b) => {
+      const p = Engine.byId(v, b.by);
+      if (!p || !p.alive || Engine.bound(v, p)) return [];
+      return Engine.DIRS.map(([dr, dc]) => ({ r: p.r + dr, c: p.c + dc }))
+        .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&
+          (p.type === 'mine' || Engine.movesFor(Object.assign({}, v, { extra: { player: null, enemy: null } }), p).some(m => m.r === t.r && m.c === t.c && !m.attack)));
+    };
+    const drawable = (v, side, b) => b.free ? stepsOf(v, b).length > 0 : !slotTaken(v, side) && (firstOfTurn(v, side) || !Engine.armRefusal(v, side, bankExtra(b)));
     defineAction({
       id: 'drawBanked', key: 'J', kind: 'free', held: m => !!(m && Object.keys(m).some(k => k.indexOf('xf_') === 0 && m[k])),
-      canUse: (v, side) => myTurn(v, side) && !slotTaken(v, side) && Engine.grantOpen(v, side, 'bank', true) &&
-        bankOf(v, side).some(b => !Engine.armRefusal(v, side, bankExtra(b))),
-      targets: (v, side) => bankOf(v, side).map((b, i) => ({ i, by: b.by, src: b.src })).filter(t => !Engine.armRefusal(v, side, bankExtra(bankOf(v, side)[t.i]))),
+      canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'bank', true) && bankOf(v, side).some(b => drawable(v, side, b)),
+      targets(v, side) {
+        const out = [];
+        bankOf(v, side).forEach((b, i) => {
+          if (!drawable(v, side, b)) return;
+          if (b.free) for (const t of stepsOf(v, b)) out.push({ i, by: b.by, src: b.src, r: t.r, c: t.c });
+          else { const p = Engine.byId(v, b.by); out.push({ i, by: b.by, src: b.src, r: p.r, c: p.c }); }
+        });
+        return out;
+      },
       apply(s, side, t, fx) {
         const list = bankOf(s, side), b = list[t.i];
-        if (!b || b.by !== t.by || !Engine.armExtra(s, side, bankExtra(b))) return false;
+        if (!b || b.by !== t.by) return false;
+        if (b.free) fx.shift(b.by, t.r, t.c, 'bank');
+        else if (firstOfTurn(s, side)) s.extra[side] = { primed: true, src: b.src, type: b.type, after: bankExtra(b) };
+        else if (!Engine.armExtra(s, side, bankExtra(b))) return false;
         fx.memo(side, 'bank', list.filter((_, j) => j !== t.i));
-        return { ids: [b.by], data: { kind: 'draw', src: b.src, type: b.type } };
+        return { ids: [b.by], data: { kind: 'draw', src: b.src, type: b.type }, seen: 'owner' };
       },
     });
     defineGrant('bank', { type: 'act', origin: 'rule', what: 'a soldier holding a banked action', banked: true });
@@ -339,6 +361,180 @@
     revision('perfectExpedition', { relic: 'perfect_expedition', name: 'The Perfect Expedition: few graves',
       text: 'Win a fight losing at most one piece and earn 12 silver; losing none, 18 (each copy adds as much again).' });
     const huntPays = reason => reason === 'banner' || reason === 'breach' || reason === 'rout' || reason === 'objective';
+
+    /* ---------- The expeditions' prototypes (docs/ACTION_ECONOMY.md section 6) ----------
+     * One action engine for each expedition, each by its own road, each behind its own flag (group 'faction'). */
+    const proto = (id, f) => defineFlag(id, Object.assign({ group: 'faction' }, f));
+    const bankStep = (s, side, by, src, fx) => fx.memo(side, 'bank', banked(s, side, { src, type: 'step', by, free: true }));
+
+    // The Grand Army: Steel's draw-back is a withdrawal in good order (the attacker may step one square at once), and
+    // Press the Advantage: when Forward!'s second move wins an attack, the soldier that made the first may strike.
+    proto('steelStep', { name: 'Steel: an orderly withdrawal', party: 'grandarmy',
+      text: 'When Steel draws your attacker back from a loss, it may step one square at once, without attacking.' });
+    defineGrant('steelStep', { type: 'step', origin: 'signature', what: 'the steeled attacker that drew back' });
+    proto('pressAdvantage', { name: 'Press the Advantage', party: 'grandarmy',
+      text: 'When the second move of a Forward! wins an attack, the soldier that made the first move may attack at once.' });
+    defineGrant('pressAdvantage', { type: 'strike', origin: 'doctrine', what: 'the soldier that made the Forward!’s first move' });
+    defineRule({
+      id: 'xGrandArmy', always: true,
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !p) return;
+        if (Engine.flagOn(s, side, 'steelStep') && ctx.attackResult === 'withdrew' && p.alive && s.memo[side] && s.memo[side].steel && s.memo[side].steel.rescued === p.id &&
+            !Engine.grantBlocked(s, side, 'steelStep', ctx, slotTaken(s, side))) {
+          fx.memo(side, 'steel', { armed: false });
+          fx.arm(side, { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'steelStep', type: 'step', standDown: true, optional: true });
+          return { ids: [p.id], data: { kind: 'steelStep' } };
+        }
+        if (Engine.flagOn(s, side, 'pressAdvantage') && ctx.extra && ctx.extra.src === 'forward' && ctx.attackResult === 'attacker' &&
+            !Engine.grantBlocked(s, side, 'pressAdvantage', { extra: null }, slotTaken(s, side))) {
+          const first = Engine.byId(s, (s.movedThisTurn[side] || [])[0]);
+          if (!first || !first.alive || first.id === p.id) return;
+          fx.arm(side, { lock: { only: first.id }, attackOnly: true, src: 'pressAdvantage', type: 'strike', standDown: true, optional: true });
+          return { ids: [first.id], data: { kind: 'press' } };
+        }
+      } },
+    });
+
+    // The Dig: Open Passage: the 3 that knocks down shelving keeps a free step for later (through what it opened).
+    proto('openPassage', { name: 'Open Passage', party: 'dig',
+      text: 'When a 3 knocks down shelving, water or rock, it keeps a free step for later in the fight: one square, no attack.' });
+    defineGrant('openPassage', { type: 'step', origin: 'signature', what: 'the 3 that dug', banked: true });
+    // The Burglars: the Jemmy's peeker keeps a free step (in and out), and Clean Getaway: a 1 that wins an attack may
+    // step one square at once, without attacking, once a turn.
+    proto('jemmyStep', { name: 'The Jemmy: in and out', party: 'burglars',
+      text: 'The piece that picks a lock with the Jemmy keeps a free step for later in the fight: one square, no attack.' });
+    defineGrant('jemmyStep', { type: 'step', origin: 'signature', what: 'the piece that used the Jemmy', banked: true });
+    proto('cleanGetaway', { name: 'Clean Getaway', party: 'burglars',
+      text: 'Once a turn, when one of your 1s wins an attack, it may step one square at once, without attacking.' });
+    defineGrant('cleanGetaway', { type: 'step', origin: 'doctrine', what: 'the 1 that won' });
+    // The Order: Death Is a Door: a piece the Raise stands up keeps a free step.
+    proto('deathDoor', { name: 'Death Is a Door', party: 'order',
+      text: 'A piece you Raise keeps a free step for later in the fight: one square, no attack.' });
+    defineGrant('deathDoor', { type: 'step', origin: 'doctrine', what: 'the piece that rose', banked: true });
+    // The Kennel: The Chase: when a dog wins an attack, another dog within two squares may run to it (a move, no attack).
+    proto('theChase', { name: 'The Chase', party: 'kennel',
+      text: 'Once a turn, when one of your dogs wins an attack, another dog within two squares may move at once, without attacking.' });
+    defineGrant('theChase', { type: 'move', origin: 'doctrine', what: 'another dog within two squares' });
+    // The Works: Overdrive: once a fight, an engine at full steam vents it: after your next move it moves or attacks.
+    proto('overdrive', { name: 'Overdrive', party: 'works',
+      text: 'Once a fight, before your turn’s first move, an engine at full steam may vent it all: after that move, the engine moves or attacks again.' });
+    defineGrant('overdrive', { type: 'act', origin: 'doctrine', what: 'the engine that vented' });
+    // The Watch: Sound the Alarm: a horror destroyed by a trap or the wire gives the nearest soldier a kept attack (three
+    // a fight); Recover the Line: every third such kill returns one salvage part (two a fight).
+    proto('soundAlarm', { name: 'Sound the Alarm', party: 'watch',
+      text: 'When a trap or the wire destroys a horror, the soldier nearest it keeps an attack for later in the fight. Three a fight.' });
+    defineGrant('soundAlarm', { type: 'strike', origin: 'doctrine', what: 'the soldier nearest the trap’s kill', banked: true });
+    proto('recoverLine', { name: 'Recover the Line', party: 'watch',
+      text: 'Every third horror your traps or wire destroy returns one salvage part for a portable trap. Two a fight.' });
+    defineRule({
+      id: 'xExpeditions', always: true, each: 'piece',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !p || !p.alive || ctx.attackResult !== 'attacker') return;
+          if (Engine.flagOn(s, side, 'cleanGetaway') && INFO[p.type].rank === 1 && count(s, side, 'cleanGetaway').turn < 1 && !blocked(s, side, 'cleanGetaway', ctx)) {
+            fx.arm(side, { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'cleanGetaway', type: 'step', standDown: true, optional: true });
+            counted(s, side, 'cleanGetaway', fx);
+            return { ids: [p.id], data: { kind: 'getaway' } };
+          }
+          const pack = s.mods[side].pack || [];
+          if (Engine.flagOn(s, side, 'theChase') && pack.indexOf(p.type) >= 0 && count(s, side, 'theChase').turn < 1 && !blocked(s, side, 'theChase', ctx)) {
+            const dogs = mine(s, side).filter(q => q.id !== p.id && pack.indexOf(q.type) >= 0 && mover(q) && dist(p, q) <= 2).map(q => q.id);
+            if (!dogs.length) return;
+            fx.arm(side, { lock: { among: dogs }, noAttack: true, src: 'theChase', type: 'move', ownerOnly: true, standDown: true, optional: true });
+            counted(s, side, 'theChase', fx);
+            return { ids: [p.id], data: { kind: 'chase' } };
+          }
+        },
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, k = ctx.killer;
+          if (s.phase !== 'battle' || !p || p.owner === side || !INFO[p.type] || !INFO[p.type].mover) return;
+          const trapKill = (k && k.owner === side && k.type === 'mine') || ctx.result === 'wire';
+          if (!trapKill) return;
+          const out = [];
+          if (Engine.flagOn(s, side, 'soundAlarm') && count(s, side, 'soundAlarm').fight < 3) {
+            const q = s.pieces.filter(x => x.owner === side && mover(x)).sort((a, b) => dist(a, p) - dist(b, p) || (a.id < b.id ? -1 : 1))[0];
+            if (q) {
+              fx.memo(side, 'bank', banked(s, side, { src: 'soundAlarm', type: 'strike', by: q.id, attackOnly: true, optional: true, standDown: true }));
+              counted(s, side, 'soundAlarm', fx);
+              out.push({ ids: [q.id], data: { kind: 'alarm' }, seen: 'owner' });
+            }
+          }
+          if (Engine.flagOn(s, side, 'recoverLine')) {
+            const r = s.memo[side].recoverLine || { kills: 0, parts: 0 };
+            const kills = r.kills + 1, give = kills % 3 === 0 && r.parts < 2 && Number.isSafeInteger(s.memo[side].trapBag);
+            fx.memo(side, 'recoverLine', { kills, parts: r.parts + (give ? 1 : 0) });
+            if (give) { fx.memo(side, 'trapBag', s.memo[side].trapBag + 1); out.push({ ids: [], data: { kind: 'salvage' } }); }
+          }
+          return out;
+        },
+        entered(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!Engine.flagOn(s, side, 'deathDoor') || s.phase !== 'battle' || !p || p.owner !== side || !mover(p) || !p.raisedBy) return;
+          bankStep(s, side, p.id, 'deathDoor', fx);
+          return { ids: [p.id], data: { kind: 'door' }, seen: 'owner' };
+        },
+      },
+    });
+    defineAction({
+      id: 'overdrive', key: 'O', kind: 'free', held: m => !!(m && m.xf_overdrive),
+      canUse: (v, side) => !!v.mods[side].xf_overdrive && myTurn(v, side) && !slotTaken(v, side) && firstOfTurn(v, side) && count(v, side, 'overdrive').fight < 1 &&
+        Engine.ACTIONS.overdrive.targets(v, side).length > 0,
+      targets: (v, side) => mine(v, side).filter(p => Engine.isEngine(v.mods[side], p.type, p.quirks) && (p.steam || 0) >= Engine.STEAM_FULL).map(p => p.id).sort(),
+      apply(s, side, id, fx) {
+        fx.steam(id, 0);
+        s.extra[side] = { primed: true, lock: { only: id }, src: 'overdrive', type: 'act' };
+        counted(s, side, 'overdrive', fx);
+        return { ids: [id], data: { kind: 'overdrive' } };
+      },
+    });
+
+    /* ---------- The abilities (docs/ACTION_ECONOMY.md section 4) ----------
+     * Blooded stays the rank that grows with wins. Battle Rhythm becomes tempo: a soldier that wins two attacks in a
+     * row may attack again at once (once a turn a copy), instead of a rank a win in a row. Brotherhood becomes resolve
+     * kept for later: when a friend beside it falls, it keeps an attack (one held a copy), instead of a rank. */
+    defineFlag('battleRhythm', { group: 'ability', name: 'Battle Rhythm: the second wind',
+      text: 'A soldier with Battle Rhythm that wins two attacks in a row may attack again at once. Once a turn for each copy.' });
+    defineGrant('battleRhythm', { type: 'strike', origin: 'ability', what: 'the soldier in rhythm' });
+    defineFlag('brotherhood', { group: 'ability', name: 'Brotherhood: an oath kept',
+      text: 'When a friend beside a soldier with Brotherhood falls, it keeps an attack for later in the fight. It holds one for each copy.' });
+    defineGrant('brotherhood', { type: 'strike', origin: 'ability', what: 'the sworn brother', banked: true });
+    defineRule({
+      id: 'xAbilities', always: true,
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !p || !p.alive || ctx.attackResult !== 'attacker' || !Engine.flagOn(s, side, 'battleRhythm')) return;
+          const n = Engine.quirkN(s, p, 'battleRhythm');
+          const streak = (p.combatMark && p.combatMark.streak) || 0;
+          if (!n || streak < 2 || streak % 2 !== 0 || count(s, side, 'battleRhythm').turn >= n || blocked(s, side, 'battleRhythm', ctx)) return;
+          fx.arm(side, { lock: { only: p.id }, attackOnly: true, src: 'battleRhythm', type: 'strike', standDown: true, optional: true });
+          counted(s, side, 'battleRhythm', fx);
+          return { ids: [p.id], data: { kind: 'rhythm' } };
+        },
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!Engine.flagOn(s, side, 'brotherhood') || s.phase !== 'battle' || !p || p.owner !== side || p.type === 'banner') return;
+          let bank = bankOf(s, side);
+          const ids = [];
+          for (const q of beside(s, p, side)) {
+            const n = Engine.quirkN(s, q, 'brotherhood');
+            if (!n || bank.filter(b => b.src === 'brotherhood' && b.by === q.id).length >= n) continue;
+            bank = bank.concat([{ src: 'brotherhood', type: 'strike', by: q.id, attackOnly: true, optional: true, standDown: true }]);
+            ids.push(q.id);
+          }
+          if (!ids.length) return;
+          fx.memo(side, 'bank', bank);
+          return { ids, data: { kind: 'oath' }, seen: 'owner' };
+        },
+      },
+    });
+
+    /* ---------- The expeditions' corrections (docs/ACTION_ECONOMY.md section 6) ----------
+     * expeditionFixes: the Works' trailing engines count as moved for steam (js/engine.js dragTrain). */
+    defineFlag('expeditionFixes', { group: 'faction', name: 'Expedition corrections',
+      text: 'Corrections the audit found: an engine dragged in a train has moved (it builds no steam that turn and its steam is spent).' });
 
     /* The bank and the hooks js/rules.js and js/run.js read. */
     Object.assign(Engine, {

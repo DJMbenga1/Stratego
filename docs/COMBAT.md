@@ -598,3 +598,10 @@ fight under these rules is more fun, tenser or clearer.
 | The fight screen: buttons, marks, counts, plaques, How to play, Fight rules, pace, gratification | `js/ui.js`, `css/style.css`, `js/skin.js`, `js/audio.js` |
 | Tests | `test/combat.test.js`, `test/coord-actions.test.js`, `test/victory.test.js`, `test/ai-combat.test.js`, `test/ai-endgame.test.js`, `test/combat-compare.test.js`, `test/ui-combat.test.js`, `test/ui-objectives.test.js`, `test/ui-pace.test.js`, `test/ui-interaction.test.js`, `test/ui-gratification.test.js`; `test/combat-kit.js` builds fights for them |
 | Measurements | `docs/combat-results/`, `tools/playbot/compare.js`, `tools/playbot/compare-report.js`, `tools/pace-audit.js` |
+
+## 20. Earned actions (the action economy, flagged)
+
+With the `grants` flag (docs/ACTION_ECONOMY.md) the queue of section 5 holds every source's extra action, not only
+Exploitation's and the Manuscript's: a grant that arrives while another is armed waits on the list, in order, in the same
+turn; Decline (Z) passes up any armed grant, Take another first (U) reorders, Decline all (Y) passes them all up. A
+turn holds eight moves at most. Without the flag this page is the whole of the combat rules.

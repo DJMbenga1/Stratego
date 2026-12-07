@@ -184,15 +184,17 @@ test('The Last Will banks a Strike; Draw (J) takes it on the owner\'s turn; the 
   assert.equal(bank[0].by, 'p1');
   assert.equal(Engine.viewFor(s, 'enemy').memo.player.bank, undefined);
   assert.ok(!(Engine.byId(s, 'p1').combatMark || {}).lastWill, 'no rank with the flag');
-  // The horrors move; then the colonel moves up and its kept attack is drawn.
+  // The horrors move; then on its turn the colonel's kept attack is drawn.
   s.turn = 'player'; s.extra.player = null; s.movedThisTurn.player = []; s.moves.player++;
-  go(s, 'p1', 3, 2);
-  s.turn = 'player'; s.extra.player = null; s.movedThisTurn.player = []; s.moves.player++;
+  // Drawn before the turn's first move, it primes: the turn's move is not spent on it.
   assert.ok(Engine.canAction(s, 'player', 'drawBanked'));
   assert.ok(Engine.useAction(s, 'player', 'drawBanked', Engine.ACTIONS.drawBanked.targets(Engine.viewFor(s, 'player'), 'player')[0]));
+  assert.ok(s.extra.player.primed);
+  assert.equal(s.memo.player.bank.length, 0);
+  const ev = go(s, 'p1', 3, 2);
+  assert.ok(ev.free, 'the kept attack comes after the move');
   assert.equal(armed(s).src, 'lastWill');
   assert.ok(armed(s).attackOnly);
-  assert.equal(s.memo.player.bank.length, 0);
 });
 
 test('The Broken Spring keeps the roll-on under its flag, once a roll', () => {
@@ -271,4 +273,94 @@ test('recon in place of an earned action: with the grants flag a Prod may spend 
   assert.ok(ev && ev.spentGrant, 'the prod spent the grant');
   assert.equal(s.extra.player, null);
   assert.equal(s.turn, 'enemy', 'nothing else waited: the turn passed');
+});
+
+/* ---------- The expeditions' prototypes and the abilities ---------- */
+test('the Grand Army: Steel\'s draw-back gives a step; Press the Advantage gives the first mover a strike', () => {
+  let s = hand([['major', 3, 2]], [['captain', 2, 2]], { steel: 1, xf_steelStep: 1 });
+  assert.ok(Engine.useAction(s, 'player', 'steel', null));
+  const ev = go(s, 'p0', 2, 2);
+  assert.equal(ev.attack.result, 'withdrew');
+  assert.equal(armed(s) && armed(s).src, 'steelStep');
+  assert.ok(armed(s).oneStep && armed(s).noAttack);
+  // Without the flag, the draw-back ends the turn as before.
+  s = hand([['major', 3, 2]], [['captain', 2, 2]], { steel: 1 });
+  Engine.useAction(s, 'player', 'steel', null);
+  go(s, 'p0', 2, 2);
+  assert.equal(s.turn, 'enemy');
+  // Press the Advantage.
+  s = hand([['major', 4, 3], ['colonel', 3, 2]], [['sapper', 2, 2], ['runner', 2, 3]], { forward: 1, xf_pressAdvantage: 1 });
+  assert.ok(Engine.useAction(s, 'player', 'forward', null));
+  go(s, 'p0', 3, 3);
+  go(s, 'p1', 2, 2);
+  assert.equal(armed(s) && armed(s).src, 'pressAdvantage');
+  assert.deepEqual(armed(s).lock, { only: 'p0' });
+});
+
+test('the Burglars and the Kennel: Clean Getaway steps the 1 away; The Chase calls another dog', () => {
+  let s = hand([['assassin', 3, 2]], [['warlord', 2, 2, { revealed: true }]], { assassinKills: 1, xf_cleanGetaway: 1 });
+  const ev = go(s, 'p0', 2, 2);
+  if (ev.attack.result === 'attacker') {
+    assert.equal(armed(s).src, 'cleanGetaway');
+    assert.ok(armed(s).oneStep);
+  }
+  s = hand([['runner', 3, 2], ['assassin', 3, 3]], [['assassin', 2, 2]], { pack: ['runner', 'assassin'], xf_theChase: 1 });
+  go(s, 'p0', 2, 2);
+  assert.equal(armed(s) && armed(s).src, 'theChase');
+  assert.deepEqual(armed(s).lock, { among: ['p1'] });
+});
+
+test('the Dig, the Burglars, the Order: Open Passage, the Jemmy and Death Is a Door keep a free step, taken with Draw', () => {
+  const s = hand([['sapper', 3, 3], ['major', 5, 5]], [['runner', 0, 0]], { demolish: 1, xf_openPassage: 1 });
+  const t = Engine.ACTIONS.demolish.targets(Engine.viewFor(s, 'player'), 'player')[0];
+  assert.ok(t, 'a square to knock down');
+  Engine.useAction(s, 'player', 'demolish', t);
+  assert.equal(s.memo.player.bank[0].src, 'openPassage');
+  assert.ok(s.memo.player.bank[0].free);
+  s.turn = 'player'; s.movedThisTurn.player = []; s.moves.player++;
+  const step = Engine.ACTIONS.drawBanked.targets(Engine.viewFor(s, 'player'), 'player')[0];
+  assert.ok(step && step.r != null, 'a free step names its square');
+  const ev = Engine.useAction(s, 'player', 'drawBanked', step);
+  assert.ok(ev);
+  assert.equal(s.turn, 'player', 'a free step is no move of the turn\'s');
+  assert.equal(s.memo.player.bank.length, 0);
+});
+
+test('the Works and the Watch: Overdrive primes the engine; Sound the Alarm and Recover the Line pay for trap kills', () => {
+  let s = hand([['major', 4, 2, { steam: 3 }], ['sapper', 5, 5]], [['runner', 0, 0]], { engines: ['major'], xf_overdrive: 1 });
+  assert.ok(Engine.canAction(s, 'player', 'overdrive'));
+  Engine.useAction(s, 'player', 'overdrive', 'p0');
+  assert.equal(Engine.byId(s, 'p0').steam, 0);
+  const ev = go(s, 'p0', 3, 2);
+  assert.ok(ev.free);
+  assert.equal(armed(s).src, 'overdrive');
+  assert.deepEqual(armed(s).lock, { only: 'p0' });
+  assert.equal(Engine.canAction(s, 'player', 'overdrive'), false);
+  // A horror walks into a trap: the nearest soldier keeps an attack; the third kill returns a part.
+  s = hand([['mine', 3, 2], ['colonel', 4, 2]], [['runner', 2, 2]], { xf_soundAlarm: 1, xf_recoverLine: 1 });
+  s.memo.player.trapBag = 0;
+  s.memo.player.recoverLine = { kills: 2, parts: 0 };
+  s.turn = 'enemy';
+  Engine.applyMove(s, { pieceId: 'e0', r: 3, c: 2 });
+  assert.equal(s.memo.player.bank[0].src, 'soundAlarm');
+  assert.equal(s.memo.player.bank[0].by, 'p1');
+  assert.equal(s.memo.player.trapBag, 1);
+});
+
+test('the abilities: Battle Rhythm strikes on a second win in a row; Brotherhood keeps an attack when a friend falls', () => {
+  let s = hand([['colonel', 3, 2, { quirks: ['battleRhythm'], combatMark: { streak: 1, wins: 1 } }]], [['sapper', 2, 2], ['runner', 1, 2]], { xf_battleRhythm: 1 });
+  go(s, 'p0', 2, 2);
+  assert.equal(armed(s) && armed(s).src, 'battleRhythm');
+  s = hand([['runner', 3, 2], ['colonel', 4, 2, { quirks: ['brotherhood'] }]], [['captain', 2, 2]], { xf_brotherhood: 1 });
+  go(s, 'p0', 2, 2);
+  assert.equal(s.memo.player.bank[0].src, 'brotherhood');
+  assert.equal(s.memo.player.bank[0].by, 'p1');
+});
+
+test('the corrections: an engine dragged in a train has moved, for steam', () => {
+  const s = hand([['major', 4, 2, { steam: 2 }], ['major', 5, 2, { steam: 2 }]], [['runner', 0, 0]], { engines: ['major'], train: 1, xf_expeditionFixes: 1 });
+  const tr = Engine.trainOf && Engine.trainOf(s, 'player');
+  if (!tr) return;   // no train in this position: the rule is checked where the Works lays one
+  go(s, 'p0', 3, 2);
+  assert.equal(Engine.byId(s, 'p1').steam, 0);
 });

@@ -125,7 +125,8 @@
       drawsBack: (s, p, result) => !!INFO[p.type].mover && result !== 'both' && steeled(s, p.owner),
       rescue(s, ctx, side) {
         if (ctx.result !== 'defender' || !steeled(s, side)) return null;
-        s.memo[side].steel = { armed: false };
+        // The flagged orderly withdrawal (js/revisions.js steelStep) reads which attacker Steel drew back.
+        s.memo[side].steel = Engine.flagOn(s, side, 'steelStep') ? { armed: false, rescued: ctx.attacker.id } : { armed: false };
         return { ids: [ctx.attacker.id, ctx.defender.id], data: { kind: 'withdraw', steel: true, type: ctx.attacker.type } };
       },
       on: {
@@ -2474,6 +2475,8 @@
         fx.terrain(t.r, t.c, 0);
         fx.memo(side, 'demolish', { cleared: m.cleared.concat([[t.r, t.c]]) });
         fx.spend(side, 'demolish');
+        // The flagged Open Passage (js/revisions.js): the 3 keeps a free step.
+        if (Engine.flagOn(s, side, 'openPassage')) fx.memo(side, 'bank', Engine.reviseBank(s, side, { src: 'openPassage', type: 'step', by: p.id, free: true }));
         return { ids: [p.id], data: { kind: 'demolish', at: [t.r, t.c] } };
       },
     });
@@ -2526,6 +2529,8 @@
         const q = Engine.byId(s, t.at);
         fx.learn(side, q.id, Engine.TYPES.filter(x => x !== q.type), 'jemmy');
         fx.spend(side, 'jemmy');
+        // The flagged Jemmy (js/revisions.js jemmyStep): the peeker keeps a free step.
+        if (Engine.flagOn(s, side, 'jemmyStep')) fx.memo(side, 'bank', Engine.reviseBank(s, side, { src: 'jemmyStep', type: 'step', by: t.by, free: true }));
         return [{ ids: [t.by, q.id], data: { kind: 'peek', type: q.type }, seen: 'owner' }, { ids: [], data: { kind: 'picked' }, seen: 'all', other: true }];
       },
     });

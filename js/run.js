@@ -48,6 +48,8 @@
   function sanitize(run) {
     if (!run || typeof run !== 'object') return run;
     if (run.mode === 'run' && (run.version || 1) >= MIN_VERSION && (run.version || 1) < VERSION) migrate(run);
+    // The action economy's flags (js/grants.js): unknown ones are dropped, and the revised texts follow the run.
+    setFlags(run, run.flags);
     const okRelic = id => !!C.RELICS[id], okQuirk = q => !!C.QUIRKS[q];
     const quirks = list => (Array.isArray(list) ? list.filter(okQuirk) : []);
     // A card's choices: a Teach card loses an ability this build does not know, and a card left with no choice goes.
@@ -404,6 +406,8 @@
       if (Engine.XFLAGS[id]) out[id] = 1;
     }
     if (Object.keys(out).length) run.flags = out; else delete run.flags;
+    // The revised relics read their flagged text while this run is in play (js/content.js applyRevisions).
+    if (C.applyRevisions) C.applyRevisions(run.flags);
     return out;
   }
   const flagsOfRun = run => Object.keys((run && run.flags) || {}).filter(k => run.flags[k] && Engine.XFLAGS[k]);

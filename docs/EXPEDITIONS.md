@@ -101,3 +101,9 @@ The owner wanted each expedition to change the fight, not a number on the same r
 | Works | engines | At four engines, before the fight (C), couple the longest line of four or more. On the 7×7 battlefield, one quiet step of the front pulls every car into the preceding engine’s square, including around corners. They still rest on even turns. If the front falls, the train does not follow. |
 
 Engine: `mindLow` / `mindHigh` / `mindLucid` (live sanity; a fight with no sanity does neither), `playSeized` (the turn does not pass; a fight-ending capture still ends it), `s.pools` (one charge, not the Drowning Vault's rows; a horror that falls in one is shown), `borrowPiece` (the army count waits until the piece is revealed; Deduce keeps an off-board slot so the other horrors are not told), `stackMax` and `peelUnder`, `knownRanks` from `run.remembered`, `burrow` (two mouths, public; a step through counts as one square), `longestTrain` / `dragTrain`. The horrors' view never carries sanity or silver.
+
+## The action economy (7 Dec 2026)
+
+Each expedition's audit for the action economy, and its flagged prototype (Press the Advantage and Steel's step, Open
+Passage, the Jemmy's step and Clean Getaway, Death Is a Door, The Chase, Overdrive, Sound the Alarm and Recover the
+Line), is in docs/ACTION_ECONOMY.md section 6. All are off until the owner switches them on.

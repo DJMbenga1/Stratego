@@ -14,6 +14,8 @@ A Stratego-style roguelike in plain JavaScript: open `index.html`, no build step
 - **Boards are 7×7 on every floor**, set up two rows deep, with three layouts per floor.
 - **Terrors** (3 Dec 2026, `docs/TERRORS.md` section 14): each expedition opens the next by winning at the one before, up to 5. Crowded Halls, Lean Nights, Sealed Ordeals, The Host Swells, Two Ordeals. Floors grow from II (`C.FLOOR_ROWS`). The balance gates are unmeasured.
 
+- **The action economy** (owner's addenda, 7 Dec 2026; `docs/ACTION_ECONOMY.md`): power may come as extra actions (Step, Move, Strike, Act, Command, Advance, Recon), granted by a registry of sources (`js/grants.js`) and kept in order on a pending list. Everything new is behind a feature flag (`run.flags`, side mod `xf_<id>`, Settings: Experimental rules), off until the owner approves it; without flags every fight plays as before. The relic revisions and expedition prototypes are in `js/revisions.js`; `tools/playbot/lab.js` is the Battle Laboratory and `tools/power-audit.js` writes `docs/POWER_AUDIT.md`.
+
 - **Sanity is the purse you keep.** The Reading Room and the Order’s Tide-Book spend sanity. Losses and Haunts must be paid as you descend.
 
 ## Commands
@@ -23,10 +25,12 @@ npm run build                # one-file bundle: dist/none-of-us-may-wake.html
 node tools/playbot/batch.js --mode descent --kind smart --runs 40 --out smart.json   # playtest bot
 node tools/playbot/analyze.js smart=smart.json
 node tools/port-wrenhaven.js ../wrenhaven   # re-port art (horrors, masters, floors, every party's pieces)
+node tools/playbot/lab.js --seeds 8 --floor 3   # Battle Laboratory: twelve builds, flags off and on, matched seeds
+node tools/power-audit.js                   # docs/POWER_AUDIT.md: every relic and ability by its power
 ```
 
 ## Code
-`js/engine.js` rules · `js/combat.js` the combat rules, conditions and objectives · `js/deduce.js` pencil marks · `js/ai.js` the horrors · `js/content.js` names, parties, relics, floors, masters · `js/run.js` the descent · `js/ui.js` screens · `js/art-*.js` sprites · `js/skin.js` the interface's pixel art · `tools/playbot/` bots.
+`js/engine.js` rules · `js/combat.js` the combat rules, conditions and objectives · `js/grants.js` flags and earned actions · `js/revisions.js` the flagged revisions · `js/deduce.js` pencil marks · `js/ai.js` the horrors · `js/content.js` names, parties, relics, floors, masters · `js/run.js` the descent · `js/ui.js` screens · `js/art-*.js` sprites · `js/skin.js` the interface's pixel art · `tools/playbot/` bots.
 The combat rules every fight plays are written in `docs/COMBAT.md`.
 
 ## Look
