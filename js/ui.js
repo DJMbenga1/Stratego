@@ -60,15 +60,18 @@
   // experimental: the action economy's flags (docs/ACTION_ECONOMY.md), off until the owner approves them: 'off', 'grants'
   // (earned actions wait their turn) or 'all' (every flagged revision and prototype). New descents take it; a descent in
   // play takes it from its next fight. The standard rules (flags the owner approved, Engine.standardFlags) play in every
-  // descent whatever this says.
-  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'off' }, savedSettings || {}, { v: 2 });
+  // descent whatever this says. The revised relic catalog is on by default (owner, 7 Dec 2026): the setting starts at
+  // 'catalog', and a setting saved before (v 2) at 'off' is moved to it once; 'off' plays the classic relics.
+  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true, experimental: 'catalog' }, savedSettings || {}, { v: 3 });
+  if (savedSettings && !(savedSettings.v >= 3) && (savedSettings.experimental || 'off') === 'off') settings.experimental = 'catalog';
   // 'catalog': the revised relic catalog's flags (docs/RELIC_CATALOG.md) and the grant system they lean on;
   // 'catalogRewards': those and the revised reward economy (docs/REWARD_ECONOMY.md).
   const experimentalFlags = () => settings.experimental === 'all' ? ['all'] : settings.experimental === 'grants' ? ['grants'] : settings.experimental === 'catalog' ? ['group:catalog']
     : settings.experimental === 'catalogRewards' ? ['group:catalog', 'rewardEconomy'] : [];
   // The standard rules are the game's own: the rules pages read them before any descent is begun or loaded.
   if (C.applyRevisions) C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
-  if (savedSettings && !(savedSettings.v >= 2)) { settings.deduce = 'off'; store.set('facedown.settings', settings); }
+  if (savedSettings && !(savedSettings.v >= 2)) settings.deduce = 'off';
+  if (savedSettings && !(savedSettings.v >= 3)) store.set('facedown.settings', settings);
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
   const saveSettings = () => store.set('facedown.settings', settings);
@@ -6491,7 +6494,7 @@
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
         <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
         <label class="field" for="opt-experimental"><span>Experimental rules</span><select id="opt-experimental" data-set="experimental">
-          <option value="off" ${settings.experimental === 'off' ? 'selected' : ''}>Off</option>
+          <option value="off" ${settings.experimental === 'off' ? 'selected' : ''}>Off (the classic relics)</option>
           <option value="grants" ${settings.experimental === 'grants' ? 'selected' : ''}>Earned actions wait their turn</option>
           <option value="catalog" ${settings.experimental === 'catalog' ? 'selected' : ''}>New relics from the catalog</option>
           <option value="catalogRewards" ${settings.experimental === 'catalogRewards' ? 'selected' : ''}>New relics and the revised rewards</option>
