@@ -29,6 +29,10 @@ const workerScript = '<script type="application/json" id="horror-worker-source">
 page = page.replace(/<script src="([^"]+)"><\/script>/g, (_, src) =>
   (src === 'js/ui.js' ? workerScript : '') + '<script>\n' + fs.readFileSync(path.join(root, src), 'utf8') + '</script>');
 
+// The fragment declares its own encoding: opened from file:// with none, the browser guesses from the first bytes it
+// reads (all ASCII for 40 KB) and now and then takes it for windows-1252, garbling every middle dot and arrow.
+page = '<meta charset="utf-8">\n' + page.trim();
+
 fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.writeFileSync(out, page.trim() + '\n');
+fs.writeFileSync(out, page + '\n');
 console.log('Wrote ' + out + ' (' + Math.round(page.length / 1024) + ' KB)');
