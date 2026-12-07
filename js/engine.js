@@ -1308,8 +1308,9 @@
     }
     if (!elig.every(p => p.movedFar)) for (const p of elig) if (p.movedFar || (p.far || 0) > 1) { p.movedFar = false; p.far = Math.min(p.far || 0, 1); }
     // A visible wire follows its trap identity through a trade, not its old board slot.
-    const w = s.memo[side]?.wire;
-    if (w) {
+    // Every segment the Spare Spool added follows its traps the same way.
+    for (const w of [s.memo[side]?.wire].concat(s.memo[side]?.wireSegs || [])) {
+      if (!w) continue;
       if (opts.swap !== false) for (const k of ['a', 'b']) {
         if (w[k] === aId) w[k] = bId;
         else if (w[k] === bId) w[k] = aId;
@@ -1971,7 +1972,9 @@
    * (memo.orders.shown). */
   const orderOf = (s, side) => (s.orders && s.orders[side]) || (s.memo && s.memo[side] && s.memo[side].orders && s.memo[side].orders.shown) || null;
   /* The Restraint prevents movement and attacks until its army reaches the public loss threshold. */
-  const heldNow = (s, p) => !!(p.heldLoss && armyLoss(s, p.owner) - Number(!p.alive) < p.heldLoss);
+  // A horror whose committal waits for its holder's word (the committalConsent flag, js/rules.js) stays strapped down.
+  const heldNow = (s, p) => !!(p.heldLoss && armyLoss(s, p.owner) - Number(!p.alive) < p.heldLoss) ||
+    !!(p.alive && p.owner && s.memo && s.memo[opponent(p.owner)] && s.memo[opponent(p.owner)].committalAsk && s.memo[opponent(p.owner)].committalAsk[p.id]);
   /* Held down (the Asylum): two or more pieces of the other side beside it, when that side holds it down. */
   function heldDown(s, p) {
     const o = p.owner === 'player' ? 'enemy' : 'player', om = s.mods && s.mods[o];
@@ -3077,11 +3080,31 @@
     const a = byId(s, w.a), b = byId(s, w.b);
     return validWireAnchors(s, a, b) && a.owner === side ? [a, b] : null;
   }
+  /* Every link of a side's wire: the wire itself (memo.wire) and the segments the Spare Spool lets Draw the Wire add
+   * (memo.wireSegs, js/expansions.js, a flagged relic), each a pair of the side's traps that stands while both do. */
+  function wireLinks(s, side) {
+    const mem = s.memo?.[side];
+    if (!mem || !s.mods[side]?.layLine) return [];
+    const out = [];
+    for (const w of [mem.wire].concat(mem.wireSegs || [])) {
+      if (!w) continue;
+      const a = byId(s, w.a), b = byId(s, w.b);
+      if (validWireAnchors(s, a, b) && a.owner === side) out.push([a, b]);
+    }
+    return out;
+  }
   function wireCells(s, side) {
-    const anchors = wireAnchors(s, side);
-    if (!anchors) return [];
-    // Obstacles and pieces cover their squares, but never sever the connection.
-    return wireTrace(...anchors).filter(([r, c]) => !isLake(s, r, c) && !pieceAt(s, r, c));
+    const links = wireLinks(s, side);
+    if (!links.length) return [];
+    // Obstacles and pieces cover their squares, but never sever the connection. A square two segments cross is one.
+    if (links.length === 1) return wireTrace(...links[0]).filter(([r, c]) => !isLake(s, r, c) && !pieceAt(s, r, c));
+    const seen = new Set(), out = [];
+    for (const [a, b] of links) for (const [r, c] of wireTrace(a, b)) {
+      if (isLake(s, r, c) || pieceAt(s, r, c) || seen.has(r * 64 + c)) continue;
+      seen.add(r * 64 + c);
+      out.push([r, c]);
+    }
+    return out;
   }
   function wireHit(p, move, cells, landingOnly = false) {
     if (!cells.length) return null;
@@ -3108,6 +3131,8 @@
       const mem = s.memo[side] || (s.memo[side] = {});
       const w = mem.wire;
       if (w && (p.id === w.a || p.id === w.b)) delete mem.wire;
+      // A segment breaks on its own when one of its traps falls; the others stand.
+      if (Array.isArray(mem.wireSegs) && mem.wireSegs.some(x => p.id === x.a || p.id === x.b)) mem.wireSegs = mem.wireSegs.filter(x => p.id !== x.a && p.id !== x.b);
     }
   }
 
@@ -3741,7 +3766,9 @@
     const tideAt = side => halfArmy(s, side) + (s.tideDelay || 0) + (s.memo?.player?.lateHour ? 2 : 0);
     const tideDue = () => s.tide && !s.tideTurned && ['player', 'enemy'].some(side => armyLoss(s, side) >= tideAt(side));
     const turnTide = tideDue();
-    const committal = s.memo?.player?.committal || s.memo?.enemy?.committal;
+    // A committal waits in the one slot, or under the committalRecords flag in a record for each horror strapped down.
+    const waits = m => !!(m && (m.committal || (m.committals && Object.keys(m.committals).length)));
+    const committal = waits(s.memo?.player) || waits(s.memo?.enemy);
     if (committal || (s.wake && !s.awake && wakeLeft(s) === 0)) fire(s, 'armyReduced', { side: s.turn });
     if (committal && s.wake && !s.awake && wakeLeft(s) === 0) fire(s, 'armyReduced', { side: s.turn });
     for (const piece of s.pieces) {
@@ -4115,7 +4142,7 @@
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
-    makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireCells, wireHit,
+    makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireLinks, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
     COMBAT_HOOKS, combatOn, supported, knownMover, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,
   };

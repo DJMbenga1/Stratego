@@ -302,10 +302,10 @@ strike; nothing in the lab reached the turn's ceiling.
 ## 11. What is left
 
 - The owner's approval of each flag (all are off in the shipped game).
-- The global sanity rebalance (excluded by the addendum; section 12.3 prices only the new rites).
-- Additional wire segments through approved relics (the addendum names no relic, and allows no blanket second wire).
-- The Asylum's optional authorise-or-decline step for a Committal (an idea in the addendum, not a request).
 - Balance: the larger lab run (section 9) gives direction, not size; the gates are unmeasured.
+
+The wire segments, the Committal authorise-or-decline step and the global sanity rebalance, listed here before, are built
+behind their own flags in pass 3 (section 13).
 
 ## 12. Pass 2: the rest, behind flags
 
@@ -396,7 +396,7 @@ stays hidden from the other side.
 
 | Flag | Group | Expedition | Name | What it does |
 |---|---|---|---|---|
-| `grants` | core | any | Earned actions wait their turn | Extra moves no longer cancel one another: one earned while another waits joins a list and comes after it, in the same turn. Any of them may be declined. A turn holds up to eight moves. |
+| `grants` | core | any | Earned actions wait their turn | Extra moves no longer cancel one another: one earned while another waits joins a list and comes after it, in the same turn. Any of them may be declined. Your turn has no limit of moves; the horrors’ turn holds eight at most. |
 | `forcedMarch` | relic | any | Forced March: march on | One more Forward! a fight. Twice a fight, before your turn’s first move, you may call a march: if that move is not an attack, the same soldier moves again at once, no attack. Each copy adds two marches. |
 | `chainCommand` | relic | any | Chain of Command: a strike | Three times a fight, when one of your soldiers destroys a horror by attacking, another soldier that has not moved this turn may attack a revealed horror at once (never the Volume). Each copy adds three. |
 | `blackPowder` | relic | any | The Black Powder: a second blade | When your assassin destroys a horror above rank 1, another assassin beside it may attack at once. Once a fight for each copy (times the Silver Dagger’s copies). |
@@ -415,8 +415,19 @@ stays hidden from the other side.
 | `perfectReading` | relic | any | The Perfect Reading: the board laid bare | While every surviving horror that moves is identified (seen, or narrowed to one kind by what you know), the first move of each of your turns is followed by a move, no attack, by another soldier. Each copy adds one. |
 | `grandHunt` | relic | any | The Grand Hunt: the quarry taken | Win a fight by taking the Volume or meeting its objective and earn 18 silver (each copy adds 18). Wiping out every horror earns nothing more. |
 | `perfectExpedition` | relic | any | The Perfect Expedition: few graves | Win a fight losing at most one piece and earn 12 silver; losing none, 18 (each copy adds as much again). |
+| `steelStep` | faction | Grand Army | Steel: an orderly withdrawal | When Steel draws your attacker back from a loss, it may step one square at once, without attacking. |
+| `pressAdvantage` | faction | Grand Army | Press the Advantage | When the second move of a Forward! wins an attack, the soldier that made the first move may attack at once. |
+| `openPassage` | faction | Dig | Open Passage | When a 3 knocks down shelving, water or rock, it keeps a free step for later in the fight: one square, no attack. |
+| `jemmyStep` | faction | Burglars | The Jemmy: in and out | The piece that picks a lock with the Jemmy keeps a free step for later in the fight: one square, no attack. |
+| `cleanGetaway` | faction | Burglars | Clean Getaway | Once a turn, when one of your 1s wins an attack, it may step one square at once, without attacking. |
+| `deathDoor` | faction | Order | Death Is a Door | A piece you Raise keeps a free step for later in the fight: one square, no attack. |
+| `theChase` | faction | Kennel | The Chase | Once a turn, when one of your dogs wins an attack, another dog within two squares may move at once, without attacking. |
+| `overdrive` | faction | Works | Overdrive | Once a fight, before your turn’s first move, an engine at full steam may vent it all: after that move, the engine moves or attacks again. |
+| `soundAlarm` | faction | Watch | Sound the Alarm | When a trap or the wire destroys a horror, the soldier nearest it keeps an attack for later in the fight. Three a fight. |
+| `recoverLine` | faction | Watch | Recover the Line | Every third horror your traps or wire destroy returns one salvage part for a portable trap. Two a fight. |
 | `battleRhythm` | ability | any | Battle Rhythm: the second wind | After it wins two attacks in a row, it may attack again at once. Once a turn for each copy. |
 | `brotherhood` | ability | any | Brotherhood: an oath kept | When a friend beside it falls, it keeps an attack for later in the fight. It holds one for each copy. |
+| `expeditionFixes` | faction | any | Expedition corrections | Corrections the audit found: an engine dragged in a train has moved (it builds no steam that turn and its steam is spent), and Seize’s price is a loss of sanity the report and the grieving masters count. |
 | `quickstep` | ability | any | Quickstep | Once a fight, after this soldier moves without attacking, it may step one square more at once, without attacking. Each copy adds one. |
 | `fieldScout` | ability | any | Field Scout | Once a turn, when this soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight: it compares itself with a hidden horror beside it, as a probe does. It holds one for each copy. |
 | `readiedBlade` | ability | any | Readied Blade | Each fight starts with this soldier keeping an attack for later. Each copy keeps one more. |
@@ -439,45 +450,51 @@ stays hidden from the other side.
 | `bodyguard` | ability | any | Bodyguard: the counterblow | As well: when it steps in and wins, it keeps an attack for later. |
 | `recruiter` | ability | any | Recruiter: fall in | As well: the runner or seer it stands up keeps a free step for later. |
 | `hollowReturn` | ability | any | Hollow Return: the return | As well: when it returns, it keeps an attack for later. |
-| `observation` | ability | Asylum | Observation | A clinical ability: attacks one rank higher against a horror you have learned anything of (seen in the fight, or a pencil mark). |
-| `clinicalDetachment` | ability | Asylum | Clinical Detachment | A clinical ability: while it stands, the first horror sighted in a fight that would cost sanity costs none. |
-| `attendantsGrip` | ability | Asylum | Attendant’s Grip | A clinical ability: it counts twice toward holding a horror down. |
-| `treatmentResponse` | ability | Asylum | Treatment Response | A clinical ability: once a turn, after it destroys a held horror, it may move at once, without attacking. |
-| `specimenNotes` | ability | Asylum | Specimen Notes | A clinical ability: when a fight is won, recover 1 sanity for each of your mutated soldiers still standing. |
-| `compulsion` | ability | Asylum | Compulsion | A clinical ability: once a fight, when your side Restrains or Seizes a horror, it keeps a Recon for later. |
-| `catFooted` | ability | Burglars | Cat-footed | A burglar’s ability: once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden. |
-| `secondStory` | ability | Burglars | Second Story | A burglar’s ability: once a fight, after it wins a backstab, it may move at once, without attacking. |
-| `insideMan` | ability | Burglars | Inside Man | A burglar’s ability: attacks one rank higher against a horror you have identified (seen, other than at the start, or narrowed to one kind). |
-| `cutpurse` | ability | Burglars | Cutpurse | A burglar’s ability: each horror it destroys by a backstab pays 4 silver when the fight is won. |
-| `falseTrail` | ability | Burglars | False Trail | A burglar’s ability: once a fight, when it wins a fight while it wore a disguise, it keeps a Recon for later. |
-| `shoring` | ability | Dig | Shoring | An engineering ability: defends one rank higher beside ground your side altered. |
-| `excavator` | ability | Dig | Excavator | An engineering ability: a find dug up in a fight it fought returns 1 sanity. |
-| `breachEngineer` | ability | Dig | Breach Engineer | An engineering ability: a trap it clears lets a friend beside it move at once. |
-| `subterraneanHunter` | ability | Dig | Subterranean Hunter | An engineering ability: attacks one rank higher out of a tunnel or burrow. |
-| `surveyor` | ability | Dig | Surveyor | An engineering ability: its first burrow passage each fight keeps a Recon. |
+| `veteranChoice` | faction | Grand Army | Veterans: a choice | A field promotion is yours to take or refuse: promote the soldier, or keep its rank and teach it an ability. Every promotion a soldier earns in one fight is counted. |
 | `commissioned` | ability | Grand Army | Commissioned | A veteran ability: once a turn, when it wins an attack, a lower-ranked soldier beside it may move or attack at once. |
 | `entrenched` | ability | Grand Army | Entrenched | A veteran ability: it defends one rank higher while two or more friends stand beside it. |
 | `seasoned` | ability | Grand Army | Seasoned | A veteran ability: once a fight, its attack that would end in a tie destroying both draws back instead. |
 | `regimentalColours` | ability | Grand Army | Regimental Colours | A veteran ability: your 1s, 2s and 3s beside it defend one rank higher. |
 | `leadFromFront` | ability | Grand Army | Lead from the Front | A veteran ability: once a fight, when it wins with a friend beside the horror, a soldier beside it may attack at once. |
+| `digManeuvers` | faction | Dig | Engineering maneuvers | Knocking shelving down and opening a burrow mouth no longer take the turn: after either, you still make your move (under coordinated turns each is the maneuver). |
+| `shaftStrike` | faction | Dig | The Shaft: up and at them | The soldier the Shaft brings up may step one square or attack at once. |
+| `burrowRun` | faction | Dig | The burrow run | When the second burrow mouth opens, the soldier nearest it keeps a move for later. |
+| `shoring` | ability | Dig | Shoring | An engineering ability: defends one rank higher beside ground your side altered. |
+| `excavator` | ability | Dig | Excavator | An engineering ability: a find dug up in a fight it fought returns 1 sanity. |
+| `breachEngineer` | ability | Dig | Breach Engineer | An engineering ability: a trap it clears lets a friend beside it move at once. |
+| `subterraneanHunter` | ability | Dig | Subterranean Hunter | An engineering ability: attacks one rank higher out of a tunnel or burrow. |
+| `surveyor` | ability | Dig | Surveyor | An engineering ability: its first burrow passage each fight keeps a Recon. |
+| `sleightStep` | faction | Burglars | Sleight: a quiet step | After Sleight, one of the two soldiers it traded keeps a move for later in the fight, without attacking; drawing it spends the other’s. Once a fight. |
+| `bribeMove` | faction | Burglars | Bribery: the first errand | A horror you buy keeps a move for later in the fight, without attacking. |
+| `catFooted` | ability | Burglars | Cat-footed | A burglar’s ability: once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden. |
+| `secondStory` | ability | Burglars | Second Story | A burglar’s ability: once a fight, after it wins a backstab, it may move at once, without attacking. |
+| `insideMan` | ability | Burglars | Inside Man | A burglar’s ability: attacks one rank higher against a horror you have identified (seen, other than at the start, or narrowed to one kind). |
+| `cutpurse` | ability | Burglars | Cutpurse | A burglar’s ability: each horror it destroys by a backstab pays 4 silver when the fight is won. |
+| `falseTrail` | ability | Burglars | False Trail | A burglar’s ability: once a fight, when it wins a fight while it wore a disguise, it keeps a Recon for later. |
+| `raiseChoice` | faction | Order | Raise: the chosen dead | The Raise stands up your strongest fallen soldier by default; you may choose another fallen soldier instead. |
+| `saltbound` | ability | Order | Saltbound | A tide-mark: defends one rank higher beside your flood. It can never draw back. |
+| `theReturned` | ability | Order | The Returned | A tide-mark: the first time it rises in a fight, it keeps an attack for later. Its fall costs 1 sanity more. |
+| `consecrated` | ability | Order | Consecrated | A tide-mark: once your side has read a rite in a fight, it fights one rank higher. It starts every fight revealed. |
+| `theVessel` | ability | Order | The Vessel | A tide-mark: the first time it falls in a fight, you recover 2 sanity. It is never raised. |
+| `joinedInPrayer` | ability | Order | Joined in Prayer | A tide-mark: defends one rank higher beside another tide-marked soldier; with no friend beside it, it fights one rank lower. |
+| `whistleManeuver` | faction | Kennel | The Whistle: a maneuver | The Whistle no longer takes the turn: after the dogs step, you still make your move (under coordinated turns it is the maneuver). Choose a square once to see the steps, again to whistle. |
 | `burrower` | ability | Kennel | Burrower | A pack ability: it may pass through a square holding a pile of your dogs, to the square beyond, as one step. |
 | `packGuard` | ability | Kennel | Pack Guard | A pack ability: defends one rank higher while another dog stands beside it. |
 | `scentOfBlood` | ability | Kennel | Scent of Blood | A pack ability: attacks one rank higher against a horror you have identified. |
 | `runt` | ability | Kennel | Runt | A pack ability: defends one rank higher against a higher rank while a friend stands beside it. |
 | `denMother` | ability | Kennel | Den Mother | A pack ability: once a fight, when it falls, the next piece in the kennel comes out at once as well. |
 | `packLeader` | ability | Kennel | Pack Leader | A pack ability: once a fight, after it moves, each dog within two squares of it steps one square toward it. |
-| `saltbound` | ability | Order | Saltbound | A tide-mark: defends one rank higher beside your flood. It can never draw back. |
-| `theReturned` | ability | Order | The Returned | A tide-mark: the first time it rises in a fight, it keeps an attack for later. Its fall costs 1 sanity more. |
-| `consecrated` | ability | Order | Consecrated | A tide-mark: once your side has read a rite in a fight, it fights one rank higher. It starts every fight revealed. |
-| `theVessel` | ability | Order | The Vessel | A tide-mark: the first time it falls in a fight, you recover 2 sanity. It is never raised. |
-| `joinedInPrayer` | ability | Order | Joined in Prayer | A tide-mark: defends one rank higher beside another tide-marked soldier; with no friend beside it, it fights one rank lower. |
-| `reinforcedSpring` | ability | Watch | Reinforced Spring | A refit: the first time in a fight a sapper would clear this trap, the trap holds: both stand, shown. Each copy, once more. |
-| `ratchet` | ability | Watch | Ratchet | A refit: each time this trap destroys an attacker, it keeps a free step for later in the fight. |
-| `falseHousing` | ability | Watch | False Housing | A refit: the first time a rule (not a fight) would show this hidden trap, it stays hidden. Each copy, once more a fight. |
-| `signalBell` | ability | Watch | Signal Bell | A refit: when this trap destroys an attacker, learn which hidden horrors near where the attacker started are rank 4 or higher, one square further for each copy (with a Bell Snare, its reach grows). |
-| `trapCounterweight` | ability | Watch | Counterweight (trap) | A refit: your movers beside this trap defend one rank higher. |
-| `extendedSpool` | ability | Watch | Extended Spool | A refit: while this trap stands, the wire may be drawn once more in the fight (to reconnect or move it). |
-| `foldingMechanism` | ability | Watch | Folding Mechanism | A refit: when this trap may move, it may step one square diagonally, once a fight a copy. |
+| `sanityRebalance` | core | any | The sanity rebalance | An Eye, or a shown Cyclops, stares only at a piece of yours that moved this turn and stands beside it: a piece left beside it is not paid for again. Seeing a horror costs on Floors III and IV what it costs on I and II, on V what it cost on III, and on VI as before. From Floor IV down, each new floor restores what it adds to your limit. Each floor’s printed lines say so. |
+| `committalConsent` | faction | Asylum | Committal: your word | A strapped-down horror whose loss has come does not turn at once: it stays strapped down while you authorise its committal (L), paying its sanity, or decline it (R), paying nothing. An offer not answered by the end of your next turn is declined. |
+| `committalRecords` | faction | Asylum | Committal: a record for each | Each horror the Restraint straps down keeps its own record: a second Restraint never overwrites the first, and each commits when its loss comes. |
+| `clinicalInsight` | faction | Asylum | Clinical Insight | Once a turn, when your reconnaissance identifies a horror you had never identified, the soldier nearest it keeps a free step for later. Horrors known as the fight starts never count. |
+| `admissionAbility` | faction | Asylum | Admission: what it knew | Admitting a horror, you may pay 4 sanity more for it to keep one ability: one it held, or one your study of its kind finds. |
+| `observation` | ability | Asylum | Observation | A clinical ability: attacks one rank higher against a horror you have learned anything of (seen in the fight, or a pencil mark). |
+| `clinicalDetachment` | ability | Asylum | Clinical Detachment | A clinical ability: while it stands, the first horror sighted in a fight that would cost sanity costs none. |
+| `attendantsGrip` | ability | Asylum | Attendant’s Grip | A clinical ability: it counts twice toward holding a horror down. |
+| `treatmentResponse` | ability | Asylum | Treatment Response | A clinical ability: once a turn, after it destroys a held horror, it may move at once, without attacking. |
+| `specimenNotes` | ability | Asylum | Specimen Notes | A clinical ability: when a fight is won, recover 1 sanity for each of your mutated soldiers still standing. |
+| `compulsion` | ability | Asylum | Compulsion | A clinical ability: once a fight, when your side Restrains or Seizes a horror, it keeps a Recon for later. |
 | `pressureChamber` | ability | Works | Pressure Chamber | A fitting: the engine holds one more steam (full steam is four). |
 | `reinforcedPiston` | ability | Works | Reinforced Piston | A fitting: at full steam the engine attacks one rank higher. |
 | `counterweight` | ability | Works | Counterweight | A fitting: while the engine holds steam (it has stood still), it defends one rank higher. |
@@ -485,32 +502,18 @@ stays hidden from the other side.
 | `auxiliaryDrive` | ability | Works | Auxiliary Drive | A fitting: on a turn it rests, the engine holding two steam or more may still step one square. |
 | `salvageArm` | ability | Works | Salvage Arm | A fitting: each trap the engine clears returns one part more when the fight is won. |
 | `synchronizedGears` | ability | Works | Synchronized Gears | A fitting: once a turn, after a steam-powered action of the engine (a full-steam attack, the Flywheel, Overdrive), each engine beside it gains one steam. |
-| `expeditionFixes` | faction | any | Expedition corrections | Corrections the audit found: an engine dragged in a train has moved (it builds no steam that turn and its steam is spent), and Seize’s price is a loss of sanity the report and the grieving masters count. |
-| `committalRecords` | faction | Asylum | Committal: a record for each | Each horror the Restraint straps down keeps its own record: a second Restraint never overwrites the first, and each commits when its loss comes. |
-| `clinicalInsight` | faction | Asylum | Clinical Insight | Once a turn, when your reconnaissance identifies a horror you had never identified, the soldier nearest it keeps a free step for later. Horrors known as the fight starts never count. |
-| `admissionAbility` | faction | Asylum | Admission: what it knew | Admitting a horror, you may pay 4 sanity more for it to keep one ability: one it held, or one your study of its kind finds. |
-| `jemmyStep` | faction | Burglars | The Jemmy: in and out | The piece that picks a lock with the Jemmy keeps a free step for later in the fight: one square, no attack. |
-| `cleanGetaway` | faction | Burglars | Clean Getaway | Once a turn, when one of your 1s wins an attack, it may step one square at once, without attacking. |
-| `sleightStep` | faction | Burglars | Sleight: a quiet step | After Sleight, one of the two soldiers it traded keeps a move for later in the fight, without attacking; drawing it spends the other’s. Once a fight. |
-| `bribeMove` | faction | Burglars | Bribery: the first errand | A horror you buy keeps a move for later in the fight, without attacking. |
-| `openPassage` | faction | Dig | Open Passage | When a 3 knocks down shelving, water or rock, it keeps a free step for later in the fight: one square, no attack. |
-| `digManeuvers` | faction | Dig | Engineering maneuvers | Knocking shelving down and opening a burrow mouth no longer take the turn: after either, you still make your move (under coordinated turns each is the maneuver). |
-| `shaftStrike` | faction | Dig | The Shaft: up and at them | The soldier the Shaft brings up may step one square or attack at once. |
-| `burrowRun` | faction | Dig | The burrow run | When the second burrow mouth opens, the soldier nearest it keeps a move for later. |
-| `steelStep` | faction | Grand Army | Steel: an orderly withdrawal | When Steel draws your attacker back from a loss, it may step one square at once, without attacking. |
-| `pressAdvantage` | faction | Grand Army | Press the Advantage | When the second move of a Forward! wins an attack, the soldier that made the first move may attack at once. |
-| `veteranChoice` | faction | Grand Army | Veterans: a choice | A field promotion is yours to take or refuse: promote the soldier, or keep its rank and teach it an ability. Every promotion a soldier earns in one fight is counted. |
-| `theChase` | faction | Kennel | The Chase | Once a turn, when one of your dogs wins an attack, another dog within two squares may move at once, without attacking. |
-| `whistleManeuver` | faction | Kennel | The Whistle: a maneuver | The Whistle no longer takes the turn: after the dogs step, you still make your move (under coordinated turns it is the maneuver). Choose a square once to see the steps, again to whistle. |
-| `deathDoor` | faction | Order | Death Is a Door | A piece you Raise keeps a free step for later in the fight: one square, no attack. |
-| `raiseChoice` | faction | Order | Raise: the chosen dead | The Raise stands up your strongest fallen soldier by default; you may choose another fallen soldier instead. |
-| `soundAlarm` | faction | Watch | Sound the Alarm | When a trap or the wire destroys a horror, the soldier nearest it keeps an attack for later in the fight. Three a fight. |
-| `recoverLine` | faction | Watch | Recover the Line | Every third horror your traps or wire destroy returns one salvage part for a portable trap. Two a fight. |
 | `wireRedraw` | faction | Watch | Draw the Wire: again | Once Draw the Wire is spent, the wire may be drawn once more in the fight: to reconnect it after an anchor falls, or to move a standing wire to new anchors. One wire at a time. Each Extended Spool on a living trap adds one more. |
 | `advanceLine` | faction | Watch | Advance the Line | Once a turn, after a vault attack wins, the vaulted trap keeps a free step for later in the fight. |
 | `grateSteps` | faction | Watch | Drop Grate: its own steps | A Drop Grate no longer moves as Creeping does: each copy keeps a free step for the fight instead, and a step shows the trap. Creeping is unchanged. |
 | `volumeGuard` | faction | Watch | The Volume’s guard | A trap beside your Volume holds its post: it steps only to another square beside the Volume. |
-| `overdrive` | faction | Works | Overdrive | Once a fight, before your turn’s first move, an engine at full steam may vent it all: after that move, the engine moves or attacks again. |
+| `reinforcedSpring` | ability | Watch | Reinforced Spring | A refit: the first time in a fight a sapper would clear this trap, the trap holds: both stand, shown. Each copy, once more. |
+| `ratchet` | ability | Watch | Ratchet | A refit: each time this trap destroys an attacker, it keeps a free step for later in the fight. |
+| `falseHousing` | ability | Watch | False Housing | A refit: the first time a rule (not a fight) would show this hidden trap, it stays hidden. Each copy, once more a fight. |
+| `signalBell` | ability | Watch | Signal Bell | A refit: when this trap destroys an attacker, learn which hidden horrors near where the attacker started are rank 4 or higher, one square further for each copy (with a Bell Snare, its reach grows). |
+| `trapCounterweight` | ability | Watch | Counterweight (trap) | A refit: your movers beside this trap defend one rank higher. |
+| `extendedSpool` | ability | Watch | Extended Spool | A refit: while this trap stands, the wire may be drawn once more in the fight (to reconnect or move it). |
+| `foldingMechanism` | ability | Watch | Folding Mechanism | A refit: when this trap may move, it may step one square diagonally, once a fight a copy. |
+| `wireSegments` | relic | Watch | The Spare Spool | A Watch relic: once the wire is drawn, each copy of the Spare Spool draws it once more in the fight between another pair of aligned traps. Every segment stands at once and breaks alone when one of its traps falls. |
 | `gillsStep` | mutation | any | Gills: through the water | Once a fight, after a soldier with Gills moves onto water without attacking, it may step one square more at once, without attacking. |
 | `manyJointedStrike` | mutation | any | Many-jointed: the diagonal Strike | Once a fight, after a Many-jointed soldier moves without attacking, it may attack one square diagonally at once. |
 | `lidlessWatch` | mutation | any | Lidless: the unblinking eye | Once a fight, when a Lidless soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight. |
@@ -518,3 +521,42 @@ stays hidden from the other side.
 | `riteActions` | rite | any | Rites that buy actions | Three rites join the Tide-Book and the Reading Room: The Hastened Step (a soldier keeps a free step), The Drawn Blade (a soldier keeps an attack), The Opened Eye (a soldier keeps a Recon). Each reading costs its sanity. |
 | `complementDraw` | reward | any | The complement draw | The trader’s second common relic and the Dig’s second find lean toward relics of a kind you do not hold yet (another dimension of power). The other cards are drawn as before. |
 | `horrorGrants` | horrors | any | The horrors earn actions | In an elite or master fight the strongest horror fights with Relentless, and a master’s next keeps an attack for later (Readied Blade). Their earned actions wait their turn as yours do, and they draw what they keep. |
+
+## 13. Pass 3: the wire's segments, Committal's word, the sanity rebalance
+
+The three items section 11 had left, built on the owner's word of 7 December 2026 ("Add these"), each behind its own
+flag and off until the owner approves it. Without them every fight and every descent plays as before.
+
+### 13.1 The Spare Spool (`wireSegments`, relic, the Watch)
+
+An uncommon Watch relic, the "approved relic" the addendum asked for. It is offered only while its flag is on: a relic
+that names a flag (`flag: 'wireSegments'`) is open only to a run holding it (`Run.relicOpen`). Once the wire is drawn,
+Draw the Wire (G) draws a further segment between two other traps on one row or column, once a fight for each copy
+(`stack: add`; a held copy is offered a fifth less often, as every relic). Both anchors are shown. Every segment
+stands at once, kills a horror that crosses it, follows its own traps and breaks alone when one of them falls
+(`memo.wireSegs`; `Engine.wireLinks` lists the standing links, `wireCells` their union). If the first wire is cut, a
+segment's use draws it again first. The board draws every segment. Under `wireRedraw` the redraw still moves the first
+wire only. Its key (`mods.wireSegments`) has no default, so a game without the rule keeps the same state, byte for
+byte (`test/victory.test.js`; `test/stack.test.js` exempts a flagged relic's keys). Tests: `test/expansions.test.js`
+(the Spare Spool, its offer).
+
+### 13.2 Committal's word (`committalConsent`, faction, the Asylum)
+
+The addendum's idea: a Committal waits for your word. When a strapped-down horror's loss comes, it does not turn; it
+stays strapped down (held, `Engine.heldNow`) while you choose. **Authorise committal** (L) converts it and pays its
+sanity (`C.SANITY.committal`); it is refused, as Steel is, when it would leave you no sanity (`Run.authoriseWhy`).
+**Decline committal** (R) pays nothing; the horror stays theirs. An offer not answered by the end of your next whole
+turn lapses, declined (`memo.committalAsk`, the deadline counted in your moves, so an offer made during your own turn
+is not lapsed by that turn's end). The offer and the lapse cost nothing: every point Committal takes is one you chose to
+spend. With `committalRecords` on as well, each record asks on its own. The bot authorises while it keeps a fifth of
+its limit after paying (`cfg.committalReserve`). Tests: `test/expansions.test.js`, `test/expeditions.test.js`.
+
+**Fixed on the way:** under `committalRecords` a Committal never fired in play: the loss check read only the single
+slot (`memo.committal`), so the records waited for ever. It now reads both (`resolveArmyLoss`).
+
+### 13.3 The sanity rebalance (`sanityRebalance`, core)
+
+The global rebalance the addendum had excluded. It is written in docs/SANITY.md section 22: the stare is paid on
+arrival (only a piece that moved this turn), the dearer sightings come on V and VI instead of III and V, and from Floor
+IV down the stair restores what it adds to the limit. Its levers are one table (`C.SANITY_REBALANCE`), put in force
+with the run's flags and put back exactly without them. Tests: `test/sanity.test.js`.

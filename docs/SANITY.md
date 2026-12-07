@@ -230,6 +230,7 @@ So the Kennel's swarm and the Works' engines feel the toll mostly through the ro
 - At the end of each of your turns, for each open Eye with at least one piece of yours (hidden or shown) on a square orthogonally beside it: 1. One for each Eye, not for each piece, so the rule is a lane's toll and not a punishment for crowding.
 - A piece passing through mid-turn (a runner's run, the first move of Forward!) is not counted; only where pieces stand when the turn ends.
 - The first sight is unchanged: a hidden piece beside an open Eye is revealed for 1 sanity, as now.
+- Under the sanity rebalance (an experimental rule, section 22) the stare is paid on arrival: only a piece that moved this turn is stared at.
 - **Hand Mirror** (`mods.player.mirror`): no sight and no stare. On Floor VI's three Eyes it saves 5 to 10 sanity a fight. Its card gains "and they do not stare".
 - **Turned Eye**, switched on: an Eye watching the horrors does not stare at you, and once it closes after its sight it is shut for the fight. Its card gains the same clause.
 - Horrors beside an Eye cost nothing: the Eyes are theirs.
@@ -459,6 +460,8 @@ The Asylum's part of the game is denial, control and sanity (FACTION_CONTENT 1).
 - It is the Asylum's way to mutations: where everyone else pays sanity for a mutation, the Asylum gains sanity by putting its madness into a patient. It makes patients precious and fills its field with them, so the Asylum's free probes grow fewer as its mind is kept.
 
 Case files, Treatment, the Restraint, Held down and Committal are unchanged.
+
+**Committal's word** (the experimental rule `committalConsent`, off by default; docs/ACTION_ECONOMY.md section 13): a strapped-down horror whose loss has come does not turn at once. It stays strapped down while you authorise its committal (Authorise committal, key L), paying its 4 sanity, or decline it (Decline committal, key R), paying nothing; it stays theirs. Authorising needs more sanity than it costs, as Steel does. An offer not answered by the end of your next whole turn is declined. The offer and the lapse cost nothing, so every sanity point Committal takes is one you chose to spend.
 
 ### 9.5 Its events
 - **The Locked Ward.** "Let them out": lose 8 sanity; a Runaway and a Crazed join, each with a mutation. "Keep the keys": recover 4.
@@ -731,3 +734,61 @@ Read against the owner's request, CLAUDE.md on `main` and in the frozen copy, `j
 - The Listener's +1 a fall on top of the toll can make a runner's probe cost 3 against a host with two Listeners. That is more than a priced reveal, so it is a reason to hunt the Listener; if it feels like a tax on learning, the lever is `C.SANITY.listener`.
 - The Asylum starts at 48 and gains from Treatment and Transference: it may sit Lucid most of the descent. Admission (8 or 12) and staff at double are its sinks. Levers: `C.TRANSFER`, `C.ADMIT`.
 - The pass adds many words (toll, rout, roll call, stare, Haunt, four states, six kinds of card). Stages 1 to 4 already answer the request. Stages 5 to 8 can wait if the screen and the Rules page feel crowded after stage 4.
+
+## 22. The sanity rebalance (an experimental rule, off by default)
+
+The owner asked for it on 7 December 2026, after the action-economy addenda had left it out. It is one flag,
+`sanityRebalance` (group core; Settings, Experimental rules), off in the shipped game. Without it every number above
+stands, and a run that turns it off gets the shipped values back exactly (`C.applySanity`, called from
+`C.applyRevisions` with the run's flags; `test/sanity.test.js` checks both ways).
+
+**Why.** The target is 40 to 70% of the limit at the start of Floors IV to VI (docs/VARIETY.md, table 1). The bot
+missed it from IV down, and the stare was most of the miss. The stare charges every turn a piece stands beside an Eye,
+so a lane held beside an Eye, or a piece the bot left parked there, paid every turn of the fight. In fixed fights it was
+10 sanity a fight on Floor III, 16 to 18 on IV, 28 to 30 on V and 38 to 58 on VI: more than the toll and the
+sightings together.
+
+**The three levers** (`C.SANITY_REBALANCE`):
+1. **The stare is paid on arrival.** An Eye, or a shown Cyclops, stares at the end of your turn only at a piece of yours
+   that moved this turn (its own move, `s.movedThisTurn`) and stands beside it. A piece left beside an Eye is not paid
+   for again. Still one an Eye, not one a piece; the Hand Mirror, a turned Eye and a hidden Cyclops are unchanged. The
+   rule reads the side's flag (`js/rules.js`, the stare); the printed line says "a piece of yours that moved beside it"
+   (`SANITY.stareMoved`).
+2. **The dearer sightings come later.** A sighting's ramp by floor is 2, 2, 2, 2, 3, 4 (shipped 2, 2, 3, 3, 4, 4;
+   `SANITY.sightRamp`, read by `revealCost`). Floors III and IV, which teach the stare, cost to see what I and II
+   cost; V costs what III did; VI is unchanged. The floors' lines move with it: III no longer says "Seeing a horror
+   now costs more sanity", V says it, and VI says "Seeing almost any horror now costs sanity". The map names those
+   lines by what they say, not by their place.
+3. **From Floor IV down, the stair restores what it adds.** A new floor raises the limit by 6 (4 after a rout), as
+   before; from IV down it also restores that much (`SANITY.stairRestore`). Above IV it restores nothing, as before.
+
+Not touched: the toll, the rout and the roll call (the price on sacrifice), the wakes, the rest site, the inn, the
+Reading Room, every rite and pact, and every expedition's own reading of the toll.
+
+**Measured** (the quick bot, `search: false`, 40 descents for each expedition, matched seeds, flag off and on; the
+script is `tools/playbot/batch.js` with `--cfg '{"search":false,"start":"<id>","flags":["sanityRebalance"]}'`):
+
+Start sanity by floor (share of the limit; descents that reached the floor in brackets). Floors I and II have no
+Eyes, so the two arms play them identically.
+
+| Floor | shipped, all eight (320) | rebalance, all eight (320) | shipped, Order, Kennel, Dig (360) | rebalance, Order, Kennel, Dig (360) |
+|---|---|---|---|---|
+| II | 83% (109) | 83% (110) | 83% (190) | 83% (189) |
+| III | 77% (61) | 77% (61) | 78% (131) | 78% (130) |
+| IV | 39% (30) | 72% (37) | 37% (61) | 68% (72) |
+| V | 33% (7) | 53% (9) | 28% (14) | 50% (15) |
+| VI | 16% (2) | 39% (4) | 30% (5) | 34% (8) |
+
+- Per fight on Floor IV (all eight): the stare 16.9 → 4.6, sightings 4.9 → 3.3, the toll 4.6 → 5.0. Fights won on IV:
+  63% → 72% (fewer fights end Shaken or Broken). Descents ending at zero sanity: 12% → 4%.
+- In fixed fights (48 a cell, the Order, the Kennel and the Grand Army, Floors III to VI) the first lever alone cut the
+  stare by about three quarters: III 10 → 3, IV 16-18 → 4-5, V 28-30 → 6, VI 38-58 → 9-12.
+- One lever at a time (all eight): the stare alone put IV at 55% but left V and VI near 30%; with the ramp, IV was 62%
+  and V 35%; the stair's restore brought V to about half.
+- VI stays under 40% on the few descents that reach it (4 and 8 starts): its sightings (8 to 11 a fight) are the
+  last floor's price, as designed. The next lever, if the owner wants VI higher, is the ramp's last number.
+
+**What the numbers do not say.** The quick bot loses most descents on Floors I and II, so few reach V and fewer VI;
+the deep rows rest on a handful of starts. The bot is a reckless spender of pieces, so its tolls run high. And the bot
+still prices the stare as it always did (it avoids the Eyes' squares). A person who keeps pieces alive will start the
+deep floors higher. This is a direction, not a tuning: every lever is one number in `C.SANITY_REBALANCE`.

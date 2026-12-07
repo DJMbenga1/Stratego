@@ -620,6 +620,38 @@ test('Committal costs the Asylum its sanity when a horror turns', () => {
   assert.equal(ev.sanityLoss, C.SANITY.committal);
 });
 
+test('Committal under committalConsent: the offer costs nothing; authorising pays its sanity, declining nothing; it needs more sanity than it costs', () => {
+  const setUp = () => {
+    const run = fresh(38, 'asylum');
+    Run.setFlags(run, ['committalConsent']);
+    enterFight(run, 'fight'); Run.lockLineup(run); Run.beginFight(run);
+    const g = run.fight.game, q = g.pieces.find(p => p.owner === 'enemy' && p.type !== 'banner' && p.type !== 'mine');
+    q.revealed = true; q.seen = 'fight';
+    assert.ok(Run.useAction(run, 'restraint', q.id));
+    g.openingArmy.enemy++;
+    const ev = Run.playerMove(run, Engine.legalMoves(g, 'player').find(x => !x.attack));
+    return { run, g, q, ev };
+  };
+  let { run, q, ev } = setUp();
+  assert.equal(q.owner, 'enemy', 'it waits for your word');
+  assert.ok(!ev.sanityLoss, 'an offer costs nothing');
+  const s0 = run.sanity;
+  ev = Run.useAction(run, 'authorise', q.id);
+  assert.equal(q.owner, 'player');
+  assert.equal(ev.sanityLoss, C.SANITY.committal);
+  assert.equal(s0 - run.sanity, C.SANITY.committal);
+  ({ run, q } = setUp());
+  const s1 = run.sanity;
+  ev = Run.useAction(run, 'declineCommittal', q.id);
+  assert.equal(q.owner, 'enemy');
+  assert.equal(run.sanity, s1, 'declining costs nothing');
+  ({ run, q } = setUp());
+  run.sanity = C.SANITY.committal;
+  assert.match(Run.authoriseWhy(run), /more than/);
+  assert.equal(Run.useAction(run, 'authorise', q.id), null, 'never the last of it');
+  assert.equal(q.owner, 'enemy');
+});
+
 /* ---------- Third pass: one power each ---------- */
 test('Under half sanity the Asylum seizes one horror move, and the turn stays theirs', () => {
   const s = hand([['major', 6, 1], ['banner', 7, 7]], [['major', 2, 2], ['major', 2, 3], ['banner', 0, 0]], { player: { seize: true } });

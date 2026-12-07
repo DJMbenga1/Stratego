@@ -22,6 +22,8 @@ An opposing piece that enters an empty square on the wire falls there. A runner 
 
 The wire follows its anchors while they line up with open ground between them. If either anchor falls, the wire breaks.
 
+**The Spare Spool** (a Watch relic, uncommon, offered only while the experimental rule `wireSegments` is on): once the wire is drawn, press G again to draw a further segment between two other traps on one row or column, once a fight for each copy. Both traps are shown. Every segment stands at once, kills the horrors that cross it, follows its own traps, and breaks alone when one of them falls; the others stand. A pair already linked is never offered again. With a segment fallen and the wire's own anchor down, the next segment takes the wire's place. A redraw (`wireRedraw`, Extended Spool) is offered only while no segment is.
+
 ## Salvage
 
 After a win, recover one salvage per trap the horrors cleared. Portable traps and Trapworks refits draw from the same supply. Each **Barbed** or **Creeping** refit costs two salvage and uses the existing ability stacking rules.

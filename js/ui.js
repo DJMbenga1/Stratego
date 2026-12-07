@@ -1234,7 +1234,7 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive'];
+  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal'];
   const SIG_HINT = {
     emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
     secondMuster: ['Choose a soldier beside the arriving reserve.'],
@@ -1250,6 +1250,8 @@
     hymn: ['The Hymn: choose the piece that stays.', 'The Hymn: choose the lit piece beside it to sing into it.'],
     whistle: ['The Whistle: choose any square. Every dog steps one square toward it, and the turn passes.'],
     restraint: ['The Restraint: choose a lit horror to strap down until the other side loses another piece.'],
+    authorise: ['Authorise committal: choose the lit horror. It is yours for the rest of the fight, for its sanity.'],
+    declineCommittal: ['Decline committal: choose the lit horror. It stays theirs, and nothing is paid.'],
     drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be shown.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
     // The action economy (js/revisions.js): a kept action, and Overdrive.
@@ -4228,7 +4230,9 @@
   }
   function mapFloorRules(act) {
     const labels = {1:['Shelving · 3 layouts'],2:['Presses','Trap-clearing hounds'],3:['Flooded aisles · 1 Eye','Higher reveal cost','Eye stare'],4:['Salt galleries · 2 Eyes','Eye stare'],5:['Machinery · 2 Eyes','Turn 35: reveal all','Higher reveal cost','Eye stare'],6:['3 Eyes','Turn 35: reveal all','Eye stare']};
-    return (C.FLOOR_RULES[act] || []).map((x,i) => mapRuleChip(labels[act]?.[i] || mapRuleLabel(x), x, /stare|sanity/i.test(x) ? 'i_sanity' : null)).join('');
+    // Lines a rule may move between floors (the sanity rebalance's) are named by what they say, the rest by place.
+    const named = x => /^Each turn an Eye stares/.test(x) ? 'Eye stare' : /^Seeing (a|almost any) horror now costs/.test(x) ? 'Higher reveal cost' : /both books are revealed/.test(x) ? 'Turn 35: reveal all' : null;
+    return (C.FLOOR_RULES[act] || []).map((x,i) => mapRuleChip(named(x) || labels[act]?.[i] || mapRuleLabel(x), x, /stare|sanity/i.test(x) ? 'i_sanity' : null)).join('');
   }
   function renderMap() {
     const rows = run.map.rows, n = rows.length;
@@ -4642,7 +4646,7 @@
     const n = g && g.pieces ? g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === 'seer').length : 0;
     if (n) out.push({ name: C.plural('enemy', 'seer'), art: unitSpr('enemy', 'seer'), text: `${n === 1 ? 'Their Listener stands' : `${n} of their Listeners stand`}: every fall of yours costs ${n * C.SANITY.listener} more.` });
     const pm = (g && g.mods && g.mods.player) || {};
-    if (pm.stare || f.lineup) out.push({ name: 'The stare', icon: 'i_stare', text: pm.mirror ? 'Your Hand Mirror shuts the Eyes and the Cyclops: they do not stare.' : `As each of your turns ends, each open Eye with a piece of yours beside it costs ${C.SANITY.stare}, and so does a shown Cyclops.` });
+    if (pm.stare || f.lineup) out.push({ name: 'The stare', icon: 'i_stare', text: pm.mirror ? 'Your Hand Mirror shuts the Eyes and the Cyclops: they do not stare.' : `As each of your turns ends, each open Eye with a piece of yours beside it${C.SANITY.stareMoved ? ' that moved this turn' : ''} costs ${C.SANITY.stare}, and so does a shown Cyclops.` });
     const mind = Run.mindOf(run);
     const say = { lucid: `At three quarters of your limit or more (and at least ${C.SANITY.lucidMin}).`, steady: 'Nothing special.', shaken: 'Under a quarter of your limit: one of your pieces starts each fight face up.', broken: `At zero: ${C.SANITY.brokenShown} of your pieces start each fight face up, and each further loss in a fight shows one more. Any sanity regained lifts it.` };
     out.push({ name: `Your mind: ${MIND_WORD[mind]}`, icon: mind === 'broken' ? 'i_fear' : 'i_sanity', text: say[mind] });
@@ -4682,11 +4686,11 @@
     const wire = new Set();
     const links = [];
     for (const side of ['player', 'enemy']) {
-      const anchors = Engine.wireAnchors(g, side);
-      if (!anchors) continue;
-      const [a, b] = anchors;
+      // Every link stands drawn: the wire and the Spare Spool's segments.
+      const all = Engine.wireLinks(g, side);
+      if (!all.length) continue;
       for (const [r, c] of Engine.wireCells(g, side)) wire.add(r + ',' + c);
-      links.push(`<line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-shadow"/><line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-thread"/>`);
+      for (const [a, b] of all) links.push(`<line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-shadow"/><line x1="${a.c + .5}" y1="${a.r + .5}" x2="${b.c + .5}" y2="${b.r + .5}" class="wire-thread"/>`);
     }
     const wireOverlay = links.length ? `<svg class="watch-wire-overlay" viewBox="0 0 ${g.cols} ${g.rows}" preserveAspectRatio="none" aria-hidden="true">${links.join('')}</svg>` : '';
     const lm = g.lastMove;
@@ -5313,7 +5317,8 @@
       for (const A of Object.values(Engine.ACTIONS)) {
         // Stand down (X) is shown only while an extra move it may refuse is armed (docs/STACKING.md 7.8).
         if (A.id === 'rite' || A.kind === 'deploy' || (whenUsable.includes(A.id) ? !(myTurn && Engine.canAction(g, 'player', A.id)) : !Engine.actionHeld(g, 'player', A.id))) continue;
-        if (['emptyCartridge', 'secondMuster', 'brokenSpring'].includes(A.id) && ui.sigMode !== A.id && !(myTurn && Engine.canAction(g, 'player', A.id))) continue;
+        // Committal's word (a flag) shows only while an offer waits.
+        if (['emptyCartridge', 'secondMuster', 'brokenSpring', 'authorise', 'declineCommittal'].includes(A.id) && ui.sigMode !== A.id && !(myTurn && Engine.canAction(g, 'player', A.id))) continue;
         const free = k => !!k && keys.indexOf(k) < 0 && SCREEN_KEYS.indexOf(k) < 0 && late.indexOf(k) < 0 && (own[A.id] || reserved.indexOf(k) < 0);
         const key = free(A.key) ? A.key : ACTION_KEYS.find(free);
         keys.push(key);
@@ -5416,12 +5421,13 @@
             id: A.id, icon: C.RULE_ICON[A.id], key, uses: left, disabled: !myTurn || !Engine.canAction(g, 'player', A.id),
           }));
         } else if (SIGS.indexOf(A.id) >= 0) {
-          const can = myTurn && Engine.canAction(g, 'player', A.id) && !(A.id === 'overhaul' && run.mode === 'run' && Run.overhaulWhy(run));
-          const why = A.id === 'overhaul' && run.mode === 'run' ? Run.overhaulWhy(run) : null;
+          const paid = A.id === 'overhaul' ? Run.overhaulWhy : A.id === 'authorise' ? Run.authoriseWhy : null;
+          const can = myTurn && Engine.canAction(g, 'player', A.id) && !(paid && run.mode === 'run' && paid(run));
+          const why = paid && run.mode === 'run' ? paid(run) : null;
           const active = ui.sigMode === A.id, targets = active ? sigTargets(A.id) : [], prompts = sigHint(g, A.id);
           const prompt = active ? turnWords(g, prompts[sigHasBy(targets) && sigBy(targets) ? 1 : 0] || prompts[0] || '') : '';
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
-          const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : '';
+          const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : A.id === 'authorise' && run.mode === 'run' ? `${C.SANITY.committal} sanity` : '';
           acts.push(fightAction('sig', C.RULE_NAMES[A.id], {
             id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: true, active, pressed: active,
             disabled: !can, uses: A.uses ? left : null, cost, why, prompt,
@@ -6295,7 +6301,7 @@
       body = `<h2>Sanity and silver</h2>
         <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go. On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${C.STARTS[run.startId].run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` Last Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
-        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
+        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
     } else if (modal.kind === 'howto') {
       const marks = TYPES.map(t => `${C.MARKS.enemy[t]} ${E(t)}`).join(', ');
@@ -6355,7 +6361,7 @@
         <p>Silver piles up; sanity must be kept. It is spent on Steel, the Order’s raisings and other prices, and it drains in every fight of a descent.</p>
         <ul><li><b>The toll.</b> Each piece of yours that falls costs sanity: ${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3, 4 or 5, ${C.SANITY.toll.warlord} for a 6 or 7; traps nothing. Animals and machines cost half (rounded down). The Asylum’s patients cost nothing and its staff double; the Order pays when the fight ends, for each piece still down, and each fallen Offering pays the dearest other.</li>
           <li><b>The rout.</b> Once a quarter of the pieces you fielded have fallen, each further fall costs ${C.SANITY.rout.quarter} more; past half, ${C.SANITY.rout.half} more. Your army column counts your falls, with a brass tick for each line passed.</li>
-          <li><b>The roll call.</b> A won fight with none of yours fallen gives back ${C.SANITY.rollCall.clean}; with a quarter or fewer, ${C.SANITY.rollCall.few}. After a master, your limit rises by ${C.SANITY.maxSteady} if no fight on that floor lost more than half its field, else by ${C.SANITY.maxPerFloor}.</li>
+          <li><b>The roll call.</b> A won fight with none of yours fallen gives back ${C.SANITY.rollCall.clean}; with a quarter or fewer, ${C.SANITY.rollCall.few}. After a master, your limit rises by ${C.SANITY.maxSteady} if no fight on that floor lost more than half its field, else by ${C.SANITY.maxPerFloor}${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}.</li>
           <li><b>The house.</b> As each of your turns ends, each open Eye in the Wall with a piece of yours beside it costs ${C.SANITY.stare} (one an Eye, not one a piece), and so does a Cyclops once it is shown. The Hand Mirror shuts both; an Eye you turned never stares. Each of their ${C.plural('enemy', 'seer')} standing adds ${C.SANITY.listener} to every fall. A master’s waking costs ${C.SANITY.wake[0]} (Floors I and II), ${C.SANITY.wake[2]} (III and IV) or ${C.SANITY.wake[4]} (V and VI); destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.</li>
           <li><b>Your mind.</b> <b>Lucid</b> at three quarters of the limit or more (and at least ${C.SANITY.lucidMin}): the tube glows bone-white. <b>Shaken</b> under a quarter: one of your pieces (never the ${P('banner')}) starts every fight face up. <b>Broken</b> at zero: ${C.SANITY.brokenShown} start face up, every further loss in a fight shows one more, and Steel and your pencil marks are gone. Any sanity regained lifts it. Sanity never ends a descent.</li>
           <li><b>The inn</b> (at the trader) restores ${C.INN.restore} and costs half as much again for every night already bought this descent: ${[0, 1, 2, 3, 4].map(n => C.innPrice(n)).join(', ')} silver.</li></ul>

@@ -86,8 +86,8 @@
       .filter(p => p && INFO[p.type]?.mover && run.army.some(u => u.uid === p.unit))
       .map(p => ({ ...p, quirks: quirks(p.quirks) }));
     if (g?.memo?.player?.wire && run.startId === 'watch') {
-      const { a, b } = g.memo.player.wire;
-      for (const id of [a, b]) {
+      const ids = [g.memo.player.wire].concat(Array.isArray(g.memo.player.wireSegs) ? g.memo.player.wireSegs : []).flatMap(w => [w.a, w.b]);
+      for (const id of ids) {
         const p = Engine.byId(g, id);
         if (p?.alive && p.owner === 'player' && p.type === 'mine' && !p.revealed) Engine.reveal(g, p, 'act');
       }
@@ -723,8 +723,10 @@
     return rules.length > 0 && rules.every(([k, key]) => P[k] && P[k][key] != null && P[k][key] !== false && P[k][key] !== 0) ? 1 : 0;
   }
   // Whether a relic may be offered to this run (docs/ROGUELIKE.md 5 and 6): it may wait for a floor (floorMin),
-  // belong to one expedition (party), or wait for VARIETY's Nerve (nerve). Holding it never keeps it back.
-  const relicOpen = (run, R) => !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE);
+  // belong to one expedition (party), wait for VARIETY's Nerve (nerve), or for its experimental rule (flag, Settings:
+  // Experimental rules). Holding it never keeps it back.
+  const relicOpen = (run, R) => !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE) &&
+    (!R.flag || !!(run.flags && run.flags[R.flag]));
   // Copies of a relic held for the offer fade: those in run.relics, and one for a doctrine that gives it already.
   const heldCopies = (run, id) => relicCount(run, id) + doctrineGives(run, C.RELICS[id]);
   // Whether another copy of a relic would change nothing: its effective count is at its stack.max (docs/STACKING.md 4.4).
@@ -2514,6 +2516,16 @@
     return null;
   }
 
+  /* Committal's word (the committalConsent flag): authorising pays C.SANITY.committal, and like Steel it needs more
+   * sanity than it costs, so it never takes the last. */
+  function authoriseWhy(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || g.phase !== 'battle' || !Engine.actionHeld(g, 'player', 'authorise')) return 'No committal waits.';
+    if (run.mode === 'run' && run.sanity <= C.SANITY.committal) return `It takes more than ${C.SANITY.committal} sanity.`;
+    if (!Engine.canAction(g, 'player', 'authorise')) return 'No committal waits on your turn.';
+    return null;
+  }
+
   /* Last Dispatch (roguelike pass 6): each reveal costs C.SANITY.dispatch, paid as Steel's is (the Leaf and Smelling
    * Salts waive only the sighting's ordinary price). It needs more sanity than it costs, so it never takes the last. */
   function dispatchCost() { return C.SANITY.dispatch; }
@@ -2641,6 +2653,7 @@
     if (id === 'overhaul' && overhaulWhy(run)) return null;
     if (id === 'seize' && seizeWhy(run)) return null;
     if (id === 'buyoff' && buyoffWhy(run)) return null;
+    if (id === 'authorise' && authoriseWhy(run)) return null;
     const steeled = Engine.steeled(g, 'player'), s0 = run.sanity;
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
     if (!ev) return null;
@@ -2702,10 +2715,11 @@
     f.dug = (f.dug || 0) + 1;
     ev.dug = (ev.dug || 0) + 1;
   }
-  /* Committal's price (the Asylum): C.SANITY.committal for each horror that turns. */
+  /* Committal's price (the Asylum): C.SANITY.committal for each horror that turns: at once, or (the committalConsent
+   * flag) when you authorise it. An offer, a lapse or a refusal costs nothing. */
   function commit(run, ev) {
     if (run.mode !== 'run') return;
-    const n = (ev.fired || []).filter(e => e.rule === 'committal' && e.side === 'player').length;
+    const n = (ev.fired || []).filter(e => (e.rule === 'committal' || e.rule === 'authorise') && e.side === 'player' && (!e.data || !e.data.kind || e.data.kind === 'committal')).length;
     if (!n) return;
     const cost = n * C.SANITY.committal;
     sanity(run, -cost); ev.sanityLoss = (ev.sanityLoss || 0) + cost; run.fight.sanityLost += cost;
@@ -3827,7 +3841,10 @@
       // Nerve (docs/VARIETY.md item 3): a new floor raises the limit and restores nothing; rest sites, the inn, a
       // fallen master and some relics give sanity back.
       // The steady ceiling (docs/SANITY.md 5.2): the limit rises more after a floor with no rout. Nothing is restored.
-      run.maxSanity += run.floorRouted ? C.SANITY.maxPerFloor : C.SANITY.maxSteady;
+      const rise = run.floorRouted ? C.SANITY.maxPerFloor : C.SANITY.maxSteady;
+      run.maxSanity += rise;
+      // The sanity rebalance (a flag, C.applySanity): from Floor stairRestore down, the stair restores what it adds.
+      if (C.SANITY.stairRestore && run.act >= C.SANITY.stairRestore) sanity(run, rise);
       run.floorRouted = false;
       run.newFloor = true;
       run.reinforced = [];
@@ -4412,7 +4429,7 @@
   return {
     setFlags, flagsOfRun,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, inLineup, canEditLineup, editLineup, previewGame,

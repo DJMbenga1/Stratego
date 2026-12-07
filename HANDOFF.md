@@ -48,7 +48,12 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - Your turn has no cap of moves or extra actions (owner, 7 Dec 2026; `Engine.uncapped`): the classic three or four
   moves, the flagged ceilings and the emergency guard bind the horrors alone. Each of your sources keeps its printed
   limits.
-- Open: the owner's approval of each flag; the global sanity rebalance (excluded by the addendum).
+- Pass 3 (7 Dec 2026, docs/ACTION_ECONOMY.md section 13): the Spare Spool, a Watch relic that draws further wire
+  segments (`wireSegments`; a relic naming a flag is offered only under it); Committal's word, authorise (L) or decline
+  (R) a waiting Committal (`committalConsent`); the global sanity rebalance (`sanityRebalance`, docs/SANITY.md section
+  22: the stare paid on arrival, the dearer sightings on V and VI, the stair restoring its rise from IV down). 125 flags,
+  every one off. Fixed: `committalRecords` had never committed in play.
+- Open: the owner's approval of each flag.
 
 ## Reading Room and trader stock
 

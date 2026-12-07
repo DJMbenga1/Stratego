@@ -615,6 +615,61 @@ test('Asylum: under committalRecords each Restraint keeps its own record, and ea
   assert.equal(Engine.byId(s, 'e1').owner, 'player');
 });
 
+test('Asylum: committalRecords commits in play: the loss of a horror in a fight fires it, with no single slot', () => {
+  const s = hand([['major', 3, 3], ['runner', 5, 5]], [['runner', 2, 3], ['major', 0, 2], ['seer', 0, 0]], { restraint: 1, committal: 1, xf_committalRecords: 1 });
+  s.openingArmy = { player: 2, enemy: 4 };
+  Engine.fillUses(s);
+  Engine.useAction(s, 'player', 'restraint', 'e1');
+  assert.ok(!s.memo.player.committal && s.memo.player.committals.e1);
+  const ev = go(s, 'p0', 2, 3);
+  assert.equal(ev.attack.result, 'attacker');
+  assert.equal(Engine.byId(s, 'e1').owner, 'player');
+});
+
+test('Asylum: under committalConsent a committal waits for your word: authorise or decline; an offer lapses after your next whole turn', () => {
+  const mk = flags => {
+    const s = hand([['major', 5, 0], ['runner', 5, 5]], [['major', 2, 2], ['runner', 2, 3], ['seer', 0, 0]], Object.assign({ restraint: 1, committal: 1, xf_committalConsent: 1 }, flags));
+    s.openingArmy = { player: 2, enemy: 4 };
+    Engine.fillUses(s);
+    Engine.useAction(s, 'player', 'restraint', 'e0');
+    const ev = { fired: [], reveals: [], notes: [] };
+    Engine.withEvent(s, ev, () => { Engine.byId(s, 'e2').alive = false; Engine.fire(s, 'armyReduced', { side: 'enemy' }); });
+    return [s, ev];
+  };
+  let [s, ev] = mk();
+  const e0 = () => Engine.byId(s, 'e0');
+  assert.equal(e0().owner, 'enemy', 'it waits');
+  assert.ok(ev.fired.some(e => e.rule === 'committal' && e.data.kind === 'committalAsk'));
+  assert.ok(Engine.heldNow(s, e0()), 'strapped down while it waits');
+  assert.deepEqual(Engine.ACTIONS.authorise.targets(Engine.viewFor(s, 'player'), 'player'), ['e0']);
+  assert.ok(Engine.heldNow(Engine.viewFor(s, 'enemy'), Engine.byId(Engine.viewFor(s, 'enemy'), 'e0')), 'the horrors see it held');
+  const a = Engine.useAction(s, 'player', 'authorise', 'e0');
+  assert.ok(a.fired.some(e => e.rule === 'authorise' && e.data.kind === 'committal'));
+  assert.equal(e0().owner, 'player');
+  assert.ok(!Engine.canAction(s, 'player', 'authorise') && !Engine.canAction(s, 'player', 'declineCommittal'));
+  // Declined: it stays theirs, let go, and nothing turns.
+  [s] = mk();
+  const d = Engine.useAction(s, 'player', 'declineCommittal', 'e0');
+  assert.ok(d.fired.some(e => e.rule === 'declineCommittal'));
+  assert.equal(e0().owner, 'enemy');
+  assert.ok(!Engine.heldNow(s, e0()));
+  // Unanswered: made in your turn, it stands through the rest of it and your next whole turn, then lapses.
+  [s] = mk();
+  const end = side => { const e = { fired: [], reveals: [], notes: [] }; Engine.withEvent(s, e, () => { s.moves[side]++; Engine.fire(s, 'turnEnd', { side }); }); return e; };
+  end('player');
+  assert.ok(s.memo.player.committalAsk.e0, 'the turn it was made in');
+  end('enemy');
+  assert.ok(s.memo.player.committalAsk.e0, 'the horrors’ turn');
+  assert.ok(end('player').fired.some(e => e.data.kind === 'committalLapse'));
+  assert.ok(!s.memo.player.committalAsk, 'lapsed after your next turn');
+  assert.equal(e0().owner, 'enemy');
+  assert.ok(!Engine.heldNow(s, e0()));
+  // Without the flag it turns at once, as before.
+  [s] = mk({ xf_committalConsent: 0 });
+  assert.equal(e0().owner, 'player');
+  assert.ok(!Engine.actionHeld(s, 'player', 'authorise'));
+});
+
 test('Asylum: Observation, Attendant’s Grip, Treatment Response', () => {
   const s = hand([['major', 4, 2, Q('observation')]], [['major', 3, 2, { revealed: false, seen: null }]]);
   assert.equal(Engine.fightOpts(s, 'p0', 'e0').attGrowth, 0);
@@ -769,6 +824,60 @@ test('Watch: Draw the Wire again: with wireRedraw, a cut wire is reconnected and
   Engine.useAction(t, 'player', 'drawWire', wireTo(t, 'p0', 'p1'));
   assert.equal(Engine.wireRedraws(t, 'player'), 0);
   assert.ok(!Engine.ACTIONS.drawWire.canUse(Engine.viewFor(t, 'player'), 'player'));
+});
+
+test('Watch: the Spare Spool (wireSegments): each copy adds a segment beside the wire; each breaks alone; off without its flag', () => {
+  const SPOOL = Object.assign({ wireSegments: 1, xf_wireSegments: 1 }, WATCH);
+  const s = hand([['mine', 5, 0], ['mine', 5, 2], ['mine', 3, 0], ['runner', 4, 4]], [['major', 0, 2], ['sapper', 2, 0]], SPOOL);
+  Engine.fillUses(s);
+  assert.equal(Engine.wireSegments(s, 'player'), 0, 'a segment follows the wire’s own drawing');
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', wireTo(s, 'p0', 'p1')));
+  assert.equal(Engine.wireSegments(s, 'player'), 1);
+  assert.ok(!wireTo(s, 'p0', 'p1') && !wireTo(s, 'p1', 'p0'), 'a standing link is not offered again');
+  assert.ok(Engine.useAction(s, 'player', 'drawWire', wireTo(s, 'p0', 'p2')));
+  assert.deepEqual(s.memo.player.wire, { a: 'p0', b: 'p1' }, 'the wire stays where it was');
+  assert.deepEqual(s.memo.player.wireSegs, [{ a: 'p0', b: 'p2' }]);
+  assert.ok(Engine.byId(s, 'p2').revealed, 'a segment’s traps are shown');
+  assert.equal(Engine.wireLinks(s, 'player').length, 2);
+  assert.deepEqual(Engine.wireCells(s, 'player'), [[5, 1], [4, 0]]);
+  assert.deepEqual(Engine.wireCells(Engine.viewFor(s, 'enemy'), 'player'), Engine.wireCells(s, 'player'), 'the horrors see every segment');
+  assert.ok(!Engine.ACTIONS.drawWire.canUse(Engine.viewFor(s, 'player'), 'player'), 'the copy is spent');
+  // A segment's trap falls: that segment breaks, the wire stands.
+  s.turn = 'enemy';
+  Engine.applyMove(s, Engine.movesFor(s, Engine.byId(s, 'e1')).find(m => m.attack === 'p2'));
+  assert.ok(!Engine.byId(s, 'p2').alive);
+  assert.deepEqual(s.memo.player.wireSegs, []);
+  assert.deepEqual(s.memo.player.wire, { a: 'p0', b: 'p1' });
+  assert.deepEqual(Engine.wireCells(s, 'player'), [[5, 1]]);
+  // Two copies: two segments; with the wire's own anchor fallen a segment takes the wire's place.
+  const t = hand([['mine', 5, 0], ['mine', 5, 2], ['mine', 3, 0], ['mine', 5, 4], ['runner', 4, 4]], [['major', 0, 2]], Object.assign({}, SPOOL, { wireSegments: 2 }));
+  Engine.fillUses(t);
+  Engine.useAction(t, 'player', 'drawWire', wireTo(t, 'p0', 'p1'));
+  Engine.useAction(t, 'player', 'drawWire', wireTo(t, 'p0', 'p2'));
+  assert.equal(Engine.wireSegments(t, 'player'), 1);
+  Engine.byId(t, 'p0').alive = false; Engine.byId(t, 'p0').r = -1;
+  delete t.memo.player.wire; t.memo.player.wireSegs = [];
+  assert.ok(Engine.useAction(t, 'player', 'drawWire', wireTo(t, 'p1', 'p3')));
+  assert.deepEqual(t.memo.player.wire, { a: 'p1', b: 'p3' });
+  assert.equal(Engine.wireSegments(t, 'player'), 0);
+  // Without the flag the relic does nothing: the wire is drawn once, as before.
+  const u = hand([['mine', 5, 0], ['mine', 5, 2], ['mine', 3, 0], ['runner', 4, 4]], [['major', 0, 2]], Object.assign({ wireSegments: 1 }, WATCH));
+  Engine.fillUses(u);
+  Engine.useAction(u, 'player', 'drawWire', wireTo(u, 'p0', 'p1'));
+  assert.equal(Engine.wireSegments(u, 'player'), 0);
+  assert.ok(!Engine.ACTIONS.drawWire.canUse(Engine.viewFor(u, 'player'), 'player'));
+});
+
+test('the Spare Spool is offered only to the Watch, and only while its flag is on', () => {
+  const run = Run.newRun({ seed: 7, start: 'watch' });
+  const pool = () => Run.relicPool(run);
+  assert.ok(pool().indexOf('spare_spool') < 0, 'off by default');
+  Run.setFlags(run, ['wireSegments']);
+  assert.ok(pool().indexOf('spare_spool') >= 0, 'offered with its flag');
+  const other = Run.newRun({ seed: 7, start: 'grandarmy' });
+  Run.setFlags(other, ['wireSegments']);
+  assert.ok(Run.relicPool(other).indexOf('spare_spool') < 0, 'the Watch’s alone');
+  assert.equal(Content.relicEffects(['spare_spool', 'spare_spool']).mods.wireSegments, 2);
 });
 
 test('Watch: Advance the Line: a won vault keeps the vaulted trap a free step, and the step spends no Creeping charge', () => {

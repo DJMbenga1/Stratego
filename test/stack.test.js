@@ -97,8 +97,11 @@ test('counts on the engine: copies reads true as 1 and saturates at MANY; quirkC
   assert.equal(Engine.quirkN({ mods: { player: Engine.MOD_DEFAULTS } }, p, 'steady'), 2);
   assert.equal(Engine.quirkN({ mods: { player: Object.assign({}, Engine.MOD_DEFAULTS, { abilityMult: Engine.MANY }) } }, p, 'steady'), Engine.MANY);
   // Every key a relic sets defaults to a number (a count), and the doublers' factors to 1.
+  // A relic behind an experimental rule (R.flag) adds no default: a game without the rule keeps the same state, byte
+  // for byte (test/victory.test.js), and its reads take a missing key as no copies (Engine.copies).
   for (const R of Object.values(C.RELICS)) for (const k of Object.keys(R.mods || {})) {
     if ((R.stack.flags || []).indexOf(k) >= 0) continue;
+    if (R.flag) { assert.ok(!(k in Engine.MOD_DEFAULTS), `MOD_DEFAULTS.${k} (a flagged relic's key)`); assert.equal(Engine.copies({}, k), 0); continue; }
     assert.equal(typeof Engine.MOD_DEFAULTS[k], 'number', `MOD_DEFAULTS.${k}`);
   }
   for (const k of ['transmission', 'tripwire', 'capturedOrders', 'prod', 'softShoes', 'pincer', 'forcedMarch', 'conscription', 'vengeance', 'pinningFire', 'breakthrough', 'chain', 'armyWithdraw']) assert.equal(Engine.MOD_DEFAULTS[k], 0, k);

@@ -2719,28 +2719,42 @@
     });
 
     // Both anchors are chosen explicitly and shown to the other side. The wire follows their positions.
+    const segmentsLeft = (v, side) => (Engine.wireSegments ? Engine.wireSegments(v, side) : 0);
     defineAction({
       id: 'drawWire', key: 'G', kind: 'free', uses: m => (m.drawWire ? 1 : 0),
       // A redraw (the Watch's flagged wireRedraw and Extended Spool, js/expansions.js): once the wire's own use is
       // spent, or while it stands, it is drawn again to reconnect it or to move it to new anchors. One wire at a time.
+      // A segment (the Spare Spool, a flagged Watch relic, js/expansions.js): once the wire is drawn, each copy draws
+      // it once more in the fight between another pair of traps, added beside the links that stand and never moving
+      // them. A redraw is offered only while no segment is.
       canUse: (view, side) => myTurn(view, side) && view.mods[side].layLine &&
-        (((view.uses[side].drawWire || 0) > 0 && !view.memo[side].wire) || (Engine.wireRedraws ? Engine.wireRedraws(view, side) : 0) > 0),
+        (((view.uses[side].drawWire || 0) > 0 && !view.memo[side].wire) || segmentsLeft(view, side) > 0 ||
+          (Engine.wireRedraws ? Engine.wireRedraws(view, side) : 0) > 0),
       targets(view, side) {
         const traps = mine(view, side).filter(p => p.type === 'mine');
-        const out = [], w = view.memo[side].wire;
+        const out = [], links = [view.memo[side].wire].concat(view.memo[side].wireSegs || []).filter(Boolean);
         for (let i = 0; i < traps.length; i++) for (let j = i + 1; j < traps.length; j++) {
           const a = traps[i], b = traps[j];
           if (!Engine.wireBetween(view, a, b).length) continue;
-          if (w && ((w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id))) continue;
+          if (links.some(w => (w.a === a.id && w.b === b.id) || (w.a === b.id && w.b === a.id))) continue;
           out.push({ by: a.id, at: b.id }, { by: b.id, at: a.id });
         }
         return out;
       },
       apply(s, side, t, fx) {
-        const redraw = !!s.memo[side].wire || !((s.uses[side].drawWire || 0) > 0);
-        fx.memo(side, 'wire', { a: t.by, b: t.at });
-        if (redraw) fx.memo(side, 'wireRedrawn', (s.memo[side].wireRedrawn || 0) + 1);
-        else fx.spend(side, 'drawWire');
+        const mem = s.memo[side], link = { a: t.by, b: t.at };
+        if (!mem.wire && (s.uses[side].drawWire || 0) > 0) {
+          fx.memo(side, 'wire', link);
+          fx.spend(side, 'drawWire');
+        } else if (segmentsLeft(s, side) > 0) {
+          // A segment stands beside the wire; with the wire itself fallen it takes the wire's place.
+          if (mem.wire) fx.memo(side, 'wireSegs', (mem.wireSegs || []).concat([link]));
+          else fx.memo(side, 'wire', link);
+          fx.memo(side, 'wireSegDrawn', (mem.wireSegDrawn || 0) + 1);
+        } else {
+          fx.memo(side, 'wire', link);
+          fx.memo(side, 'wireRedrawn', (mem.wireRedrawn || 0) + 1);
+        }
         for (const id of [t.by, t.at]) if (!Engine.byId(s, id).revealed) fx.reveal(id, 'act');
         return { ids: [t.by, t.at], data: { kind: 'wire' }, seen: 'all' };
       },
@@ -2923,22 +2937,37 @@
     // (RESTRAINT_LOSSES: the loss-based trigger, not a count of turns) turns to the holder's side for the rest of the
     // fight, face up (the run pays its sanity). The Restraint notes it in the memo: one slot, or under the
     // committalRecords flag one record for each horror strapped down (memo.committals, id: the loss it waits for).
+    // Under the committalConsent flag a horror whose loss has come does not turn at once: it waits, still strapped
+    // down, for its holder to authorise the committal (Authorise, paying its sanity: js/run.js commit) or to decline it
+    // (Decline committal, nothing paid; it stays theirs). An offer stands through the holder's next whole turn, then
+    // lapses: memo.committalAsk keeps, for each horror, the count of the holder's turns (s.moves) at which it lapses.
+    const commitOrAsk = (s, side, q, fx, asks) => {
+      if (Engine.flagOn(s, side, 'committalConsent')) {
+        asks[q.id] = ((s.moves && s.moves[side]) || 0) + (s.turn === side ? 2 : 1);
+        return { ids: [q.id], data: { kind: 'committalAsk', type: q.type } };
+      }
+      fx.convert(q.id, side);
+      return { ids: [q.id], data: { kind: 'committal', type: q.type } };
+    };
+    const askMemo = (s, side, fx, asks) => {
+      if (Object.keys(asks).length) fx.memo(side, 'committalAsk', Object.assign({}, (s.memo[side] && s.memo[side].committalAsk) || {}, asks));
+    };
     defineRule({
       id: 'committal', seen: 'all',
       on: {
         armyReduced(s, ctx, side, fx) {
-          const o = opponent(side), recs = s.memo[side] && s.memo[side].committals;
+          const o = opponent(side), recs = s.memo[side] && s.memo[side].committals, asks = {};
           if (recs && Object.keys(recs).length && s.phase === 'battle') {
             const left = Object.assign({}, recs), out = [];
             for (const id of Object.keys(recs).sort()) {
               const q = Engine.byId(s, id);
               if (!q || !q.alive || q.owner !== o) { delete left[id]; continue; }
               if (Engine.armyLoss(s, o) < recs[id]) continue;
-              fx.convert(q.id, side);
+              out.push(commitOrAsk(s, side, q, fx, asks));
               delete left[id];
-              out.push({ ids: [q.id], data: { kind: 'committal', type: q.type } });
             }
             fx.memo(side, 'committals', left);
+            askMemo(s, side, fx, asks);
             return out;
           }
           const m = s.memo[side] && s.memo[side].committal;
@@ -2946,10 +2975,50 @@
           const q = Engine.byId(s, m.id);
           if (!q || !q.alive || q.owner !== o) { fx.memo(side, 'committal', null); return; }
           if (Engine.armyLoss(s, o) < (m.loss ?? 1)) return;
-          fx.convert(q.id, side);
+          const e = commitOrAsk(s, side, q, fx, asks);
           fx.memo(side, 'committal', null);
-          return { ids: [q.id], data: { kind: 'committal', type: q.type } };
+          askMemo(s, side, fx, asks);
+          return e;
         },
+        // An offer not answered by the end of the holder's next whole turn is declined (s.moves counts the turn ending).
+        turnEnd(s, ctx, side, fx) {
+          const a = ctx.side === side && s.memo[side] && s.memo[side].committalAsk;
+          if (!a) return;
+          const done = (s.moves && s.moves[side]) || 0, gone = Object.keys(a).filter(id => done >= a[id]).sort();
+          if (!gone.length) return;
+          const left = Object.assign({}, a);
+          for (const id of gone) delete left[id];
+          fx.memo(side, 'committalAsk', Object.keys(left).length ? left : null);
+          return { ids: gone, data: { kind: 'committalLapse' } };
+        },
+      },
+    });
+    const committalAsked = (v, side) => Object.keys((v.memo[side] && v.memo[side].committalAsk) || {})
+      .filter(id => { const q = Engine.byId(v, id); return q && q.alive && q.owner === opponent(side); }).sort();
+    const answerCommittal = (s, side, id, fx) => {
+      const left = Object.assign({}, s.memo[side].committalAsk);
+      delete left[id];
+      fx.memo(side, 'committalAsk', Object.keys(left).length ? left : null);
+    };
+    defineAction({
+      id: 'authorise', key: 'L', kind: 'free', held: m => !!(m && m.committal && m.xf_committalConsent),
+      canUse: (view, side) => myTurn(view, side) && committalAsked(view, side).length > 0,
+      targets: (view, side) => committalAsked(view, side),
+      apply(s, side, id, fx) {
+        const q = Engine.byId(s, id);
+        answerCommittal(s, side, id, fx);
+        fx.convert(id, side);
+        return { ids: [id], data: { kind: 'committal', type: q.type }, seen: 'all' };
+      },
+    });
+    defineAction({
+      id: 'declineCommittal', key: 'R', kind: 'free', held: m => !!(m && m.committal && m.xf_committalConsent),
+      canUse: (view, side) => myTurn(view, side) && committalAsked(view, side).length > 0,
+      targets: (view, side) => committalAsked(view, side),
+      apply(s, side, id, fx) {
+        const q = Engine.byId(s, id);
+        answerCommittal(s, side, id, fx);
+        return { ids: [id], data: { kind: 'committalDeclined', type: q.type }, seen: 'all' };
       },
     });
 
@@ -3592,10 +3661,14 @@
         turnEnd(s, ctx, side) {
           if (ctx.side !== side || s.phase !== 'battle' || (s.mods[side] && s.mods[side].mirror)) return;
           const out = [], o = opponent(side);
-          if (Engine.eyesTurner(s) !== side) for (const [r, c] of Engine.openEyes(s)) if (besideOf(s, side, r, c)) out.push({ ids: [], data: { kind: 'eye', at: [r, c] } });
+          // The sanity rebalance (a flag): an Eye stares only at a piece of yours that moved this turn and stands beside
+          // it, so a piece left beside an Eye is not paid for again each turn (and a turn of many moves pays once).
+          const moved = Engine.flagOn(s, side, 'sanityRebalance') ? new Set((s.movedThisTurn && s.movedThisTurn[side]) || []) : null;
+          const near = (r, c) => moved ? Engine.DIRS.some(([dr, dc]) => { const q = Engine.inBounds(s, r + dr, c + dc) && Engine.pieceAt(s, r + dr, c + dc); return !!(q && q.owner === side && q.alive && moved.has(q.id)); }) : besideOf(s, side, r, c);
+          if (Engine.eyesTurner(s) !== side) for (const [r, c] of Engine.openEyes(s)) if (near(r, c)) out.push({ ids: [], data: { kind: 'eye', at: [r, c] } });
           for (const p of s.pieces) {
             if (p.owner !== o || !p.alive || !p.revealed || p.type !== 'warlord' || (s.turned && s.turned.ids && s.turned.ids[p.id])) continue;
-            if (besideOf(s, side, p.r, p.c)) out.push({ ids: [p.id], data: { kind: 'cyclops', at: [p.r, p.c] } });
+            if (near(p.r, p.c)) out.push({ ids: [p.id], data: { kind: 'cyclops', at: [p.r, p.c] } });
           }
           return out.length ? out : undefined;
         },
