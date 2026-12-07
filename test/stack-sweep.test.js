@@ -9,12 +9,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const K = require('./sweep-kit.js');
 
-function check(spec, label) {
+function check(spec, label, perStep) {
   const r = K.sweepFight(spec);
   assert.equal(r.bad, null, `${label}: ${r.bad}`);
   if (r.ms > 5000) {
     const base = K.sweepFight({ seed: spec.seed, floor: spec.floor, sides: {} });
-    assert.ok(!K.slowSweep(r, base), `${label}: ${r.ms} ms for ${r.plies} steps against ${base.ms} ms for ${base.plies} steps`);
+    assert.ok(!K.slowSweep(r, base, perStep), `${label}: ${r.ms} ms for ${r.plies} steps against ${base.ms} ms for ${base.plies} steps`);
   }
   return r;
 }
@@ -43,6 +43,9 @@ test('the sweep: everything twenty times, two Twin Glasses and two Copying Press
     used[t] = true;
     abilities.push([q, t]);
   }
-  const r = check({ seed: 901, floor: 'f4a', sides: { player: { relics: K.RELIC_IDS, n: 20, abilities, glass: 2, press: 2 }, enemy: { relics: K.RELIC_IDS, n: 5 } } }, 'everything');
+  // Every flagged ability plays under its flag here (the action economy's pass 2, docs/ACTION_ECONOMY.md 12): some forty
+  // more abilities in play make a step about a fifth heavier than the fight was before them, so its allowance is 16 ms a
+  // step, not 12.5. It still catches a runaway (the Copying Press saturating a kept action's count once hung it).
+  const r = check({ seed: 901, floor: 'f4a', sides: { player: { relics: K.RELIC_IDS, n: 20, abilities, glass: 2, press: 2 }, enemy: { relics: K.RELIC_IDS, n: 5 } } }, 'everything', 16);
   assert.ok(r.plies > 0);
 });

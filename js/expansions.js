@@ -37,7 +37,7 @@
     }
     const forwardOf = (s, side) => Math.sign(Engine.backRow(s, opponent(side)) - Engine.backRow(s, side)) || 1;
     const bankIt = (s, side, fx, g, list) => { const b = (list || bankOf(s, side)).concat([g]); fx.memo(side, 'bank', b); return b; };
-    const heldBy = (s, side, src, by, list) => (list || bankOf(s, side)).filter(b => b.src === src && b.by === by).length;
+    const heldBy = (s, side, src, by, list) => (list || bankOf(s, side)).filter(b => b.src === src && b.by === by).reduce((a, b) => a + (b.n || 1), 0);
 
     /* ---------- The new abilities (the first addendum's section 5) ---------- */
     ability('quickstep', { name: 'Quickstep', text: 'Once a fight, after this soldier moves without attacking, it may step one square more at once, without attacking. Each copy adds one.' },
@@ -78,9 +78,16 @@
         fightStart(s, ctx, side, fx) {
           let list = bankOf(s, side);
           const ids = [];
+          // One entry a soldier and source, holding its copies (n): a kept action for each, without a list as long as the
+          // count (which saturates at Engine.MANY under the doublers).
+          const keep = (p, n, g) => {
+            if (!(n > 0)) return;
+            list = list.concat([Object.assign(g, n > 1 ? { n } : {})]);
+            if (ids.indexOf(p.id) < 0) ids.push(p.id);
+          };
           for (const p of mine(s, side)) {
-            for (let i = 0; i < N(s, p, 'readiedBlade'); i++) { list = list.concat([{ src: 'readiedBlade', type: 'strike', by: p.id, attackOnly: true, optional: true, standDown: true }]); ids.push(p.id); }
-            for (let i = 0; i < N(s, p, 'unseenHand'); i++) { list = list.concat([{ src: 'unseenHand', type: 'swap', by: p.id }]); ids.push(p.id); }
+            keep(p, N(s, p, 'readiedBlade'), { src: 'readiedBlade', type: 'strike', by: p.id, attackOnly: true, optional: true, standDown: true });
+            keep(p, N(s, p, 'unseenHand'), { src: 'unseenHand', type: 'swap', by: p.id });
           }
           if (!ids.length) return;
           fx.memo(side, 'bank', list);
@@ -287,7 +294,9 @@
           const ass = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc)).filter(q => q && q.owner === side && q.alive && q.type === 'assassin');
           if (!ass.length) return;
           let list = bankOf(s, side);
-          for (const q of ass) for (let i = 0; i < N(s, p, 'colonelsFace'); i++) list = list.concat([{ src: 'xcolonelsFace', type: 'strike', by: q.id, attackOnly: true, optional: true, standDown: true }]);
+          // One counted entry an assassin (n copies), never a list as long as the count.
+          const n = N(s, p, 'colonelsFace');
+          for (const q of ass) list = list.concat([Object.assign({ src: 'xcolonelsFace', type: 'strike', by: q.id, attackOnly: true, optional: true, standDown: true }, n > 1 ? { n } : {})]);
           fx.memo(side, 'bank', list);
           return { ids: ass.map(q => q.id), data: { kind: 'unmasking' }, seen: 'owner' };
         },
@@ -750,10 +759,18 @@
           if (!Engine.flagOn(s, side, 'grateSteps')) return;
           let list = bankOf(s, side);
           const ids = [];
-          for (const p of trapsOf(s, side)) for (let i = 0; i < N(s, p, 'dropGrate'); i++) { list = list.concat([{ src: 'grateSteps', type: 'step', by: p.id, free: true }]); ids.push(p.id); }
+          let steps = 0;
+          for (const p of trapsOf(s, side)) {
+            const n = N(s, p, 'dropGrate');
+            if (!(n > 0)) continue;
+            // One counted entry a trap (n copies), never a list as long as the count.
+            list = list.concat([Object.assign({ src: 'grateSteps', type: 'step', by: p.id, free: true }, n > 1 ? { n } : {})]);
+            ids.push(p.id);
+            steps = Math.min(Engine.MANY, steps + n);
+          }
           if (!ids.length) return;
           fx.memo(side, 'bank', list);
-          return { ids: [], data: { kind: 'grate', n: ids.length }, seen: 'owner' };
+          return { ids: [], data: { kind: 'grate', n: steps }, seen: 'owner' };
         },
         afterMove(s, ctx, side, fx) {
           const p = ctx.mover;
@@ -774,9 +791,8 @@
           // The Ratchet: a trap that destroys an attacker keeps a free step for each copy.
           const k = ctx.killer, v = ctx.piece;
           if (!k || k.owner !== side || k.type !== 'mine' || !k.alive || !v || v.owner === side || !N(s, k, 'ratchet')) return;
-          let list = bankOf(s, side);
-          for (let i = 0; i < N(s, k, 'ratchet'); i++) list = list.concat([{ src: 'ratchet', type: 'step', by: k.id, free: true }]);
-          fx.memo(side, 'bank', list);
+          const n = N(s, k, 'ratchet');
+          fx.memo(side, 'bank', bankOf(s, side).concat([Object.assign({ src: 'ratchet', type: 'step', by: k.id, free: true }, n > 1 ? { n } : {})]));
           return { ids: [k.id], data: { kind: 'ratchet' }, seen: 'owner' };
         },
         moved(s, ctx, side, fx) {

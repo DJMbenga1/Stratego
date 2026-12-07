@@ -97,7 +97,11 @@ plays as before (the whole suite says so).
   soldier that must wait) is kept in `s.memo[side].bank`, seen by its owner alone, for the rest of the fight or until its
   soldier falls. Draw (J) takes one: a kept free Step is taken at once (a shift, no move of the turn's); any other, drawn
   before the turn's first move, primes and is armed after that move (in the classic rules a turn's one move would
-  otherwise be spent on it); after a move it is armed at once.
+  otherwise be spent on it); after a move it is armed at once. A source that keeps one action a copy at once (Readied
+  Blade, Unseen Hand, Colonel's Face, Drop Grate, the Ratchet, the flagged Muster and Chalk) keeps one counted entry
+  (`n`), and a draw gives up one copy: a count the doublers saturate (`Engine.MANY`) is a number, never a list that
+  long. An order armed once a copy (the General's Whistle, Perfect Reading) stops at the side's living pieces, since
+  each needs a soldier that has not moved.
 
 ## 3. The relic revisions (js/revisions.js), each behind its own flag
 

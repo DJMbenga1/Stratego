@@ -44,14 +44,17 @@
       fx.memo(side, 'rev', rev, true);
     }
 
+    const livingOf = (s, side) => s.pieces.filter(p => p.owner === side && p.alive).length;
     /* ---------- The bank ---------- */
     const bankOf = (v, side) => ((v.memo && v.memo[side] && v.memo[side].bank) || []).filter(b => { const p = Engine.byId(v, b.by); return p && p.alive && p.owner === side; });
     const banked = (s, side, g) => bankOf(s, side).concat([g]);
-    // Drawing a kept grant removes it, and with it any other of its group (one choice kept for two soldiers).
-    const drop = (list, i) => list.filter((x, j) => j !== i && !(list[i] && list[i].group && x.group === list[i].group));
+    // Drawing a kept grant removes it, and with it any other of its group (one choice kept for two soldiers). A counted
+    // entry (n copies of one kept action, as an ability held many times keeps them at the fight's start) gives up one.
+    const drop = (list, i) => list[i] && list[i].n > 1 ? list.map((x, j) => j === i ? Object.assign({}, x, { n: x.n - 1 }) : x)
+      : list.filter((x, j) => j !== i && !(list[i] && list[i].group && x.group === list[i].group));
     const bankExtra = b => {
       const x = Object.assign({}, b, { lock: { only: b.by } });
-      delete x.by; delete x.group;
+      delete x.by; delete x.group; delete x.n;
       return x;
     };
     // Draw (J): arm a banked grant. It is a free action; the grant it arms is then the turn's extra move.
@@ -214,7 +217,8 @@
         const led = (s.memo[side] && s.memo[side].catalogBattle) || {};
         if (!led.attacks || led.attacks % 3 !== 0 || led.whistled === led.attacks || blocked(s, side, 'generalsWhistle', ctx)) return;
         fx.memo(side, 'catalogBattle', Object.assign({}, led, { whistled: led.attacks }));
-        for (let i = 0; i < C(m, 'generalsWhistle'); i++)
+        // Each order needs a soldier that has not moved this turn: past the side's living pieces nothing more could happen.
+        for (let i = 0, k = Math.min(C(m, 'generalsWhistle'), livingOf(s, side)); i < k; i++)
           fx.arm(side, { lock: { not: [...new Set((s.movedThisTurn[side] || []).concat([p.id]))] }, src: 'generalsWhistle', type: 'act', standDown: true, optional: true });
         return { ids: [p.id], data: { kind: 'order' } };
       } },
@@ -387,7 +391,8 @@
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover, m = s.mods[side];
         if (ctx.side !== side || !m.perfectReading || ctx.extra || (s.movedThisTurn[side] || []).length !== 1 || !allRead(s, side) || blocked(s, side, 'perfectReading', ctx)) return;
-        for (let i = 0; i < C(m, 'perfectReading'); i++)
+        // Each move is by a soldier that has not moved this turn: past the side's living pieces nothing more could happen.
+        for (let i = 0, k = Math.min(C(m, 'perfectReading'), livingOf(s, side)); i < k; i++)
           fx.arm(side, { lock: 'different', noAttack: true, src: 'perfectReading', type: 'move', standDown: true, optional: true });
         return { ids: p && p.alive ? [p.id] : [], data: { kind: 'move' } };
       } },

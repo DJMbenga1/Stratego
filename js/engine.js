@@ -2754,13 +2754,24 @@
   // stay fast in the AI's search (one shape is one inline cache).
   const NO_COUNTS = Object.freeze(blankCounts());
   function blankCounts() { return { steady: 0, sense: 0, slayer: 0, iron: 0, grudge: 0, barbed: 0 }; }
+  /* A piece's ability counts, read by every fight the horrors weigh. Kept per quirks list (a list is replaced, never
+   * changed in place, when a piece's abilities change; its length is checked as well) and per Copying Press factor;
+   * the counts are read, never written. Counts that hold a flagged rank bonus (FLAGGED_GROWTH) are marked, so growth
+   * reads those bonuses only for a piece that could have one. */
+  const COUNTS_OF = new WeakMap(), XGROWTH = new WeakSet();
+  const FLAGGED_GROWTH = new Set(['consecrated', 'saltbound', 'joinedInPrayer', 'reinforcedPiston', 'counterweight', 'packGuard', 'runt',
+    'scentOfBlood', 'observation', 'insideMan', 'subterraneanHunter', 'shoring', 'entrenched']);
   function countsOf(s, p) {
     const l = p && p.quirks;
     if (!l || !l.length) return NO_COUNTS;
+    const m = s && s.mods && s.mods[p.owner], f = (m && m.abilityMult > 1) ? m.abilityMult : 1;
+    const hit = COUNTS_OF.get(l);
+    if (hit && hit.n === l.length && hit.f === f) return hit.out;
     const out = blankCounts();
     for (let i = 0; i < l.length; i++) out[l[i]] = (out[l[i]] || 0) + 1;
-    const m = s && s.mods && s.mods[p.owner], f = (m && m.abilityMult > 1) ? m.abilityMult : 1;
     if (f > 1) for (const q in out) if (!UNDOUBLED.has(q)) out[q] = clampMany(out[q] * f);
+    for (const q of FLAGGED_GROWTH) if (out[q]) { XGROWTH.add(out); break; }
+    COUNTS_OF.set(l, { n: l.length, f, out });
     return out;
   }
   const NO_TIE = Object.freeze({ n: 0, by: null });
@@ -2797,8 +2808,8 @@
       const mark = p.combatMark;
       let n = add('boilerAttachment', (counts.boilerAttachment || 0) * (p.steam || 0))
         + add('blooded', (counts.blooded || 0) * (mark?.wins || 0))
-        + add('battleRhythm', mods.xf_battleRhythm ? 0 : (counts.battleRhythm || 0) * (mark?.streak || 0))
-        + add('brotherhood', mods.xf_brotherhood ? 0 : (counts.brotherhood || 0) * (mark?.friends || 0));
+        + add('battleRhythm', counts.battleRhythm && !mods.xf_battleRhythm ? counts.battleRhythm * (mark?.streak || 0) : 0)
+        + add('brotherhood', counts.brotherhood && !mods.xf_brotherhood ? counts.brotherhood * (mark?.friends || 0) : 0);
       // The action economy's revisions (js/revisions.js): a relic whose flag is on gives an action instead of a rank.
       if (mods.perfectReading && !mods.xf_perfectReading) {
         const foe = opponent(p.owner);
@@ -2831,7 +2842,7 @@
         })) n += add('officersGuard', copies(mods, 'officersGuard'));
       }
       if (offense) {
-        n += add('lastWill', mods.xf_lastWill ? 0 : mark?.lastWill || 0) + add('secondMuster', mods.secondMuster && !mods.xf_secondMuster ? mark?.secondMuster || 0 : 0) + add('watchChalk', mods.watchChalk && !mods.xf_watchChalk ? mark?.watchChalk || 0 : 0);
+        n += add('lastWill', mark?.lastWill && !mods.xf_lastWill ? mark.lastWill : 0) + add('secondMuster', mods.secondMuster && !mods.xf_secondMuster ? mark?.secondMuster || 0 : 0) + add('watchChalk', mods.watchChalk && !mods.xf_watchChalk ? mark?.watchChalk || 0 : 0);
         const [r, c] = hyp.attAt || [p.r, p.c];
         if (mods.hasStandardBearer && !mods.xf_standardBearer) for (const [dr, dc] of DIRS) {
           const ally = pieceAt(s, r + dr, c + dc);
@@ -2856,28 +2867,62 @@
         const falls = Object.values(s.falls?.[p.owner] || {}).reduce((sum, x) => sum + x, 0);
         n += add('lastStand', counts.lastStand * Math.floor(falls / 3));
       }
-      // The Order's flagged tide-marks (js/expansions.js): Consecrated after a rite read; Saltbound beside your flood (in
-      // defence); Joined in Prayer, beside another marked soldier (in defence), and a rank lower with no friend beside.
-      if (counts.consecrated && s.memo?.[p.owner]?.ritesRead) n += add('consecrated', counts.consecrated);
-      if (counts.saltbound || counts.joinedInPrayer) {
-        const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
-        if (!offense && counts.saltbound && (s.pools || []).some(w => w.owner === p.owner && Math.abs(w.r - r) + Math.abs(w.c - c) <= 1)) n += add('saltbound', counts.saltbound);
-        if (counts.joinedInPrayer) {
-          let friends = 0, marked = false;
+      // The flagged rank bonuses of the expeditions' abilities (js/expansions.js), read only for a piece that holds one.
+      if (XGROWTH.has(counts)) {
+        // The Order's flagged tide-marks (js/expansions.js): Consecrated after a rite read; Saltbound beside your flood (in
+        // defence); Joined in Prayer, beside another marked soldier (in defence), and a rank lower with no friend beside.
+        if (counts.consecrated && s.memo?.[p.owner]?.ritesRead) n += add('consecrated', counts.consecrated);
+        if (counts.saltbound || counts.joinedInPrayer) {
+          const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
+          if (!offense && counts.saltbound && (s.pools || []).some(w => w.owner === p.owner && Math.abs(w.r - r) + Math.abs(w.c - c) <= 1)) n += add('saltbound', counts.saltbound);
+          if (counts.joinedInPrayer) {
+            let friends = 0, marked = false;
+            for (const [dr, dc] of DIRS) {
+              const q = pieceAt(s, r + dr, c + dc);
+              if (!q || q.owner !== p.owner || q.id === p.id || q.id === hyp.gone || !q.alive) continue;
+              friends++;
+              if (q.quirks && q.quirks.some(x => TIDE_MARK_IDS.indexOf(x) >= 0)) marked = true;
+            }
+            if (!offense && marked) n += add('joinedInPrayer', counts.joinedInPrayer);
+            if (!friends) n += add('joinedInPrayer', -1);
+          }
+        }
+        // The Works' flagged fittings (js/expansions.js): Reinforced Piston attacks higher at full steam; Counterweight
+        // defends higher while the engine holds steam (it has stood still to build it).
+        if (offense && counts.reinforcedPiston && (p.steam || 0) >= steamCap(s, p)) n += add('reinforcedPiston', counts.reinforcedPiston);
+        if (!offense && counts.counterweight && (p.steam || 0) > 0) n += add('counterweight', counts.counterweight);
+        // The Kennel's flagged abilities (js/expansions.js): Pack Guard beside another dog and Runt against a higher rank
+        // while a friend stands beside it (in defence); Scent of Blood against an identified horror.
+        if (!offense && (counts.packGuard || counts.runt)) {
+          const [r, c] = hyp.defAt || [p.r, p.c];
+          const pk = mods.pack || [];
+          let dog = false, friend = false;
           for (const [dr, dc] of DIRS) {
             const q = pieceAt(s, r + dr, c + dc);
             if (!q || q.owner !== p.owner || q.id === p.id || q.id === hyp.gone || !q.alive) continue;
-            friends++;
-            if (q.quirks && q.quirks.some(x => TIDE_MARK_IDS.indexOf(x) >= 0)) marked = true;
+            friend = true;
+            if (pk.indexOf(q.type) >= 0) dog = true;
           }
-          if (!offense && marked) n += add('joinedInPrayer', counts.joinedInPrayer);
-          if (!friends) n += add('joinedInPrayer', -1);
+          if (counts.packGuard && dog) n += add('packGuard', counts.packGuard);
+          const foe = att && (INFO[hyp.attType || att.type]?.rank || 0);
+          if (counts.runt && friend && foe > (INFO[type]?.rank || 0)) n += add('runt', counts.runt);
+        }
+        if (offense && counts.scentOfBlood && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += add('scentOfBlood', counts.scentOfBlood);
+        // The Asylum's Observation (js/expansions.js): against a horror its side has learned anything of (seen in the
+        // fight, or a pencil mark of any kind).
+        if (offense && counts.observation && def && ((def.revealed && def.seen !== 'start') || (s.facts?.[p.owner]?.[def.id] || []).length)) n += add('observation', counts.observation);
+        // The Burglars' Inside Man (js/expansions.js): against a horror its side has identified.
+        if (offense && counts.insideMan && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += add('insideMan', counts.insideMan);
+        // The Dig's abilities (js/expansions.js): Subterranean Hunter out of a tunnel or burrow; Shoring beside ground the
+        // side has altered (shelving knocked down, a burrow mouth).
+        if (offense && counts.subterraneanHunter && hyp.attTunnel) n += add('subterraneanHunter', counts.subterraneanHunter);
+        if (!offense && counts.shoring) {
+          const [r, c] = hyp.defAt || [p.r, p.c];
+          const cleared = s.memo?.[p.owner]?.demolish?.cleared || [];
+          const near = ([a, b]) => Math.abs(a - r) + Math.abs(b - c) === 1;
+          if (cleared.some(near) || (s.burrow || []).some(near)) n += add('shoring', counts.shoring);
         }
       }
-      // The Works' flagged fittings (js/expansions.js): Reinforced Piston attacks higher at full steam; Counterweight
-      // defends higher while the engine holds steam (it has stood still to build it).
-      if (offense && counts.reinforcedPiston && (p.steam || 0) >= steamCap(s, p)) n += add('reinforcedPiston', counts.reinforcedPiston);
-      if (!offense && counts.counterweight && (p.steam || 0) > 0) n += add('counterweight', counts.counterweight);
       // The Watch's Counterweight (a flagged refit): a mover beside a trap that holds it defends higher (the most of any).
       if (!offense && INFO[type] && INFO[type].mover && mods.xf_trapCounterweight) {
         const [r, c] = hyp.defAt || [p.r, p.c];
@@ -2887,37 +2932,6 @@
           if (q && q.owner === p.owner && q.alive && q.type === 'mine' && q.id !== hyp.gone && hasQuirk(q, 'trapCounterweight')) w = Math.max(w, quirkN(s, q, 'trapCounterweight'));
         }
         n += add('trapCounterweight', w);
-      }
-      // The Kennel's flagged abilities (js/expansions.js): Pack Guard beside another dog and Runt against a higher rank
-      // while a friend stands beside it (in defence); Scent of Blood against an identified horror.
-      if (!offense && (counts.packGuard || counts.runt)) {
-        const [r, c] = hyp.defAt || [p.r, p.c];
-        const pk = mods.pack || [];
-        let dog = false, friend = false;
-        for (const [dr, dc] of DIRS) {
-          const q = pieceAt(s, r + dr, c + dc);
-          if (!q || q.owner !== p.owner || q.id === p.id || q.id === hyp.gone || !q.alive) continue;
-          friend = true;
-          if (pk.indexOf(q.type) >= 0) dog = true;
-        }
-        if (counts.packGuard && dog) n += add('packGuard', counts.packGuard);
-        const foe = att && (INFO[hyp.attType || att.type]?.rank || 0);
-        if (counts.runt && friend && foe > (INFO[type]?.rank || 0)) n += add('runt', counts.runt);
-      }
-      if (offense && counts.scentOfBlood && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += add('scentOfBlood', counts.scentOfBlood);
-      // The Asylum's Observation (js/expansions.js): against a horror its side has learned anything of (seen in the
-      // fight, or a pencil mark of any kind).
-      if (offense && counts.observation && def && ((def.revealed && def.seen !== 'start') || (s.facts?.[p.owner]?.[def.id] || []).length)) n += add('observation', counts.observation);
-      // The Burglars' Inside Man (js/expansions.js): against a horror its side has identified.
-      if (offense && counts.insideMan && def && GRANT_HOOKS.identified && GRANT_HOOKS.identified(s, p.owner, def)) n += add('insideMan', counts.insideMan);
-      // The Dig's abilities (js/expansions.js): Subterranean Hunter out of a tunnel or burrow; Shoring beside ground the
-      // side has altered (shelving knocked down, a burrow mouth).
-      if (offense && counts.subterraneanHunter && hyp.attTunnel) n += add('subterraneanHunter', counts.subterraneanHunter);
-      if (!offense && counts.shoring) {
-        const [r, c] = hyp.defAt || [p.r, p.c];
-        const cleared = s.memo?.[p.owner]?.demolish?.cleared || [];
-        const near = ([a, b]) => Math.abs(a - r) + Math.abs(b - c) === 1;
-        if (cleared.some(near) || (s.burrow || []).some(near)) n += add('shoring', counts.shoring);
       }
       // The Grand Army's veteran abilities (js/expansions.js): Entrenched and Regimental Colours, in defence.
       if (!offense && (counts.entrenched || mods.hasColours)) {

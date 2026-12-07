@@ -123,6 +123,26 @@ test('Readied Blade: the fight starts with an attack kept; Unseen Hand: a kept s
   assert.ok(s.extra.player.primed);
 });
 
+test('kept actions held many times are one counted entry: the Copying Press at MANY keeps them without a list as long as the count', () => {
+  // Readied Blade and Unseen Hand twenty times on a piece, under enough Copying Presses to saturate (Engine.MANY): the
+  // fight starts at once, one entry a soldier and source, and a draw gives up one copy.
+  const s = hand([['major', 4, 0, Q(...Array(20).fill('readiedBlade'), ...Array(20).fill('unseenHand'))], ['runner', 4, 1]], [['runner', 3, 0]], { abilityMult: Engine.MANY });
+  const t0 = Date.now();
+  Engine.RULES.xNewAbilities.on.fightStart(s, { side: 'player' }, 'player', { memo: (side, k, v) => { s.memo[side][k] = v; } });
+  assert.ok(Date.now() - t0 < 1000, 'the fight starts at once');
+  assert.equal(bank(s).length, 2);
+  const blade = bank(s).find(b => b.src === 'readiedBlade'), hand2 = bank(s).find(b => b.src === 'unseenHand');
+  assert.equal(blade.n, Engine.quirkN(s, s.pieces[0], 'readiedBlade'));
+  assert.equal(blade.n, Engine.MANY);
+  assert.ok(draw(s, t => t.with === 'p1'));
+  assert.equal(bank(s).find(b => b.src === 'unseenHand').n, hand2.n - 1, 'a draw gives up one copy');
+  assert.equal(bank(s).length, 2, 'and the entry stays');
+  // One copy is an entry without a count, as before.
+  const one = hand([['major', 4, 0, Q('readiedBlade')], ['runner', 4, 1]], [['runner', 3, 0]]);
+  Engine.RULES.xNewAbilities.on.fightStart(one, { side: 'player' }, 'player', { memo: (side, k, v) => { one.memo[side][k] = v; } });
+  assert.deepEqual(bank(one), [{ src: 'readiedBlade', type: 'strike', by: 'p0', attackOnly: true, optional: true, standDown: true }]);
+});
+
 test('Vanguard: after a move toward the horrors, a step more and then an attack', () => {
   const s = hand([['major', 5, 2, Q('vanguard')]], [['runner', 2, 2]]);
   go(s, 'p0', 4, 2);

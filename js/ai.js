@@ -2181,7 +2181,8 @@
     const me = view.side, A = Engine.ACTIONS.drawBanked;
     const ts = turnTargets(view, me, A);
     if (!ts.length) return null;
-    const bank = (view.memo[me] && view.memo[me].bank) || [];
+    // The targets index the bank as the action reads it (the living soldiers' kept actions, js/revisions.js bankOf).
+    const bank = Engine.bankOf ? Engine.bankOf(view, me) : (view.memo[me] && view.memo[me].bank) || [];
     const rc = ts.find(t => t.at);
     if (rc) return { id: 'drawBanked', target: rc };
     for (const t of ts) {

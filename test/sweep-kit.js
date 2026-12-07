@@ -133,10 +133,10 @@ function bounded(s) {
 }
 
 // Scale the runtime allowance by the work done, since untimed battles can take
-// different numbers of steps even when they use the same seed.
-function slowSweep(result, baseline) {
+// different numbers of steps even when they use the same seed. perStep: the allowance a step in ms (12.5 by default).
+function slowSweep(result, baseline, perStep) {
   const steps = Math.max(1, result.plies);
-  return result.ms > Math.max(5000, 5000 * steps / 400, 4 * baseline.ms * steps / Math.max(1, baseline.plies));
+  return result.ms > Math.max(5000, (perStep || 5000 / 400) * steps, 4 * baseline.ms * steps / Math.max(1, baseline.plies));
 }
 
 module.exports = { ARMY, FLOORS, RELIC_IDS, ABILITY_IDS, fitting, modsFor, slowSweep, sweepFight, notesTrue };

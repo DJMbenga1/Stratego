@@ -1519,9 +1519,9 @@
       apply(s, side, id, fx) {
         // The flagged Muster (js/revisions.js): the chosen soldier banks one Strike a copy instead of a rank.
         if (s.mods[side].xf_secondMuster) {
-          let bank = Engine.bankOf(s, side);
-          for (let i = 0; i < Engine.copies(s.mods[side], 'secondMuster'); i++) bank = bank.concat([{ src: 'secondMuster', type: 'strike', by: id, attackOnly: true, optional: true, standDown: true }]);
-          fx.memo(side, 'bank', bank);
+          // One counted entry (n copies), never a list as long as the count.
+          const n = Engine.copies(s.mods[side], 'secondMuster');
+          fx.memo(side, 'bank', Engine.bankOf(s, side).concat([Object.assign({ src: 'secondMuster', type: 'strike', by: id, attackOnly: true, optional: true, standDown: true }, n > 1 ? { n } : {})]));
         } else fx.combatMark(id, { secondMuster: Engine.copies(s.mods[side], 'secondMuster') });
         fx.memo(side, 'secondMuster', { used: true, choices: [] });
         return { ids: [id], data: { kind: 'chosen', rank: Engine.copies(s.mods[side], 'secondMuster') } };
@@ -1566,12 +1566,12 @@
       // The flagged Chalk (js/revisions.js): a Strike at once on the side's own turn, or banked when it entered on the other's.
       if (s.mods[side].xf_watchChalk) {
         const n = Engine.copies(s.mods[side], 'watchChalk'), g = { src: 'watchChalk', type: 'strike', attackOnly: true, optional: true, standDown: true };
-        let bank = Engine.bankOf(s, side), now = s.turn === side && s.phase === 'battle' && !(s.extra[side] && (s.extra[side].armed || s.extra[side].primed));
-        for (let i = 0; i < n; i++) {
-          if (now && !Engine.armRefusal(s, side, Object.assign({ lock: { only: p.id } }, g))) { fx.arm(side, Object.assign({ lock: { only: p.id } }, g)); now = false; }
-          else bank = bank.concat([Object.assign({ by: p.id }, g)]);
-        }
-        fx.memo(side, 'bank', bank);
+        const now = s.turn === side && s.phase === 'battle' && !(s.extra[side] && (s.extra[side].armed || s.extra[side].primed)) &&
+          !Engine.armRefusal(s, side, Object.assign({ lock: { only: p.id } }, g));
+        if (now) fx.arm(side, Object.assign({ lock: { only: p.id } }, g));
+        // The rest are kept: one counted entry (n copies), never a list as long as the count.
+        const keep = n - (now ? 1 : 0);
+        if (keep > 0) fx.memo(side, 'bank', Engine.bankOf(s, side).concat([Object.assign({ by: p.id }, g, keep > 1 ? { n: keep } : {})]));
         return { ids: [p.id], data: { kind: 'claimed', strike: n }, seen: 'owner' };
       }
       fx.combatMark(p.id, { watchChalk: (p.combatMark?.watchChalk || 0) + Engine.copies(s.mods[side], 'watchChalk') });
