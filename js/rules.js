@@ -764,10 +764,12 @@
     const avengeArms = (s, ctx, side) => {
       const m = ctx.mover, x = ctx.extra;
       if (!m || ctx.side !== side || s.turn !== side) return false;
-      if (x && x.src === 'vengeance' && x.left > 0) return m.alive && !s.extra[side] && x.lock.only === m.id ? 'chain' : false;
+      // The action economy (js/grants.js): with the grants flag an armed extra move no longer stops the avenger; its
+      // move waits behind it.
+      if (x && x.src === 'vengeance' && x.left > 0) return m.alive && !Engine.grantBlocked(s, side, 'vengeance', ctx, s.extra[side]) && x.lock.only === m.id ? 'chain' : false;
       const v = vengeanceOf(s, side);
       if (!v || v.on !== ((s.moves && s.moves[side]) || 0)) return false;
-      if (!m.alive || v.among.indexOf(m.id) < 0 || s.extra[side]) return false;
+      if (!m.alive || v.among.indexOf(m.id) < 0 || Engine.grantBlocked(s, side, 'vengeance', x && x.src === 'vengeance' ? null : ctx, s.extra[side])) return false;
       if ((s.movedThisTurn[side] || []).filter(id => id === m.id).length !== 1) return false;
       return 'first';
     };
@@ -1392,7 +1394,9 @@
         afterMove(s, ctx, side, fx) {
           const p = ctx.mover;
           if (p !== ctx.piece || ctx.side !== side || s.turn !== side || !p.alive || ctx.attack || !(ctx.span >= 2)) return;
-          if ((ctx.extra && ctx.extra.src === 'fleet') || s.extra[side] || avengeArms(s, ctx, side)) return;
+          // The action economy (js/grants.js): without the grants flag, as before; with it, a run again waits behind
+          // any other earned move instead of standing aside, and never follows a run made under its own grant.
+          if (Engine.grantBlocked(s, side, 'fleet', ctx, (ctx.extra && ctx.extra.src === 'fleet') || s.extra[side] || avengeArms(s, ctx, side))) return;
           const n = Engine.quirkN(s, p, 'fleet') - 1;
           if (n < 1 || (p.fleetRuns || 0) >= Math.min(n, Engine.fightBound(s, side))) return;
           fx.arm(side, { lock: { only: p.id }, src: 'fleet', standDown: true });
@@ -1453,7 +1457,8 @@
       canUse(v, side) {
         const old = v.memo[side]?.emptyCartridge;
         const steps = old?.stepTurn === v.moves[side] ? old.steps : 0;
-        return myTurn(v, side) && !v.extra[side] && v.movedThisTurn[side].length === steps &&
+        // The action economy (js/grants.js): with the grants flag the banked step may be taken at any point of the turn.
+        return myTurn(v, side) && Engine.grantOpen(v, side, 'emptyCartridge', !v.extra[side] && v.movedThisTurn[side].length === steps) &&
           steps < Engine.maxMoves(v, side) - 1 && (old?.charges || []).some(c => c.ready === v.moves[side]);
       },
       targets(v, side) {
@@ -1642,7 +1647,7 @@
       on: {
         entered(s, ctx, side, fx) {
           const p = ctx.piece;
-          if (s.phase !== 'battle' || ctx.side !== side || s.turn !== side || s.extra[side]) return;
+          if (s.phase !== 'battle' || ctx.side !== side || s.turn !== side || Engine.grantBlocked(s, side, 'funeralBell', null, s.extra[side])) return;
           const old = s.memo[side]?.funeralBell || {};
           const spent = old.turn === s.turnCount ? old.spent : 0;
           if (spent >= Engine.copies(s.mods[side], 'funeralBell')) return;
@@ -1673,7 +1678,7 @@
     // the turn's first move.
     defineAction({
       id: 'redCatalogue', key: 'X', kind: 'free', held: m => !!m.redCatalogue,
-      canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !v.movedThisTurn[side].length && !!v.memo[side]?.redCatalogue?.owed &&
+      canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'redCatalogue', !v.extra[side]) && !(v.extra[side] && v.extra[side].primed) && !v.movedThisTurn[side].length && !!v.memo[side]?.redCatalogue?.owed &&
         mine(v, side).filter(p => Engine.movesFor(v, p).length).length >= 2,
       targets: () => [null],
       apply(s, side, target, fx) {
@@ -1698,7 +1703,7 @@
     });
     defineAction({
       id: 'ruthlessPursuit', key: 'V', kind: 'free', held: m => !!m.ruthlessPursuit,
-      canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !!v.memo[side]?.ruthlessPursuit?.left,
+      canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'ruthlessPursuit', !v.extra[side]) && !!v.memo[side]?.ruthlessPursuit?.left,
       targets(v, side) {
         const at = v.memo[side]?.ruthlessPursuit?.at;
         if (!at) return [];
@@ -1737,7 +1742,7 @@
     });
     defineAction({
       id: 'specialistStep', key: 'X', kind: 'free', held: m => !!m.specialistStep,
-      canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !!v.mods[side].specialistStep,
+      canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'specialistStep', !v.extra[side]) && !!v.mods[side].specialistStep,
       targets(v, side) {
         return mine(v, side).filter(p => p.combatMark?.steps > 0 && !Engine.bound(v, p) &&
           (Engine.abilityHeld(v, p, 'wakeStep') || Engine.abilityHeld(v, p, 'livingMine'))).flatMap(p =>
@@ -1759,7 +1764,7 @@
       on: {
         afterMove(s, ctx, side, fx) {
           const p = ctx.mover;
-          if (ctx.side !== side || !assassination(p, ctx) || ctx.extra || !p.alive || s.extra[side] || !s.uses[side].redFuse) return;
+          if (ctx.side !== side || !assassination(p, ctx) || !p.alive || Engine.grantBlocked(s, side, 'redFuse', ctx, ctx.extra || s.extra[side]) || !s.uses[side].redFuse) return;
           fx.arm(side, { lock: { only: p.id }, src: 'redFuse', ifEmpty: true, standDown: true });
           fx.spend(side, 'redFuse');
           return { ids: [p.id], data: { kind: 'redFuse' } };
@@ -1786,8 +1791,8 @@
       on: {
         afterMove(s, ctx, side, fx) {
           const p = ctx.piece;
-          if (p !== ctx.mover || ctx.side !== side || ctx.attackResult !== 'attacker' || ctx.extra || !p.alive ||
-              s.extra[side] || (p.marshalOrders || 0) >= Engine.quirkN(s, p, 'marshalOrder')) return;
+          if (p !== ctx.mover || ctx.side !== side || ctx.attackResult !== 'attacker' || !p.alive ||
+              Engine.grantBlocked(s, side, 'marshalOrder', ctx, ctx.extra || s.extra[side]) || (p.marshalOrders || 0) >= Engine.quirkN(s, p, 'marshalOrder')) return;
           const friends = nearbyMovers(s, p, side).map(q => q.id);
           if (!friends.length) return;
           fx.arm(side, { src: 'marshalOrder', ifEmpty: true, ownerOnly: true, lock: { among: friends }, standDown: true });
@@ -1902,7 +1907,7 @@
       on: {
         afterMove(s, ctx, side, fx) {
           const p = ctx.mover;
-          if (ctx.side !== side || !ctx.clearedTrap || ctx.extra || !p.alive || s.extra[side] || !s.uses[side].theOpening) return;
+          if (ctx.side !== side || !ctx.clearedTrap || !p.alive || Engine.grantBlocked(s, side, 'theOpening', ctx, ctx.extra || s.extra[side]) || !s.uses[side].theOpening) return;
           const friends = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc))
             .filter(q => q?.owner === side && INFO[q.type].mover);
           if (!friends.length) return;
@@ -1956,7 +1961,7 @@
         afterMove(s, ctx, side, fx) {
           const p = ctx.piece;
           if (p !== ctx.mover || ctx.side !== side || !ctx.clearedTrap || !p.alive || p.type !== 'sapper') return;
-          if (ctx.extra || s.extra[side] || (p.locksteps || 0) >= Engine.quirkN(s, p, 'lockstep')) return;
+          if (Engine.grantBlocked(s, side, 'lockstep', ctx, ctx.extra || s.extra[side]) || (p.locksteps || 0) >= Engine.quirkN(s, p, 'lockstep')) return;
           fx.arm(side, { lock: { only: p.id }, src: 'lockstep', standDown: true });
           fx.count(p.id, 'locksteps');
           return { ids: [p.id], data: { kind: 'lockstep' } };
@@ -2003,7 +2008,7 @@
     });
     defineAction({
       id: 'peoplesArmy', mod: 'peoplesSteps', key: 'G', kind: 'free', uses: m => m.peoplesSteps || 0,
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !!view.uses[side].peoplesArmy,
+      canUse: (view, side) => myTurn(view, side) && Engine.grantOpen(view, side, 'peoplesArmy', !view.extra[side]) && !!view.uses[side].peoplesArmy,
       targets(view, side) {
         const out = [];
         for (const p of mine(view, side)) {
@@ -2030,7 +2035,7 @@
      * if that action were a turn-using action or End turn, the primed move would lapse with its use spent. */
     defineAction({
       id: 'forward', key: 'Q', kind: 'free', uses: m => m.forward || 0,
-      canUse: (view, side) => myTurn(view, side) && !view.extra[side] && !view.movedThisTurn[side].length && (view.uses[side].forward || 0) > 0 &&
+      canUse: (view, side) => myTurn(view, side) && Engine.grantOpen(view, side, 'forward', !view.extra[side]) && !(view.extra[side] && view.extra[side].primed) && !view.movedThisTurn[side].length && (view.uses[side].forward || 0) > 0 &&
         mine(view, side).filter(p => Engine.movesFor(view, p).length).length >= (view.mods[side].forcedMarch ? 1 : 2),
       targets: () => [null],
       apply(s, side, target, fx) {
@@ -2349,9 +2354,11 @@
           if (!k || !((s.uses[side] || {}).breakthrough > 0) || !emptyBeside(s, k)) return;
           const n = Engine.copies(s.mods[side], 'breakthrough');
           fx.spend(side, 'breakthrough');
+          // The action economy (js/grants.js): with the grants flag the chain no longer waits on this step by a pairing of
+          // the two rules; it arms on its own and waits on the pending list.
           fx.arm(side, {
             lock: { only: k.id }, noAttack: true, oneStep: true, src: 'breakthrough', stay: true,
-            standDown: n >= 2, thenChain: ((s.uses[side] || {}).chain || 0) > 0,
+            standDown: n >= 2, thenChain: !Engine.grantsOn(s, side) && ((s.uses[side] || {}).chain || 0) > 0,
           });
           return { ids: [k.id], data: { kind: 'breakthrough', type: k.type } };
         },
@@ -2364,8 +2371,9 @@
         killed(s, ctx, side, fx) {
           const k = killerOf(ctx, side);
           if (!k || !((s.uses[side] || {}).chain > 0)) return;
-          // Breakthrough takes this kill's extra move; the chain is armed after the step, or when the piece stays.
-          if (((s.uses[side] || {}).breakthrough || 0) > 0 && emptyBeside(s, k)) return;
+          // Breakthrough takes this kill's extra move; the chain is armed after the step, or when the piece stays. With the
+          // grants flag the chain is armed now and waits behind the step on the pending list.
+          if (!Engine.grantsOn(s, side) && ((s.uses[side] || {}).breakthrough || 0) > 0 && emptyBeside(s, k)) return;
           fx.spend(side, 'chain');
           fx.arm(side, chainExtra(s, side));
           return { ids: [k.id], data: { kind: 'chain', type: k.type } };
@@ -2779,7 +2787,7 @@
     const flywheelCost = (s, p) => Math.max(1, Engine.STEAM_FULL + 1 - Engine.quirkN(s, p, 'flywheel'));
     defineAction({
       id: 'flywheel', key: 'X', kind: 'free', held: m => !!m.hasFlywheel,
-      canUse: (v, side) => myTurn(v, side) && !v.extra[side] && !!v.mods[side].hasFlywheel,
+      canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'flywheel', !v.extra[side]) && !!v.mods[side].hasFlywheel,
       targets(v, side) {
         return mine(v, side).filter(p => Engine.abilityHeld(v, p, 'flywheel') &&
           (p.steam || 0) >= flywheelCost(v, p)).flatMap(p => Engine.movesFor(v, p)

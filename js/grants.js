@@ -1,0 +1,227 @@
+/* None of Us May Wake: the action economy (docs/ACTION_ECONOMY.md).
+ *
+ * Feature flags, the registry of every source of extra actions (grants), and the policy that lets several earned
+ * actions wait for one another instead of cancelling one another.
+ *
+ * Flags. Every experimental rule is switched by a flag of its own, held as a side mod `xf_<id>` (public: both views
+ * print it, the horrors' sampled worlds carry it, a save keeps it). Run.fightGame sets them from run.flags; a game made
+ * without them plays exactly as before. Engine.flagOn(s, side, id) reads one.
+ *
+ * Grants. A grant is an extra action a side has earned this turn: { src, type, lock, ...restrictions }. The engine's
+ * one slot (s.extra[side]) is still where the action being taken waits, so every move filter, view and save reads it
+ * as before. With the `grants` flag a grant that arrives while the slot is taken no longer refuses or overwrites: it
+ * joins the side's pending list (s.memo[side].xQueue, the list the combat rules already used for Exploitation and the
+ * Manuscript) and is armed, in order, when the slot frees, within the same turn. Each source declares here what it
+ * grants and when it may grant (GRANT_SOURCES); the rules ask Engine.grantBlocked instead of testing the slot.
+ * Without the flag grantBlocked answers each rule's old test, so classic play and every recorded fixture are
+ * unchanged.
+ *
+ * Safety. A per-turn ceiling of moves (ACTION_CEILING) and of grants (GRANT_CEILING), a grant never triggered by a move
+ * made under its own source (no self-triggering), one grant per rule per event (the engine's event scope), and the
+ * emergency guard in js/engine.js (EMERGENCY_MOVES) that ends any turn that runs away. */
+(function (root, factory) {
+  const install = factory();
+  if (typeof module === 'object' && module.exports) module.exports = install;
+  else install(root.FD.Engine);
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  return function install(Engine) {
+    if (Engine.GRANT_SOURCES) return Engine;
+    const { defineAction } = Engine;
+
+    /* ---------- Feature flags ----------
+     * id: { name, group, text }. group: 'core' (the grant system), 'relic', 'ability', 'faction', 'rite', 'mutation'.
+     * The text is what a flag changes, said for the owner's settings page (rules first). Each rule that reads a flag
+     * names it beside its own code. */
+    const XFLAGS = {
+      grants: { name: 'Earned actions wait their turn', group: 'core',
+        text: 'Extra moves no longer cancel one another: one earned while another waits joins a list and comes after it, in the same turn. Any of them may be declined. A turn holds up to eight moves.' },
+    };
+    const FLAG_PREFIX = 'xf_';
+    const flagKey = id => FLAG_PREFIX + id;
+    const flagOn = (s, side, id) => !!(s && s.mods && s.mods[side] && s.mods[side][FLAG_PREFIX + id]);
+    // The flags a side holds, by id.
+    const flagsOf = (s, side) => Object.keys((s && s.mods && s.mods[side]) || {}).filter(k => k.indexOf(FLAG_PREFIX) === 0 && s.mods[side][k]).map(k => k.slice(FLAG_PREFIX.length));
+    function defineFlag(id, f) {
+      if (!id || XFLAGS[id] && XFLAGS[id] !== f) throw new Error('Bad or repeated flag: ' + id);
+      XFLAGS[id] = f;
+      return f;
+    }
+    const grantsOn = (s, side) => flagOn(s, side, 'grants');
+
+    /* ---------- Grant types ----------
+     * What a grant lets its soldier do. The engine reads the restrictions an extra carries (oneStep, noAttack,
+     * attackOnly, openTarget, noVolume, lock); the type names them for the screen and the report. */
+    const GRANT_TYPES = {
+      step: { name: 'Step', text: 'one square, no attack', oneStep: true, noAttack: true },
+      move: { name: 'Move', text: 'a move, no attack', noAttack: true },
+      strike: { name: 'Strike', text: 'an attack only', attackOnly: true },
+      act: { name: 'Act', text: 'a move or an attack' },
+      recon: { name: 'Recon', text: 'learn of a hidden horror' },
+      swap: { name: 'Swap', text: 'two soldiers side by side trade squares' },
+      command: { name: 'Command', text: 'another soldier moves or attacks' },
+      advance: { name: 'Advance', text: 'a move, then an attack by the same soldier' },
+    };
+
+    /* ---------- Grant sources ----------
+     * src: { type, origin ('relic' | 'ability' | 'doctrine' | 'signature' | 'rule' | 'mutation' | 'rite'), what (who may
+     * act, said for the screen), duringExtra ('allow': a move made under another grant may trigger it; 'never'),
+     * selfChain (a move under this same source may trigger it again: only counted chains), declinable, triggers
+     * (a move made under it may trigger other sources) }. Read by grantBlocked (when a source may grant), by the
+     * screen (what an armed or pending grant is) and by docs/ACTION_ECONOMY.md section 4. */
+    const GRANT_SOURCES = {};
+    function defineGrant(src, g) {
+      if (!src || GRANT_SOURCES[src]) throw new Error('Bad or repeated grant source: ' + src);
+      GRANT_SOURCES[src] = Object.assign({ src, duringExtra: 'allow', selfChain: false, declinable: true, triggers: true }, g);
+      return GRANT_SOURCES[src];
+    }
+    // The established sources (docs/ACTION_ECONOMY.md section 1), each with what it grants.
+    defineGrant('forward', { type: 'command', origin: 'doctrine', what: 'a different soldier' });
+    defineGrant('redCatalogue', { type: 'command', origin: 'relic', what: 'a different soldier' });
+    defineGrant('breakthrough', { type: 'step', origin: 'relic', what: 'the soldier that won' });
+    defineGrant('chain', { type: 'command', origin: 'relic', what: 'a soldier that has not moved; only a revealed horror, never the Volume' });
+    defineGrant('vengeance', { type: 'act', origin: 'relic', what: 'the avenger', selfChain: true });
+    defineGrant('steam', { type: 'act', origin: 'doctrine', what: 'the engine that rolled on' });
+    defineGrant('marshalOrder', { type: 'command', origin: 'ability', what: 'a soldier beside the marshal' });
+    defineGrant('lockstep', { type: 'act', origin: 'ability', what: 'the sapper' });
+    defineGrant('fleet', { type: 'act', origin: 'ability', what: 'the runner' });
+    defineGrant('theOpening', { type: 'command', origin: 'relic', what: 'a soldier beside the sapper' });
+    defineGrant('funeralBell', { type: 'step', origin: 'relic', what: 'a soldier beside the returned piece' });
+    defineGrant('redFuse', { type: 'act', origin: 'relic', what: 'the assassin' });
+    defineGrant('exploit', { type: 'step', origin: 'rule', what: 'another soldier' });
+    defineGrant('manuscript', { type: 'act', origin: 'rule', what: 'another soldier' });
+    // Free actions a source banks (used through their own buttons; listed for the screen and the audit).
+    defineGrant('flywheel', { type: 'step', origin: 'ability', what: 'an engine with steam to spend', banked: true });
+    defineGrant('specialistStep', { type: 'step', origin: 'ability', what: 'the Undertaker or the Living Mine', banked: true });
+    defineGrant('ruthlessPursuit', { type: 'step', origin: 'relic', what: 'a soldier beside the horror that drew back', banked: true });
+    defineGrant('peoplesArmy', { type: 'step', origin: 'relic', what: 'any soldier', banked: true });
+    defineGrant('emptyCartridge', { type: 'step', origin: 'relic', what: 'a rank 1 or 2', banked: true });
+    defineGrant('rollingAdvance', { type: 'advance', origin: 'relic', what: 'the soldier behind the winner', automatic: true });
+    defineGrant('seatThief', { type: 'step', origin: 'ability', what: 'the defender that won', automatic: true });
+    defineGrant('generalsWhistle', { type: 'command', origin: 'relic', what: 'a Forward! use returned', resource: true });
+
+    /* ---------- The ceiling ----------
+     * With the grant system on, a turn may hold up to ACTION_CEILING moves (two actions and six extra, or one and seven
+     * in the classic rules), and a side may be granted at most GRANT_CEILING extra actions in one turn: generous
+     * enough for a spectacular chain, finite so the other side always gets its turn. The engine's emergency guard
+     * (EMERGENCY_MOVES) is separate and only stops a runaway simulation. */
+    const ACTION_CEILING = 8;
+    const GRANT_CEILING = 16;
+    const turnKey = (s, side) => (s.moves && s.moves[side]) || 0;
+    function grantLog(s, side) {
+      const g = s.memo && s.memo[side] && s.memo[side].grantLog;
+      return g && g.key === turnKey(s, side) ? g : { key: turnKey(s, side), n: 0, src: {} };
+    }
+    function noteGrant(s, side, extra) {
+      if (!s.memo || !s.memo[side]) return;
+      const g = grantLog(s, side), src = (extra && extra.src) || 'extra';
+      s.memo[side].grantLog = { key: g.key, n: g.n + 1, src: Object.assign({}, g.src, { [src]: (g.src[src] || 0) + 1 }) };
+    }
+    const ceilingHit = (s, side) => grantLog(s, side).n >= GRANT_CEILING;
+    let seq = 0;
+
+    /* ---------- The engine's hooks ---------- */
+    const H = Engine.GRANT_HOOKS;
+    H.on = grantsOn;
+    H.ceilingHit = ceilingHit;
+    H.maxMoves = (s, side, chainExtra) => ACTION_CEILING + (chainExtra || 0);
+    // A grant as it is armed or queued: its type from its source, unless the rule that granted it named one.
+    H.decorate = (s, side, extra) => {
+      const G = GRANT_SOURCES[extra && extra.src];
+      const out = Object.assign({}, extra);
+      if (!out.type && G) out.type = G.type;
+      if (!out.gid) out.gid = ++seq;
+      return out;
+    };
+    // The slot is taken: the grant waits its turn on the pending list.
+    H.queue = (s, side, extra) => {
+      Engine.queueExtra(s, side, extra);
+      noteGrant(s, side, extra);
+      return true;
+    };
+    H.note = noteGrant;
+
+    /* Whether a source may grant now. legacy: the rule's own test of the slot from before the grant system (an armed
+     * or primed extra, a trigger that was itself an extra move, and the like), answered as it always was when the side
+     * plays without the grants flag. With the flag: never a source triggered by a move made under itself (unless it is
+     * a counted chain), never one marked duringExtra 'never' after a move under another grant, never past the ceiling.
+     * The slot being taken is no longer a reason: the grant waits. */
+    function grantBlocked(s, side, src, ctx, legacy) {
+      if (!grantsOn(s, side)) return !!legacy;
+      const P = GRANT_SOURCES[src] || {};
+      const x = ctx && ctx.extra;
+      if (x) {
+        if (x.triggers === false) return true;
+        if (P.duringExtra === 'never') return true;
+        if (x.src === src && !P.selfChain) return true;
+      }
+      return ceilingHit(s, side);
+    }
+    /* Whether a banked free action (a step bought with steam, a banked step) may be taken now. legacy: its old test
+     * (no extra move armed or primed). With the flag it may be taken while a grant waits: it moves a piece without
+     * spending the grant, and the engine lets an armed grant left with no move lapse, as after any action. */
+    function grantOpen(view, side, src, legacy) {
+      if (!grantsOn(view, side)) return !!legacy;
+      return !ceilingHit(view, side);
+    }
+
+    /* The grants a side holds this turn, armed first, then pending in order: { src, type, armed, primed, lock, oneStep,
+     * noAttack, attackOnly, openTarget, noVolume, optional }. On a view it is what that side may know (the other side's
+     * owner-only grants are not in its view: js/engine.js viewFor). */
+    function pendingGrants(v, side) {
+      const out = [];
+      const ex = v && v.extra && v.extra[side];
+      if (ex && (ex.armed || ex.primed)) out.push(Object.assign({}, ex, { armed: !!ex.armed, primed: !!ex.primed, pending: false }));
+      const q = v && v.memo && v.memo[side] && v.memo[side].xQueue;
+      if (q && q.key === turnKey(v, side)) for (const x of q.list || []) out.push(Object.assign({}, x, { armed: false, pending: true }));
+      return out;
+    }
+    const acted = (v, side) => ((v.movedThisTurn && v.movedThisTurn[side]) || []).length > 0 || (Engine.coordActs ? Engine.coordActs(v, side).length > 0 : false);
+    const myTurn = (v, side) => v.phase === 'battle' && v.turn === side;
+
+    /* ---------- Choosing among earned actions ----------
+     * Take another first (U): with a grant armed and others pending, one of the pending is armed now and the armed one
+     * waits at the head of the list. Decline all (Y): the armed grant and every pending one are passed up; the turn goes
+     * on to the actions it has left, and passes otherwise. Neither takes an action. */
+    defineAction({
+      id: 'grantFirst', key: 'U', kind: 'free', held: m => !!(m && m[flagKey('grants')]),
+      canUse: (v, side) => myTurn(v, side) && grantsOn(v, side) && !!(v.extra[side] && v.extra[side].armed) && pendingGrants(v, side).filter(x => x.pending).length > 0,
+      targets: (v, side) => pendingGrants(v, side).filter(x => x.pending).map((x, i) => i),
+      apply(s, side, i) {
+        const q = s.memo[side].xQueue, cur = s.extra[side];
+        if (!q || !cur || !q.list[i]) return false;
+        const next = q.list[i];
+        const rest = q.list.filter((_, j) => j !== i);
+        const back = Object.assign({}, cur);
+        delete back.armed;
+        s.extra[side] = null;
+        if (!Engine.armExtra(s, side, next)) { s.extra[side] = cur; return false; }
+        s.memo[side].xQueue = { key: q.key, list: [back].concat(rest) };
+        return { data: { kind: 'grantFirst', src: next.src, was: cur.src } };
+      },
+    });
+    defineAction({
+      id: 'declineAll', key: 'Y', kind: 'free', held: m => !!(m && m[flagKey('grants')]),
+      endsGrants: true,
+      canUse: (v, side) => myTurn(v, side) && grantsOn(v, side) && acted(v, side) && pendingGrants(v, side).some(x => x.armed || x.pending),
+      targets: () => [null],
+      apply(s, side) {
+        const n = pendingGrants(s, side).filter(x => x.armed || x.pending).length;
+        s.extra[side] = null;
+        if (s.memo[side]) delete s.memo[side].xQueue;
+        s.passTurn = side;
+        return { data: { kind: 'declineAll', n } };
+      },
+    });
+
+    H.blocked = grantBlocked;
+
+    Object.assign(Engine, {
+      XFLAGS, FLAG_PREFIX, flagKey, flagOn, flagsOf, defineFlag, grantsOn,
+      GRANT_TYPES, GRANT_SOURCES, defineGrant, ACTION_CEILING, GRANT_CEILING,
+      grantBlocked, grantOpen, pendingGrants, grantLog,
+    });
+    return Engine;
+  };
+});

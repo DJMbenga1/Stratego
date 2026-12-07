@@ -382,6 +382,9 @@
     run.ordeals = dealOrdeals(run);
     // The combat rules a test or a bot plays instead of the game's (combatOf): {} for the classic rules.
     if (opts.combat && typeof opts.combat === 'object') run.combat = Object.assign({}, opts.combat);
+    // The action economy's feature flags (docs/ACTION_ECONOMY.md, js/grants.js): the experimental rules this descent
+    // plays, from the settings page or a test. None by default: the game as it was.
+    setFlags(run, opts.flags);
     // The bot's "one Terror alone", and a reserve switched on for a measurement. A player's save drops both.
     if (opts.bot && Array.isArray(opts.terrorSet)) run.terrorSet = opts.terrorSet.map(n => n | 0);
     if (opts.bot && Array.isArray(opts.reserves)) run.reserves = opts.reserves.filter(id => C.TERROR_RESERVES[id]);
@@ -390,6 +393,20 @@
     return run;
   }
   function terror(run) { return run ? (run.terror != null ? run.terror | 0 : (run.depth | 0)) : 0; }
+  /* The action economy's flags (js/grants.js, Engine.XFLAGS): run.flags is { id: 1 } for each flag the descent plays,
+   * read by fightGame into the player's mods (xf_<id>). An unknown id is dropped; 'all' switches on every flag. */
+  function setFlags(run, flags) {
+    if (!run) return {};
+    const out = {};
+    const list = Array.isArray(flags) ? flags : flags && typeof flags === 'object' ? Object.keys(flags).filter(k => flags[k]) : [];
+    for (const id of list) {
+      if (id === 'all') { for (const k of Object.keys(Engine.XFLAGS)) out[k] = 1; continue; }
+      if (Engine.XFLAGS[id]) out[id] = 1;
+    }
+    if (Object.keys(out).length) run.flags = out; else delete run.flags;
+    return out;
+  }
+  const flagsOfRun = run => Object.keys((run && run.flags) || {}).filter(k => run.flags[k] && Engine.XFLAGS[k]);
   function hasTerror(run, n) {
     if (!run) return false;
     if (Array.isArray(run.terrorSet)) return run.terrorSet.indexOf(n) >= 0;
@@ -1845,6 +1862,8 @@
     // Run-level rules that change a fight set an engine mod, so both views and the rules text see them (3.8):
     // the Order's raises (sanity paid by the run) and the Asylum's Case files (a fightStart rule in js/rules.js).
     const pmods = Object.assign({}, fx.mods);
+    // The action economy (docs/ACTION_ECONOMY.md): each flag the descent plays is a public mod of the player's side.
+    for (const id of flagsOfRun(run)) pmods[Engine.flagKey(id)] = 1;
     // Professional Army: the pool exists only when the locked lineup is 10 or fewer besides the Lullaby.
     const pa = Engine.copies(pmods, 'professionalArmy');
     delete pmods.professionalArmy;
@@ -4274,6 +4293,7 @@
   }
 
   return {
+    setFlags, flagsOfRun,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,

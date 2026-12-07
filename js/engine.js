@@ -12,7 +12,7 @@
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
   // The combat rules (js/combat.js: coordinated turns, Probe, supported attacks...) install the same way, after the
   // rules; each is held through its side mod, which every fight of a descent sets (docs/COMBAT.md).
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); }
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -271,10 +271,12 @@
     // Combat rules (coord): the baseline gives two moves a turn, so the shared cap on extra moves rises by one (on top of
     // the classic cap, Chain's alive-piece bound included).
     const coord = m && m.coord ? 1 : 0;
-    if (!extra) return MAX_MOVES_A_TURN + coord;
+    // The action economy (js/grants.js, the grants flag): the generous ceiling instead of three or four moves.
+    const gm = grantMode(s, side);
+    if (!extra) return gm ? GRANT_HOOKS.maxMoves(s, side, 0) : MAX_MOVES_A_TURN + coord;
     let alive = 0;
     for (const p of s.pieces || []) if (p.owner === side && p.alive) alive++;
-    return MAX_MOVES_A_TURN + coord + Math.min(extra, alive);
+    return gm ? GRANT_HOOKS.maxMoves(s, side, Math.min(extra, alive)) : MAX_MOVES_A_TURN + coord + Math.min(extra, alive);
   }
   // What one side can spend in a fight at most: one use a move (uses, draw-backs, steps and charges are stored up to it).
   // With no turn limit, uses share the engine's numeric storage bound.
@@ -1379,6 +1381,13 @@
    * so a classic fight never reaches them. */
   const COMBAT_HOOKS = {};
   const combatOn = (s, side, id) => !!(s && s.mods && s.mods[side] && s.mods[side][id]);
+  /* The action economy (docs/ACTION_ECONOMY.md, js/grants.js fills these): with the grants flag a grant that finds the
+   * slot taken waits on the pending list instead of being refused or overwriting it, and the turn's ceiling replaces
+   * the move cap. Without the flag none of them is asked. EMERGENCY_MOVES ends a turn that runs away whatever the rules
+   * say: a guard for simulations, never reached by a rule working as written. */
+  const EMERGENCY_MOVES = 48;
+  const GRANT_HOOKS = {};
+  const grantMode = (s, side) => !!(GRANT_HOOKS.on && GRANT_HOOKS.on(s, side));
   function lockAllows(s, side, lock, id) {
     if (!lock) return true;
     if (lock === 'different') return (s.movedThisTurn && s.movedThisTurn[side] || []).indexOf(id) < 0;
@@ -1390,11 +1399,15 @@
   function armRefusal(s, side, extra) {
     if (s.phase !== 'battle') return 'the fight is over';
     if (s.turn !== side) return 'not its turn';
-    if (extra?.ifEmpty && s.extra[side]) return 'another extra move is already armed';
+    const gm = grantMode(s, side);
+    // The grants flag: a grant not yet counted this turn (no gid) is refused past the turn's ceiling of grants.
+    if (gm && !(extra && extra.gid) && GRANT_HOOKS.ceilingHit(s, side)) return 'the turn holds no more extra actions';
+    if (!gm && extra?.ifEmpty && s.extra[side]) return 'another extra move is already armed';
     if (extra && extra.primed) return null;   // Forward!: the guard runs when the first move has been made
     // Three moves a turn, or more with Chain of Command's copies (maxMoves). An extra that counts itself down
     // (extra.counted: a Vengeance chain of two or more, docs/STACKING.md 7.8) is bounded by its own count instead.
     if (!(extra && extra.counted) && (s.movedThisTurn[side] || []).length >= maxMoves(s, side)) return 'three moves a turn at most';
+    if (gm && (s.movedThisTurn[side] || []).length >= EMERGENCY_MOVES) return 'the turn ran away';
     const was = s.extra[side];
     s.extra[side] = Object.assign({}, extra, { armed: true });
     const any = legalMoves(s, side).length > 0;
@@ -1404,6 +1417,15 @@
   function armExtra(s, side, extra) {
     ensureRuleState(s);
     if (armRefusal(s, side, extra)) return false;
+    // The grants flag: a grant that finds the slot taken (armed, or primed by Forward!) waits on the pending list; one
+    // that finds it free is armed, and counted against the turn's ceiling the first time it is granted.
+    if (grantMode(s, side)) {
+      const fresh = !extra.gid;
+      extra = GRANT_HOOKS.decorate(s, side, extra);
+      const cur = s.extra[side];
+      if (cur && (cur.armed || cur.primed)) return GRANT_HOOKS.queue(s, side, extra);
+      if (fresh) GRANT_HOOKS.note(s, side, extra);
+    }
     if (extra.primed) { s.extra[side] = Object.assign({}, extra); return true; }
     s.extra[side] = Object.assign({}, extra, { armed: true });
     if (s.extra[side].lock === 'different') s.extra[side].lock = { not: s.movedThisTurn[side].slice() };
@@ -2110,9 +2132,11 @@
     const locked = ex && ex.armed && s.turn === p.owner;
     if (locked && (!lockAllows(s, p.owner, ex.lock, p.id) || (ex.noHidden && !p.revealed))) return out;
     // Breakthrough steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
-    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.oneStep)) {
+    // A Strike (the action economy, js/grants.js) must attack.
+    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.oneStep || ex.attackOnly)) {
       return rawMoves(Object.assign({}, s, { extra: null }), p).filter(m => {
         if (ex.oneStep && Math.abs(m.r - p.r) + Math.abs(m.c - p.c) !== 1) return false;
+        if (ex.attackOnly && !m.attack) return false;
         if (!m.attack) return true;
         if (ex.noAttack) return false;
         const tgt = pieceAt(s, m.r, m.c);
@@ -3055,17 +3079,30 @@
         // A primed move that may follow with the same piece after a step that was not an attack (Forced March:
         // primed.freeAfterStep) lifts its lock; otherwise it is 'different'.
         const lock = primed.freeAfterStep && !ev.attack ? null : primed.lock || 'different';
-        if (!endChecks(s, ev, me) && armExtra(s, me, { lock, src: primed.src, bonus: !!primed.bonus })) ev.forward = primed.src === 'forward';
+        // The grants flag: the follow-up keeps the primed grant's id and type, so it is counted once (js/grants.js).
+        if (!endChecks(s, ev, me) && armExtra(s, me, Object.assign({ lock, src: primed.src, bonus: !!primed.bonus }, primed.gid ? { gid: primed.gid, type: primed.type } : {}))) ev.forward = primed.src === 'forward';
       }
-      // Full steam (the Works): an engine that wins an attack at full steam rolls on, and moves again at once.
-      if (ev.rollOn && !endChecks(s, ev, me) && !(s.extra[me] && s.extra[me].armed) && armExtra(s, me, { lock: { only: p.id }, src: 'steam' }))
+      // Full steam (the Works): an engine that wins an attack at full steam rolls on, and moves again at once. Without the
+      // grants flag an extra move already armed takes its place; with it the roll-on waits behind it (js/grants.js).
+      const steamBlocked = grantMode(s, me) ? GRANT_HOOKS.blocked(s, me, 'steam', { extra: spent }) : !!(s.extra[me] && s.extra[me].armed);
+      if (ev.rollOn && !endChecks(s, ev, me) && !steamBlocked && armExtra(s, me, { lock: { only: p.id }, src: 'steam' }))
         ev.fired.push({ rule: 'steam', side: me, ids: [p.id], data: { kind: 'roll' }, seen: 'all' });
+      // The action economy: an Advance (a move, then an attack by the same soldier) arms its attack once the move is made.
+      if (spent && spent.then && !ev.attack && p.alive && !endChecks(s, ev, me)) armExtra(s, me, Object.assign({ src: spent.src }, spent.then, { lock: { only: p.id } }));
       // Combat rules (coord): a move that spent no armed extra move is one of the turn's two baseline actions.
       if (!spent && !s.seizeHold && COMBAT_HOOKS.coordRecord && combatOn(s, me, 'coord')) { COMBAT_HOOKS.coordRecord(s, me, [p.id], !!ev.attack); ev.coordAct = true; }
       // End checks run after every move, free or not.
       if (endChecks(s, ev, me)) return ev;
       resolveArmyLoss(s, ev);
       if (endChecks(s, ev, me)) return ev;
+      // The action economy's emergency guard: a turn that has run away ends here, whatever is armed or pending.
+      if (grantMode(s, me) && (s.movedThisTurn[me] || []).length >= EMERGENCY_MOVES) {
+        s.extra[me] = null;
+        if (s.memo && s.memo[me]) delete s.memo[me].xQueue;
+        ev.runaway = true;
+        checkEnd(s, ev);
+        return ev;
+      }
       // Combat rules (the queue): an extra move of these rules waits until no established one is armed or primed.
       expArmQueued(s, me, ev);
       if (s.extra[me] && s.extra[me].armed) {
@@ -3705,7 +3742,9 @@
       extra: { player: extraFor('player'), enemy: extraFor('enemy') },
       movedThisTurn: { player: movedFor('player'), enemy: movedFor('enemy') },
       // What the rules keep between events (Vengeance's avengers) and how many turns each side has played: public.
-      memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) delete m.secondMuster; return [sd, blindTo(sd) ? blindMemo(m) : m]; })),
+      // The action economy (js/grants.js): the other side's pending grants that only their holder sees (Fleet's run
+      // again, the owner-only follow-ups) are left out of its list, and its count of grants this turn with them.
+      memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) { delete m.secondMuster; delete m.grantLog; if (m.xQueue && Array.isArray(m.xQueue.list)) m.xQueue.list = m.xQueue.list.filter(x => !(x.src === 'fleet' || x.ownerOnly)); } return [sd, blindTo(sd) ? blindMemo(m) : m]; })),
       moves: { player: (s.moves && s.moves.player) || 0, enemy: (s.moves && s.moves.enemy) || 0 },
       pools: (s.pools || []).map(p => ({ r: p.r, c: p.c, owner: p.owner, pieceId: p.pieceId || null, fresh: !!p.fresh })),
       burrow: (s.burrow || []).map(p => p.slice()),
@@ -3782,7 +3821,7 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    GRANT_HOOKS, grantMode, EMERGENCY_MOVES, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
