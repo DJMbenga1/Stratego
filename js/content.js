@@ -4236,7 +4236,7 @@
     endlessPick: e => `The Endless Pick: ${e.data.n === 1 ? 'a use' : (e.data.n || 0) + ' uses'} of Pick and shovel back.`,
     movingEarth: (e, o, g) => e.data.kind === 'kept' ? 'The Moving Earth: a move of the earth is kept for a later turn.'
       : `${e.side === o ? 'The Moving Earth: your' : 'The earth moves: their'} shelf moves from ${g ? Engine.squareName(g, e.data.from[0], e.data.from[1]) : 'its place'} to ${g ? Engine.squareName(g, e.data.to[0], e.data.to[1]) : 'another'}.`,
-    bostonCallingCard: e => e.data.kind === 'face' ? `The Boston Calling Card: your soldier puts on the face of a ${label('player', e.data.face)}.` : 'The Boston Calling Card: a disguise comes back to you, to put on in this fight.',
+    bostonCallingCard: e => e.data.kind === 'face' ? `The Boston Calling Card: your soldier puts on the face of ${e.data.face && Engine.INFO[e.data.face] ? 'a ' + label('player', e.data.face) : 'another soldier'}.` : 'The Boston Calling Card: a disguise comes back to you, to put on in this fight.',
     crookedPurse: e => `The Crooked Purse: half the bribe comes back (+${e.data.silver || 0} silver).`,
     stolenInheritance: () => 'The Stolen Inheritance: your assassin may take one of its abilities when the fight is won.',
     cursedExchange: (e, o) => e.side === o ? 'The Cursed Exchange: your fallen soldier rises; the reserve soldier is gone for good.' : 'The Cursed Exchange: their fallen soldier rises.',
