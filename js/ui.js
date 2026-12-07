@@ -5853,6 +5853,8 @@
       extra = relicLore(r);
       if (!sold) extra += relicOffered(o.id) + relicNotes(o.id);
       if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
+      const alt = action === 'reward' && !sold ? Run.collectList(run, o.id) : [];
+      if (alt.length) choices = [{ i: 0, label: 'Take it', why: null }].concat(alt.map((id, k) => ({ i: k + 1, label: `Another ${C.RELICS[id].name}`, why: null })));
     }
     else if (o.kind === 'teach' && o.targeted) {
       art = spr('i_teach', '', '+'); title = o.mutation ? 'Choose a soldier to mutate' : o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.lesson ? 'An inherited lesson' : o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
@@ -5862,6 +5864,7 @@
         const soldier = run.army.find(x => x.uid === c.uid);
         const place = (run.lineup || []).includes(c.uid) ? 'fielded' : 'reserve';
         if (c.promote) return { i, label: soldier ? `${Run.roleName(soldier)} · Promote to ${pl('player', C.PROMOTE[soldier.type])}` : 'Gone', why: Run.offerWhy(run, o, i), ability: 'One rank higher.' };
+        if (c.school) return { i, label: soldier ? `${Run.roleName(soldier)} · Two abilities instead` : 'Gone', why: Run.offerWhy(run, o, i), ability: 'Keeps its rank and learns two abilities.' };
         return { i, label: soldier ? `${Run.roleName(soldier)} (${place}, ${kills(soldier)}) · ${C.QUIRKS[c.q].name}` : 'Gone',
           why: Run.offerWhy(run, o, i), ability: C.QUIRKS[c.q].text };
       });
@@ -5898,17 +5901,22 @@
     }
     else {
       // A promotion: the next rank, or a calling; where two roles are above it, a button for each.
-      const tos = o.choices ? o.choices.map(c => c.to) : [o.to || Run.promoteTargets(u, run)[0] || C.PROMOTE[u.type]].filter(Boolean);
+      const tos = o.choices ? o.choices.filter(c => !c.school).map(c => c.to) : [o.to || Run.promoteTargets(u, run)[0] || C.PROMOTE[u.type]].filter(Boolean);
+      const school = (o.choices || []).findIndex(c => c.school);
       art = rankedArt(tos[0] || u.type); head = cardHead('upgrade', null, 'Promotion');
       title = tos.length > 1 ? `Promote: ${pl('player', u.type)}` : `${pl('player', u.type)} to ${pl('player', tos[0])}`;
       if (tos.length === 1) extra = loreLine('player', tos[0]) + rulesList('player', tos[0]);
       if (tos.length > 1) { extra = `<ul class="callings">${tos.map(t => `<li><b>${esc(pl('player', t))}</b> ${rulesList('player', t)}</li>`).join('')}</ul>`; choices = tos.map((t, i) => ({ i, label: pl('player', t), why: Run.offerWhy(run, o, i) })); }
+      // The School of the Unpromoted: two abilities at its rank instead.
+      if (school >= 0) choices = (choices || tos.map((t, i) => ({ i, label: 'Promote', why: Run.offerWhy(run, o, i) }))).concat([{ i: school, label: 'Two abilities instead', why: Run.offerWhy(run, o, school), ability: 'Keeps its rank and learns two abilities.' }]);
     }
     const afford = price == null || run.silver >= price;
     const why = !sold && (Run.offerWhy(run, o) || (!afford && `Need ${price - run.silver} more silver`));
     const label = sold ? (action === 'stair' ? 'Taken' : 'Sold') : price != null ? (o.kind === 'unit' ? 'Hire' : 'Buy')
       : ({ unit: 'Recruit', teach: 'Teach', promote: 'Promote', retrain: 'Retrain', refit: 'Refit' }[o.kind] || 'Take');
     const payment = price != null && !sold ? offerPrice(price) : '';
+    const shelfOf = /^buy-/.test(action) ? action.slice(4) : null, tp = shelfOf && !sold && price != null ? Run.treasuryPrice(run, shelfOf, o) : null;
+    const treasury = tp != null ? `<button type="button" class="btn eld offer-action" data-act="buy-sanity" data-id="${shelfOf}.${idx}" aria-label="${esc(`Pay ${tp} sanity for ${title}`)}" ${Run.offerWhy(run, o) || run.sanity <= tp ? 'disabled' : ''}>Pay ${tp} sanity</button>` : '';
     const buttonName = text => esc(`${text} ${title}${price != null && !sold ? ` for ${price} silver` : ''}`);
     const btns = choices && !sold
       ? `<div class="choices">${choices.map(c => `<div class="keyword-choice"><button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.ability ? `data-ability="${esc(c.ability)}" data-ability-name="${esc(c.label)}"` : ''} ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${esc(c.label)}${payment}</button>${c.ability ? inspectKeyword(c.label, c.ability) : ''}</div>`).join('')}</div>`
@@ -5922,7 +5930,7 @@
       ${sold ? '' : sparkles(rarity)}${head}
       <div class="offer-title"><span class="art">${art}</span><h3>${esc(title)}</h3></div>
       ${text ? `<p class="offer-effect">${glossaryText(text, title)}</p>` : ''}${extra}
-      <div class="offer-actions">${why ? `<p class="full-line">${esc(why.replace(/\.$/, ''))}.</p>` : ''}${btns}</div>
+      <div class="offer-actions">${why ? `<p class="full-line">${esc(why.replace(/\.$/, ''))}.</p>` : ''}${btns}${treasury}</div>
     </article>`;
   }
   // The offer behind a card, for its details card.
@@ -6087,6 +6095,7 @@
         ${Run.effects(run).run.trapworks ? `<article class="box card paper"><span class="art">${spr(C.RULE_ICON.layLine, '', '*')}</span><span class="kind">${run.trapParts || 0} salvage · the night stays yours</span><h3>The Trapworks</h3><p>Refit a trap: ${Object.values(Run.trapFittingsFor(run)).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} salvage.</p><button type="button" class="btn" data-act="trap-fit-pick" ${run.army.some(u => u.type === 'mine' && Object.keys(Run.trapFittingsFor(run)).some(w => !Run.trapFitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose which trap</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
+        ${Run.effects(run).run.relicEater ? (() => { const full = Run.eatWhy(run, null, null); return `<article class="box card paper"><span class="art">${spr('r_relic_eater', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Relic Eater</h3><p>Feed it a relic you hold: it is gone, and a soldier you choose learns three abilities.</p>${full ? `<p class="full-line">${esc(full)}</p>` : ''}<button type="button" class="btn" data-act="eat-pick" ${full || !Run.eatable(run).length ? 'disabled' : ''}>Choose a relic</button></article>`; })() : ''}
         <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
       </div>`;
   }
@@ -6527,6 +6536,13 @@
         const list = run.army.slice().sort(byUnit);
         body = `<h2>Dismiss whom?</h2><p class="muted">Your roster holds ${run.army.length}, with no limit. A dismissed piece goes back up the stair, with ${C.DISMISS_SILVER} silver if it has fought.</p>
           <div class="roster">${paged(list.map(u => { const why = Run.dismissWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="dismiss-ask" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${why ? esc(why) : esc(unitNote(u) || 'No kills yet') + (Run.dismissPay(u) ? ` · ${Run.dismissPay(u)} silver` : '')}</span></span></button>`; }))}</div>`;
+      }
+    } else if (modal.kind === 'eat') {
+      if (!modal.relic) {
+        body = `<h2>Feed it which relic?</h2><div class="roster">${paged(Run.eatable(run).map(id => { const R = C.RELICS[id]; return `<button type="button" class="unit-chip" data-act="eat-relic" data-id="${id}">${spr(R.icon, '', '')}<span><b>${esc(R.name)}</b><br><span class="muted">${esc(R.text)}</span></span></button>`; }))}</div>`;
+      } else {
+        const list = run.army.filter(u => !Run.eatWhy(run, modal.relic, u.uid));
+        body = `<h2>Who learns?</h2><p class="muted">${esc(C.RELICS[modal.relic].name)} is eaten; the soldier learns three abilities.</p><div class="roster">${paged(list.map(u => `<button type="button" class="unit-chip" data-act="eat" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`))}</div>`;
       }
     } else if (modal.kind === 'pick-cleanse') {
       const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);
@@ -7493,6 +7509,10 @@
       case 'leave': Run.leave(run); ui = fresh(); return render();
       case 'camp-rest': { const n = Run.restAmount(run); const t = Run.campRest(run); ui = fresh(); ui.outcome = t; render(); floatSanity(n); return; }
       case 'camp-whelp': { const t = Run.campWhelp(run); ui = fresh(); ui.outcome = t; SND.play('select'); return render(); }
+      case 'eat-pick': modal = { kind: 'eat' }; hideTip(); return render();
+      case 'eat-relic': modal = { kind: 'eat', relic: id }; hideTip(); return render();
+      case 'eat': { const relic = modal && modal.relic; modal = null; const t = relic ? Run.campEat(run, relic, id) : null; if (t) { ui.outcome = t; SND.play('select'); } return render(); }
+      case 'buy-sanity': { const [w, i] = String(id).split('.'); const t = Run.buy(run, w, +i, undefined, 'sanity'); if (t) { ui.outcome = t; SND.play('coin'); } return renderPicked(t && pickedCard()); }
       case 'pick-unit': modal = { kind: 'pick-unit', from: id }; return render();
       case 'promote': {
         const from = modal && modal.from; modal = null;

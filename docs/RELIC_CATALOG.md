@@ -391,6 +391,57 @@ Decisions:
 - **The Madman's Testament** fires once at each mark in the descent (`run.madman`), however often sanity crosses it.
 - **The Feast of Victory** leaves the rest site's other services as they were; only its sanity is gone.
 
+### Batch G2: the run's economy and what comes into your hands
+
+These act between fights too, so no fight plays differently. One door takes a relic (js/run.js `acquireRelic`): a
+relic you chose or bought, from a reward, the trader, a find or an event. A copy a relic makes (`giveRelic` alone: the
+Philosopher's Error's common, the Machine's copy, the Nameless Army's mask) is never taken, so nothing here feeds on its
+own output. The Museum of One Object and the Last Page are counted where every relic's count is (`C.effCount`, with the
+run's flags): both read the copies held, never an effective count, and neither touches the Twin Glass, the Copying Press
+or each other (`C.MULTIPLIERS`). Neither has in-fight mods, so the stack sweep, which passes the Glass and the Press
+separately, leaves them out as it leaves the doublers.
+
+| Relic | Rarity | Rule (as printed) | Copies |
+| --- | --- | --- | --- |
+| The Philosopher’s Error (`philosophers_error`) | uncommon | Each rare relic you take (a reward, the trader, a find or an event) brings a common relic with it, drawn at random. What it brings brings nothing more. | 2 common relics with each rare. |
+| The Unfinished Portrait (`unfinished_portrait`) | rare | Pass a recruitment (a screen that offers soldiers) and a soldier of yours may learn an ability one of the offered soldiers holds, instead. | 2 abilities a pass. |
+| The Book of Names (`book_of_names`) | rare | Each soldier you recruit may inherit an ability a soldier of yours already holds; the one who held it keeps it. | 2 abilities a recruit. |
+| The School of the Unpromoted (`school_unpromoted`) | rare | A promotion a card offers (a reward or a veteran’s choice) may be taken as two abilities for that soldier, at its own rank, instead. | 4 abilities instead. |
+| The Unwritten Commission (`unwritten_commission`) | rare | Each soldier you recruit of rank 3 or higher joins one rank lower on the line of rank (a 3 joins as a seer) and learns a rare ability it can hold. | still one rank lower; 2 rare abilities a recruit. |
+| The Obsessive Collector (`obsessive_collector`) | rare | A relic reward may be taken as one more copy of a relic you hold of the same rarity instead. | a second copy changes nothing. |
+| The Broken Press (`broken_press`) | rare | Each relic you take that you already hold (a reward, the trader, a find or an event) teaches a soldier of yours an ability. | 2 abilities a copy. |
+| The Relic Eater (`relic_eater`) | rare | At a rest site, feed it a relic you hold (not the one you began with, nor a curse): the relic is gone, and a soldier you choose learns three abilities. Once a night; the night stays yours. | 2 relics a night. |
+| The Devil’s Commission (`devils_commission`) | rare | After every won fight, one more recruitment follows the reward. Every soldier you recruit costs 3 sanity; passing costs nothing. | 2 more recruitments a win; still 3 sanity a soldier. |
+| The Monstrous Patron (`monstrous_patron`) | rare | From Floor III, a won fight’s reward offers one more card: a rare relic. Each rare relic you take lowers your most sanity by 3 (never under 12). | 2 more rare cards a reward; still 3 a rare. |
+| The King’s Ransom (`kings_ransom`) | rare | Take 300 silver now. A won fight no longer pays its own silver; what relics, deeds and your expedition pay still comes. It cannot be sold. | 300 silver for each copy as it comes; a won fight still pays none of its own. |
+| The Unholy Treasury (`unholy_treasury`) | legendary | At the trader, pay for a recruit, a relic or a provision with sanity, 1 for every 5 silver of its price. Not a provision that saves or gives back sanity; what you pay for in sanity cannot be sold. | 1 sanity for every 10 silver. |
+| The Unfinished Machine (`unfinished_machine`) | legendary | Every third different relic you take (a reward, the trader, a find or an event) makes another copy of a relic you hold, drawn at random; the copies it makes count for nothing. | 2 copies every third relic. |
+| The Museum of One Object (`museum_one_object`) | legendary | Every three copies you hold of a relic count as four. Not the Twin Glass, the Copying Press, the Last Page or itself. | every three copies count as 5. |
+| The Last Page (`last_page`) | legendary | Every other relic you hold counts twice (not the Twin Glass, the Copying Press or the Museum). No soldier joins you again, even once the page is gone. | every other relic counts 4 times. |
+
+Decisions:
+- **The Last Page's ban is permanent** (`run.lastPage`, set as a copy comes in): eaten by the Relic Eater or sold, the
+  page's doubling goes and the ban stays. Every door is shut: a recruit card (`offerWhy` names the page), the trader, the
+  Devil's recruitment, the Asylum's admissions, litters, the Reading Room's changed recruit and the events whose option
+  brings a soldier (`recruits: true`; `addUnit` refuses as the last guard). Reserves already held, the fallen getting up
+  after a fight and soldiers raised in a fight are no recruits.
+- **The King's Ransom** pays its 300 for each copy that comes into your hands, a relic's copy too, once; the Twin Glass
+  pays nothing. It cannot be sold, eaten or copied by the Machine, so its silver never comes back free of the drawback.
+  The fight's own silver is drawn as always and then not paid, so nothing else in the run moves.
+- **The Unholy Treasury** pays for the trader's cards only (recruits, relics, provisions), never a service, never a
+  provision whose rules touch sanity (Laudanum, Smelling Salts), never the last sanity; the Counterseal's sanity for a
+  first relic is not paid back on a sanity purchase; a relic bought with sanity cannot be sold (`run.sanityBought`).
+- **The Monstrous Patron's** card is a rare or nothing (a draw that falls to another rarity is dropped); the most sanity
+  never falls under the Reading Room's floor (12).
+- **The Obsessive Collector** offers, on a reward's relic card, up to four relics you hold of its rarity that may still be
+  dealt to you, the most held first. A copy taken so is taken (the Broken Press reads it).
+- **The School of the Unpromoted** is a choice on the cards that offer a promotion (a reward's promotion card, a
+  veteran's choice); the trader's Training and the rest site's Train are bought or chosen promotions, not offered ones.
+- **The Unwritten Commission** reads the line of rank downwards (a 3 to a seer); a specialist, a levy, a 2, a 1 or a
+  trap joins as offered and learns nothing. Abilities the lower role cannot run turn as a promotion's do.
+- **Cards** these relics make (the Book of Names, the Portrait, the Devil's recruitment) wait with batch G1's: after the
+  reward, or as a recruit room or the trader is left.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and
@@ -414,6 +465,11 @@ it, the Other Voice's price, and that with no batch F relic held nothing fires a
 fight or a mark by copies, the cards that follow the reward and that passing them pays nothing, the Well's halving and
 its count of spent sanity, and that with no batch G relic held a won fight ends as it did.
 
+`test/catalog-relics-g2.test.js` checks each batch G2 relic: the Museum's and the Last Page's counts (copies held, never
+the multipliers, only with their flags), the Last Page's ban at every door and after the page is gone, what a relic taken
+brings and what a relic's copy does not, the cards and their passing, the trader's sanity prices and what may not be
+sold, the Relic Eater's night, and that with none of it held a reward, a recruit and a relic taken are as they were.
+
 `test/fixtures/victory-classic.json` was regenerated (`node test/fixtures/mk-victory.js`) after batch A to C, again
 after batch F and after batch G: its hashes are of the whole game's JSON, which holds the catalog's mod defaults (0), fifty-one more of them
 since batch D. Before regenerating, every one of its 50 seeded
@@ -427,6 +483,5 @@ In order (the catalog's section 6):
 1. **The reward economy** under its own flag: ordinary wins without a relic card, elites a relic choice, masters by the
    master table, the Antiquary (five or six relics), the two rarity tables with the hard floor limits, and the
    seeded reward simulations of the catalog's section 11.
-2. The rest of the first batch: Blood Tithe, The Unfinished Portrait, The Book of Names, The School of the Unpromoted,
-   then the legendaries.
+2. The rest of the first batch: Blood Tithe, then the in-fight legendaries.
 3. Temporary abilities and permanent sacrifice, then the inheritance and multi-wire effects, then the evolutions.

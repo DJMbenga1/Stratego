@@ -661,6 +661,7 @@
   /* A new piece joins the roster and takes an open, eligible field slot; otherwise it waits on the bench.
    * Existing field choices are never displaced. Only the field is capped, not the owned roster. */
   function addUnit(run, type) {
+    if (run.mode === 'run' && recruitBlocked(run)) return null;
     const u = { uid: 'u' + run.nextUid++, type, name: C.unitName(type, rngOf(run)), kills: 0, quirks: [], joinedAct: run.act, fights: 0, trackSteps: 0 };
     if (run.startId === 'watch' && type === 'mine') {
       const n = run.army.filter(v => v.type === 'mine').length;
@@ -711,6 +712,74 @@
     if (R && R.order) run.relics = run.relics.filter(h => h === id || !(C.RELICS[h] && C.RELICS[h].order));
     run.relics.push(id);
     if (id === 'witch_bottle') run.bottlesBought = (run.bottlesBought || 0) + 1;
+    // The catalog's batch G2: every copy that comes into your hands (a relic's copy too) pays the King's Ransom's 300
+    // silver once, and the Last Page's ban on recruits starts and never lifts, even once the page is gone.
+    if (id === 'kings_ransom' && flagOn(run, 'kingsRansom')) silver(run, 300);
+    if (id === 'last_page' && flagOn(run, 'lastPage')) run.lastPage = true;
+    return id;
+  }
+  const flagOn = (run, flag) => !!(run.flags && run.flags[flag]);
+  // The Last Page: no soldier joins the roster again (a recruit, the trader's, an event's, a litter, the Reading Room's).
+  const recruitBlocked = run => !!(run.lastPage && flagOn(run, 'lastPage'));
+  const LAST_PAGE_WHY = 'The Last Page: no soldier joins you again.';
+  /* A relic taken (the catalog's batch G2, docs/RELIC_CATALOG.md): one you chose or bought, from a reward, the trader, a
+   * find or an event. A copy a relic makes (giveRelic alone) is never taken, so nothing here feeds on its own output.
+   * Returns the lines to show. */
+  const MACHINE_SKIP = new Set(C.MULTIPLIERS.concat(['unfinished_machine', 'philosophers_error', 'kings_ransom']));
+  const machineCopies = (run, id) => {
+    const R = C.RELICS[id];
+    return !!R && !MACHINE_SKIP.has(id) && R.rarity !== 'start' && R.rarity !== 'provision' && !R.curse && !R.evolution && !R.order &&
+      relicOpen(run, R) && !relicAddsNothing(run, id);
+  };
+  function acquireRelic(run, id) {
+    const R = C.RELICS[id];
+    if (!R) return [];
+    const had = relicCount(run, id) > 0;
+    giveRelic(run, id);
+    const fx = effects(run).run, notes = [];
+    if (R.rarity === 'rare') {
+      // The Philosopher's Error: a common relic with each rare taken (a copy each), itself never taken.
+      for (let i = 0; i < (fx.philosophersError || 0); i++) {
+        const c = relicDraw(run, 'event', { rarity: 'common' });
+        if (!c || C.RELICS[c].rarity !== 'common') break;
+        giveRelic(run, c);
+        notes.push(`The Philosopher’s Error: ${C.RELICS[c].name} comes with it.`);
+      }
+      // The Monstrous Patron: 3 of the most sanity for each rare taken, never under the limit's floor.
+      if (fx.monstrousPatron) {
+        const before = run.maxSanity;
+        run.maxSanity = Math.max(Math.min(before, C.SANITY.limitFloor), before - 3);
+        if (run.sanity > run.maxSanity) run.sanity = run.maxSanity;
+        if (run.maxSanity < before) notes.push(`The Monstrous Patron: your most sanity falls to ${run.maxSanity}.`);
+      }
+    }
+    // The Broken Press: a copy of a relic already held teaches a soldier an ability (one a copy of the Press).
+    if (had && fx.brokenPress) for (let i = 0; i < fx.brokenPress; i++) {
+      const u = randomUnit(run, v => !isLevy(v) && !teachWhy(run, v)), q = u ? teachRandom(run, u) : null;
+      if (q) notes.push(`The Broken Press: your ${C.label('player', u.type)} learns ${C.QUIRKS[q].name}.`);
+    }
+    // The Unfinished Machine: every third different relic taken while it is held copies a relic you hold.
+    if (fx.unfinishedMachine && id !== 'unfinished_machine') {
+      const M = run.machine ||= { seen: [], n: 0 };
+      if (M.seen.indexOf(id) < 0) {
+        M.seen.push(id); M.n++;
+        while (M.n >= 3) {
+          M.n -= 3;
+          for (let i = 0; i < fx.unfinishedMachine; i++) {
+            const pool = [...new Set(run.relics)].filter(x => machineCopies(run, x));
+            if (!pool.length) break;
+            const x = pool[Math.floor(rand(run) * pool.length)];
+            giveRelic(run, x);
+            notes.push(`The Unfinished Machine: another ${C.RELICS[x].name}.`);
+          }
+        }
+      }
+    }
+    return notes;
+  }
+  // A relic taken where nothing shows its lines at once (an event, a dug find): they wait for the next end card.
+  function acquireQuietly(run, id) {
+    for (const t of acquireRelic(run, id)) catalogNote(run, id, t);
     return id;
   }
   // Takes out one copy of a relic (never every copy). Returns whether one was held.
@@ -723,7 +792,7 @@
   // Copies held and effective counts (docs/STACKING.md 6): offers read the held, the rules the effective (after the Twin Glass).
   const relicCounts = run => C.relicCounts(run.relics);
   const relicCount = (run, id) => C.relicCount(run.relics, id);
-  const effCount = (run, id) => C.effCount(run.relics, id);
+  const effCount = (run, id) => C.effCount(run.relics, id, run.flags);
   const relicMult = run => C.relicMult(run.relics);
   /* Whether the party doctrine already gives every rule of a relic (each of its keys set by the party's own mods or
    * run): it then counts as one copy held, for the offer fade (docs/STACKING.md 3.3). Returns 1 or 0. */
@@ -782,7 +851,7 @@
   function giveRandomRelic(run, rarity) {
     const id = relicDraw(run, 'event', { rarity: rarity || 'common' });
     if (!id) { silver(run, 40); return null; }
-    return giveRelic(run, id);
+    return acquireQuietly(run, id);
   }
   function relicName(id) { return id ? C.RELICS[id].name : '40 silver'; }
   function randomUnit(run, pred) {
@@ -1013,6 +1082,7 @@
   const haunt = run => { run.haunts = (run.haunts || 0) + 1; };
   function mutatedRecruit(run, type) {
     const u = addUnit(run, type), options = Object.keys(C.MUTATIONS);
+    if (!u) return null;
     u.quirks.push(options[Math.floor(rand(run) * options.length)]);
     return crowned(run, u);
   }
@@ -1023,7 +1093,7 @@
     while (picks.length < 2 && choices.length) picks.push(choices.splice(Math.floor(rng() * choices.length), 1)[0]);
     return picks;
   }
-  const R = { roleName, roleOf, sanity, silver, haunt, mutatedRecruit, springRites, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic, giveRandomRelic, relicName, randomUnit, weightedUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand, takeRelic };
+  const R = { roleName, roleOf, sanity, silver, haunt, mutatedRecruit, springRites, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic: acquireQuietly, giveRandomRelic, relicName, randomUnit, weightedUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand, takeRelic };
 
   /* ---------- Map ---------- */
   // Each floor: three rows of rooms, then the floor's master.
@@ -1287,6 +1357,7 @@
       return run.maxSanity - readingPrice(run, i) < C.SANITY.limitFloor ? `Keep a limit of at least ${C.SANITY.limitFloor}.` : null;
     }
     if (card.kind === 'bargain' && !bargainAvailable(run, card.id)) return 'The bargain is closed.';
+    if (card.kind === 'changed' && recruitBlocked(run)) return LAST_PAGE_WHY;
     const price = readingPrice(run, i);
     if (price >= 0 && run.sanity <= price) return 'Keep at least one sanity.';
     return null;
@@ -2461,10 +2532,15 @@
     if (summary) (summary.catalog ||= []).push(x); else (run.catalogNotes ||= []).push(x);
   }
   // One random ability (common to rare) for a soldier, named on the end card, or in the next one's notes.
-  function learnRandom(run, u, id, summary) {
+  // One random ability (common to rare) learned, or null.
+  function teachRandom(run, u) {
     const q = u ? rollAbility(run, u.type, u.quirks, 1, 3) : null;
+    if (q) u.quirks.push(q);
+    return q;
+  }
+  function learnRandom(run, u, id, summary) {
+    const q = teachRandom(run, u);
     if (!q) return null;
-    u.quirks.push(q);
     if (summary) summary.quirks.push({ name: roleName(u), type: u.type, quirk: q, by: C.RELICS[id].flag });
     else catalogNote(run, id, `${C.RELICS[id].name}: your ${C.label('player', u.type)} learns ${C.QUIRKS[q].name}.`);
     return q;
@@ -2593,6 +2669,8 @@
         queueCard(run, 'ledger_departed', [a, b].filter(Boolean).map(id => ({ kind: 'relic', id, lane: 'relic' })), false);
       }
     }
+    // The Devil's Commission: one more recruitment after the reward, a copy each (none under the Last Page).
+    if (fx.devilsCommission && !recruitBlocked(run)) for (let i = 0; i < fx.devilsCommission; i++) queueCard(run, 'devils_commission', recruitDraft(run, 'fight'));
     // The Well of Madness: every 10 sanity spent of your own will offers a mutation, one a fight a copy; the rest carries.
     if (fx.wellOfMadness && (run.wellSpent || 0) >= 10) {
       const n = Math.min(fx.wellOfMadness, Math.floor(run.wellSpent / 10));
@@ -3502,7 +3580,8 @@
       if (f.kind === 'boss' && run.haunts) run.haunts--;
       if (run.startId === 'asylum') summary.admissions = g.pieces.filter(p =>
         p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => Object.assign({ id: p.id, type: p.type }, p.formerQuirks && p.formerQuirks.length ? { quirks: p.formerQuirks.slice() } : {}));
-      const gain = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
+      const gain0 = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
+      const gain = fx.run.kingsRansom ? 0 : gain0;
       const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) + pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
       // The flagged revisions (js/revisions.js): the Hunt pays for a decisive win, the Expedition forgives one grave.
       const falls = Object.values(g.falls.player).reduce((n, x) => n + (Number(x) || 0), 0);
@@ -3906,6 +3985,8 @@
     list.forEach((u, i) => { w[i] = fielded.indexOf(u.uid) >= 0 ? C.DRILL_FIELDED : 1; });
     return list[+pickWeighted(run, w)];
   }
+  // The School of the Unpromoted's choice on a card that offers a promotion: two abilities instead.
+  const schoolOffers = (run, u) => (effects(run).run.schoolUnpromoted && !teachWhy(run, u) ? [{ uid: u.uid, school: true }] : []);
   function drillOffer(run) {
     const w = {};
     const up = run.army.filter(u => promoteTargets(u, run).length);
@@ -3916,7 +3997,7 @@
     if (!Object.keys(w).length) return null;
     const k = pickWeighted(run, w);
     if (k === 'teach') return teachOffer(run);
-    if (k === 'promote') { const u = drillPiece(run, up); return { kind: 'promote', uid: u.uid, choices: promoteTargets(u, run).map(to => ({ to })) }; }
+    if (k === 'promote') { const u = drillPiece(run, up); return { kind: 'promote', uid: u.uid, choices: promoteTargets(u, run).map(to => ({ to })).concat(schoolOffers(run, u)) }; }
     const u = drillPiece(run, re);
     return { kind: 'retrain', uid: u.uid, to: C.RETRAIN[u.type] };
   }
@@ -3989,10 +4070,76 @@
       if (cards.length === 3) break;
       if (candidate !== recruit) cards.push(candidate);
     }
+    // The Monstrous Patron: from Floor III, one more card a copy, a rare relic (never another rarity in its place).
+    const patron = run.act >= 3 ? effects(run).run.monstrousPatron || 0 : 0;
+    for (let i = 0; i < patron; i++) {
+      const id = relicDraw(run, 'lane', { rarity: 'rare', not: cards.filter(c => c.kind === 'relic' && c.id).map(c => c.id) });
+      if (id && C.RELICS[id].rarity === 'rare') cards.push({ kind: 'relic', id, lane: 'relic', patron: true });
+    }
     return cards;
   }
   // The one offer a card's choice makes: a card with choices (Teach's abilities, a promotion's callings, the
   // Works' refits) is taken by one of them.
+  // Why a recruit cannot join: the Last Page, or the Devil's Commission's price with no sanity to spare.
+  const DEVILS_PRICE = 3;
+  function unitWhy(run, o) {
+    if (recruitBlocked(run)) return LAST_PAGE_WHY;
+    if (effects(run).run.devilsCommission && run.sanity <= DEVILS_PRICE) return `The Devil’s Commission asks ${DEVILS_PRICE} sanity; keep at least one.`;
+    return null;
+  }
+  // The Unwritten Commission: the line of rank read downwards (a 3 to a seer, a 4 to a 3 ... a 7 to a 6).
+  const COMMISSION = Object.fromEntries(Object.entries(C.PROMOTE).map(([lo, hi]) => [hi, lo]));
+  // The School of the Unpromoted: a promotion taken as two abilities at the soldier's own rank (two a copy).
+  function schoolTeach(run, uid) {
+    const u = run.army.find(x => x.uid === uid), k = effects(run).run.schoolUnpromoted || 0;
+    if (!u || !k || teachWhy(run, u)) return null;
+    const got = [];
+    for (let i = 0; i < 2 * k; i++) { const q = teachRandom(run, u); if (q) got.push(C.QUIRKS[q].name); }
+    return got.length ? `Your ${C.label('player', u.type)} keeps its rank and learns ${got.join(', ')}.` : null;
+  }
+  // A card of abilities to choose from (each a soldier and an ability), passed for nothing.
+  const lessonsCard = choices => [{ kind: 'teach', lane: 'drill', targeted: true, advanced: true, lesson: true, choices }];
+  const learnableBy = (run, u, q) => !isLevy(u) && (C.QUIRKS[q].tier || 1) <= 3 && !gainWhy(u.type, u.quirks, q, abilityMultOf(run));
+  // The Book of Names: a recruit may inherit an ability a soldier of yours holds (up to three to choose from), a card a copy.
+  function bookOfNames(run, u) {
+    const k = effects(run).run.bookOfNames || 0;
+    for (let i = 0; i < k; i++) {
+      const qs = [...new Set(run.army.filter(v => v !== u && !isLevy(v)).flatMap(v => ordinaryOf(run, v)))].filter(q => learnableBy(run, u, q));
+      const choices = [];
+      while (choices.length < 3 && qs.length) choices.push({ uid: u.uid, q: qs.splice(Math.floor(rand(run) * qs.length), 1)[0] });
+      if (choices.length) queueCard(run, 'book_of_names', lessonsCard(choices));
+    }
+  }
+  // The Unfinished Portrait: a recruitment passed; an ability an offered soldier holds, for a soldier of yours (two
+  // soldiers an ability, up to six choices), a card a copy.
+  function unfinishedPortrait(run, offers) {
+    const k = effects(run).run.unfinishedPortrait || 0;
+    const units = (offers || []).filter(o => o && o.kind === 'unit');
+    if (!k || !units.length) return;
+    const e = new Set(C.earnableFor(run.flags, run.start));
+    const qs = [...new Set(units.flatMap(o => o.quirks || []))].filter(q => e.has(q) && C.QUIRKS[q] && (C.QUIRKS[q].tier || 1) <= 3);
+    for (let i = 0; i < k; i++) {
+      const choices = [];
+      for (const q of qs) {
+        const can = run.army.filter(v => learnableBy(run, v, q));
+        for (let j = 0; j < 2 && can.length; j++) choices.push({ uid: can.splice(Math.floor(rand(run) * can.length), 1)[0].uid, q });
+      }
+      if (choices.length) queueCard(run, 'unfinished_portrait', lessonsCard(choices.slice(0, 6)));
+    }
+  }
+  /* The Obsessive Collector: the relics a relic reward may be taken as instead, one more copy of a relic you hold of its
+   * rarity that may still be dealt to you (the most held first, up to four). */
+  function collectList(run, id) {
+    const R = C.RELICS[id];
+    if (!R || R.evolution || !effects(run).run.obsessiveCollector) return [];
+    const held = relicCounts(run);
+    return Object.keys(held).filter(x => x !== id && C.RELICS[x] && C.RELICS[x].rarity === R.rarity && !C.RELICS[x].order && relicOpen(run, C.RELICS[x]) && !relicAddsNothing(run, x))
+      .sort((a, b) => held[b] - held[a]).slice(0, 4);
+  }
+  // Any queued card (the catalog's) is shown now, from a screen that has just closed.
+  function showQueued(run) {
+    if (run.catalogQueue && run.catalogQueue.length && nextQueuedCard(run, null)) run.screen = 'reward';
+  }
   function choiceOf(o, sub) {
     if (!o || !Array.isArray(o.choices)) return o;
     const c = o.choices[sub | 0];
@@ -4006,8 +4153,13 @@
 
   function takeOffer(run, o) {
     if (!o) return null;
+    if (o.school) return schoolTeach(run, o.uid);
     if (o.kind === 'unit') {
-      const u = addUnit(run, o.type);
+      if (unitWhy(run, o)) return null;
+      const fx = effects(run).run;
+      // The Unwritten Commission: one rank lower on the line of rank (never a specialist or a levy, never below a 2).
+      const down = fx.unwrittenCommission && !o.specialist && !o.levy ? COMMISSION[o.type] : null;
+      const u = addUnit(run, down || o.type);
       if (!u) return null;
       const kit = C.watchTrap(u);
       u.quirks = (o.quirks || []).slice();
@@ -4015,12 +4167,19 @@
       if (o.specialist) u.specialist = o.specialist;
       if (o.rarity) u.recruitRarity = o.rarity;
       if (o.levy) u.levy = true;
+      if (down) {
+        keepAbilities(run, u, down);
+        for (let i = 0; i < fx.unwrittenCommission; i++) { const q = rollAbility(run, u.type, u.quirks, 3, 3) || rollAbility(run, u.type, u.quirks, 2, 2); if (q) u.quirks.push(q); }
+      }
       crowned(run, u);
+      // The Devil's Commission: every soldier recruited costs 3 sanity (spent of your own will).
+      if (fx.devilsCommission) { sanity(run, -DEVILS_PRICE); wellSpend(run, DEVILS_PRICE); }
+      bookOfNames(run, u);
       const name = u.specialist || C.watchTrap(u) ? roleName(u) : C.label('player', u.type);
       const upgrades = u.quirks.filter(q => !C.WATCH_TRAPS.includes(q));
-      return `${articleCap(name)}${upgrades.length && !u.specialist ? ` (${upgrades.map(quirkName).join(', ')})` : ''} joins the expedition.`;
+      return `${articleCap(name)}${upgrades.length && !u.specialist ? ` (${upgrades.map(quirkName).join(', ')})` : ''} joins the expedition${down ? `, one rank lower than offered` : ''}.${fx.devilsCommission ? ` The Devil’s Commission takes ${DEVILS_PRICE} sanity.` : ''}`;
     }
-    if (o.kind === 'relic') { giveRelic(run, o.id); return `You take ${C.RELICS[o.id].name}.`; }
+    if (o.kind === 'relic') return [`You take ${C.RELICS[o.id].name}.`].concat(acquireRelic(run, o.id)).join(' ');
     if (o.kind === 'promote') { const p = promote(run, o.uid, false, o.to); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
     if (o.kind === 'teach' && o.promote) { const p = promote(run, o.uid, true); return p ? `Your ${C.label('player', p.from)} is now a ${C.label('player', p.to)}.${changedText(p)}` : null; }
     if (o.kind === 'teach' && o.mutation) {
@@ -4067,7 +4226,8 @@
       return why || 'Nothing to choose';
     }
     const u = o.uid != null ? run.army.find(x => x.uid === o.uid) : null;
-    if (o.kind === 'unit') return null;
+    if (o.school) return !u ? GONE : teachWhy(run, u);
+    if (o.kind === 'unit') return unitWhy(run, o);
     if (o.kind === 'relic') {
       const base = C.RELICS[o.id]?.evolution;
       if (base && (!relicCount(run, base) || run.relics.some(id => C.RELICS[id]?.evolution === base))) {
@@ -4090,6 +4250,7 @@
     if (run.screen !== 'reward' || !Array.isArray(pend?.options)) return null;
     let text;
     if (idx == null) {
+      unfinishedPortrait(run, pend.options);
       if (pend.mixedReward) text = 'You leave the reward.';
       else if (pend.draft) text = 'You pass on recruitment and training.';
       else if (pend.passOnly) text = 'You pass.';
@@ -4097,7 +4258,10 @@
     } else {
       const card = pend.options[idx];
       if (!card || offerWhy(run, card, sub)) return null;
-      text = takeOffer(run, choiceOf(card, sub));
+      // A relic card's choice past the first (the Obsessive Collector): another copy of a relic held, instead.
+      const collect = card.kind === 'relic' && !card.choices && sub ? collectList(run, card.id)[sub - 1] : null;
+      if (card.kind === 'relic' && !card.choices && sub && !collect) return null;
+      text = takeOffer(run, collect ? { kind: 'relic', id: collect, lane: 'relic' } : choiceOf(card, sub));
       if (!text) return null;
     }
     if (pend.draft && pend.spoils?.length) {
@@ -4115,7 +4279,7 @@
       const u = run.army.find(x => x.uid === uid);
       if (!u) continue;
       const choices = [];
-      if (canPromote(u) && C.PROMOTE[u.type] !== 'warlord') choices.push({ uid, promote: true });
+      if (canPromote(u) && C.PROMOTE[u.type] !== 'warlord') choices.push({ uid, promote: true }, ...schoolOffers(run, u));
       for (const q of teachChoices(run, u)) choices.push({ uid, q });
       if (!choices.length) continue;
       run.pending = { options: [{ kind: 'teach', lane: 'drill', targeted: true, veteran: true, choices }], boss: pend && pend.boss, elite: pend && pend.elite,
@@ -4268,9 +4432,11 @@
     const offers = run.pending?.offers;
     if (run.screen !== 'recruit' || !Array.isArray(offers)) return null;
     if (idx != null && (!offers[idx] || offerWhy(run, offers[idx]))) return null;
+    if (idx == null) unfinishedPortrait(run, offers);
     const text = idx == null ? 'You go on alone.' : takeOffer(run, offers[idx]);
     if (!text) return null;
     run.pending = null; run.screen = 'map';
+    showQueued(run);
     return text;
   }
 
@@ -4280,10 +4446,10 @@
     if (run.screen !== 'find' || !p || !Array.isArray(p.find)) return null;
     const id = idx == null ? null : p.find[idx];
     if (idx != null && !id) return null;
-    if (id) giveRelic(run, id);
+    const notes = id ? acquireRelic(run, id) : [];
     run.pending = p.then || null;
     run.screen = p.then ? 'reward' : 'map';
-    return id ? `You keep ${C.RELICS[id].name}.` : 'You leave them in the spoil.';
+    return id ? [`You keep ${C.RELICS[id].name}.`].concat(notes).join(' ') : 'You leave them in the spoil.';
   }
   /* The trader (docs/ROGUELIKE.md 6): a light piece, a middle one, a heavy one, a trap and a specialist (a piece
    * with an ability for certain, uncommon or rarer from Floor III); three relics (relicOffers); and the Provisions
@@ -4420,16 +4586,30 @@
     if (copies) oweCatalog(run, 'relic', copies * catalogThreshold(run, 'benefactor', price, 100));
     silver(run, -price);
   }
-  function buy(run, what, arg, choice) {
+  /* The Unholy Treasury's price in sanity for a card on the trader's shelves (1 for every 5 silver a copy, rounded up),
+   * or null: not held, or a provision that saves or gives back sanity. */
+  const savesSanity = id => { const R = C.RELICS[id]; return !!R && Object.keys(Object.assign({}, R.run, R.mods)).some(k => /sanity|reveal/i.test(k)); };
+  function treasuryPrice(run, what, o) {
+    const k = effects(run).run.unholyTreasury || 0;
+    if (!k || !o || (what !== 'unit' && what !== 'relic' && what !== 'provision') || (o.kind === 'relic' && savesSanity(o.id))) return null;
+    const price = what === 'unit' ? recruitPrice(run, o) : o.price;
+    return Number.isFinite(price) ? Math.max(1, Math.ceil(price / (5 * k))) : null;
+  }
+  // pay: 'sanity' pays a card's price with the Unholy Treasury (no first-relic sanity back, and the relic cannot be sold).
+  function buy(run, what, arg, choice, pay) {
     const p = run.pending;
     let price, text;
     if (what === 'unit' || what === 'relic' || what === 'provision') {
       const o = (what === 'unit' ? p.units : what === 'relic' ? p.relics : p.provisions || [])[arg];
       if (!o || p.sold.indexOf(what + arg) >= 0 || offerWhy(run, o)) return null;
       price = what === 'unit' ? recruitPrice(run, o) : o.price;
-      if (run.silver < price) return null;
-      const heal = what === 'relic' && !p.sold.some(id => id.startsWith('relic')) ? effects(run).run.relicPurchaseHeal || 0 : 0;
-      traderSpend(run, price);
+      const cost = pay === 'sanity' ? treasuryPrice(run, what, o) : null;
+      if (pay === 'sanity' ? cost == null || run.sanity <= cost : run.silver < price) return null;
+      const heal = cost == null && what === 'relic' && !p.sold.some(id => id.startsWith('relic')) ? effects(run).run.relicPurchaseHeal || 0 : 0;
+      if (cost != null) {
+        sanity(run, -cost); wellSpend(run, cost);
+        if (o.kind === 'relic') (run.sanityBought ||= {})[o.id] = (run.sanityBought[o.id] || 0) + 1;
+      } else traderSpend(run, price);
       p.sold.push(what + arg);
       if (what === 'unit') {
         run.recruitDiscount = 0;
@@ -4467,6 +4647,8 @@
     if (run.screen !== 'shop') return 'Only at the trader.';
     if (run.relics.indexOf(id) < 0) return 'Not held.';
     if (C.RELICS[id] && C.RELICS[id].curse) return 'No one will buy it.';
+    if (id === 'kings_ransom' && flagOn(run, 'kingsRansom')) return 'The ransom is paid; it cannot be sold back.';
+    if ((run.sanityBought && run.sanityBought[id] || 0) >= relicCount(run, id)) return 'Bought with sanity: the trader will not take it back.';
     return null;
   }
   function sell(run, id) {
@@ -4479,11 +4661,40 @@
     silver(run, n);
     return `The trader takes ${C.RELICS[id] ? C.RELICS[id].name : 'it'} for ${n} silver.`;
   }
-  function leave(run) { run.pending = null; run.screen = 'map'; }
+  function leave(run) { run.pending = null; run.screen = 'map'; showQueued(run); }
 
   const innRestore = run => C.INN.restore - (hasTerror(run, 2) ? C.TERROR.inn : 0);
   function restAmount(run) { return C.SANITY.rest - (hasTerror(run, 2) ? C.TERROR.rest : 0); }
-  function canWhelp(run) { return !!effects(run).run.litters && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
+  /* The Relic Eater: at a rest site, a relic you hold (never the start relic, a curse or the King's Ransom) is eaten and
+   * a soldier you choose learns three abilities; once a night a copy, and the night stays yours. */
+  function eatWhy(run, id, uid) {
+    const k = effects(run).run.relicEater || 0;
+    if (!k) return 'No Relic Eater.';
+    if (run.screen !== 'camp' || !run.pending) return 'Only at a rest site.';
+    if ((run.pending.eaten || 0) >= k) return 'It has eaten tonight.';
+    if (id != null) {
+      const R = C.RELICS[id];
+      if (!relicCount(run, id)) return 'Not held.';
+      if (!R || R.rarity === 'start' || R.curse || id === 'kings_ransom') return 'It will not eat that.';
+    }
+    if (uid != null) {
+      const u = run.army.find(x => x.uid === uid);
+      if (!u || isLevy(u)) return GONE;
+      return teachWhy(run, u);
+    }
+    return null;
+  }
+  const eatable = run => [...new Set(run.relics)].filter(id => !eatWhy(run, id, null));
+  function campEat(run, id, uid) {
+    if (eatWhy(run, id, uid)) return null;
+    const u = run.army.find(x => x.uid === uid);
+    takeRelic(run, id);
+    run.pending.eaten = (run.pending.eaten || 0) + 1;
+    const got = [];
+    for (let i = 0; i < 3; i++) { const q = teachRandom(run, u); if (q) got.push(C.QUIRKS[q].name); }
+    return `The Relic Eater takes ${C.RELICS[id].name}. Your ${C.label('player', u.type)} learns ${got.join(', ') || 'nothing more'}.`;
+  }
+  function canWhelp(run) { return !recruitBlocked(run) && !!effects(run).run.litters && run.army.filter(u => (C.STARTS[run.startId].animals || []).indexOf(u.type) >= 0).length >= 2; }
   function campWhelp(run) {
     if (!canWhelp(run)) return null;
     const u = recruitUnit(run, 'runner', ABILITY_CHANCE.stair); leave(run);
@@ -4662,7 +4873,7 @@
     return pool[Math.floor(rng() * pool.length)];
   }
   function admit(run, id, keep) {
-    if (run.screen !== 'reward' || run.startId !== 'asylum') return null;
+    if (run.screen !== 'reward' || run.startId !== 'asylum' || recruitBlocked(run)) return null;
     const list = run.result?.admissions || [], i = list.findIndex(p => p.id === id);
     const q = keep ? admissionAbility(run, list[i]) : null;
     const price = i < 0 ? 0 : admissionPrice(list[i].type) + (q ? C.ADMIT_ABILITY : 0);
@@ -4727,11 +4938,12 @@
     return e.options.filter(o => !o.show || o.show(run, R));
   }
   function eventOptions(run) {
-    return eventChoices(run).map(o => ({ label: o.label, hint: typeof o.hint === 'function' ? o.hint(run) : o.hint, ok: !o.when || o.when(run, R) }));
+    return eventChoices(run).map(o => ({ label: o.label, hint: typeof o.hint === 'function' ? o.hint(run) : o.hint, ok: eventOk(run, o) }));
   }
+  const eventOk = (run, o) => (!o.when || o.when(run, R)) && !(o.recruits && recruitBlocked(run));
   function eventChoose(run, idx) {
     const o = eventChoices(run)[idx];
-    if (!o || (o.when && !o.when(run, R)) || run.pending.outcome) return null;
+    if (!o || !eventOk(run, o) || run.pending.outcome) return null;
     const heal = run.lastUnknownFloor === run.act ? 0 : effects(run).run.eventWick || 0;
     run.pending.outcome = o.apply(run, R) || '';
     run.lastUnknownFloor = run.act;
@@ -4770,6 +4982,7 @@
 
   return {
     setFlags, flagsOfRun,
+    takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, seizeCost, seizeWhy, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, catalogDevelop, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,

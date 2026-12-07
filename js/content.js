@@ -1900,6 +1900,98 @@
       stack: { kind: 'add', line: n => `The Black Testament x${n}: ${n} soldier${n === 1 ? '' : 's'} a floor.` },
       works: 'Soldiers with many abilities in the front line.', against: 'Fights won without a fall.',
       links: { with: ['nameless_dead'], against: [] } },
+    // Batch G2 (docs/RELIC_CATALOG.md): the run's economy and what comes into your hands. A relic "taken" is one you
+    // chose or bought (a reward, the trader, a find, an event: js/run.js acquireRelic); a copy a relic makes is not.
+    philosophers_error: { name: 'The Philosopher’s Error', lore: 'A cracked alembic still warm from a transmutation that worked, once, by mistake.', icon: 'r_philosophers_error', rarity: 'uncommon', price: 85, flag: 'philosophersError',
+      tags: ['elite'], run: { philosophersError: 1 },
+      text: 'Each rare relic you take (a reward, the trader, a find or an event) brings a common relic with it, drawn at random. What it brings brings nothing more.',
+      stack: { kind: 'add', line: n => `The Philosopher’s Error x${n}: ${n} common relic${n === 1 ? '' : 's'} with each rare.` },
+      works: 'Rare relics.', against: 'A descent of commons.',
+      links: { with: [], against: [] } },
+    unfinished_portrait: { name: 'The Unfinished Portrait', lore: 'A sitter’s sketch, the face roughed in and abandoned. Whoever sits for it next is finished instead.', icon: 'r_unfinished_portrait', rarity: 'rare', floorMin: 3, price: 120, flag: 'unfinishedPortrait',
+      tags: ['elite'], run: { unfinishedPortrait: 1 },
+      text: 'Pass a recruitment (a screen that offers soldiers) and a soldier of yours may learn an ability one of the offered soldiers holds, instead.',
+      stack: { kind: 'add', line: n => `The Unfinished Portrait x${n}: ${n} abilit${n === 1 ? 'y' : 'ies'} a pass.` },
+      works: 'Keeping a small army.', against: 'Taking every recruit.',
+      links: { with: [], against: [] } },
+    book_of_names: { name: 'The Book of Names', lore: 'A muster book whose every name is written twice, the second time in a hand that is not the first.', icon: 'r_book_of_names', rarity: 'rare', floorMin: 3, price: 120, flag: 'bookOfNames',
+      tags: ['elite'], run: { bookOfNames: 1 },
+      text: 'Each soldier you recruit may inherit an ability a soldier of yours already holds; the one who held it keeps it.',
+      stack: { kind: 'add', line: n => `The Book of Names x${n}: ${n} abilit${n === 1 ? 'y' : 'ies'} a recruit.` },
+      works: 'Recruiting often.', against: 'An army that takes no one new.',
+      links: { with: [], against: ['last_page'] } },
+    school_unpromoted: { name: 'The School of the Unpromoted', lore: 'A schoolroom slate with every pupil’s name and no grades. The lessons go on regardless.', icon: 'r_school_unpromoted', rarity: 'rare', floorMin: 3, price: 120, flag: 'schoolUnpromoted',
+      tags: ['elite'], run: { schoolUnpromoted: 1 },
+      text: 'A promotion a card offers (a reward or a veteran’s choice) may be taken as two abilities for that soldier, at its own rank, instead.',
+      stack: { kind: 'add', line: n => `The School of the Unpromoted x${n}: ${2 * n} abilities instead.` },
+      works: 'Low ranks you want to keep.', against: 'Climbing the line of rank.',
+      links: { with: [], against: [] } },
+    unwritten_commission: { name: 'The Unwritten Commission', lore: 'A commission sealed and signed, the rank left blank. The quartermaster fills it in with whatever is to hand.', icon: 'r_unwritten_commission', rarity: 'rare', floorMin: 3, price: 120, flag: 'unwrittenCommission',
+      tags: ['elite'], run: { unwrittenCommission: 1 },
+      text: 'Each soldier you recruit of rank 3 or higher joins one rank lower on the line of rank (a 3 joins as a seer) and learns a rare ability it can hold.',
+      stack: { kind: 'custom', flags: [], line: n => `The Unwritten Commission x${n}: still one rank lower; ${n} rare abilit${n === 1 ? 'y' : 'ies'} a recruit.` },
+      works: 'Recruiting high ranks.', against: 'Needing rank above all.',
+      links: { with: [], against: [] } },
+    obsessive_collector: { name: 'The Obsessive Collector', lore: 'A specimen drawer of beetles, all of one kind, pinned in rows. One pin is empty and labelled.', icon: 'r_obsessive_collector', rarity: 'rare', floorMin: 3, price: 120, flag: 'obsessiveCollector',
+      tags: ['elite'], run: { obsessiveCollector: 1 },
+      text: 'A relic reward may be taken as one more copy of a relic you hold of the same rarity instead.',
+      stack: { kind: 'custom', max: 1, flags: [], line: n => `The Obsessive Collector x${n}: a second copy changes nothing.` },
+      works: 'A relic you want many of.', against: 'Variety.',
+      links: { with: ['broken_press', 'museum_one_object'], against: [] } },
+    broken_press: { name: 'The Broken Press', lore: 'A letterpress whose platen cracked on the second impression. Every copy it printed after was different.', icon: 'r_broken_press', rarity: 'rare', floorMin: 3, price: 120, flag: 'brokenPress',
+      tags: ['elite'], run: { brokenPress: 1 },
+      text: 'Each relic you take that you already hold (a reward, the trader, a find or an event) teaches a soldier of yours an ability.',
+      stack: { kind: 'add', line: n => `The Broken Press x${n}: ${n} abilit${n === 1 ? 'y' : 'ies'} a copy.` },
+      works: 'Stacking copies.', against: 'One of everything.',
+      links: { with: ['obsessive_collector'], against: [] } },
+    relic_eater: { name: 'The Relic Eater', lore: 'A reliquary with a hinged lid of human teeth. It is never full.', icon: 'r_relic_eater', rarity: 'rare', floorMin: 3, price: 120, flag: 'relicEater',
+      tags: ['elite'], run: { relicEater: 1 },
+      text: 'At a rest site, feed it a relic you hold (not the one you began with, nor a curse): the relic is gone, and a soldier you choose learns three abilities. Once a night; the night stays yours.',
+      stack: { kind: 'add', line: n => `The Relic Eater x${n}: ${n} relic${n === 1 ? '' : 's'} a night.` },
+      works: 'Relics you have outgrown.', against: 'Keeping everything.',
+      links: { with: [], against: [] } },
+    devils_commission: { name: 'The Devil’s Commission', lore: 'A recruiting sergeant’s handbill, signed in a thumbprint. The ink has not dried in a hundred years.', icon: 'r_devils_commission', rarity: 'rare', floorMin: 3, price: 120, flag: 'devilsCommission',
+      tags: ['swarm'], run: { devilsCommission: 1 },
+      text: 'After every won fight, one more recruitment follows the reward. Every soldier you recruit costs 3 sanity; passing costs nothing.',
+      stack: { kind: 'custom', flags: [], line: n => `The Devil’s Commission x${n}: ${n} more recruitment${n === 1 ? '' : 's'} a win; still 3 sanity a soldier.` },
+      works: 'A large army.', against: 'Little sanity to spare.',
+      links: { with: ['book_of_names'], against: ['last_page'] } },
+    monstrous_patron: { name: 'The Monstrous Patron', lore: 'A calling card held out by something with too many joints. It is engraved with your name.', icon: 'r_monstrous_patron', rarity: 'rare', floorMin: 3, price: 120, flag: 'monstrousPatron',
+      tags: ['elite'], run: { monstrousPatron: 1 },
+      text: 'From Floor III, a won fight’s reward offers one more card: a rare relic. Each rare relic you take lowers your most sanity by 3 (never under 12).',
+      stack: { kind: 'custom', flags: [], line: n => `The Monstrous Patron x${n}: ${n} more rare card${n === 1 ? '' : 's'} a reward; still 3 a rare.` },
+      works: 'Rare relics.', against: 'A thin purse of sanity.',
+      links: { with: ['philosophers_error'], against: [] } },
+    kings_ransom: { name: 'The King’s Ransom', lore: 'A strongbox of sovereigns with a paper crown on the lid. The receipt is for a king nobody has heard of.', icon: 'r_kings_ransom', rarity: 'rare', floorMin: 3, price: 120, flag: 'kingsRansom',
+      tags: ['elite'], run: { kingsRansom: 1 },
+      text: 'Take 300 silver now. A won fight no longer pays its own silver; what relics, deeds and your expedition pay still comes. It cannot be sold.',
+      stack: { kind: 'custom', flags: [], line: n => `The King’s Ransom x${n}: 300 silver for each copy as it comes; a won fight still pays none of its own.` },
+      works: 'Buying early.', against: 'A long descent.',
+      links: { with: [], against: [] } },
+    unholy_treasury: { name: 'The Unholy Treasury', lore: 'A pair of scales with a coin in one pan and nothing visible in the other. They balance.', icon: 'r_unholy_treasury', rarity: 'legendary', price: 190, flag: 'unholyTreasury',
+      tags: ['elite'], run: { unholyTreasury: 1 },
+      text: 'At the trader, pay for a recruit, a relic or a provision with sanity, 1 for every 5 silver of its price. Not a provision that saves or gives back sanity; what you pay for in sanity cannot be sold.',
+      stack: { kind: 'add', line: n => `The Unholy Treasury x${n}: 1 sanity for every ${5 * n} silver.` },
+      works: 'Plenty of sanity.', against: 'Spending sanity in battle.',
+      links: { with: [], against: [] } },
+    unfinished_machine: { name: 'The Unfinished Machine', lore: 'Three gears of a mechanism no one has finished drawing. Turn one, and something somewhere is copied.', icon: 'r_unfinished_machine', rarity: 'legendary', price: 190, flag: 'unfinishedMachine',
+      tags: ['engineer'], run: { unfinishedMachine: 1 },
+      text: 'Every third different relic you take (a reward, the trader, a find or an event) makes another copy of a relic you hold, drawn at random; the copies it makes count for nothing.',
+      stack: { kind: 'add', line: n => `The Unfinished Machine x${n}: ${n} cop${n === 1 ? 'y' : 'ies'} every third relic.` },
+      works: 'Taking many different relics.', against: 'Few relics.',
+      links: { with: [], against: [] } },
+    museum_one_object: { name: 'The Museum of One Object', lore: 'A bell jar on a velvet plinth, labelled in copperplate. Every visitor sees a different exhibit inside.', icon: 'r_museum_one_object', rarity: 'legendary', price: 190, flag: 'museumOneObject',
+      tags: ['elite'],
+      text: 'Every three copies you hold of a relic count as four. Not the Twin Glass, the Copying Press, the Last Page or itself.',
+      stack: { kind: 'add', line: n => `The Museum of One Object x${n}: every three copies count as ${3 + n}.` },
+      works: 'Many copies of one relic.', against: 'One of everything.',
+      links: { with: ['obsessive_collector'], against: [] } },
+    last_page: { name: 'The Last Page', lore: 'A single leaf torn from the end of a regimental history. It ends mid-sentence, with a full stop.', icon: 'r_last_page', rarity: 'legendary', price: 190, flag: 'lastPage',
+      tags: ['elite'],
+      text: 'Every other relic you hold counts twice (not the Twin Glass, the Copying Press or the Museum). No soldier joins you again, even once the page is gone.',
+      stack: { kind: 'mult', line: n => `The Last Page x${n}: every other relic counts ${2 ** Math.min(n, 20)} times.` },
+      works: 'An army you are content with.', against: 'Recruiting.',
+      links: { with: [], against: ['book_of_names', 'devils_commission'] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -1948,8 +2040,21 @@
   }
   function relicCount(ids, id) { let n = 0; for (const x of ids || []) if (x === id) n++; return n; }
   function relicMult(ids) { return clampMany(factor(relicCount(ids, GLASS))); }
-  // A relic's effective count: copies held times the Glass's factor (the Glass itself is never doubled).
-  function effCount(ids, id) { const n = relicCount(ids, id); return id === GLASS ? n : clampMany(n * relicMult(ids)); }
+  /* A relic's effective count: copies held times the Glass's factor (the Glass itself is never doubled). The catalog's
+   * Museum of One Object adds one for every three copies held, and its Last Page doubles (docs/RELIC_CATALOG.md, batch
+   * G2): both count the copies held, never an effective count, and neither touches the multipliers (MULTIPLIERS), so
+   * nothing multiplies itself. flags (a run's): either one gives nothing while its own flag is off; without flags (a
+   * fight set up by hand) both play, as every relic named does. */
+  const MUSEUM = 'museum_one_object', LAST_PAGE = 'last_page', MULTIPLIERS = [GLASS, PRESS, MUSEUM, LAST_PAGE];
+  const flagOn = (flags, id) => !flags || !RELICS[id] || !RELICS[id].flag || !!flags[RELICS[id].flag];
+  function effCount(ids, id, flags) {
+    const n = relicCount(ids, id);
+    if (id === GLASS) return n;
+    if (!n || MULTIPLIERS.indexOf(id) >= 0) return clampMany(n * relicMult(ids));
+    const museum = flagOn(flags, MUSEUM) ? relicCount(ids, MUSEUM) : 0, page = flagOn(flags, LAST_PAGE) ? relicCount(ids, LAST_PAGE) : 0;
+    const k = n + museum * Math.floor(n / 3);
+    return clampMany(clampMany(k * relicMult(ids)) * factor(page));
+  }
   function abilityMult(ids) { return clampMany(factor(effCount(ids, PRESS))); }
   // A stack declaration's max for an item (an ability's may depend on the piece's type), or null.
   function stackMax(rec, type) {
@@ -1979,7 +2084,7 @@
     for (const [id, held] of Object.entries(relicCounts(ids))) {
       const R = RELICS[id];
       if (!R || !held || (R.flag && flags && !flags[R.flag])) continue;
-      const n = effCount(ids, id), keep = (R.stack && R.stack.flags) || [];
+      const n = effCount(ids, id, flags), keep = (R.stack && R.stack.flags) || [];
       add(mods, R.mods, n, keep);
       add(run, R.run, n, keep);
     }
@@ -2999,14 +3104,14 @@
     { id: 'watchGate', title: 'The Last Gate', icon: 'act_drawWire', when: run => run.startId === 'watch',
       text: "A Beadle has wedged himself against a gate. ‘The men from Boston went through,’ he says. ‘I was told to let nobody else pass.’ The hinge is coming out of the stone.",
       options: [
-        { label: 'Brace the gate', hint: 'Spend 2 salvage. A Steady Beadle (4) joins.', when: run => (run.trapParts || 0) >= 2,
+        { label: 'Brace the gate', recruits: true, hint: 'Spend 2 salvage. A Steady Beadle (4) joins.', when: run => (run.trapParts || 0) >= 2,
           apply: (run, R) => { run.trapParts -= 2; R.addUnit(run, 'major').quirks.push('steady'); return 'You run the wire through the hinge. The Beadle tests it once, then falls in beside you.'; } },
         { label: 'Relieve the Beadle', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'You take a turn at the gate while the Beadle rests. By the time you leave, the other side has gone quiet.'; } },
       ] },
     { id: 'lockedWard', title: 'The Locked Ward', icon: 'i_ward', when: run => run.startId === 'asylum',
       text: "Two patients stand behind the grille in the clothes they wore at the asylum. One asks whether Dr. Fenwick has sent for them. The key turns before you touch it.",
       options: [
-        { label: 'Let them out', hint: 'Spend 8 sanity. A Runaway and a Crazed join, each with a mutation.', when: run => run.sanity >= 8,
+        { label: 'Let them out', recruits: true, hint: 'Spend 8 sanity. A Runaway and a Crazed join, each with a mutation.', when: run => run.sanity >= 8,
           apply: (run, R) => { R.sanity(run, -8); R.mutatedRecruit(run, 'runner'); R.mutatedRecruit(run, 'assassin'); return 'The door opens on its own. Neither patient looks back.'; } },
         { label: 'Keep the keys', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'You pocket the key. It stops turning.'; } },
       ] },
@@ -3027,7 +3132,7 @@
     { id: 'unquietGrave', title: 'The Unquiet Grave', icon: 'i_unquiet', when: run => run.startId === 'order',
       text: "Someone has left a hymn card on a salt coffin. The fourth verse is legible. From beneath the lid comes the tapping of a finger, keeping time.",
       options: [
-        { label: 'Raise the Offering', hint: 'Spend 8 sanity. A Drowned Offering joins.', when: run => run.sanity >= 8,
+        { label: 'Raise the Offering', recruits: true, hint: 'Spend 8 sanity. A Drowned Offering joins.', when: run => run.sanity >= 8,
           apply: (run, R) => { R.sanity(run, -8); R.addUnit(run, 'martyr').quirks.push('drowned'); return 'The lid slides aside. The Offering steps over it without breaking the hymn.'; } },
         { label: 'Leave it to the tide', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'The knocking keeps time as you walk away.'; } },
       ] },
@@ -3060,7 +3165,7 @@
     { id: 'congregant', title: 'A Woman on the Stair',
       text: "A woman in Sunday black sits on the stair. ‘They tell me gentlemen are buying things from the house now,’ she says. ‘We used to come down so that the town might stay.’ She resumes her hymn.",
       options: [
-        { label: 'Take her with you', hint: 'A rank 1 martyr joins', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `The ${label('player', u.type)} takes your arm, and does not stop humming.`; } },
+        { label: 'Take her with you', recruits: true, hint: 'A rank 1 martyr joins', apply: (run, R) => { const u = R.addUnit(run, 'martyr'); return `The ${label('player', u.type)} takes your arm, and does not stop humming.`; } },
         { label: 'Send her up to the town', hint: 'Recover 3 sanity', apply: (run, R) => { R.sanity(run, 3); return 'She goes up without a word. The humming goes up with her, a long way.'; } },
       ] },
     { id: 'niche', title: 'The Empty Niche',
@@ -3096,7 +3201,7 @@
     { id: 'defector', title: 'A Binder in the Dark',
       text: "A Binder in a plum-black robe waits at a turn in the stair. ‘The Order pays in years,’ he says. ‘The new gentlemen pay in silver. I would rather have silver.’",
       options: [
-        { label: 'Pay 40 silver', hint: 'A rank 6 joins', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
+        { label: 'Pay 40 silver', recruits: true, hint: 'A rank 6 joins', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
         { label: 'Walk past', hint: 'No cost or reward', apply: () => 'He watches you go, and then, after a while, follows at a distance.' },
       ] },
     { id: 'mirrorpool', title: 'The Mirror Pool',
@@ -4351,7 +4456,7 @@
 
   return {
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, relicEffects,
-    relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, BOTTLE_RISE,
+    relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
