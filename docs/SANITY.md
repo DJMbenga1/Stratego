@@ -857,3 +857,87 @@ completed turn), wakes, the inn, rests and the Reading Room's prices.
 The printed rules follow the levers: How to play (the rout, the roll call, the house, your mind, the Reading Room's
 sightings), Fight rules (the rout with its soldiers counted once and the near-destruction line, the Listeners), the
 tips and the army column's count (`Run.casualtiesOf`). With the flag off every line reads as before.
+
+### 23.3 Measured with every flag on (7 December 2026)
+
+The owner: "All is all that matters as these new rules are becoming integrated into the game." So the measure is
+every flag on (Settings' default) against every flag but this one, on matched seeds; the once-a-turn Listener variant
+is a third arm. The bot is the smart one without search (`search: false`), the eight expeditions, 30 descents each
+(240 an arm), and a fixed fight on each floor I to VI with a standard army grown by floor (8 expeditions, 10 seeds, 480
+fights an arm). `node tools/playbot/sanity-sweep.js run --out sweep.jsonl` plays it (about 40 minutes on four
+cores) and `report sweep.jsonl` prints the tables; the telemetry it reads is in `tools/playbot/sim.js` (`t.accounts`,
+`t.casualties`, `t.victory`, `t.routed`, `out.accounts`, each floor start's `mind`).
+
+**Descents** (every flag but the foundation / every flag / every flag, Listeners once a turn):
+
+| | without | with | with, Listeners once a turn |
+|---|---|---|---|
+| reached Floor IV / V / VI | 24 / 9 / 2 | 28 / 12 / 7 | 28 / 12 / 7 |
+| descents won | 1 | 6 | 5 |
+| start sanity, Floor II (of the limit) | 82% | 84% | 84% |
+| start sanity, Floor III | 74% | 77% | 77% |
+| start sanity, Floor IV | 64% | 68% | 67% |
+| floor starts Shaken or Broken | 2% | 2% | 2% |
+| descents ending at zero | 5% | 5% | 5% |
+| Haunts a descent | 0.1 | 0.1 | 0.1 |
+
+Matched pairs went deeper in 15, shallower in 11, the same floor in 214: the flag rarely decides a descent for this
+bot, and leans its way when it does. V and VI rest on a dozen starts; read them as direction only.
+
+**A fight by floor band**, from the descents (sanity a fight; recovery is what came, after the limit's clamp):
+
+| | I-II without | I-II with | III-IV without | III-IV with | V-VI without | V-VI with |
+|---|---|---|---|---|---|---|
+| fights | 763 | 759 | 207 | 224 | 24 | 52 |
+| won | 76% | 75% | 76% | 81% | 63% | 83% |
+| soldiers fallen | 2.3 | 2.4 | 3.4 | 3.3 | 3.3 | 2.7 |
+| toll (and the Order's due) | 2.0 | 1.9 | 3.1 | 3.6 | 2.0 | 2.0 |
+| rout | 0.5 | 0.3 | 0.3 | 0.3 | 0.1 | 0.0 |
+| Listeners | 0.7 | 0.7 | 1.0 | 1.1 | 1.0 | 1.0 |
+| the stare | 0.0 | 0.0 | 5.8 | 6.1 | 4.1 | 5.6 |
+| recovered | 2.1 | 2.6 | 3.7 | 6.1 | 3.3 | 7.2 |
+| net change | -1.5 | -0.9 | -7.4 | -6.3 | -7.8 | -6.8 |
+
+**Fixed fights**, one a floor (the same fights, so the play is the same; only the sanity differs). Fights won and
+soldiers fallen were equal floor by floor, within one fight (73, 60, 57, 54, 43, 50% won): the flag changes what a
+fight costs, not how it is fought.
+
+| floor | rout without | rout with | Listeners without | Listeners with | recovered without | recovered with |
+|---|---|---|---|---|---|---|
+| I | 0.2 | 0.1 | 0.8 | 0.8 | 0.6 | 0.8 |
+| II | 0.7 | 0.4 | 2.2 | 2.1 | 0.3 | 0.9 |
+| III | 0.5 | 0.5 | 1.6 | 1.6 | 1.4 | 2.2 |
+| IV | 0.8 | 0.8 | 2.4 | 1.9 | 1.2 | 2.1 |
+| V | 1.3 | 1.3 | 4.6 | 4.6 | 0.9 | 1.6 |
+| VI | 0.7 | 0.7 | 4.1 | 3.6 | 1.0 | 2.0 |
+
+The fixed fights' fields ran 6 to 14; routed fights (5% or less on I to IV, 13% on V, 4% on VI) and the share of wins
+with a roll call were unchanged.
+
+**By expedition** (sanity paid a fight to the toll, the rout, the Listeners and the due; fights won), without / with:
+the Grand Army 3.2 / 3.4 (70 / 69%), the Dig 3.8 / 4.1 (77 / 80%), the Kennel 3.7 / 3.6 (83 / 86%), the Asylum 4.5 /
+4.6 (64 / 66%), the Works 2.1 / 1.8 (55 / 56%), the Watch 4.4 / 4.3 (64 / 64%), the Burglars 5.3 / 5.0 (68 / 67%), the
+Order 2.1 / 2.3 (88 / 88%). Where a cost a fight rises, the arm with the flag went deeper, where fights cost more; for
+the same fight no rule of the flag ever costs more (a repeat moves no line, a sight is paid once, the Listeners are
+capped). Each expedition's own reading of the toll is untouched.
+
+**The once-a-turn Listeners** matched the cap within a tenth of a point everywhere: this bot rarely loses two soldiers
+in one turn. The cap stays the rule; the variant stays a lever.
+
+**What the numbers say.**
+1. The flag is a sanity change, not a combat change: the same fights are won and lost.
+2. Most of what it returns is the victory's 2, less what the limit clamps: +0.2 to +0.6 a fixed fight on I and II,
+   where the bot is often at its limit, +0.7 to +1.0 on III to VI (+2.4 a fight in the descents' III and IV). The
+   rout's floors matter on Floors I and II, where fields are smallest; a field of 12 or more keeps its quarter and half.
+   The cap matters on IV and VI, where most Listeners stand.
+3. The greatest drain on III to VI is still the stare (4 to 6 a fight) and, on V and VI, the Listeners (4 to 5 a fight
+   even capped): neither is a casualty rule, and Milestone 1 leaves the stare alone.
+4. Fear and sightings: 21 fear reveals held back over 240 descents (one a turn) and 25 sightings not paid twice; both
+   are rare for this bot, which seldom reaches zero or hides a horror again. They protect builds the bot does not play
+   (many actions a turn, concealment loops).
+5. Repeated falls were 9 in 240 descents: the bot almost never raises a soldier, so distinct counting is tested by
+   `test/occult-sanity.test.js`, not by the sweep.
+
+**What they do not say.** The bot throws pieces away, never plays many-action turns on purpose, and rarely raises,
+conceals or reaches zero; a person playing the Order, a mutation build or an action engine will meet the flag's rules
+far more often than these numbers show.

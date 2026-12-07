@@ -6,8 +6,8 @@ Commitment: lore and pacts), sanity as a second currency, and seven milestones (
 approval. This file is the audit of the game against the brief, the plan and the status of each milestone. The sanity
 rules themselves are written in `docs/SANITY.md` (Milestone 1: section 23).
 
-**Status.** Milestone 0 verified (no code needed). Milestone 1 built behind the flag `sanityFoundation` and measured;
-awaiting the owner's approval. Milestones 2 to 6 not begun. Nothing of it is on `main`.
+**Status.** Milestone 0 verified (no code needed). Milestone 1 built behind the flag `sanityFoundation` (on under
+Settings' default, Every new rule), tested and measured with every flag on; awaiting the owner's approval. Milestones 2 to 6 not begun. Nothing of it is on `main`.
 
 ## 1. What the game already does (the audit)
 
@@ -70,7 +70,8 @@ helps the Order's Raise above the rest. Each is one lever in `C.SANITY_FOUNDATIO
 
 **Testing.** `test/occult-sanity.test.js` (19 tests); the whole suite; the flag-off identity (48 matched descents equal
 to the commit before, the eight expeditions, with standard rules and with every other flag); the accounts reconcile
-(start plus every change recorded equals the end, 80 descents); the matched-seed sweep (section 23).
+(start plus every change recorded equals the end, 80 descents); the matched-seed sweep with every flag on
+(section 23.3, `tools/playbot/sanity-sweep.js`).
 
 ## 4. The milestones after (not begun; each waits for approval)
 
