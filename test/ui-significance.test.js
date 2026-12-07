@@ -14,6 +14,7 @@ const path = require('path');
 const { pathToFileURL } = require('node:url');
 const Engine = require('../js/engine.js');
 const Run = require('../js/run.js');
+const C = require('../js/content.js');
 
 let chromium = null;
 try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
@@ -293,6 +294,70 @@ test('a relic that acts through a shared rule lights and is named as itself: The
     assert.deepEqual([f.game.pieces.find(p => p.id === P.behind.id).r, f.game.pieces.find(p => p.id === P.behind.id).c], [4, 4]);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
+});
+
+/* The revised catalog's relics light as they act (catalog flags on, as the game's default):
+ * - as the fight begins: the Cartographer's Eye shows two horrors, and the Unranked Ration Card keeps a free step for
+ *   each rank 1 you field;
+ * - a kept action drawn (J) is named by the relic that kept it, and lights it;
+ * - a relic that gives an action more uses (Leather Restraints: a second Restraint) lights as the action is used. */
+test('the catalog\'s relics light as they act: at the fight\'s start, a kept action drawn, an action they give more uses', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = Run.newRun({ seed: 5, start: 'grandarmy', flags: ['group:catalog'] });
+    Run.giveRelic(run, 'common_man');
+    Run.giveRelic(run, 'cartographers_eye');
+    const node = run.map.rows[0][0];
+    node.kind = 'fight';
+    Run.enterNode(run, node.id);
+    Run.lockLineup(run);
+    const { page, errors } = await open(browser, run);
+    await page.locator('[data-act="start"]').click();
+    await page.waitForFunction(() => new Set(window.__glints.map(g => g.id)).size >= 2, null, { timeout: 10000 });
+    assert.deepEqual([...new Set(await page.evaluate(() => window.__glints.map(g => g.id)))].sort(), ['cartographers_eye', 'common_man'], 'both light as the fight begins');
+    // The kept step: the soldier, then its square.
+    await ready(page);
+    const k = await page.evaluate(() => {
+      const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game, t = window.FD.Engine.ACTIONS.drawBanked.targets(g, 'player')[0];
+      const p = g.pieces.find(q => q.id === t.by);
+      return { from: [p.r, p.c], to: [t.r, t.c] };
+    });
+    await page.evaluate(() => { window.__glints = []; });
+    await page.keyboard.press('j');
+    await cell(page, ...k.from).click();
+    await cell(page, ...k.to).click();
+    await page.waitForFunction(() => window.__glints.length >= 1, null, { timeout: 10000 });
+    assert.deepEqual(await page.evaluate(() => [...new Set(window.__glints.map(g => g.id))]), ['common_man']);
+    const named = (await beats(page)).filter(b => /ab-float/.test(b.cls)).map(b => b.text);
+    assert.ok(named.includes(C.RELICS.common_man.name), 'named by its relic: ' + named.join(', '));
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+  const browser2 = await launch(t);
+  if (!browser2) return;
+  try {
+    // The Asylum's Restraint, its second use given by Leather Restraints, on a horror shown beside your soldier.
+    const run = Run.newRun({ seed: 5, start: 'asylum', flags: ['group:catalog'] });
+    Run.giveRelic(run, 'leather_restraints');
+    const node = run.map.rows[0][0];
+    node.kind = 'fight';
+    Run.enterNode(run, node.id);
+    Run.lockLineup(run);
+    board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['mate', 'player', mover(), 5, 3],
+      ['shown', 'enemy', mover(), 2, 3, { revealed: true }],
+    ]);
+    const { page, errors } = await open(browser2, run);
+    await ready(page);
+    await page.keyboard.press('g');
+    await cell(page, 2, 3).click();
+    await page.waitForFunction(() => window.__glints.length >= 1, null, { timeout: 10000 });
+    assert.ok((await page.evaluate(() => window.__glints.map(g => g.id))).includes('leather_restraints'), 'the relic that gave it more uses lights');
+    assert.deepEqual(errors, []);
+  } finally { await browser2.close(); }
 });
 
 /* The feats a fight seldom shows, each staged: its title card after the clash and the names, with its sound.

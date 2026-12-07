@@ -766,6 +766,10 @@
     render();
     if (keyboard) focusBoard();
     ui.flips = [];
+    // Significance: a relic of yours that acted as the fight began (a horror shown, sanity restored) lights on the bar,
+    // one after another, as any relic does when it acts.
+    const k = presK(), lit = [...new Set(fired.flatMap(e => sigEntryRelics(e)))];
+    if (k) lit.forEach((id, i) => sigLater(Math.round((SIG.lead + i * SIG.gap.minor) * k), () => sigGlint([id], k)));
   }
 
   function deployClick(r, c, p) {
@@ -2588,11 +2592,17 @@
       }
       return { base: x.base, rank: x.rank, owner, steps: steps.map(st => ({ n: st.n, by: st.by, more: st.more || 0,
         name: st.by ? sigName(st.by, owner) || 'Rank bonus' : 'and others', icon: st.by ? sigIcon(st.by, owner) : null,
-        relics: st.by && owner === 'player' ? sigRelics(st.by) : [] })) };
+        relics: !st.by ? [] : owner === 'player' ? sigRelics(st.by) : sigTheirs(st.by) })) };
     };
     const a = side(R.a, att, ev.side), d = side(R.d, def, ev.side === 'player' ? 'enemy' : 'player');
     if (!(a && a.steps.length) && !(d && d.steps.length)) return null;
     return ev.side === 'player' ? { you: a, foe: d, first: 'you' } : { you: d, foe: a, first: 'foe' };
+  }
+  // A rule of yours acting on their side of a clash (the Martyr's Finger, the Blank Accession Book lower a horror's rank;
+  // the Wrenhaven Spirit Level ties a fight no one won): your relic lights, unless the horrors hold that rule themselves.
+  function sigTheirs(by) {
+    const g = game(), key = sigKey(by), m = g && g.mods && g.mods.enemy;
+    return m && m[key] ? [] : sigRelics(key);
   }
   // What decided a clash beyond rank, as tags: the rule's short name, and whose it was.
   function sigVerdict(ev) {
@@ -2605,7 +2615,7 @@
       if (SIG_PLAIN.indexOf(id) >= 0 || out.some(x => x.id === id)) continue;
       const owner = SIG_STRIKE.indexOf(id) >= 0 || id === 'lesserHand' ? BY_OWNER.att : ['iron', 'tomeWarded', 'wardsHold', 'barbed', 'engineFive', 'saltCircle', 'wetPowder', 'brand'].indexOf(id) >= 0 ? BY_OWNER.def : won;
       const name = sigName(id, owner);
-      if (name) out.push({ id, name, owner: owner || null, relics: owner === 'player' ? sigRelics(id) : [] });
+      if (name) out.push({ id, name, owner: owner || null, relics: owner === 'player' ? sigRelics(id) : sigTheirs(id) });
     }
     return out.slice(0, 2);
   }
@@ -2647,18 +2657,42 @@
     if (walked.length) out.push({ rule: 'wardsMove', side: 'player', at: null, name: null, icon: null, inClash: false, weight: 'minor', relics: walked, chain: false });
     return out.filter(x => x.inClash).concat(out.filter(x => !x.inClash));
   }
-  // Rules that many relics act through, each entry naming its relic's engine mod (data.kind).
-  const SIG_SHARED = ['catalogBattle', 'reservePayoff'];
-  // Your relics behind an entry: by its rule's engine mod; else (a shared rule) by the mod its entry names; else the
-  // relic whose icon is the rule's own (a relic with no engine mod: the Clerk's Carbon, the Duelist's Purse...).
+  // Rules that many relics act through, each entry naming its relic's engine mod (data.kind), or the grant it drew
+  // (data.src: a kept action drawn with J).
+  const SIG_SHARED = ['catalogBattle', 'reservePayoff', 'drawBanked'];
+  // Your relics behind an entry: by its rule's engine mod; else (a shared rule) by the mod its entry names, or the
+  // grant a kept action came from; else the relic whose icon is the rule's own (a relic with no engine mod: the Clerk's
+  // Carbon, the Duelist's Purse...). With them, the relics that give the action more uses (sigRoomRelics).
   function sigEntryRelics(e) {
     if (e.side !== 'player' || !run) return [];
     let out = sigRelics(sigKey(e.rule));
     const d = e.data || {};
     if (!out.length && typeof d.kind === 'string') out = sigRelics(d.kind);
+    if (!out.length && typeof d.src === 'string') out = sigRelics(sigKey(d.src));
     const icon = C.RULE_ICON[e.rule];
     if (!out.length && icon) out = [...new Set(run.relics || [])].filter(id => C.RELICS[id] && C.RELICS[id].icon === icon);
-    return out;
+    const room = sigRoomRelics(e.rule);
+    return room.length ? [...new Set(out.concat(room))] : out;
+  }
+  /* A relic that gives an action more uses acts whenever the action is used: found by the action's own count (its uses,
+   * with the relic's mods taken away, are fewer: Leather Restraints, Lucid Interval, the Library Beneath, the
+   * Wandering Bastion), or listed where the uses are counted elsewhere (the Engineers' Union's Fortify, the Officers'
+   * Commission's Forward!, the wire's redraws and segments). */
+  const SIG_ROOM = { fortify: ['engineersUnion'], forward: ['officersCommission'], drawWire: ['spoolBlackWire', 'watchmansReel', 'wireSegments'] };
+  function sigRoomRelics(rule) {
+    const A = Engine.ACTIONS[rule], g = game(), m = g && g.mods && g.mods.player;
+    if (!A || !m || !run) return [];
+    const listed = SIG_ROOM[rule] || [];
+    let full = null;
+    try { full = A.uses ? A.uses(m, g, 'player') : null; } catch (err) { full = null; }
+    return [...new Set(run.relics || [])].filter(id => {
+      const R = C.RELICS[id], keys = R && R.mods ? Object.keys(R.mods) : [];
+      if (keys.some(k => listed.indexOf(k) >= 0)) return true;
+      if (typeof full !== 'number' || !keys.some(k => m[k])) return false;
+      const less = Object.assign({}, m);
+      for (const k of keys) less[k] = 0;
+      try { return A.uses(less, g, 'player') < full; } catch (err) { return false; }
+    });
   }
   // An extra move armed by this event: whose, and its name when you may know it (yours, or one a rule you saw gave).
   function sigExtra(ev, before, g) {
@@ -2829,7 +2863,9 @@
     const out = [];
     if (ev.ambush) {
       const paid = run && run.mode === 'run' ? `+${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}` : '';
-      out.push({ kind: 'ambush', words: 'Ambush!', sub: paid, side: 'player', at: ev.to || null, sound: 'ambush' });
+      // The relics that add to what it pays light with it.
+      const relics = run ? [...new Set(run.relics || [])].filter(id => C.RELICS[id] && C.RELICS[id].run && (C.RELICS[id].run.ambushSilver || C.RELICS[id].run.ambushSanity)) : [];
+      out.push({ kind: 'ambush', words: 'Ambush!', sub: paid, side: 'player', at: ev.to || null, sound: 'ambush', relics });
     }
     if (ev.tide) out.push({ kind: 'tide', words: 'The tide turns', side: 'enemy', at: null, sound: 'reveal' });
     if (ev.shuffled && !ev.woke) out.push({ kind: 'shift', words: 'It shifts', side: 'enemy', at: null, sound: 'shuffle' });
@@ -2945,7 +2981,7 @@
     // The omens last, each on its own card: what the event set off, after what it was.
     S.omens.forEach((o, i) => {
       const at = t + (i || feats.length ? 0 : SIG.featLead * k);
-      sigLater(at, () => { sigOmenShow(o, k); cheer(o.sound, { again: true }); });
+      sigLater(at, () => { sigOmenShow(o, k); sigGlint(o.relics, k); cheer(o.sound, { again: true }); });
       t = at + SIG.omen * (i < S.omens.length - 1 ? .75 : .7) * k;
     });
     t += SIG.tail * k;
