@@ -14,6 +14,7 @@ const path = require('path');
 const { pathToFileURL } = require('node:url');
 const Engine = require('../js/engine.js');
 const Run = require('../js/run.js');
+const C = require('../js/content.js');
 
 let chromium = null;
 try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
@@ -26,8 +27,8 @@ async function launch(t) {
   return browser;
 }
 // A descent fight at its lineup step (the Grand Army, Floor I), with its host and relics when given.
-function descentFight(seed = 5, { units = [], host = null, relics = [] } = {}) {
-  const run = Run.newRun({ seed, start: 'grandarmy' });
+function descentFight(seed = 5, { units = [], host = null, relics = [], flags } = {}) {
+  const run = Run.newRun(flags ? { seed, start: 'grandarmy', flags } : { seed, start: 'grandarmy' });
   for (const u of units) Run.addUnit(run, u);
   for (const r of relics) run.relics.push(r);
   const node = run.map.rows[0][0];
@@ -296,6 +297,70 @@ test('a relic that acts through a shared rule lights and is named as itself: The
   } finally { await browser.close(); }
 });
 
+/* The revised catalog's relics light as they act (catalog flags on, as the game's default):
+ * - as the fight begins: the Cartographer's Eye shows two horrors, and the Unranked Ration Card keeps a free step for
+ *   each rank 1 you field;
+ * - a kept action drawn (J) is named by the relic that kept it, and lights it;
+ * - a relic that gives an action more uses (Leather Restraints: a second Restraint) lights as the action is used. */
+test('the catalog\'s relics light as they act: at the fight\'s start, a kept action drawn, an action they give more uses', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = Run.newRun({ seed: 5, start: 'grandarmy', flags: ['group:catalog'] });
+    Run.giveRelic(run, 'common_man');
+    Run.giveRelic(run, 'cartographers_eye');
+    const node = run.map.rows[0][0];
+    node.kind = 'fight';
+    Run.enterNode(run, node.id);
+    Run.lockLineup(run);
+    const { page, errors } = await open(browser, run);
+    await page.locator('[data-act="start"]').click();
+    await page.waitForFunction(() => new Set(window.__glints.map(g => g.id)).size >= 2, null, { timeout: 10000 });
+    assert.deepEqual([...new Set(await page.evaluate(() => window.__glints.map(g => g.id)))].sort(), ['cartographers_eye', 'common_man'], 'both light as the fight begins');
+    // The kept step: the soldier, then its square.
+    await ready(page);
+    const k = await page.evaluate(() => {
+      const g = JSON.parse(localStorage.getItem('facedown.run')).fight.game, t = window.FD.Engine.ACTIONS.drawBanked.targets(g, 'player')[0];
+      const p = g.pieces.find(q => q.id === t.by);
+      return { from: [p.r, p.c], to: [t.r, t.c] };
+    });
+    await page.evaluate(() => { window.__glints = []; });
+    await page.keyboard.press('j');
+    await cell(page, ...k.from).click();
+    await cell(page, ...k.to).click();
+    await page.waitForFunction(() => window.__glints.length >= 1, null, { timeout: 10000 });
+    assert.deepEqual(await page.evaluate(() => [...new Set(window.__glints.map(g => g.id))]), ['common_man']);
+    const named = (await beats(page)).filter(b => /ab-float/.test(b.cls)).map(b => b.text);
+    assert.ok(named.includes(C.RELICS.common_man.name), 'named by its relic: ' + named.join(', '));
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+  const browser2 = await launch(t);
+  if (!browser2) return;
+  try {
+    // The Asylum's Restraint, its second use given by Leather Restraints, on a horror shown beside your soldier.
+    const run = Run.newRun({ seed: 5, start: 'asylum', flags: ['group:catalog'] });
+    Run.giveRelic(run, 'leather_restraints');
+    const node = run.map.rows[0][0];
+    node.kind = 'fight';
+    Run.enterNode(run, node.id);
+    Run.lockLineup(run);
+    board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['mate', 'player', mover(), 5, 3],
+      ['shown', 'enemy', mover(), 2, 3, { revealed: true }],
+    ]);
+    const { page, errors } = await open(browser2, run);
+    await ready(page);
+    await page.keyboard.press('g');
+    await cell(page, 2, 3).click();
+    await page.waitForFunction(() => window.__glints.length >= 1, null, { timeout: 10000 });
+    assert.ok((await page.evaluate(() => window.__glints.map(g => g.id))).includes('leather_restraints'), 'the relic that gave it more uses lights');
+    assert.deepEqual(errors, []);
+  } finally { await browser2.close(); }
+});
+
 /* The feats a fight seldom shows, each staged: its title card after the clash and the names, with its sound.
  * - A Heroic Defence: their 5, boxed in, can only strike your 4, which fights as a 6 (the Old Post’s Standard twice).
  * - Against the Odds: your 4, supported and on its first attack on a horror revealed in combat (the Ratcatcher’s Hunting
@@ -358,6 +423,36 @@ const FEATS = {
   },
 };
 const FEAT_WANT = { heroic: 'A Heroic Defence', odds: 'Against the Odds', stroke: 'Two at a Stroke', risen: 'Risen' };
+
+// A relic's revision (every new rule on, as the game's default) acts under its flag's own rule: the Column Drill-Book
+// now lets the soldier behind a winning attacker follow, and lights as it does.
+test('a revised relic lights as it acts: the Column Drill-Book lets the soldier behind follow', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = descentFight(5, { relics: ['spearhead'], flags: ['all'] });
+    board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['seven', 'player', q => q.type === 'warlord', 4, 4],
+      ['behind', 'player', mover(q => q.type !== 'warlord'), 5, 4],
+      ['weak', 'enemy', mover(q => Engine.INFO[q.type].rank < 7 && q.type !== 'martyr' && q.type !== 'seer'), 3, 4, { revealed: true }],
+      ['other', 'enemy', mover(), 0, 0],
+    ]);
+    assert.ok(run.fight.game.mods.player.xf_spearhead, 'the revision is on');
+    const { page, errors } = await open(browser, run);
+    await ready(page);
+    await cell(page, 4, 4).click();
+    await cell(page, 3, 4).click();
+    const name = C.RULE_NAMES.xSpearhead;
+    await page.waitForFunction(n => window.__beats.some(b => /ab-float/.test(b.cls) && b.text === n), name, { timeout: 15000 });
+    const B = await beats(page), card = B.find(b => b.text === name);
+    assert.equal(card.at, '5,4', 'over the soldier that may follow');
+    const glints = await page.evaluate(() => window.__glints.slice());
+    assert.ok(glints.some(g => g.id === 'spearhead' && Math.abs(g.t - card.t) < 50), 'its relic lights as it is named');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
 
 test('the seldom feats have their cards: A Heroic Defence, Against the Odds, Two at a Stroke, Risen', async t => {
   const browser = await launch(t);

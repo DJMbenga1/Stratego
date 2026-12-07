@@ -458,9 +458,19 @@ each as long as it matters, read only from the event's own record (`js/ui.js`, "
    raising, a doubler, a legendary relic). Minor names on one soldier share a card; at most four cards an event.
    A relic of yours lights on the bar as it acts: found by its rule's engine mod, by the mod a shared rule's entry
    names (the catalogue's and the reserve's: such a card carries the relic's own name, the Post’s Standing Orders or the
-   Supernumeraries’ List, not the shared rule's), or by its rule's icon (the Clerk's Carbon, the Duelist's Purse, the Mercy Ledger). A
-   trap of yours that walks lights the relic that lets it. A relic that only adds room (one more use, a free disguise,
-   a setup square, an Eye kept blind) has no moment of its own and does not light.
+   Supernumeraries’ List, not the shared rule's), by the relic a revision's flag names (with every new rule on, the
+   Column Drill-Book, the Curator’s Red Catalogue, the Half-Signed Will and the Uncleaned Bayonet act under their
+   revisions' own rules), by the grant a kept action came from (a step drawn with J is named by
+   the relic that kept it, the Unranked Ration Card), or by its rule's icon (the Clerk's Carbon, the Duelist's Purse,
+   the Mercy Ledger). A relic that gives an action more uses lights whenever the action is used: the Leather
+   Restraints, the Day-Room Clock, the Undercroft Catalogue and the Engineer’s Wheeled Gabion by the action's own count
+   without them; the Engineers’ Union Token, Colonel Whitlock’s Commission, the Spool of Black Wire, the Watchman’s Reel
+   and the Spare Spool as listed. A relic of yours that bends a horror's rank (the Martyr’s Finger, the Blank Accession
+   Book) lights with that step, and one that decides a clash no one won (the Wrenhaven Spirit Level's tie) with its tag,
+   unless the horrors hold the same rule. The relics that act as a fight begins (the Cartographer’s Eye, the Unranked
+   Ration Card) light one after another as it starts; the Ratcatcher’s Tally Stick lights with the Ambush card; a trap
+   of yours that walks lights the relic that lets it. A relic that only shapes the setup (a free disguise, a setup
+   square, an Eye kept blind) or pays after the fight has no moment in it and does not light.
 3. **An extra action given** has its own plate where the turn banner sits, amber for yours and blood-red for theirs,
    with what gave it: never read as a turn.
 4. **A feat**: an assassination (a strike that fells), a heroic defence (your lower rank holds against their attack),
