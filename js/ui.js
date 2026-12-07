@@ -2573,9 +2573,9 @@
   }
   // A rule's weight: rare (a raising, a doubler, a legendary relic), major (it shows a horror, someone falls by it, it
   // gives an extra move), minor (the rest).
-  function sigWeight(e, before) {
+  function sigWeight(e, before, relics) {
     if (SIG_RARE.indexOf(e.rule) >= 0) return 'rare';
-    if (e.side === 'player' && sigRelics(sigKey(e.rule)).some(id => C.RELICS[id].rarity === 'legendary')) return 'rare';
+    if ((relics || []).some(id => C.RELICS[id].rarity === 'legendary')) return 'rare';
     const d = e.data || {};
     if (C.firedKind(e) === 'reveal' || d.kind === 'followUp') return 'major';
     if ((e.ids || []).some(id => before.alive && before.alive.has(id) && !(byId(id) || {}).alive)) return 'major';
@@ -2598,11 +2598,29 @@
     if (ranks) for (const x of [ranks.you, ranks.foe]) if (x) for (const st of x.steps) if (st.by) stepped.add(st.by);
     // A rule the clash already named (a rank's step) gets no card, and counts first: it acted first.
     const out = pres.acts.map(e => {
-      const inClash = stepped.has(e.rule);
-      return { rule: e.rule, side: e.side, at: inClash ? null : sigAnchor(e), name: sigName(e.rule, e.side), icon: sigIcon(e.rule, e.side), inClash,
-        weight: sigWeight(e, before), relics: e.side === 'player' && !inClash ? sigRelics(sigKey(e.rule)) : [], chain: e.side === 'player' };
+      const inClash = stepped.has(e.rule), relics = inClash ? [] : sigEntryRelics(e);
+      // A shared rule (the catalogue's, the reserve's) is named by the relic that acted through it.
+      const own = SIG_SHARED.indexOf(e.rule) >= 0 && relics.length ? C.RELICS[relics[0]] : null;
+      return { rule: e.rule, side: e.side, at: inClash ? null : sigAnchor(e), name: own ? own.name : sigName(e.rule, e.side), icon: own ? own.icon : sigIcon(e.rule, e.side), inClash,
+        weight: sigWeight(e, before, relics), relics, chain: e.side === 'player' };
     });
+    // A trap of yours that walks walks by a relic (the Dynamite's chalk): it lights, with no card (a walk is a move).
+    const walked = ev.side === 'player' && !ev.attack && !ev.action && ev.type === 'mine' && !pres.acts.length ? sigRelics('wardsMove') : [];
+    if (walked.length) out.push({ rule: 'wardsMove', side: 'player', at: null, name: null, icon: null, inClash: false, weight: 'minor', relics: walked, chain: false });
     return out.filter(x => x.inClash).concat(out.filter(x => !x.inClash));
+  }
+  // Rules that many relics act through, each entry naming its relic's engine mod (data.kind).
+  const SIG_SHARED = ['catalogBattle', 'reservePayoff'];
+  // Your relics behind an entry: by its rule's engine mod; else (a shared rule) by the mod its entry names; else the
+  // relic whose icon is the rule's own (a relic with no engine mod: the Clerk's Carbon, the Duelist's Purse...).
+  function sigEntryRelics(e) {
+    if (e.side !== 'player' || !run) return [];
+    let out = sigRelics(sigKey(e.rule));
+    const d = e.data || {};
+    if (!out.length && typeof d.kind === 'string') out = sigRelics(d.kind);
+    const icon = C.RULE_ICON[e.rule];
+    if (!out.length && icon) out = [...new Set(run.relics || [])].filter(id => C.RELICS[id] && C.RELICS[id].icon === icon);
+    return out;
   }
   // An extra move armed by this event: whose, and its name when you may know it (yours, or one a rule you saw gave).
   function sigExtra(ev, before, g) {

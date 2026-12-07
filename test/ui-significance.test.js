@@ -265,6 +265,36 @@ test('their hidden rule is never named: a horror\'s rank step by a rule only it 
   } finally { await browser.close(); }
 });
 
+test('a relic that acts through a shared rule lights and is named as itself: Rolling Advance brings the soldier behind up', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    // Your 7 strikes their shown lesser horror; the soldier behind it, in line, takes the square it left.
+    const run = descentFight(5, { relics: ['rolling_advance'] });
+    const P = board(run, [
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['seven', 'player', q => q.type === 'warlord', 4, 4],
+      ['behind', 'player', mover(q => q.type !== 'warlord'), 5, 4],
+      ['weak', 'enemy', mover(q => Engine.INFO[q.type].rank < 7 && q.type !== 'martyr' && q.type !== 'seer'), 3, 4, { revealed: true }],
+      ['other', 'enemy', mover(), 0, 0],
+    ]);
+    const { page, errors } = await open(browser, run);
+    await ready(page);
+    await cell(page, 4, 4).click();
+    await cell(page, 3, 4).click();
+    await page.waitForFunction(() => window.__beats.some(b => /ab-float/.test(b.cls) && b.text === 'Rolling Advance'), null, { timeout: 15000 });
+    const B = await beats(page), card = B.find(b => b.text === 'Rolling Advance');
+    assert.equal(card.at, '4,4', 'over the soldier it brought up, where it now stands');
+    assert.ok(!B.some(b => /Catalog/.test(b.text)), 'never the shared rule\'s name');
+    const glints = await page.evaluate(() => window.__glints.slice());
+    assert.ok(glints.some(g => g.id === 'rolling_advance' && Math.abs(g.t - card.t) < 50), 'its relic lights as it is named');
+    const f = await saved(page);
+    assert.deepEqual([f.game.pieces.find(p => p.id === P.behind.id).r, f.game.pieces.find(p => p.id === P.behind.id).c], [4, 4]);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('Cinematic plays the same clash half as long again as Normal', async t => {
   const browser = await launch(t);
   if (!browser) return;

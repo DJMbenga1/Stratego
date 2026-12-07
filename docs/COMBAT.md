@@ -453,6 +453,11 @@ each as long as it matters, read only from the event's own record (`js/ui.js`, "
 2. **The rules that acted.** Each rule's name rises over the soldier it acted through, on a catalogue card (brass-rimmed
    for one that shows a horror, fells a piece or gives a move; violet for theirs; violet and brass for a rare one: a
    raising, a doubler, a legendary relic). Minor names on one soldier share a card; at most four cards an event.
+   A relic of yours lights on the bar as it acts: found by its rule's engine mod, by the mod a shared rule's entry
+   names (the catalogue's and the reserve's: such a card carries the relic's own name, Rolling Advance or the Second
+   Line, not the shared rule's), or by its rule's icon (the Clerk's Carbon, the Duelist's Purse, the Mercy Ledger). A
+   trap of yours that walks lights the relic that lets it. A relic that only adds room (one more use, a free disguise,
+   a setup square, an Eye kept blind) has no moment of its own and does not light.
 3. **An extra action given** has its own plate where the turn banner sits, amber for yours and blood-red for theirs,
    with what gave it: never read as a turn.
 4. **A feat**: an assassination (a strike that fells), a heroic defence (your lower rank holds against their attack),
