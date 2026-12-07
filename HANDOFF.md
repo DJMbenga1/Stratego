@@ -45,6 +45,9 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
   tide-marks and the rest), the mutation forms, three rites that buy an action, the complement draw and the horrors'
   grants: 122 flags in all, every one off. A flagged ability plays only while its side's flag is on (`Engine.quirkN`).
   The lab has seventeen builds (`docs/combat-results/LAB.md`, `LAB-floor5.md`).
+- Your turn has no cap of moves or extra actions (owner, 7 Dec 2026; `Engine.uncapped`): the classic three or four
+  moves, the flagged ceilings and the emergency guard bind the horrors alone. Each of your sources keeps its printed
+  limits.
 - Open: the owner's approval of each flag; the global sanity rebalance (excluded by the addendum).
 
 ## Reading Room and trader stock

@@ -1278,10 +1278,10 @@
       links: { with: ['chain_of_command', 'pincer'], against: ['q:shade'] },
       mods: { breakthrough: 1 } },
     chain_of_command: { name: 'Chain of Command', icon: 'r_chain', rarity: 'uncommon', price: 95, tags: ['tempo', 'flank'],
-      stack: { kind: 'add', line: n => `Chain of Command x${n}: ${countWord(3 * n)} links a fight, up to ${countWord(n + 2)} moves in one turn.` },
-      text: 'Three times a fight, when a piece of yours destroys a horror by attacking, another of your pieces that has not moved this turn may move at once. It may attack only a revealed horror, never the Volume. No more than three moves in one turn.',
+      stack: { kind: 'add', line: n => `Chain of Command x${n}: ${countWord(3 * n)} links a fight.` },
+      text: 'Three times a fight, when a piece of yours destroys a horror by attacking, another of your pieces that has not moved this turn may move at once. It may attack only a revealed horror, never the Volume.',
       works: 'Last Dispatch; Captured Orders; Breakthrough, which steps first.', against: 'A turn in which every other piece has already moved.',
-      howto: 'Chain of Command: three times a fight, a kill lets another of your pieces that has not moved go at once. That move may attack only a revealed horror, never the Volume. Three moves in one turn at one copy; each copy past the first allows one move more.',
+      howto: 'Chain of Command: three times a fight, a kill lets another of your pieces that has not moved go at once. That move may attack only a revealed horror, never the Volume. Your turn has no limit of moves.',
       links: { with: ['breakthrough', 'last_dispatch', 'captured_orders'], against: [] },
       mods: { chain: 1 } },
     human_wave:     { name: 'Human Wave', icon: 'r_wave', rarity: 'rare', price: 110, tags: ['swarm'], order: true,
@@ -2917,7 +2917,7 @@
     gildedStandard: 'The Gilded Standard adds one fighting rank per copy to each of your movers. Compare the adjusted ranks. Any tie goes to the horrors, even if your faction or an ability normally wins it.',
     pinningFire: 'Pinning Fire: a piece with enemies on two opposite sides may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored by each side’s share of opening strength still standing. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
     breakthrough: 'Breakthrough: after a piece destroys an enemy by attacking, it may step one square to an empty square, or stay. A piece that steps stays face up. Twice a fight at one copy, and twice that again for each copy. Chain of Command, if you hold it, comes after the step.',
-    chain: 'Chain of Command: when a piece destroys an enemy by attacking, another piece that has not moved this turn may move at once. It may attack only a revealed piece, never the Volume. Three links a fight at one copy. One copy allows three moves in a turn; each copy past the first allows one more.',
+    chain: 'Chain of Command: when a piece destroys an enemy by attacking, another piece that has not moved this turn may move at once. It may attack only a revealed piece, never the Volume. Three links a fight at one copy; each copy adds three. Your turn has no limit of moves.',
     humanWave: 'Human Wave, a Standing Order: two places past your usual line, open to your 1s and 2s (and one rank higher for each copy past the first), never a trap. The two places stay two. Taking another Standing Order replaces this one.',
     professionalArmy: 'Professional Army, a Standing Order: field 10 or fewer besides your Lullaby, and three times a fight (three more for each copy) a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. Taking another Standing Order replaces this one.',
     armyWithdraw: 'Professional Army: a losing attack draws back, from the pool the small field brought, unless a trap destroyed the piece. Both pieces are still revealed.',
@@ -3655,7 +3655,7 @@
   /* Combat rules (docs/COMBAT.md): the rules every fight plays (js/combat.js). Their tips join RULE_TIPS, so the Tips
    * page explains them with the rest; How to play's Rules page explains the turn itself. */
   Object.assign(RULE_TIPS, {
-    coord: 'Two actions a turn: each turn two different soldiers act, in either order. One action is a maneuver, a move that does not attack; the other may be a move, an attack or a turn action (a prod, a survey and the like), by a soldier that has not acted. End turn (F) gives up the second.',
+    coord: 'Two actions a turn: each turn two different soldiers act, in either order. One action is a maneuver, a move that does not attack; the other may be a move, an attack or a turn action (a prod, a survey and the like), by a soldier that has not acted. End turn (F) gives up the second. Extra moves your relics and abilities give have no limit on your turn; the horrors’ turn holds four moves at most.',
     endTurn: 'End turn (F): end your turn after its first action.',
     exploit: 'Exploitation: once a turn, when one of your soldiers beats a horror that was already revealed, another may step one square without attacking. Decline (Z) passes it up.',
     decline: 'Decline (Z): pass up an offered follow-up move.',

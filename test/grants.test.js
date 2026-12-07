@@ -129,23 +129,39 @@ test('Decline (Z) answers any armed grant with the flag, and none of the old one
   assert.equal(s.turn, 'enemy');
 });
 
-test('the ceiling: eight moves a turn with the flag, the old three or four without it', () => {
-  const s = hand([['captain', 4, 2], ['banner', 5, 5]], [['runner', 0, 2], ['banner', 0, 0]], { player: {} });
-  assert.equal(Engine.maxMoves(s, 'player'), 3);
-  s.mods.player.coord = 1;
-  assert.equal(Engine.maxMoves(s, 'player'), 4);
-  s.mods.player.xf_grants = 1;
-  assert.equal(Engine.maxMoves(s, 'player'), Engine.ACTION_CEILING);
+test('the horrors\' ceiling: eight moves a turn with the flag, the old three or four without it; yours has none', () => {
+  const s = hand([['captain', 4, 2], ['banner', 5, 5]], [['runner', 0, 2], ['banner', 0, 0]], { player: {}, enemy: {} });
+  assert.equal(Engine.maxMoves(s, 'enemy'), 3);
+  s.mods.enemy.coord = 1;
+  assert.equal(Engine.maxMoves(s, 'enemy'), 4);
+  s.mods.enemy.xf_grants = 1;
+  assert.equal(Engine.maxMoves(s, 'enemy'), Engine.ACTION_CEILING);
   assert.equal(Engine.ACTION_CEILING, 8);
+  // The owner, 7 December 2026: the AI has a limit of extra actions a turn, the player none.
+  assert.equal(Engine.maxMoves(s, 'player'), Infinity);
+  s.mods.player.coord = 1; s.mods.player.xf_grants = 1; s.mods.player.chain = 3;
+  assert.equal(Engine.maxMoves(s, 'player'), Infinity);
 });
 
-test('the turn\'s grants are counted: past the ceiling a source is refused, and nothing loops', () => {
-  const s = hand([['captain', 4, 2], ['major', 5, 0], ['banner', 5, 5]], [['runner', 3, 2], ['banner', 0, 0], ['major', 0, 5]], { player: Object.assign({ chain: 1 }, G) });
-  s.memo.player.grantLog = { key: 0, n: Engine.GRANT_CEILING, src: {} };
-  assert.equal(Engine.grantBlocked(s, 'player', 'chain', null, false), true);
+test('the turn\'s grants are counted: past the ceiling a horrors\' source is refused; yours never is', () => {
+  const s = hand([['captain', 4, 2], ['major', 5, 0], ['banner', 5, 5]], [['runner', 3, 2], ['banner', 0, 0], ['major', 0, 5]], { player: Object.assign({ chain: 1 }, G), enemy: G });
+  s.memo.enemy.grantLog = { key: 0, n: Engine.GRANT_CEILING, src: {} };
+  assert.equal(Engine.grantBlocked(s, 'enemy', 'chain', null, false), true, 'the horrors stop at the ceiling');
+  s.memo.player.grantLog = { key: 0, n: Engine.GRANT_CEILING * 4, src: { chain: Engine.SOURCE_CEILING * 4 } };
+  assert.equal(Engine.grantBlocked(s, 'player', 'chain', null, false), false, 'your side has no ceiling');
   go(s, 'p0', 3, 2);
-  assert.deepEqual(srcs(s), [], 'the chain is refused at the ceiling, and its use kept');
-  assert.equal(s.uses.player.chain, 3);
+  assert.deepEqual(srcs(s), ['chain*'], 'the chain is granted past where the ceiling stood');
+  assert.equal(s.uses.player.chain, 2);
+});
+
+test('your turn has no cap of moves: a turn of many moves still takes an extra move; the horrors\' stops at three', () => {
+  // Classic rules (no flag): the horrors' third move ends their turn's extras; yours goes on while a source gives.
+  const s = hand([['captain', 4, 2], ['major', 5, 0], ['banner', 5, 5]], [['runner', 0, 2], ['major', 2, 4], ['banner', 0, 0]]);
+  s.movedThisTurn.player = new Array(12).fill('p1');
+  assert.equal(Engine.armRefusal(s, 'player', { src: 'test' }), null, 'twelve moves made, and another may be armed');
+  s.turn = 'enemy';
+  s.movedThisTurn.enemy = ['e1', 'e1', 'e1'];
+  assert.equal(Engine.armRefusal(s, 'enemy', { src: 'test' }), 'three moves a turn at most');
 });
 
 test('a source never triggers itself: Fleet\'s run again is not given by a run made under it', () => {
@@ -176,8 +192,12 @@ test('a Strike must attack, and an Advance arms its attack after its move', () =
   assert.deepEqual(Engine.legalMoves(s, 'player').map(m => m.attack), ['e0']);
 });
 
-test('the emergency guard ends a turn that runs away, whatever is pending', () => {
-  const s = hand([['captain', 4, 2], ['major', 5, 0], ['banner', 5, 5]], [['runner', 0, 2], ['banner', 0, 0]], { player: G });
-  s.movedThisTurn.player = new Array(Engine.EMERGENCY_MOVES).fill('p1');
-  assert.equal(Engine.armRefusal(s, 'player', { src: 'test', counted: true }), 'the turn ran away');
+test('the emergency guard ends a horrors\' turn that runs away, whatever is pending; yours never ends that way', () => {
+  const s = hand([['captain', 4, 2], ['major', 5, 0], ['banner', 5, 5]], [['runner', 0, 2], ['major', 2, 4], ['banner', 0, 0]], { player: G, enemy: G });
+  s.turn = 'enemy';
+  s.movedThisTurn.enemy = new Array(Engine.EMERGENCY_MOVES).fill('e1');
+  assert.equal(Engine.armRefusal(s, 'enemy', { src: 'test', counted: true }), 'the turn ran away');
+  s.turn = 'player';
+  s.movedThisTurn.player = new Array(Engine.EMERGENCY_MOVES * 2).fill('p1');
+  assert.equal(Engine.armRefusal(s, 'player', { src: 'test', counted: true }), null);
 });

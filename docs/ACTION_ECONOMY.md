@@ -51,7 +51,8 @@ What the code did before this work (js/engine.js "Extra moves", js/combat.js "th
 - **Silent overwrites.** Two sources arming in one move overwrote each other where neither checked: the primed
   Forward! lost to any extra armed by the move it was waiting on.
 - **The move cap.** Three moves a turn (four with two actions), shared by every source, so stacked tempo relics capped
-  each other long before any loop could form.
+  each other long before any loop could form. Since the owner's word of 7 December 2026 the cap binds the horrors
+  alone (section 10).
 - **Free actions** (`fx.shift`: Ruthless Pursuit, People's Army, the specialists' steps, Flywheel, the Shaft, the
   Whistle) move a piece without `applyMove`: no `afterMove`, no movedThisTurn entry (except the Empty Cartridge's own),
   no steam spent, and the Watch's wire is sprung by `shiftPiece` itself.
@@ -282,11 +283,17 @@ strike; nothing in the lab reached the turn's ceiling.
 
 - No source is triggered by a move made under itself, unless it is a counted chain (Vengeance).
 - One grant per rule per event (the engine's event scope); a nested event past depth 1 is said, not applied.
-- A source grants at most six times a turn (`SOURCE_CEILING`), a side at most sixteen grants a turn
-  (`GRANT_CEILING`), a turn holds at most eight moves (`ACTION_CEILING`), separate from the emergency guard
-  (`EMERGENCY_MOVES`, 48) that ends a runaway turn whatever is pending.
+- **Your turn has no ceiling.** The owner, 7 December 2026: "the AI needs a limit for amount of extra actions they can
+  make per turn, but the player should not. Do not limit the players fun or ability to make a broken build." Your side
+  has no move cap (classic or flagged), no ceiling of grants and no emergency guard (`Engine.uncapped`); each of your
+  sources stops at its own printed limits (twice a fight, once a turn, a counted chain) and never triggers itself, so a
+  chain ends when its sources do. Your turn needs your hand for every move, so it cannot run on by itself; the bots'
+  fights stop at their own ply limits.
+- The horrors' turn: a source grants them at most six times a turn (`SOURCE_CEILING`), at most sixteen grants a turn
+  (`GRANT_CEILING`), at most eight moves (`ACTION_CEILING`; four without the flag, three in the classic turn), and the
+  emergency guard (`EMERGENCY_MOVES`, 48) ends a runaway horrors' turn whatever is pending.
 - Information rewards are deduped by piece (the Catalogue); a kept action dies with its soldier.
-- The other side always gets its turn: every ceiling ends the turn, never the fight.
+- The horrors' ceilings end their turn, never the fight.
 
 ## 11. What is left
 

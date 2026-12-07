@@ -204,9 +204,14 @@ test('saturation: uses, draw-backs and moves a turn are stored within fightBound
   const s = hand(ARMY.P, ARMY.E, { player: { counterintel: Engine.MANY, anyWithdraw: Engine.MANY, coveredPit: 2 ** 30, chain: Engine.MANY } });
   const bound = Engine.fightBound(s, 'player');
   const alive = s.pieces.filter(p => p.owner === 'player' && p.alive).length;
-  assert.ok(Engine.maxMoves(s, 'player') <= 3 + alive);
+  assert.equal(Engine.maxMoves(s, 'player'), Infinity, 'your turn has no cap of moves (the owner, 7 December 2026)');
   assert.equal(bound, Engine.MANY);
   assert.equal(Engine.maxMoves(s, 'enemy'), 3, 'no Chain of Command: three, as ever');
+  // The horrors' turn: three, one more for each copy past the first, never more than their living pieces.
+  const foes = s.pieces.filter(p => p.owner === 'enemy' && p.alive).length;
+  s.mods.enemy.chain = Engine.MANY;
+  assert.ok(Engine.maxMoves(s, 'enemy') <= 3 + foes);
+  delete s.mods.enemy.chain;
   assert.ok(s.uses.player.counterintel <= bound && s.uses.player.counterintel > 1);
   assert.ok(s.uses.player.coveredPit <= bound);
   for (const p of s.pieces) assert.ok((p.withdrawFrom || []).length <= bound, 'draw-backs stored within the bound');

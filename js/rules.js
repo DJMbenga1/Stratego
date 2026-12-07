@@ -1394,8 +1394,8 @@
     });
 
     // Fleet x2 and up: N - 1 times a fight, after a run of two squares or more that did not attack, the piece may run
-    // again at once (an extra move it may stand down, inside the three moves a turn). Never from its second run. Its
-    // count is kept on the piece (p.fleetRuns, in no view of the other side's) and the firing is told to its holder
+    // again at once (an extra move it may stand down, inside the horrors' three moves a turn; your turn has no cap).
+    // Never from its second run. Its count is kept on the piece (p.fleetRuns, in no view of the other side's) and the firing is told to its holder
     // only: the other side sees a second run when one is made, and never what a piece that stood down holds.
     defineRule({
       id: 'fleet', quirk: 'fleet', seen: 'owner',

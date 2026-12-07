@@ -270,10 +270,16 @@
     const f = (m && m.abilityMult > 1) ? m.abilityMult : 1;
     return clampMany(n * f);
   }
+  /* The owner (7 December 2026): "the AI needs a limit for amount of extra actions they can make per turn, but the
+   * player should not. Do not limit the players fun or ability to make a broken build." Your turn has no cap: no limit
+   * of moves, no ceiling of extra actions, no emergency guard; each source keeps only its own printed limits (twice a
+   * fight, once a turn and the like). The horrors' turn keeps every limit below. */
+  const uncapped = side => side === 'player';
   /* The most moves a side may make in one turn: three, as ever, and one more for each copy of Chain of Command past the
    * first (a planned relic, docs/STACKING.md 7.8), never more than the side's living pieces, since each link needs an
-   * unmoved piece. */
+   * unmoved piece. Yours: no limit. */
   function maxMoves(s, side) {
+    if (uncapped(side)) return Infinity;
     const m = s && s.mods && s.mods[side], extra = Math.max(0, copies(m, 'chain') - 1);
     // Combat rules (coord): the baseline gives two moves a turn, so the shared cap on extra moves rises by one (on top of
     // the classic cap, Chain's alive-piece bound included).
@@ -1410,8 +1416,8 @@
   /* ---------- Extra moves (3.5) ----------
    * s.extra[side] = { armed: true, lock, noAttack, noHidden, src }: the side moves again this turn, under the lock
    * ({ only: id }, { among: ids }, { not: ids }, or 'different': not a piece that already moved this turn).
-   * { primed: true, ... } (Forward!): the next move of the turn arms one. Every source shares one cap: at most
-   * three moves in one turn. */
+   * { primed: true, ... } (Forward!): the next move of the turn arms one. Every source shares one cap on the horrors'
+   * turn: at most three moves in one turn (maxMoves). Your turn has none (uncapped, the owner's word of 7 December 2026). */
   const MAX_MOVES_A_TURN = 3;
   /* Combat rules (docs/COMBAT.md): the hooks js/combat.js fills. The coordinated turn's are asked only while the side
    * holds the coord mod, and popQueue only once a rule the side holds (exploit, manuscript) has queued an extra move,
@@ -1420,8 +1426,8 @@
   const combatOn = (s, side, id) => !!(s && s.mods && s.mods[side] && s.mods[side][id]);
   /* The action economy (docs/ACTION_ECONOMY.md, js/grants.js fills these): with the grants flag a grant that finds the
    * slot taken waits on the pending list instead of being refused or overwriting it, and the turn's ceiling replaces
-   * the move cap. Without the flag none of them is asked. EMERGENCY_MOVES ends a turn that runs away whatever the rules
-   * say: a guard for simulations, never reached by a rule working as written. */
+   * the move cap. Without the flag none of them is asked. EMERGENCY_MOVES ends a horrors' turn that runs away whatever
+   * the rules say: a guard for simulations, never reached by a rule working as written. Your turn has none (uncapped). */
   const EMERGENCY_MOVES = 48;
   const GRANT_HOOKS = {};
   const grantMode = (s, side) => !!(GRANT_HOOKS.on && GRANT_HOOKS.on(s, side));
@@ -1444,7 +1450,7 @@
     // Three moves a turn, or more with Chain of Command's copies (maxMoves). An extra that counts itself down
     // (extra.counted: a Vengeance chain of two or more, docs/STACKING.md 7.8) is bounded by its own count instead.
     if (!(extra && extra.counted) && (s.movedThisTurn[side] || []).length >= maxMoves(s, side)) return 'three moves a turn at most';
-    if (gm && (s.movedThisTurn[side] || []).length >= EMERGENCY_MOVES) return 'the turn ran away';
+    if (gm && !uncapped(side) && (s.movedThisTurn[side] || []).length >= EMERGENCY_MOVES) return 'the turn ran away';
     const was = s.extra[side];
     s.extra[side] = Object.assign({}, extra, { armed: true });
     const any = legalMoves(s, side).length > 0;
@@ -3365,7 +3371,7 @@
       resolveArmyLoss(s, ev);
       if (endChecks(s, ev, me)) return ev;
       // The action economy's emergency guard: a turn that has run away ends here, whatever is armed or pending.
-      if (grantMode(s, me) && (s.movedThisTurn[me] || []).length >= EMERGENCY_MOVES) {
+      if (grantMode(s, me) && !uncapped(me) && (s.movedThisTurn[me] || []).length >= EMERGENCY_MOVES) {
         s.extra[me] = null;
         if (s.memo && s.memo[me]) delete s.memo[me].xQueue;
         ev.runaway = true;
@@ -4088,7 +4094,7 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
-    MANY, copies, quirkCount, quirkN, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
+    MANY, copies, quirkCount, quirkN, uncapped, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,

@@ -67,11 +67,14 @@ test('Surveyor: no eligible adjacent mover does not consume the charge',()=>{
   const s=hand([['sapper',4,3],['banner',6,0],['major',5,1]],[['mine',3,3],['banner',3,4],['runner',1,0]],{surveyorsChain:1});
   const ev=mv(s,'p0',3,3);assert.ok(!ev.fired.some(x=>x.rule==='surveyorsChain'));assert.equal(s.memo.player.surveyorsChain,undefined);
 });
-test('Cartridge: saved charges retain their window and count against extra-move cap',()=>{
+test('Cartridge: saved charges retain their window, and your turn may spend every ready charge (no cap of moves)',()=>{
   let s=hand([['runner',4,3],['runner',5,1],['seer',5,4],['banner',6,0]],[['warlord',3,3],['banner',0,0],['runner',2,1]],{emptyCartridge:3});
   mv(s,'p0',3,3);mv(s,'e2',2,2);s=JSON.parse(JSON.stringify(s));s.memo.player.emptyCartridge.charges.push({dead:'p0',ready:s.moves.player},{dead:'p0',ready:s.moves.player});
-  for(let i=0;i<2;i++){const target=E.ACTIONS.emptyCartridge.targets(E.viewFor(s,'player'),'player')[0];assert.ok(E.useAction(s,'player','emptyCartridge',target));}
-  assert.equal(s.movedThisTurn.player.length,2);assert.equal(E.canAction(s,'player','emptyCartridge'),false);
+  const ready=s.memo.player.emptyCartridge.charges.filter(c=>c.ready===s.moves.player).length;
+  assert.equal(ready,3);
+  // The owner, 7 December 2026: your turn has no cap of moves, so each ready charge is a step; none is left after.
+  for(let i=0;i<ready;i++){const target=E.ACTIONS.emptyCartridge.targets(E.viewFor(s,'player'),'player')[0];assert.ok(target,'a step for charge '+(i+1));assert.ok(E.useAction(s,'player','emptyCartridge',target));}
+  assert.equal(s.movedThisTurn.player.length,ready);assert.equal(E.canAction(s,'player','emptyCartridge'),false);
 });
 test('Muster: temporary attack bonus actually changes combat outcome and is consumed',()=>{
   const s=hand([['major',4,3,{combatMark:{secondMuster:2}}],['banner',6,0],['runner',5,1]],[['colonel',3,3],['banner',0,0],['runner',2,1]],{secondMuster:2});

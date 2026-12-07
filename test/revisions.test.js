@@ -250,11 +250,15 @@ test('safety: a revision stacked without limit (a doubled Bayonet) stops at the 
   // A strike made under the Bayonet never earns another of its own (no self-triggering), however many copies.
   assert.equal(n, 2, 'one move and one strike');
   assert.equal(s.turn, 'enemy');
-  // And no source grants more than SOURCE_CEILING in a turn, whoever triggers it.
+  // No horrors' source grants more than SOURCE_CEILING in a turn, whoever triggers it; yours has no such ceiling (the
+  // owner, 7 December 2026), only the rules that keep a chain finite (no self-triggering).
   const t = hand([['colonel', 5, 0]], [['sapper', 5, 1]], { bloodOnBayonet: 1, xf_bayonet: 1, xf_grants: 1 });
+  Object.assign(t.mods.enemy, { xf_grants: 1 });
+  t.memo.enemy.grantLog = { key: t.moves.enemy, n: Engine.SOURCE_CEILING, src: { bayonet: Engine.SOURCE_CEILING } };
+  assert.equal(Engine.grantBlocked(t, 'enemy', 'bayonet', {}, false), true);
+  assert.equal(Engine.grantBlocked(t, 'enemy', 'spearhead', {}, false), false);
   t.memo.player.grantLog = { key: t.moves.player, n: Engine.SOURCE_CEILING, src: { bayonet: Engine.SOURCE_CEILING } };
-  assert.equal(Engine.grantBlocked(t, 'player', 'bayonet', {}, false), true);
-  assert.equal(Engine.grantBlocked(t, 'player', 'spearhead', {}, false), false);
+  assert.equal(Engine.grantBlocked(t, 'player', 'bayonet', {}, false), false);
 });
 
 test('recon in place of an earned action: with the grants flag a Prod may spend an armed Command, and the turn goes on', () => {

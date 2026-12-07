@@ -16,9 +16,10 @@
  * Without the flag grantBlocked answers each rule's old test, so classic play and every recorded fixture are
  * unchanged.
  *
- * Safety. A per-turn ceiling of moves (ACTION_CEILING) and of grants (GRANT_CEILING), a grant never triggered by a move
- * made under its own source (no self-triggering), one grant per rule per event (the engine's event scope), and the
- * emergency guard in js/engine.js (EMERGENCY_MOVES) that ends any turn that runs away. */
+ * Safety. A grant is never triggered by a move made under its own source (no self-triggering), one grant per rule per
+ * event (the engine's event scope), and each source keeps its printed limits. The horrors' turn also has a ceiling of
+ * moves (ACTION_CEILING) and of grants (GRANT_CEILING), and the emergency guard in js/engine.js (EMERGENCY_MOVES) ends
+ * a horrors' turn that runs away. Yours has none: the owner's word, 7 December 2026. */
 (function (root, factory) {
   const install = factory();
   if (typeof module === 'object' && module.exports) module.exports = install;
@@ -36,7 +37,7 @@
      * names it beside its own code. */
     const XFLAGS = {
       grants: { name: 'Earned actions wait their turn', group: 'core',
-        text: 'Extra moves no longer cancel one another: one earned while another waits joins a list and comes after it, in the same turn. Any of them may be declined. A turn holds up to eight moves.' },
+        text: 'Extra moves no longer cancel one another: one earned while another waits joins a list and comes after it, in the same turn. Any of them may be declined. Your turn has no limit of moves; the horrors’ turn holds eight at most.' },
     };
     const FLAG_PREFIX = 'xf_';
     const flagKey = id => FLAG_PREFIX + id;
@@ -101,11 +102,11 @@
     defineGrant('seatThief', { type: 'step', origin: 'ability', what: 'the defender that won', automatic: true });
     defineGrant('generalsWhistle', { type: 'command', origin: 'relic', what: 'a Forward! use returned', resource: true });
 
-    /* ---------- The ceiling ----------
-     * With the grant system on, a turn may hold up to ACTION_CEILING moves (two actions and six extra, or one and seven
-     * in the classic rules), and a side may be granted at most GRANT_CEILING extra actions in one turn: generous
-     * enough for a spectacular chain, finite so the other side always gets its turn. The engine's emergency guard
-     * (EMERGENCY_MOVES) is separate and only stops a runaway simulation. */
+    /* ---------- The ceiling (the horrors' alone) ----------
+     * With the grant system on, a horrors' turn may hold up to ACTION_CEILING moves (two actions and six extra, or one
+     * and seven in the classic rules), and they may be granted at most GRANT_CEILING extra actions in one turn, no more
+     * than SOURCE_CEILING from one source. Your turn has no ceiling (Engine.uncapped): a broken build is yours to make.
+     * The engine's emergency guard (EMERGENCY_MOVES) is separate and only stops a horrors' turn that runs away. */
     const ACTION_CEILING = 8;
     const GRANT_CEILING = 16;
     // No one source grants more than this in one turn, however its copies stack (Twin Glass, Copying Press).
@@ -120,7 +121,8 @@
       const g = grantLog(s, side), src = (extra && extra.src) || 'extra';
       s.memo[side].grantLog = { key: g.key, n: g.n + 1, src: Object.assign({}, g.src, { [src]: (g.src[src] || 0) + 1 }) };
     }
-    const ceilingHit = (s, side) => grantLog(s, side).n >= GRANT_CEILING;
+    // The ceilings bind the horrors alone: your turn has none (Engine.uncapped, the owner's word of 7 December 2026).
+    const ceilingHit = (s, side) => !Engine.uncapped(side) && grantLog(s, side).n >= GRANT_CEILING;
     let seq = 0;
 
     /* ---------- The engine's hooks ---------- */
@@ -158,7 +160,7 @@
         if (P.duringExtra === 'never') return true;
         if (x.src === src && !P.selfChain) return true;
       }
-      if ((grantLog(s, side).src[src] || 0) >= SOURCE_CEILING) return true;
+      if (!Engine.uncapped(side) && (grantLog(s, side).src[src] || 0) >= SOURCE_CEILING) return true;
       return ceilingHit(s, side);
     }
     /* Whether a banked free action (a step bought with steam, a banked step) may be taken now. legacy: its old test
