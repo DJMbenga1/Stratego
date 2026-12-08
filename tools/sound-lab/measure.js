@@ -56,7 +56,9 @@ const only = opt('--only'), secs = +(opt('--secs') || 40), gameOnly = args.inclu
         // 20 LU under the whole and rise no faster than it.
         if (m.phone < m.lufs - 6) marks.push(`L${i} thin on a phone`);
         if (m.bright > m.lufs - 20) marks.push(`L${i} bright`);
-        if (i && m.bright - row.levels[0].bright > m.lufs - row.levels[0].lufs + 3) marks.push(`L${i} whine`);
+        // Highs under the −70 gate read −inf: count them as −70, so a dark map does not make every level above it whine.
+        const hb = x => (Number.isFinite(x) ? Math.max(x, -70) : -70);
+        if (i && hb(m.bright) - hb(row.levels[0].bright) > m.lufs - row.levels[0].lufs + 3 && hb(m.bright) > m.lufs - 30) marks.push(`L${i} whine`);
       });
       console.log(`${t.id.padEnd(22)} ${row.levels.map(m => `${fmt(m.lufs)} LUFS ${fmt(m.peakDb)} dBFS ph ${fmt(m.phone)} hi ${fmt(m.bright)}`).join(' | ')}${marks.length ? '   <- ' + marks.join(', ') : ''}`);
     }
