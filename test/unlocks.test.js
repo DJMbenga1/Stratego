@@ -67,7 +67,7 @@ test('a fight\'s end writes its deeds: the Breach inside ten rounds, a master sl
 
 test('the draws: a sealed accession is dealt only once it is open (the owner plays with every one open)', () => {
   const sealedRelics = Object.values(C.ACCESSIONS).filter(A => A.family === 'relic' && C.RELICS[A.id]).map(A => A.id);
-  if (!sealedRelics.length) return;
+  assert.ok(sealedRelics.length >= 20, 'the register seals the batch-B relics');
   const closed = Run.newRun({ seed: 2, start: 'grandarmy' }), open = Run.newRun({ seed: 2, start: 'grandarmy', unlocks: 'all' });
   closed.act = open.act = 4;
   const poolClosed = Run.relicPool(closed), poolOpen = Run.relicPool(open);

@@ -1259,6 +1259,14 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
+  // The actions used at once with no target, each with what it does (the action bar's line).
+  const ARTEFACT_SAYS = {
+    smokedMirror: 'Learn which row the horrors’ Volume stands on.',
+    shelfMark: 'Your hidden pieces that have not moved trade places at random; the horrors forget what they knew of them.',
+    watchLamp: 'Show the square of nine on their side that hides the most horrors.',
+    followersGlass: 'Show the horror that moved last.',
+    stackKey: 'The Shifting Shelves change now.',
+  };
   const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine', 'minersLamp', 'curseTablet'];
   const SIG_HINT = {
     minersLamp: ['Choose a soldier of yours to lift the lamp. It is shown.'],
@@ -1396,7 +1404,8 @@
    * Each picks a pair on the board, read from your own view. Probe: one of your soldiers, then a lit hidden horror
    * beside it; or the horror first, probed at once when one soldier stands beside it. The swap: two of your soldiers
    * side by side, either one first. Escape, a right-click or a square outside the pair cancels. */
-  const PAIR_ACTS = ['probe', 'swap'];
+  // The Parley Flag (an accession) picks its pair as a Probe does: one of your hidden soldiers, then a hidden horror beside it.
+  const PAIR_ACTS = ['probe', 'swap', 'parleyFlag'];
   function pairTargets(id) {
     const g = game();
     if (!g || PAIR_ACTS.indexOf(id) < 0 || !Engine.canAction(g, 'player', id)) return [];
@@ -1405,7 +1414,7 @@
     return A.targets(v, 'player').filter(t => !Engine.coordAllowsAction || Engine.coordAllowsAction(v, 'player', A, t));
   }
   // Every order a pair may be picked in: [first, second, target].
-  const pairList = id => pairTargets(id).flatMap(t => id === 'probe' ? [[t.by, t.at, t], [t.at, t.by, t]] : [[t.a, t.b, t], [t.b, t.a, t]]);
+  const pairList = id => pairTargets(id).flatMap(t => t.by ? [[t.by, t.at, t], [t.at, t.by, t]] : [[t.a, t.b, t], [t.b, t.a, t]]);
   const pairSide = id => (byId(id) || {}).owner === 'player' ? 'can-gaze' : 'can-attack';
   function pairOpen(id) {
     const was = ui.pairMode === id;
@@ -1452,6 +1461,7 @@
     if (ui.pairMode !== id) return '';
     const by = ui.pairBy && byId(ui.pairBy);
     if (id === 'probe') return !by ? 'Choose the soldier that probes, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that probes it.';
+    if (id === 'parleyFlag') return !by ? 'Choose the hidden soldier that parleys, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that parleys with it.';
     return by ? 'Choose the soldier beside it to trade squares with.' : 'Choose one of two soldiers side by side.';
   }
   /* Two actions a turn, from your own view (the turn's actions are public): what is left of your turn once its first
@@ -5903,7 +5913,8 @@
           // Probe (free, once a fight) and the tactical swap (a maneuver) pick their pair on the board.
           const active = ui.pairMode === A.id, can = myTurn && Engine.canAction(g, 'player', A.id);
           acts.push(fightAction('pair', C.RULE_NAMES[A.id] || A.id, { id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: A.id === 'probe',
-            active, pressed: active, disabled: !can && !active, uses: A.id === 'probe' ? uses.probe || 0 : null, prompt: pairPrompt(A.id) }));
+            active, pressed: active, disabled: !can && !active, uses: A.id === 'swap' ? null : uses[A.id] || 0, prompt: pairPrompt(A.id),
+            why: A.id === 'parleyFlag' ? 'Show one of your hidden soldiers; learn how a hidden horror beside it compares with it.' : undefined }));
           continue;
         }
         if (A.id === 'forward') {
@@ -6014,11 +6025,13 @@
           const why = run.mode === 'run' ? Run.omniscientWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
             cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Show every hidden horror mover.' }));
-        } else if (A.id === 'smokedMirror') {
-          // The Smoked Mirror (a Dig artefact): the row of the horrors' Volume, for its sanity.
-          const why = run.mode === 'run' ? Run.artefactWhy(run, A.id) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
+        } else if (ARTEFACT_SAYS[A.id]) {
+          // The Smoked Mirror (a Dig artefact): the row of the horrors' Volume, for its sanity. The accessions' looks and
+          // shuffles (the Shelf-Mark, the Lamp, the Follower's Glass, the Stack Key) are used the same way, at once.
+          const priced = Run.ARTEFACT_PRICE[A.id] && run.mode === 'run';
+          const why = priced ? Run.artefactWhy(run, A.id) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
-            cost: run.mode === 'run' ? `${Run.ARTEFACT_PRICE[A.id]} sanity` : '', why: why || 'Learn which row the horrors’ Volume stands on.' }));
+            uses: A.uses ? Engine.usesLeft(g, 'player', A.id) : null, cost: priced ? `${Run.ARTEFACT_PRICE[A.id]} sanity` : '', why: why || ARTEFACT_SAYS[A.id] }));
         } else if (A.id === 'collectiveDelusion') {
           // The Night Nurse’s Report (the revised catalog, batch I5): every shown horror two of yours stand beside, strapped
           // down at once, for its sanity.
@@ -6739,7 +6752,9 @@
     const canStudy = run.army.some(u => !Run.studyWhy(run, u));
     const canTrain = run.army.some(u => Run.canPromote(u, run));
     const reWhy = run.pending && run.pending.retrained ? 'One piece retrains a night.' : run.sanity < C.SANITY.retrain ? `It takes ${C.SANITY.retrain} sanity.` : !run.army.some(u => !Run.retrainWhy(run, u)) ? 'No 2 or 1 can retrain.' : '';
-    return `<section class="screen-head"><h1>A fire in the dark</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : '<p>One night: choose how to spend it.</p>'}</section>
+    // The Night-Sexton's Bargain (a pact): the night kept for another choice, or left.
+    const kept = !!(run.pending && run.pending.nights);
+    return `<section class="screen-head"><h1>A fire in the dark</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}${kept ? '<p>The Night-Sexton keeps the night: choose again, or leave.</p>' : ui.outcome ? '' : '<p>One night: choose how to spend it.</p>'}${kept ? '<div class="center"><button type="button" class="btn ghost" data-act="leave">Leave</button></div>' : ''}</section>
       <div class="cards">
         <article class="box card paper"><span class="art">${spr('n_camp', '', '☼')}</span><h3>Rest</h3><p>Recover ${Run.restAmount(run)} sanity.</p><button type="button" class="btn" data-act="camp-rest">Rest</button></article>
         <article class="box card paper"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank. A 1 takes up the calling of either 2, a runner becomes a 3.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${canTrain ? '' : 'disabled'}>Choose who</button></article>

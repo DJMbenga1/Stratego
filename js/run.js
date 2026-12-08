@@ -899,6 +899,9 @@
         sanity(run, back, 'refund', 'lastThought');
       }
       if (willed >= 5) openVein(run, willed);
+      // The Mourning Ring (an accession): a change that takes 4 or more owes a look at a hidden horror, a copy each,
+      // paid as the event closes (mourn).
+      if (-got >= 4 && Array.isArray(run.relics) && effects(run).run.mourningRing) f.griefOwed = (f.griefOwed || 0) + effects(run).run.mourningRing;
       whisper(run);
     }
     if (d < 0 && before > 0 && run.sanity === 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) laughingSaint(run);
@@ -1155,7 +1158,8 @@
   // trader's shelf alone sells those).
   function relicPool(run, rarity) {
     // The Dig's artefacts come only from its buried finds (artefactFor).
-    return Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity !== 'start' && C.RELICS[id].rarity !== 'provision' && !C.RELICS[id].artefact &&
+    // A cursed relic (the Hand of Glory) is never dealt: it comes only from its bargain.
+    return Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity !== 'start' && C.RELICS[id].rarity !== 'provision' && !C.RELICS[id].artefact && !C.RELICS[id].curse &&
       relicOpen(run, C.RELICS[id]) && (!rarity || C.RELICS[id].rarity === rarity));
   }
   // An event's relic: one common (relicDraw's 'event' pool, never a Standing Order), or 40 silver when none is left.
@@ -1631,6 +1635,8 @@
       case 'nameFaces': return bargainCount(run, 'sellFace') + 2 * bargainCount(run, 'nameFaces') + 2 <= run.army.filter(u => !u.quirks.includes('lidless')).length;
       case 'harshForm': return !bargainCount(run, id);
       case 'dreadToll': return true;
+      // The Hand of Glory's bargain (an accession): once, while it is not held.
+      case 'boundThing': return !relicCount(run, 'hand_of_glory');
       default: return false;
     }
   }
@@ -1902,7 +1908,11 @@
     }
     else if (card.kind === 'lore') (run.lore ||= {})[card.id] = loreCount(run, card.id) + 1;
     else if (card.kind === 'pact') (run.pacts ||= []).push(card.id);
-    else if (card.kind === 'bargain') { ((run.bargains ||= {})[run.act] ||= []).push(card.id); deed(run, 'bargains'); }
+    else if (card.kind === 'bargain') {
+      ((run.bargains ||= {})[run.act] ||= []).push(card.id); deed(run, 'bargains');
+      // A bargain that hands you a thing (the bound thing: the Hand of Glory, cursed).
+      if (C.BARGAINS[card.id] && C.BARGAINS[card.id].relic) giveRelic(run, C.BARGAINS[card.id].relic);
+    }
     else {
       // A rite, in its form: the Order inscribes the Tide-Book (once a rite, its form kept); another expedition keeps the
       // improved copy beside the rest (run.riteForms).
@@ -1972,10 +1982,17 @@
       const recruit = recruitRoomOffers(run, room)[0];
       const training = fieldPromotion(run);
       const relic = relicDraw(run, 'find', { affinity: true });
+      // The Quartermaster's Chit (an accession): one more relic card a copy, never one already shown.
+      const more = [], shown = relic ? [relic] : [];
+      for (let i = 0; i < Math.min(Engine.MANY, effects(run).run.chit || 0); i++) {
+        const id = relicDraw(run, 'find', { affinity: true, not: shown.slice() });
+        if (!id || shown.includes(id)) break;
+        shown.push(id); more.push({ kind: 'relic', id, lane: 'relic' });
+      }
       run.screen = 'reward';
       run.pending = { quartermaster: true, mixedReward: true, room, options: [
         recruit, training, relic && { kind: 'relic', id: relic, lane: 'relic' },
-      ].filter(Boolean) };
+      ].filter(Boolean).concat(more) };
       return;
     }
     if (node.kind === 'event') return openEvent(run);
@@ -2364,7 +2381,8 @@
       board: board.id, maxTurns, twists, wake, wall, ordeals, soldHour, seed: (rand(run) * 4294967295) >>> 0,
       ...(node.kind === 'fight' && node.digsite && effects(run).run.digSite ? { digsite: true } : {}),
       condition: conditionOf(k, encounterSeed),
-      objective: objectiveOf(k, encounterSeed),   // Combat rules (the objectives): the Breach, the Rout or none
+      // Combat rules (the objectives): the Breach, the Rout or none; the Trespass Warrant (an accession) makes none the Breach.
+      objective: objectiveOf(k, encounterSeed) || (k !== 'boss' && run.mode === 'run' && Array.isArray(run.relics) && effects(run).run.trespass ? 'breach' : null),
       host, lineup, game: null, relapsed: run.army.filter(u => relapses(run, u)).map(u => u.type), bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
       resources: { silver: { before: run.silver, gained: 0, lost: 0 }, sanity: { before: run.sanity, gained: 0, lost: 0 } },
@@ -2535,6 +2553,9 @@
       if (run.ritebook && run.ritebook.length) { pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite') + (run.prayers || 0) + pactCount(run, 'borrowedHourglass'); f.prayers = run.prayers || 0; }
       // The Hollow Throne (a pact; js/minds.js): mutated officers a rank higher a copy.
       if (pactCount(run, 'hollowThrone')) pmods.hollowThrone = pactCount(run, 'hollowThrone');
+      // The accessions (js/accessions.js): the Marshal Below (a pact) and the Book of Exchanges (lore), a copy each.
+      if (pactCount(run, 'marshalBelow')) pmods.marshalBelow = pactCount(run, 'marshalBelow');
+      if (loreCount(run, 'bookExchanges')) pmods.bookExchanges = loreCount(run, 'bookExchanges');
     }
     const { initial, waiting } = deploymentUnits(run, units);
     if (waiting.length) pmods.kennel = waiting.map(u => ({ type: u.type, unit: u.uid, quirks: u.quirks.slice(), admitted: u.admitted, ...(u.kills ? { career: u.kills } : {}) }));
@@ -2887,6 +2908,8 @@
     const f = run.fight, g = f.game;
     commitSetupMemory(run);
     if (mindOf(run) === 'steady') deed(run, 'steadyStart');
+    // The Plumb-Line (an accession): Steady as the fight begins, the first falls of yours (a copy each) cost no sanity.
+    if (run.mode === 'run' && mindOf(run) === 'steady' && effects(run).run.plumbLine) f.plumb = Math.min(Engine.MANY, effects(run).run.plumbLine);
     // A sealed ordeal (a Terrors hook) opens as the battle begins, after the lineup is locked.
     for (const o of f.ordeals || []) if (o && o.sealed) o.sealed = false;
     // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
@@ -2955,6 +2978,7 @@
     }
     houseDrains(run, res, res);
     grieve(run, res);
+    mourn(run, res);
     catalogStart(run, g, sev);
     tally(run, res.fired);
     return res;
@@ -3780,6 +3804,7 @@
     if (ev.side === 'player' && ev.tunnel) digAt(run, ev, (ev.from[0] + ev.to[0]) / 2, (ev.from[1] + ev.to[1]) / 2);
     houseDrains(run, ev, ev, s0);
     grieve(run, ev);
+    mourn(run, ev);
     if (run.mode === 'run' && ev.side === 'player' && ev.attack) {
       for (const entry of ev.fired.filter(e => e.rule === 'tidePsalter' && e.side === 'player')) {
         const before = run.sanity;
@@ -3858,6 +3883,12 @@
       }
     }
     tally(run, ev.fired);
+    // The Medal for Gallantry (an accession): each Heroic Defence it marked restores 2 sanity a copy.
+    if (run.mode === 'run') for (const e of ev.fired || []) {
+      if (e.rule !== 'gallantryMedal' || e.side !== 'player') continue;
+      const n = 2 * Math.max(1, (e.data && e.data.k) || 1);
+      sanity(run, n, 'recovery', 'gallantryMedal'); ev.medalSanity = (ev.medalSanity || 0) + n;
+    }
     if (ev.attack && estimate != null) {
       const r = ev.attack.result;
       const surprise = (ev.side === 'player' && (r === 'attacker' || r === 'capture') && estimate < 0.4) ||
@@ -3933,6 +3964,7 @@
     const res = { raised: p.id, sanityLoss: paid, fired: ev.fired };
     houseDrains(run, ev, res, s0);
     grieve(run, res);
+    mourn(run, res);
     tally(run, res.fired);
     return res;
   }
@@ -4046,11 +4078,14 @@
   }
   /* The Dig's artefacts (js/fieldwork.js): the sanity each use costs, paid as it is used (spent). A use that would leave
    * no sanity is refused. */
-  const ARTEFACT_PRICE = { smokedMirror: 6, curseTablet: 3 };
+  // The accessions' priced actions (docs/ACCESSIONS.md) are paid the same way: the Shelf-Mark, the Lamp, the Glass.
+  const ARTEFACT_PRICE = { smokedMirror: 6, curseTablet: 3, shelfMark: 5, watchLamp: 4, followersGlass: 3 };
+  const ARTEFACT_NOT_NOW = { smokedMirror: 'Already looked this fight.', curseTablet: 'No horror to curse.', shelfMark: 'No unmoved hidden pieces to shuffle.',
+    watchLamp: 'Nothing hidden to light.', followersGlass: 'No hidden horror moved last.' };
   function artefactWhy(run, id) {
     const g = run.fight && run.fight.game, R = C.RULE_NAMES[id] || id;
     if (!g || g.phase !== 'battle' || !g.mods.player[id]) return `No ${R} in this fight.`;
-    if (!Engine.canAction(g, 'player', id)) return id === 'smokedMirror' ? 'Already looked this fight.' : 'No horror to curse.';
+    if (!Engine.canAction(g, 'player', id)) return id !== 'smokedMirror' && g.uses && g.uses.player && !g.uses.player[id] ? 'Used up this fight.' : ARTEFACT_NOT_NOW[id] || 'Not now.';
     if (run.mode === 'run' && run.sanity <= ARTEFACT_PRICE[id]) return `It takes more than ${ARTEFACT_PRICE[id]} sanity.`;
     return null;
   }
@@ -4490,6 +4525,7 @@
     }
     houseDrains(run, ev, ev, s0);
     grieve(run, ev);
+    mourn(run, ev);
     tally(run, ev.fired);
   }
   /* The Dig's buried finds (docs/EXPEDITIONS.md): n squares of shelving or water in the middle rows (never an Eye)
@@ -4725,6 +4761,8 @@
         const b = Math.min(off, tp.base); tp.base -= b; off -= b;
         tp.mutation -= Math.min(off, tp.mutation);
       }
+      // The Plumb-Line (an accession): a fall it holds costs nothing, its toll, its grief and its surcharges.
+      if (f.plumb > 0 && p.type !== 'mine') { f.plumb--; f.plumbHeld = (f.plumbHeld || 0) + 1; tp.base = 0; tp.mutation = 0; rout = 0; listen = 0; (ev.plumb = ev.plumb || []).push(p.id); }
       const toll = tp.base + tp.mutation, extra = rout + listen;
       if (fx.run.tideDue) { (f.fallOrder = f.fallOrder || []).push({ id: p.id, type: p.type, toll, extra }); continue; }
       const n = toll + extra;
@@ -4785,6 +4823,30 @@
   function tideDue(run, g) {
     const { due, paid } = tideLedger(run, g);
     return { due, paid };
+  }
+
+  /* The Mourning Ring (an accession): what a heavy loss owes, paid as the event closes: a hidden horror drawn at random
+   * is shown, for each look owed, on the fight's own dice. */
+  function mourn(run, res) {
+    const f = run.fight, g = f && f.game;
+    if (!g || g.phase !== 'battle' || !(f.griefOwed > 0)) return;
+    const owed = f.griefOwed;
+    f.griefOwed = 0;
+    const gev = Engine.withEvent(g, {}, e => {
+      for (let i = 0; i < owed; i++) {
+        const id = Engine.callOne(g, 'enemy', 'rule');
+        if (!id) break;
+        e.fired.push({ rule: 'mourningRing', side: 'player', ids: [id], data: { kind: 'grief' }, seen: 'all' });
+      }
+      Engine.checkMaskContradictions(g, []);
+      return e;
+    });
+    if (gev.fired.length) res.fired = (res.fired || []).concat(gev.fired);
+    if (gev.reveals.length) {
+      const into = res.allReveals || (res.reveals = res.reveals || []);
+      for (const id of gev.reveals) if (into.indexOf(id) < 0) into.push(id);
+      res.revealCause = Object.assign(res.revealCause || {}, gev.revealCause);
+    }
   }
 
   /* The Mourner feels every loss of sanity, and learns what one of your hidden pieces is. */
@@ -5165,7 +5227,10 @@
       // The Edge of Madness (a relic): a win ended under a quarter of your sanity, 8 more a copy.
       const edge = mindAtEnd === 'shaken' || mindAtEnd === 'broken' ? 8 * (fx.run.edgeOfMadness || 0) : 0;
       if (edge) summary.edge = edge;
-      summary.silver = total + flawless + hunt + credit + edge + (g.memo.player?.catalogBattle?.silver || 0) + (g.memo.player?.cutpurse || 0);
+      // The Sealed Muster-Roll (an accession): silver for each of your pieces (never the Volume) the horrors never saw.
+      const unseen = fx.run.musterRoll ? g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && !p.temp && !p.borrowed && !p.revealed && !p.everRevealed).length : 0;
+      if (unseen) summary.muster = unseen * fx.run.musterRoll;
+      summary.silver = total + flawless + hunt + credit + edge + (summary.muster || 0) + (g.memo.player?.catalogBattle?.silver || 0) + (g.memo.player?.cutpurse || 0);
       silver(run, summary.silver);
       // A master's fall gives back C.SANITY.bossWin, or bossSleep when it is destroyed before its wake fired (docs/SANITY.md
       // 6.4); a master with no wake gives bossWin. The roll call (5.2) and Laudanum, which pays only on a roll call, below.
@@ -5209,6 +5274,11 @@
         else { silver(run, 40); summary.find = '40 silver in the spoil'; }
       }
       if (f.kind === 'boss') run.mastersSlain = (run.mastersSlain || 0) + 1;
+      // The Grammar of Waking (lore, an accession): a master slain after it woke raises the limit by 2 a copy.
+      if (f.kind === 'boss' && g.awake && loreCount(run, 'grammarWaking')) {
+        const rise = 2 * loreCount(run, 'grammarWaking');
+        run.maxSanity += rise; accountMax(run, rise, 'grammarWaking'); summary.waking = rise;
+      }
       // Rites (the Order): an elite teaches one, a master two (docs/EXPEDITIONS.md); one before them, a master one.
       const rites = !fx.run.rites ? 0 : f.kind === 'boss' ? (fx.run.riteMaster || 1) : f.kind === 'elite' ? (fx.run.riteElite || 0) : 0;
       if (rites) { run.rites = (run.rites || 0) + rites; summary.rite = rites; }
@@ -5238,6 +5308,11 @@
         // Every won fight returns C.SANITY.victory, apart from the roll call (no roll-call multiplier reads it: not
         // Laudanum, not the Roll of Names). Never after the last master; never on a loss the Witch Bottle survives.
         { summary.victory = C.SANITY.victory; heal += summary.victory; heals.push({ kind: 'recovery', src: 'victory', n: summary.victory }); }
+      }
+      // The Hearth-Stone (an accession): half of what the house took in the fight back, all of it at two copies.
+      if (fx.run.hearthStone && f.houseTook > 0) {
+        const back = fx.run.hearthStone >= 2 ? f.houseTook : Math.floor(f.houseTook / 2);
+        if (back) { summary.hearth = back; heal += back; heals.push({ kind: 'recovery', src: 'hearthStone', n: back }); }
       }
       if (run.startId === 'order') {
         summary.evensong = g.pieces.filter(p => p.owner === 'player' && p.alive && p.raisedBy === 'raise').length * C.EVENSONG;
@@ -5745,7 +5820,9 @@
       }
       return out;
     }
-    for (let i = 0; i < C.ECONOMY.eliteChoice; i++) {
+    // The Hunter's Covenant (a pact): one more relic in an elite's spoils, a copy each.
+    const more = Math.min(Engine.MANY, pactCount(run, 'huntersCovenant'));
+    for (let i = 0; i < C.ECONOMY.eliteChoice + more; i++) {
       const id = relicDraw(run, 'elite', { affinity: i === 0, complement: i === 1, not: ids() });
       if (id) out.push({ kind: 'relic', id, lane: 'relic' });
     }
@@ -6149,6 +6226,8 @@
       run.act++;
       covenantEnds(run);
       if (run.act >= 4 && (run.haunts || 0) >= 3) deed(run, 'hauntsDeep');
+      // The Bell-Rope (an accession): a Haunt leaves you on each new floor, a copy each.
+      if (run.haunts && effects(run).run.bellRope) run.haunts = Math.max(0, run.haunts - effects(run).run.bellRope);
       run.pos = null;
       run.map = generateMap(run);
       // Nerve (docs/VARIETY.md item 3): a new floor raises the limit and restores nothing; rest sites, the inn, a
@@ -6527,8 +6606,10 @@
   }
   function leave(run) { run.pending = null; run.screen = 'map'; showQueued(run); }
 
-  const innRestore = run => C.INN.restore - (hasReserve(run, 'lean') ? C.TERROR.inn : 0);
-  function restAmount(run) { return C.SANITY.rest - (hasReserve(run, 'lean') ? C.TERROR.rest : 0); }
+  const innRestore = run => gloryHalf(run, C.INN.restore - (hasReserve(run, 'lean') ? C.TERROR.inn : 0));
+  // The Hand of Glory (a cursed accession): a night's rest restores half, rounded down.
+  const gloryHalf = (run, n) => (Array.isArray(run.relics) && effects(run).run.gloryCurse ? Math.floor(n / 2) : n);
+  function restAmount(run) { return gloryHalf(run, C.SANITY.rest - (hasReserve(run, 'lean') ? C.TERROR.rest : 0)); }
   /* The Tooth-Lidded Box: at a rest site, a relic you hold (never the start relic, a curse or the Paper-Crowned Strongbox) is eaten and
    * a soldier you choose learns three abilities; once a night a copy, and the night stays yours. */
   function eatWhy(run, id, uid) {
@@ -6774,14 +6855,22 @@
     run.parts = (run.parts || 0) + SCRAP_PARTS;
     return `Your ${C.label('player', u.type)} goes into the furnace: ${SCRAP_PARTS} parts.`;
   }
-  function campRest(run) { const n = effects(run).run.feastOfVictory ? 0 : restAmount(run); sanity(run, n, 'recovery', 'rest'); run.haunts = 0; leave(run); return `You rest by the fire. (+${n} sanity)`; }
+  /* The night's choice made (Rest, Train, Study): the rest site is left, unless the Night-Sexton's Bargain (a pact)
+   * keeps the night for another choice, a copy each. */
+  const nightsAt = run => 1 + pactCount(run, 'nightSexton');
+  function nightSpent(run) {
+    const spent = ((run.pending && run.pending.nights) || 0) + 1;
+    if (run.mode === 'run' && run.pending && spent < nightsAt(run)) { run.pending.nights = spent; return; }
+    leave(run);
+  }
+  function campRest(run) { const n = effects(run).run.feastOfVictory ? 0 : restAmount(run); sanity(run, n, 'recovery', 'rest'); run.haunts = 0; nightSpent(run); return `You rest by the fire. (+${n} sanity)`; }
   // Train: a promotion you choose, with its calling (`to`; the first open one when left out). The night's choice.
-  function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; leave(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
+  function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; nightSpent(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
   // Study: teach a piece one of its two abilities (studyChoices). The night's choice.
   function campStudy(run, uid, q) {
     if (run.screen !== 'camp' || studyChoices(run, uid).indexOf(q) < 0) return null;
     const t = teach(run, uid, q);
-    if (t) leave(run);
+    if (t) nightSpent(run);
     return t;
   }
   /* Retrain at a rest site (docs/VARIETY.md 13): sideways, for C.SANITY.retrain sanity, once a visit, beside the
@@ -6872,8 +6961,10 @@
     const seen = run.seenEvents || [];
     const rareSeen = C.EVENTS.some(e => e.rare && seen.includes(e.id));
     const rare = C.EVENTS.filter(e => e.rare && eligible(e));
-    if (!rareSeen && rare.length &&
-        Engine.hashOf(run.rngState0 || run.rngState || 1, 'rare room', run.act, run.pos, seen.length) % 100 < 3) return rare;
+    // The Wanderer's Oath (a pact): a rare room as likely again a copy, and the rare rooms may come again.
+    const oath = Math.min(Engine.MANY, pactCount(run, 'wanderersOath'));
+    if ((!rareSeen || oath) && rare.length &&
+        Engine.hashOf(run.rngState0 || run.rngState || 1, 'rare room', run.act, run.pos, seen.length) % 100 < 3 * (1 + oath)) return rare;
     const ordinary = C.EVENTS.filter(e => !e.rare && eligible(e));
     const fresh = ordinary.filter(e => !seen.includes(e.id));
     return fresh.length ? fresh : ordinary;

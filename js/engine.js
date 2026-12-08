@@ -12,7 +12,7 @@
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
   // The combat rules (js/combat.js: coordinated turns, Probe, supported attacks...) install the same way, after the
   // rules; each is held through its side mod, which every fight of a descent sets (docs/COMBAT.md).
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); require('./rites.js')(api); require('./minds.js')(api); require('./fieldwork.js')(api); require('./terrors.js')(api); }
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); require('./rites.js')(api); require('./minds.js')(api); require('./fieldwork.js')(api); require('./terrors.js')(api); require('./accessions.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -272,6 +272,10 @@
     scent: false,           // the Kennel's Scent: front-row dogs learn the traps in their files as the fight begins (js/fieldwork.js)
     // The Dig's artefacts, drawn only from its buried finds (js/fieldwork.js, docs/EXPEDITION_AUDIT.md).
     smokedMirror: 0, minersLamp: 0, curseTablet: 0,
+    // The accessions (js/accessions.js, docs/ACCESSIONS.md): cards sealed in the register until their deed is done.
+    shelfMark: 0, watchLamp: 0, restorersThread: 0, followersGlass: 0, mothWick: 0, soundingCane: 0, gallantryMedal: 0,
+    reapersLedger: 0, parleyFlag: 0, stackKey: 0, bookExchanges: 0, marshalBelow: 0, brokenColours: 0, copyistsGloves: 0,
+    handOfGlory: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -2019,7 +2023,11 @@
    * side's zones, and fires 'revealed' (depth: the event depth of what caused it). */
   const SEEN_OF = { fight: 'fight', start: 'start' };
   // An action that explicitly pays with its own piece's face still shows it to both sides.
-  const canReveal = (s, p, cause) => cause === 'fight' || cause === 'paleHunger' || cause === 'act' || !abilityHeld(s, p, 'lidless');
+  // The Hand of Glory (a cursed relic, js/accessions.js): its holder's pieces are shown only by a clash, or by an act of
+  // its own that pays with a face; never by a rule, a twist or the other side's act.
+  const gloryHeld = (s, p, cause) => !!(p && s.mods && s.mods[p.owner] && s.mods[p.owner].handOfGlory) && cause !== 'fight' &&
+    !(cause === 'act' && s.turn === p.owner);
+  const canReveal = (s, p, cause) => !gloryHeld(s, p, cause) && (cause === 'fight' || cause === 'paleHunger' || cause === 'act' || !abilityHeld(s, p, 'lidless'));
   function reveal(s, p, cause, depth) {
     if (!canReveal(s, p, cause)) return false;
     // Cat-footed (the Burglars, js/expansions.js): a disguised soldier that a rule (not a fight) would show loses the
@@ -4494,11 +4502,11 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, uncapped, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, PIECE_MODS, barAction, actionBarred, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    PRIVATE_MEMO, PUBLIC_MARKS, GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    PRIVATE_MEMO, PUBLIC_MARKS, GRANT_HOOKS, IDENTITY_FIELDS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, floodSanity, floodHigh, floodLucid, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, burrowPairs, mouthJoined, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
-    backSquareNear, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, falterNow, supportDirs, strongroomed, STRONGROOM_TRAPS, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
+    backSquareNear, canReveal, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, falterNow, supportDirs, strongroomed, STRONGROOM_TRAPS, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireLinks, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
     COMBAT_HOOKS, combatOn, supported, knownMover, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,

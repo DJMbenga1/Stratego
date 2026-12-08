@@ -83,3 +83,22 @@ badges.
   the words, which are a goal, never advice.
 - Its record is in its own table; the register sets `rec.unlock`, and the draws do the rest.
 - `test/unlocks.test.js` checks the register; the card's own rules are tested with the rest of its family.
+
+## 6. What is built
+
+| Batch | Cards | Where |
+|---|---|---|
+| B | The Curator's Shelf-Mark, the Watchman's Lamp, the Restorer's Thread, the Follower's Glass, the Moth-Mother's Wick, the Mourning Ring; the Trespass Warrant, the Broken Colours; the Stack Key, the Copyist's Gloves; the Sealed Muster-Roll, the Sounding Cane, the Warded Tome; the Medal for Gallantry, the Reaper's Ledger, the Parley Flag; the Quartermaster's Chit, the Bell-Rope, the Gambler's Rosary, the Burial Club Card; the Hearth-Stone, the Plumb-Line; the Grammar of Waking and the Book of Exchanges (lore); the Hunter's Covenant, the Night-Sexton's Bargain, the Wanderer's Oath and the Marshal Below (pacts); the Hand of Glory and its bargain, Take the bound thing | `js/accessions.js` (the fight), `js/run.js` (the descent), `test/accessions-b.test.js` |
+
+Notes on batch B:
+
+- The Shelf-Mark, the Lamp and the Follower's Glass are paid as the Dig's artefacts are (`Run.ARTEFACT_PRICE`: 5, 4
+  and 3 sanity), refused when the price would leave nothing.
+- The Follower's Glass keeps the horror that moved last on its holder's own memo (a move is seen by both sides; an
+  unreadable army shows no id of it), so the views are unchanged.
+- The Mourning Ring owes a look as a heavy change of sanity happens (`run.fight.griefOwed`) and pays it as the event
+  closes (`mourn`, beside the Mourner's grief), on the fight's own dice.
+- A cursed relic is never dealt (`relicPool`); the Hand of Glory comes only from its bargain, once, and is never sold
+  or eaten. Its rule is in the engine's `canReveal`: your pieces are shown by a clash or by your own act on your turn.
+- The new pacts' upkeep is paid at the stair, as every pact's is; their `when` says where they pay (`C.PACT_WHEN`:
+  an elite, a rest site, an unknown room).
