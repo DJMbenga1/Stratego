@@ -420,7 +420,8 @@ function prodCall(g, cfg, core, belief) {
  * action then followed by the best two moves or the game AI's, a turn-using one by both sides on the game AI), and the
  * best is called when it beats the plain best move by cfg.sigMargin (0.5 for a free action kept for later; a
  * turn-using one replaces the move). The run's price in sanity (the Seize, the artefacts) is weighed at cfg.sigPrice
- * (0.2) a point and paid only while the run keeps cfg.sigReserve (0.25) of its limit; Overhaul's parts are the run's
+ * (0.2) a point and paid only while the run keeps cfg.sigReserve (0.25) of its limit, and each piece of yours it shows
+ * at cfg.sigShow (1); Overhaul's parts are the run's
  * check. The two that only tell (the Jemmy, the Smoked Mirror) are taken by a rule in act(), since a sampled world
  * already knows what they would tell. Returns { action } or null. */
 const SIG_SEARCH = ['hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'shaft', 'sleight', 'seize', 'curseTablet'];
@@ -457,10 +458,14 @@ function sigCall(run, g, cfg, core, rng) {
     }
     const price = perSanity * sigPrice(run, id);
     for (const t of ts) {
-      const pre = s => !!Engine.useAction(s, 'player', id, t);
+      // What the action shows of yours (Draw the Wire's two traps, the Hymn's pair) is priced at cfg.sigShow (1) a
+      // piece: a few plies never see the horrors walk round a shown trap or read the Lullaby from it.
+      let shown = 0, k = 0;
+      const mineShown = s => s.pieces.filter(p => p.owner === 'player' && p.alive && p.revealed && p.seen !== 'start').length;
+      const pre = s => { const b = mineShown(s), ok = !!Engine.useAction(s, 'player', id, t); if (ok) { shown += Math.max(0, mineShown(s) - b); k++; } return ok; };
       let v = playOut(core.worlds, null, cfg, depth, pre);
       if (A.kind !== 'turn') for (const c of (core.top || []).slice(0, 2)) v = Math.max(v, playOut(core.worlds, c.m, cfg, depth, pre));
-      v -= price + (A.kind === 'turn' ? 0 : margin);
+      v -= price + (A.kind === 'turn' ? 0 : margin) + (cfg.sigShow != null ? cfg.sigShow : 1) * (k ? shown / k : 0);
       if (v > bv) { bv = v; best = { id, target: t }; }
     }
   }
