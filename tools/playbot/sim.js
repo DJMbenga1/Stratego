@@ -642,6 +642,8 @@ function playDescent(seed, kind, cfg) {
   out.draw = { legends: (run.legendsOffered || []).slice(), pity: run.pity ? run.pity.rare : 0 };
   out.final = { relics: run.relics.slice(), army: run.army.map(u => u.type), sanity: run.sanity, silver: run.silver, stats: run.stats };
   if (run.sanityAccounts) out.accounts = run.sanityAccounts;
+  // What the descent built of the occult (the Army tab's rows, Run.occultStats).
+  if (Run.occultStats) out.occult = Object.fromEntries(Run.occultStats(run));
   return out;
 }
 
@@ -673,6 +675,17 @@ function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const extra = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],
     5: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'], 6: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'mine', 'captain'] }[floor];
   for (const t of extra) Run.addUnit(run, t);
+  // The occult builds of the Battle Laboratory (tools/playbot/lab.js --occult): units added to both arms, then the
+  // pacts, lore and rites the build holds (given, not bought: neither arm pays for them), and a state of mind (sanity
+  // set to a Lucid, Steady or Shaken share of the limit). All before the board is dealt, as the fight's start reads them.
+  for (const t of (cfg && cfg.units) || []) Run.addUnit(run, t);
+  for (const id of (cfg && cfg.pacts) || []) { if (!C.PACTS[id]) throw new Error('no pact ' + id); (run.pacts ||= []).push(id); }
+  for (const id of (cfg && cfg.lore) || []) { if (!C.LORE[id]) throw new Error('no lore ' + id); (run.lore ||= {})[id] = ((run.lore || {})[id] || 0) + 1; }
+  for (const id of (cfg && cfg.rites) || []) { if (!C.RITES[id]) throw new Error('no rite ' + id); if (!run.ritebook.includes(id)) run.ritebook.push(id); }
+  if (cfg && cfg.mind) {
+    const m = run.maxSanity;
+    run.sanity = cfg.mind === 'lucid' ? m : cfg.mind === 'shaken' ? Math.max(1, Math.ceil(m * C.SANITY.shaken) - 1) : Math.round(m / 2);
+  }
   // Controlled abilities (the Battle Laboratory, tools/playbot/lab.js): each [type, ability] goes to the first unit of
   // that type that does not hold it yet.
   for (const [type, q] of (cfg && cfg.quirks) || []) {

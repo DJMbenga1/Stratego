@@ -4,6 +4,7 @@
  * (every flag, as every descent plays them), so that each pair differs only by the action economy and the rules built on it. Reads the playbot's fight records (tools/playbot/sim.js) and writes a table.
  *
  * node tools/playbot/lab.js [--seeds 6] [--floor 3] [--kind naive|smart] [--only swarm,elite] [--out docs/combat-results/LAB.md]
+ * node tools/playbot/lab.js --occult 1 [--seeds 6] [--floor 3] [--only brood,lucid] [--out docs/combat-results/LAB-OCCULT.md]
  *
  * The builds name no archetype to the player: they exist only here, as controls. Each is a party and the relics that
  * build leans on, and for the pass-2 builds the abilities its pieces hold (cfg.quirks, [type, ability] pairs); nothing in
@@ -37,6 +38,98 @@ const ARCHETYPES = {
   trapRefits: { start: 'watch', relics: [], quirks: [['mine', 'reinforcedSpring'], ['mine', 'foldingMechanism'], ['mine', 'signalBell'], ['mine', 'ratchet']] },
   mutationForms: { start: 'library', relics: [], quirks: [['runner', 'gills'], ['assassin', 'manyJointed'], ['seer', 'lidless'], ['sapper', 'paleHunger']] },
 };
+
+/* The occult builds (docs/OCCULT_OVERHAUL.md section 8, the brief's section 22): `--occult` fights each twice on the same
+ * seed, once as the bare army (plain: the same party, the same added units and the same state of mind, nothing of the
+ * occult) and once with its parts (built). Both arms play the base rules. The parts are given, not bought, so the table
+ * reads what the parts do in a fight; what a pact or a gift pays between fights (a master's gift, a floor's) is not in
+ * it, and the Indebted build holds only the pacts that act in a fight. units: added to both arms; quirks: mutations and
+ * abilities (built only); readRites: the rites the bot reads, first with a target first; mind: lucid, steady or shaken. */
+const OCCULT = {
+  fleshLegion: { start: 'library', units: ['runner', 'assassin'], relics: ['flesh_catalogue', 'black_anatomy', 'perfect_specimen'], lore: ['unnaturalLineage'],
+    quirks: [['captain', 'secondHeart'], ['captain', 'predatoryLimbs'], ['major', 'paleHunger'], ['runner', 'gills'], ['sapper', 'stoneBones'],
+      ['seer', 'lidless'], ['martyr', 'echoFlesh'], ['runner', 'manyJointed']] },
+  forbiddenChoir: { start: 'order', relics: ['black_communion'], lore: ['firstLanguage', 'endlessVerse', 'hereticsGospel', 'finalChapter'],
+    rites: ['summoning', 'stolenSecond', 'procession', 'borrowedEye', 'drawnBlade', 'lateHour'], readRites: ['drawnBlade', 'stolenSecond', 'borrowedEye', 'summoning', 'procession'] },
+  indebted: { start: 'grandarmy', pacts: ['hungryShelf', 'longTable', 'borrowedHours', 'borrowedRegiment', 'debtOfBlood'] },
+  lucid: { start: 'asylum', relics: ['ordered_mind', 'physicians_lantern'], lore: ['clearFlame', 'rollNames'], mind: 'lucid' },
+  madCongregation: { start: 'asylum', relics: ['whispering_dark', 'broken_seal', 'edge_of_madness'], lore: ['lastThought'], mind: 'shaken',
+    quirks: [['runner', 'gills'], ['assassin', 'predatoryLimbs'], ['captain', 'secondHeart'], ['major', 'paleHunger']] },
+  immortalOfficers: { start: 'grandarmy', relics: ['unquiet_champion', 'gospel_of_rebirth'], pacts: ['hollowThrone'], mind: 'shaken',
+    quirks: [['captain', 'secondHeart'], ['captain', 'stoneBones'], ['major', 'impossibleAnatomy'], ['major', 'secondHeart'], ['warlord', 'stoneBones']] },
+  brood: { start: 'kennel', relics: ['dark_assembly', 'inverted_crown'], pacts: ['borrowedRegiment'], rites: ['unnaturalHost'], readRites: ['unnaturalHost'], mind: 'shaken',
+    quirks: [['runner', 'broodWithin'], ['assassin', 'broodWithin'], ['martyr', 'broodWithin']] },
+  procession: { start: 'order', relics: ['tide_stained_psalter', 'black_communion', 'gospel_of_rebirth'], lore: ['bookOfReturning'],
+    rites: ['emptyGrave', 'procession'], readRites: ['emptyGrave', 'procession'], quirks: [['martyr', 'theDeathless'], ['runner', 'theDeathless']] },
+  minefield: { start: 'watch', relics: ['walking_wards', 'spare_spool'], lore: ['geometryTeeth'], pacts: ['circleBelow'], rites: ['teethBeneath'], readRites: ['teethBeneath'] },
+  unchanged: { start: 'grandarmy', relics: ['officers_commission', 'professional_army'], lore: ['bookUnchanged'], mind: 'lucid' },
+  // The brief's hybrids: the occult beside a military, relic or expedition plan.
+  mutatedAssassins: { start: 'burglars', relics: ['silver_dagger', 'anatomical_studies'], quirks: [['assassin', 'borrowedSkin'], ['assassin', 'predatoryLimbs'], ['runner', 'unseenMouth']],
+    rites: ['drawnBlade'], readRites: ['drawnBlade'] },
+  ritualSwarm: { start: 'kennel', lore: ['endlessVerse'], rites: ['drawnBlade', 'stolenSecond', 'hastenedStep'], readRites: ['stolenSecond', 'drawnBlade', 'hastenedStep'],
+    quirks: [['runner', 'joinedFlesh'], ['martyr', 'joinedFlesh']] },
+  occultEngineering: { start: 'works', lore: ['bookUnchanged'], rites: ['borrowedStep', 'hastenedStep'], readRites: ['hastenedStep', 'borrowedStep'], quirks: [['sapper', 'stoneBones'], ['martyr', 'secondHeart']] },
+  lucidPurse: { start: 'grandarmy', relics: ['letters_of_credit', 'benefactor', 'ordered_mind'], lore: ['clearFlame'], mind: 'lucid' },
+  pactOfficers: { start: 'grandarmy', relics: ['officers_commission'], pacts: ['hollowThrone', 'debtOfBlood'], quirks: [['captain', 'secondHeart'], ['major', 'stoneBones']] },
+  sacrificialIntel: { start: 'asylum', relics: ['martyrs_testament', 'funeral_bell', 'red_catalogue'], lore: ['grammarGrief'], rites: ['borrowedEye'], readRites: ['borrowedEye'],
+    quirks: [['seer', 'echoFlesh']] },
+};
+// The rules of the occult (js/occult.js, js/rites.js, js/minds.js, the mutations and the rite action): a fight's firings of
+// them by the player.
+let occultRules = null;
+function occultFired(fired) {
+  if (!occultRules) {
+    const Engine = require('../../js/engine.js'), C = require('../../js/content.js');
+    const txt = ['occult', 'rites', 'minds'].map(f => fs.readFileSync(path.join(__dirname, '../../js', f + '.js'), 'utf8')).join('\n');
+    occultRules = new Set(Object.keys(Engine.RULES).filter(id => C.MUTATIONS[id] || txt.includes("'" + id + "'")).concat(['rite']));
+  }
+  return Object.entries(fired || {}).filter(([k]) => k.endsWith('|player') && occultRules.has(k.split('|')[0])).reduce((n, [, v]) => n + v, 0);
+}
+
+function occultTable(a, seeds, floor, kind) {
+  const only = a.only ? a.only.split(',') : Object.keys(OCCULT);
+  const rows = [];
+  for (const name of only) {
+    const B = OCCULT[name];
+    if (!B) throw new Error('no occult build ' + name);
+    const arms = { plain: [], built: [] };
+    for (let i = 0; i < seeds; i++) {
+      const seed = 1000 + i;
+      for (const arm of ['plain', 'built']) {
+        const cfg = arm === 'plain' ? { start: B.start, units: B.units, mind: B.mind } : Object.assign({}, B);
+        const t0 = Date.now();
+        let t;
+        try { t = playFloorFight(seed, floor, kind, cfg, 'fight'); }
+        catch (e) { arms[arm].push({ error: String(e && e.message || e) }); continue; }
+        arms[arm].push(Object.assign(measure(t, Date.now() - t0), { occult: occultFired(t.fired) }));
+      }
+      process.stderr.write(`${name} ${i + 1}/${seeds}\n`);
+    }
+    rows.push({ name, B, arms });
+  }
+  const lines = [
+    '# The Battle Laboratory: the occult builds',
+    '',
+    `Generated by \`node tools/playbot/lab.js --occult 1 --seeds ${seeds} --floor ${floor} --kind ${kind}\` (docs/OCCULT_OVERHAUL.md section 8). Each build`,
+    `fought ${seeds} floor-${floor} fights on matched seeds, once as the bare army (plain: the same party, units and state of mind) and once`,
+    'with its occult parts (built), both under the base rules. The parts are given, not bought; what pays between fights',
+    '(a master\'s gift, a floor\'s, the Reading Room) is not here. The player is the playbot: it reads only the rites its build',
+    'lists, and takes a kept action as soon as one is open. Small samples: read the direction of a change, not its size.',
+    '',
+    '| Build | Party | Parts | Won plain / built | Turns | Attacks | Occult firings | Kept actions taken | Casualties | Decisions and actions | Errors |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+  ];
+  for (const r of rows) {
+    const ok = arm => r.arms[arm].filter(x => !x.error);
+    const both = k => `${f1(mean(ok('plain'), k))} / ${f1(mean(ok('built'), k))}`;
+    const errs = r.arms.plain.concat(r.arms.built).filter(x => x.error);
+    const parts = ['relics', 'pacts', 'lore', 'rites', 'quirks'].reduce((n, k) => n + ((r.B[k] || []).length), 0);
+    lines.push(`| ${r.name} | ${r.B.start}${r.B.mind ? ', ' + r.B.mind : ''} | ${parts} | ${pct(mean(ok('plain'), 'won'))} / ${pct(mean(ok('built'), 'won'))} | ${both('turns')} | ${both('attacks')} | ${both('occult')} | ${both('grantActs')} | ${both('casualties')} | ${both('clicks')} | ${errs.length ? errs.length + ': ' + errs[0].error.slice(0, 60) : '0'} |`);
+  }
+  lines.push('', 'Columns: each pair is plain / built. "Parts" counts the relics, pacts, lore, rites and mutations given; "Occult firings"',
+    'counts the player\'s firings of the rules of the occult (the mutations, the rites and their reading, the minds relics).', '');
+  return lines;
+}
 
 function parse(argv) {
   const a = {};
@@ -74,6 +167,12 @@ const pct = x => x == null ? '–' : Math.round(x * 100) + '%';
 function main() {
   const a = parse(process.argv);
   const seeds = +a.seeds || 6, floor = +a.floor || 3, kind = a.kind || 'naive';
+  if (a.occult) {
+    const lines = occultTable(a, seeds, floor, kind);
+    fs.writeFileSync(a.out || path.join(__dirname, '../../docs/combat-results/LAB-OCCULT.md'), lines.join('\n'));
+    process.stdout.write(lines.join('\n') + '\n');
+    return;
+  }
   const only = a.only ? a.only.split(',') : Object.keys(ARCHETYPES);
   const rows = [];
   for (const name of only) {
@@ -119,4 +218,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { ARCHETYPES, measure };
+module.exports = { ARCHETYPES, OCCULT, measure, occultFired };

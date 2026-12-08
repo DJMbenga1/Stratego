@@ -116,3 +116,22 @@ test('a kept action of the occult drawn in a fight is counted for the descent; o
   assert.ok(Run.useAction(run, 'drawBanked', t));
   assert.equal(run.stats.occultDraws, 1);
 });
+
+test('The Binding keeps a mutation once, keeps its exclusions, and a lent one stays lent', () => {
+  const run = Run.newRun({ seed: 5, start: 'order' });
+  run.screen = 'camp'; run.pending = {};
+  const [k, v] = [Run.addUnit(run, 'captain'), Run.addUnit(run, 'captain')];
+  k.quirks = ['secondHeart']; v.quirks = ['secondHeart', 'stoneBones', 'theDeathless'];
+  v.lent = ['theDeathless'];
+  assert.ok(Run.bind(run, k.uid, v.uid));
+  const u = run.army.find(x => x.uid === k.uid);
+  assert.equal(u.quirks.filter(q => q === 'secondHeart').length, 1, 'a mutation is one copy');
+  assert.ok(u.quirks.includes('stoneBones') && u.quirks.includes('theDeathless'));
+  assert.deepEqual(u.lent, ['theDeathless'], 'the lent mutation stays lent');
+  // The floor's end takes it back from the piece that kept it.
+  run.boons = [];
+  Run.covenantEnds(run);
+  assert.ok(!u.quirks.includes('theDeathless') && u.quirks.includes('stoneBones'));
+  // Every mutation it holds fits it, with none it excludes.
+  for (const q of u.quirks.filter(x => C.MUTATIONS[x])) assert.ok(C.mutationFits(q, u.type, run.startId, u.quirks.filter(x => x !== q)), q);
+});

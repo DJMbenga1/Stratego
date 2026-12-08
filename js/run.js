@@ -6215,8 +6215,16 @@
     if (vesselUid == null || bindWhy(run, keepUid, vesselUid)) return null;
     const k = run.army.find(u => u.uid === keepUid), v = run.army.find(u => u.uid === vesselUid);
     const from = k.type, to = bindResult(run, k, v);
-    // Every copy of every ability of both (docs/STACKING.md 4.3: a piece may hold an ability any number of times).
-    for (const q of v.quirks || []) k.quirks.push(q);
+    // Every copy of every ability of both (docs/STACKING.md 4.3: a piece may hold an ability any number of times). A
+    // mutation is one copy and keeps its exclusions (C.mutationFits): one the piece holds already, or that it cannot take,
+    // goes with the vessel; one lent for the floor (the Last Covenant, u.lent) stays lent, so binding never keeps it.
+    for (const q of v.quirks || []) {
+      if (C.MUTATIONS[q]) {
+        if (!C.mutationFits(q, to, run.startId, k.quirks)) continue;
+        if ((v.lent || []).includes(q)) (k.lent ||= []).push(q);
+      }
+      k.quirks.push(q);
+    }
     k.kills += v.kills || 0;
     const r = to !== k.type ? becomes(run, k, to) : { from, to, unit: k, changed: keepAbilities(run, k, k.type) };
     // The tide's mark: one of the Order's own (C.TIDE_MARKS), each with its price; a common one if it holds them all.
