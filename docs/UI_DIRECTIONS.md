@@ -189,6 +189,38 @@ end state. The Animations setting and reduced motion turn off the shakes, flashe
 particles; the stains still appear (as they land) and the cards are dealt face up. Nothing new is written on
 the screen: the words are the game's own (`GRAT_WORDS`), shown where they are today.
 
+### Everywhere else the game moves
+
+Then the owner asked where else the game could use animations, and to add them all (8 Dec 2026). Seventeen
+more scenes are in the same Effects view, grouped as the game is: `fx-board.js` holds the board's and the
+army's scenes and `fx-run.js` the HUD's and the descent's, on the same raster, rules and recording as the
+kills and finds (`?view=fx&fx=<id>`, and `&f=<floor>` for the scenes that show a floor's matter).
+
+| Group | Scene (`fx=`) | What you see |
+|---|---|---|
+| The board | A clash (`clash`) | both rank plates fly to the middle of the two squares and meet; the loser's plate cracks and falls. Three attacks: a win (a War Eagle 6 on a hidden Hive 5), a tie (both fall), and a drawn-back attack where the power that did it shows its own violet plate (Steel, for 3 sanity) |
+| | A trap (`trap`) | a Counterfeit bursts in the floor's own matter (paper, gilt, water, salt, rust, flesh) and the board jolts; an Engineer defusing one makes it crack and crumble instead |
+| | A relic fires (`relic`) | the relic's icon in the HUD jumps, its light runs to the piece it acts on and rims it: you always see which relic did it (the Bull's-eye Lantern drawing a Courier back) |
+| | An ability fires (`ability`) | the pieces it needs are bracketed and joined, and the ability's tag shows over them (Formation winning a tie beside a friend) |
+| | A power reveals (`reveal`) | a power's reveal develops in violet (an attack's flashes white): the Eye in the Wall opens, the hidden horror shows through it, the sanity it costs leaves the HUD, the Eye closes; a deduction's pencil mark is written onto a hidden piece |
+| | A move (`move`) | pieces slide square by square, a run leaves a trail and a step hops; the turn's plaque turns over; a hidden horror glides and is marked as moved |
+| Your army | A promotion (`promotion`) | the rank plate turns over to its new rank and a chevron rises (the Veterans' third kill) |
+| | Extra actions (`actions`) | an earned action drops onto the action list as it is earned and is struck through when spent |
+| | Sanity and silver (`meters`) | sanity drains a point at a time, each point falling off the tube; crossing into Shaken cracks the tube, shakes its icon and shows the state on it; silver counts up coin by coin, each coin landing in the purse |
+| | A mutation (`mutation`) | veins grow over the piece's portrait, the figure ripples, the mutation stays on it (gills on the Sharpshooter's neck), the veins sink back and the mutation's tag is stamped onto its card |
+| Between fights | A master wakes (`wake`) | the board dims but for its square, rings spread, the master rises out of the floor, then the title card says why |
+| | A lost fight (`defeat`) | the piece that was taken breaks, the board goes dark from its edges in, your pieces topple one by one, then the title card |
+| | The map's walk (`walk`) | the way to the chosen room is carved in the floor's matter as the You plaque walks it, and the rooms beyond open one after the other |
+| | The descent (`descent`) | the old floor's rock falls over the screen in columns, the new floor is named, and the rock falls away below to show it |
+| | The expedition wheel (`wheel`) | each turn rolls the portraits round and ticks the stops along; turns slow as they go and the wheel settles with a small bounce |
+| | A rite is read (`rite`) | in a Reading Room the rite's sigil is drawn stroke by stroke in violet ink, flares once, and its price leaves the HUD (the HUD stays lit over the room's dim) |
+| | A pact is sealed (`pact`) | a wax seal comes down on the pact's plate with the pact's sign pressed in, the card jolts, the wax spreads, spatters and cools darker, and the button reads Sealed |
+
+The same rules hold for all of them: nothing waits for you and any key ends them; the Animations setting and
+reduced motion leave only the end states (a plate showing its new rank, a carved way, a stamped tag); every
+word shown is one the game already prints. A scene measures the screen only after its images and fonts have
+loaded (a font only one screen uses loads at that screen's first layout and moves what is under it).
+
 ## 8. Bringing it into the game
 
 1. **The kit first, in today's look.** Map the 167 skin assets onto the kit's parts: one panel, one inset,
@@ -208,11 +240,14 @@ the screen: the words are the game's own (`GRAT_WORDS`), shown where they are to
    `tools/skin-preview.html` to the kit.
 5. **Effects.** Move `fx.js`'s raster, blood and rarity reveals into the game's gratification layer
    (`js/ui.js`, which already plays a feat's title card, burst and shake on `.housing > canvas.fx-parts`): the
-   stains on a canvas between the board's tiles and its pieces, cleared when a fight starts.
+   stains on a canvas between the board's tiles and its pieces, cleared when a fight starts. Then the rest,
+   each where the game already reports it: clashes, traps and moves from the fight's events, a relic's or
+   ability's scene where its rule fires (the log already names it), the meters from `sanity()` and the
+   purse, the map's walk, the descent and the wheel from their screens.
 6. **Checks.** `npm test`, `tools/browser-check.js`, and the screenshots of every screen on every floor at
    1440×900 and a small window, compared with the prototype.
 
 The prototype's files: `pixel.js` (canvas helpers, nine-slice and texture builders), `data.js` (one run's
 worth of the game's words), `directions.js`, `floors.js`, `screens.js` (the markup), `kit.css` (the shared
-geometry), `directions.css` (each direction's inks and type), `fx.js` and `fx.css` (the effects), `today/` (the game as
+geometry), `directions.css` (each direction's inks and type), `fx.js`, `fx-board.js`, `fx-run.js` and `fx.css` (the effects), `today/` (the game as
 it is).

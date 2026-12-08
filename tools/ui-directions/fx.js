@@ -538,11 +538,16 @@
     return { dur: K.dur, frame, name: K.name, note: K.note, crop: () => { const a = box(cards[0], dv), b = box(cards[2], dv), h = box(dv.querySelector('.shead'), dv), f = box(dv.querySelector('.sfoot'), dv); return { x: a.x - 90, y: h.y - 20, w: b.x + b.w - a.x + 180, h: f.y + f.h - h.y + 40 }; } };
   }
 
-  const SCENES = { kill: KILLS.kill, upset: KILLS.upset, master: KILLS.master, rare: SPOILS.rare, legendary: SPOILS.legendary };
+  // The scenes, by group, in the order the gallery lists them. fx-board.js and fx-run.js add theirs.
+  const SCENES = {};
+  const add = (id, def) => { SCENES[id] = def; };
+  for (const id of Object.keys(KILLS)) add(id, { ...KILLS[id], group: 'Kills', make: dv => killScene(dv, id) });
+  for (const id of Object.keys(SPOILS)) add(id, { ...SPOILS[id], group: 'Finds', make: dv => spoilsScene(dv, id) });
   // Build a scene in a device element already in the page (its board and cards must have their size).
-  async function setup(dv, id) {
+  async function setup(dv, id, opts = {}) {
     await document.fonts.ready;
-    return KILLS[id] ? killScene(dv, id) : spoilsScene(dv, id);
+    return SCENES[id].make(dv, opts);
   }
-  root.UIFX = { SCENES, setup, FPS };
+  const lib = { FPS, U, BAYER, on, col, C, raster, rng, gauss, fr, q, ev, seq, box, L, spritePx, overlay, star, splat, spike, burst, makeBurst, pool, FRESH, DRY };
+  root.UIFX = { SCENES, setup, add, lib, FPS };
 })(typeof self !== 'undefined' ? self : this);

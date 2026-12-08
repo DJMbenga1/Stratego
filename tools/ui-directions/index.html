@@ -39,7 +39,9 @@ html, body { margin: 0; background: #121116; color: #ddd6c4; font: 18px/1.35 'Je
 .floorrow .fi { font-size: 16px; color: #b8b0a0; margin: 0; }
 .floorrow .sw { display: flex; gap: 4px; margin-top: 8px; }
 .floorrow .sw i { width: 18px; height: 18px; display: block; outline: 2px solid #000; }
-.fxbar { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
+.fxbar { display: flex; flex-wrap: wrap; gap: 4px 4px; margin: 0 0 10px; align-items: center; }
+.fxbar > span { color: #857b6c; font-size: 15px; text-transform: uppercase; letter-spacing: .1em; margin: 0 4px 0 10px; }
+.fxbar > span:first-child { margin-left: 0; }
 .fxbar button { font: 18px/1 'Jersey 10', monospace; background: #24222c; color: #ddd6c4; border: 2px solid #3a3744; padding: 5px 10px; cursor: pointer; }
 .fxbar button.on { background: #f0d98c; color: #1a140a; border-color: #f0d98c; }
 .fxnote { max-width: 100ch; color: #b8b0a0; margin: 0 0 12px; }
@@ -58,7 +60,7 @@ body.bare .bar, body.bare .intro { display: none; }
 <div class="g">
   <header class="intro">
     <h1>One interface, six floors</h1>
-    <p class="lede">One kit for the whole interface, each part one material, so no screen looks like a separate feature. The owner chose D, Enamel &amp; Signal (8 Dec 2026); A to C stay here for comparison. Under it, each of the six floors is its own place: its passages carved through the floor's own matter on the map, its own battlefield, backdrop and light. Every screen is built from one markup and the game's own sprites and words. Effects plays the kills (blood on good ones) and the finds by rarity.</p>
+    <p class="lede">One kit for the whole interface, each part one material, so no screen looks like a separate feature. The owner chose D, Enamel &amp; Signal (8 Dec 2026); A to C stay here for comparison. Under it, each of the six floors is its own place: its passages carved through the floor's own matter on the map, its own battlefield, backdrop and light. Every screen is built from one markup and the game's own sprites and words. Effects plays the kills (blood on good ones), the finds by rarity, and the rest of the game in motion: the board, your army, and the descent between fights.</p>
   </header>
   <nav class="bar" aria-label="What to show">
     <div class="grp" id="views"><span>View</span></div>
@@ -79,6 +81,8 @@ body.bare .bar, body.bare .intro { display: none; }
 <script src="floors.js"></script>
 <script src="screens.js"></script>
 <script src="fx.js"></script>
+<script src="fx-board.js"></script>
+<script src="fx-run.js"></script>
 <script>
 (function () {
   'use strict';
@@ -90,7 +94,7 @@ body.bare .bar, body.bare .intro { display: none; }
   document.head.append(st);
 
   const q = new URLSearchParams(location.search);
-  const state = { view: q.get('view') || 'dir', d: q.get('d') || 'enamel', s: q.get('s') || 'fight', f: +(q.get('f') || 3), full: q.has('full'), fx: q.get('fx') || 'upset' };
+  const state = { view: q.get('view') || 'dir', d: q.get('d') || 'enamel', s: q.get('s') || 'fight', f: +(q.get('f') || 3), full: q.has('full'), fx: q.get('fx') || 'upset', fPicked: q.get('view') === 'fx' && q.has('f') };
   if (state.full) document.body.classList.add('full');
   if (q.has('bare')) document.body.classList.add('bare');
   const VIEWS = { dir: 'One direction', compare: 'Compare directions', floors: 'The six floors', fx: 'Effects', today: 'Today' };
@@ -98,7 +102,8 @@ body.bare .bar, body.bare .intro { display: none; }
   function setUrl() {
     const p = new URLSearchParams();
     if (state.view !== 'dir') p.set('view', state.view);
-    p.set('d', state.d); p.set('s', state.s); p.set('f', state.f);
+    p.set('d', state.d); p.set('s', state.s);
+    if (state.view !== 'fx' || state.fPicked) p.set('f', state.f);
     if (state.view === 'fx') p.set('fx', state.fx);
     if (state.full) p.set('full', '1');
     history.replaceState(null, '', '?' + p);
@@ -112,7 +117,7 @@ body.bare .bar, body.bare .intro { display: none; }
         b.type = 'button'; b.textContent = text;
         if (String(state[key]) === String(v)) b.classList.add('on');
         b.setAttribute('aria-pressed', String(state[key]) === String(v));
-        b.onclick = () => { state[key] = key === 'f' ? +v : v; draw(); };
+        b.onclick = () => { state[key] = key === 'f' ? +v : v; if (key === 'f' && state.view === 'fx') state.fPicked = true; draw(); };
         el.append(b);
       }
     };
@@ -145,13 +150,16 @@ body.bare .bar, body.bare .intro { display: none; }
   let fxRun = 0;
   function fxView(out) {
     const run = ++fxRun;
-    out.innerHTML = `<div class="fxbar">${Object.entries(UIFX.SCENES).map(([id, s]) => `<button type="button" data-fx="${id}" class="${id === state.fx ? 'on' : ''}">${s.name}</button>`).join('')}<button type="button" data-replay>Replay</button></div>
+    let grp = '';
+    const order = [...new Set(Object.values(UIFX.SCENES).map(s => s.group))];   // scenes come from three files: list them by group
+    const btns = Object.entries(UIFX.SCENES).sort((a, b) => order.indexOf(a[1].group) - order.indexOf(b[1].group)).map(([id, s]) => (s.group !== grp ? `<span>${grp = s.group}</span>` : '') + `<button type="button" data-fx="${id}" class="${id === state.fx ? 'on' : ''}">${s.name}</button>`).join('');
+    out.innerHTML = `<div class="fxbar">${btns}<button type="button" data-replay style="margin-left:10px">Replay</button></div>
       <p class="fxnote">${UIFX.SCENES[state.fx].note}</p><div class="${state.full ? '' : 'th'}"><span class="${state.full ? '' : 'frame'}"><div class="dv"></div></span></div>`;
     if (state.full) out.querySelector('.fxbar').style.margin = '8px';
     const dv = out.querySelector('.dv');
     if (!state.full) dv.style.transform = `scale(${out.querySelector('.frame').clientWidth / 1440})`;
     out.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { state.fx = b.dataset.fx; draw(); });
-    UIFX.setup(dv, state.fx).then(sc => {
+    UIFX.setup(dv, state.fx, { floor: state.fPicked ? state.f : undefined }).then(sc => {
       if (run !== fxRun) return;
       window.FXSCENE = sc; sc.frame(0);
       if (q.has('rec')) return;
