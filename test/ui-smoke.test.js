@@ -771,6 +771,9 @@ test('a large desktop roster can filter reserves, compare abilities and edit the
     await page.keyboard.press('Escape');
     assert.ok(await page.locator('#ability-tooltip').isHidden(), 'Escape dismisses the ability card');
     assert.equal(await compared.count(), 2, 'and leaves the army view as it was');
+    // The pointer leaves the ability: when P opens the army view again, the word would come back under a resting
+    // pointer and open its card, and the Escape that follows would rightly close the card, not the view.
+    await page.mouse.move(1, 1);
     await page.keyboard.press('Escape');
     assert.ok(await board.evaluate(el => el === document.activeElement));
     assert.equal(await board.getAttribute('aria-activedescendant'), cursor);
