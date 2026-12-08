@@ -4,7 +4,8 @@
  * variant, 'silence' no sound at all, 'keep' (a floor's music kept), 'again' sent back for another round. round: the
  * round the pick was made in (2: chosen among round 2's versions, which replaced round 1's), or the round still to come.
  * Keys are sound ids; music is keyed 'music:<track id>'. Round 2's picks came on 8 Dec 2026 ("for the floors music,
- * keep it all for now, but make it easy in the code for me to change it with external music files if I want to"). */
+ * keep it all for now, but make it easy in the code for me to change it with external music files if I want to").
+ * Round 3's picks came the same day: the seven sent back in round 2 each chosen, the floors kept. */
 (function (root) {
   'use strict';
   const Lab = root.Lab;
@@ -22,7 +23,7 @@
     "sting-elite": { pick: "A", by: 'owner' },
     "sting-master-fight": { pick: "A", by: 'owner' },
     "sting-wake": { pick: "A", by: 'owner' },
-    "sting-win": { pick: "again", by: 'owner', round: 3, note: "More of a haunting victory." },
+    "sting-win": { pick: "B", by: 'owner', round: 3, note: "More of a haunting victory." },
     "sting-flawless": { pick: "A", by: 'owner' },
     "sting-lost": { pick: "B", by: 'owner' },
     "sting-master-falls": { pick: "B", by: 'owner' },
@@ -30,7 +31,7 @@
     "sting-descent-lost": { pick: "B", by: 'owner' },
     "ui-hover": { pick: "silence", by: 'owner', note: "Silence." },
     "ui-press": { pick: "A", by: 'owner', round: 2, note: "Sounds too annoying." },
-    "ui-confirm": { pick: "again", by: 'owner', round: 3 },
+    "ui-confirm": { pick: "B", by: 'owner', round: 3 },
     "ui-back": { pick: "B", by: 'owner' },
     "ui-refuse": { pick: "B", by: 'owner' },
     "ui-tab": { pick: "A", by: 'owner' },
@@ -43,17 +44,17 @@
     "ui-wheel-step": { pick: "A", by: 'owner' },
     "ui-wheel-settle": { pick: "A", by: 'owner' },
     "ui-set-out": { pick: "B", by: 'owner' },
-    "ui-continue": { pick: "again", by: 'owner', round: 3 },
+    "ui-continue": { pick: "A", by: 'owner', round: 3 },
     "ui-tooltip": { pick: "B", by: 'owner' },
     "map-step": { pick: "C", by: 'owner', round: 2 },
     "map-fight": { pick: "B", by: 'owner' },
     "map-elite": { pick: "C", by: 'owner', round: 2 },
     "map-master": { pick: "B", by: 'owner' },
     "map-shop": { pick: "B", by: 'owner' },
-    "map-camp": { pick: "again", by: 'owner', round: 3, note: "Should be slow crackling fire. Relaxing." },
+    "map-camp": { pick: "C", by: 'owner', round: 3, note: "Should be slow crackling fire. Relaxing." },
     "map-reading": { pick: "B", by: 'owner', round: 2, note: "More mysterious, occult." },
     "map-event": { pick: "B", by: 'owner', round: 2 },
-    "map-recruit": { pick: "again", by: 'owner', round: 3 },
+    "map-recruit": { pick: "C", by: 'owner', round: 3 },
     "map-stair": { pick: "A", by: 'owner' },
     "map-locked": { pick: "A", by: 'owner' },
     "arr-pick": { pick: "A", by: 'owner' },
@@ -93,7 +94,7 @@
     "san-shaken": { pick: "B", by: 'owner', round: 2 },
     "san-rout": { pick: "B", by: 'owner', round: 2 },
     "san-haunt": { pick: "B", by: 'owner' },
-    "san-stare": { pick: "again", by: 'owner', round: 3 },
+    "san-stare": { pick: "A", by: 'owner', round: 3 },
     "san-last": { pick: "A", by: 'owner' },
     "san-toll": { pick: "A", by: 'owner' },
     "grow-silver": { pick: "A", by: 'owner' },
@@ -107,7 +108,7 @@
     "grow-ability-major": { pick: "B", by: 'owner' },
     "grow-ability-rare": { pick: "B", by: 'owner' },
     "grow-rank": { pick: "C", by: 'owner', round: 2 },
-    "grow-recruit": { pick: "again", by: 'owner', round: 3 },
+    "grow-recruit": { pick: "A", by: 'owner', round: 3 },
     "grow-dismiss": { pick: "A", by: 'owner', round: 2 },
     "grow-draft": { pick: "A", by: 'owner' },
     "grow-refund": { pick: "A", by: 'owner' },

@@ -80,7 +80,8 @@ picks** to send back.
 - Round 2: six new floors (low, dark ambience, no lead to tire the ear, drums in the fights, each floor its own) and
   three versions of each sound sent back, built from real materials rather than oscillator beeps. The owner kept every
   floor and chose 38 sounds; seven went back again.
-- Round 3: those seven.
+- Round 3: those seven, three versions each. The owner chose one of each and kept the floors: every sound now plays
+  the version chosen, and nothing waits on another round.
 
 ## The meter
 
