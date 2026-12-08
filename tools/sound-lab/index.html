@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Lab: None of Us May Wake</title>
+<meta name="claude:search" content="A listening page for a dark tabletop roguelike's audio: six floor music themes that layer up from map to fight to boss, short musical stings, and over a hundred proposed sound effects beside the game's current ones. Play each, compare variants, pick a favourite and leave a note, then copy the picks. Oak, brass and paper look.">
 <style>
   :root { --oak: #1d150f; --oak2: #2a1f16; --paper: #e9dec4; --paper2: #ddd0b1; --ink: #2a2016; --faint: #6d5d48;
     --brass: #b8913f; --brass2: #8c6c2c; --violet: #5e4a80; --iron: #4b4f55; --red: #8a3a2c; }
@@ -73,8 +74,9 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const MENU_SRC = '../../audio/the-door-that-should-not-open.mp3', MENU_VOL = 0.14;
   let ctx = null, musicOut = null, sfxOut = null, sfxKit = null, player = null, playing = null, menuEl = null;
-  const picks = JSON.parse(localStorage.getItem('soundlab.picks') || '{}');
-  const savePicks = () => localStorage.setItem('soundlab.picks', JSON.stringify(picks));
+  let picks = {};
+  try { picks = JSON.parse(localStorage.getItem('soundlab.picks') || '{}') || {}; } catch (e) { picks = {}; }
+  const savePicks = () => { try { localStorage.setItem('soundlab.picks', JSON.stringify(picks)); } catch (e) { /* kept for this visit only */ } };
 
   function audio() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
@@ -251,7 +253,10 @@
     if (b.dataset.all) return playAll(b.dataset.all, b.dataset.v);
     if (b.id === 'stop-all') { clearTimeout(allTimer); stopMusic(); return; }
     if (b.id === 'copy-picks') { const t = $('#picks-text'); t.select(); navigator.clipboard?.writeText(t.value).catch(() => document.execCommand('copy')); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); return; }
-    if (b.id === 'clear-picks' && confirm('Clear every pick and note?')) { for (const k in picks) delete picks[k]; savePicks(); location.reload(); }
+    if (b.id === 'clear-picks') {
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Click again to clear every pick'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Clear every pick'; }, 3000); return; }
+      for (const k in picks) delete picks[k]; savePicks(); location.reload();
+    }
   });
   document.addEventListener('change', e => {
     const k = e.target.dataset.pick;
