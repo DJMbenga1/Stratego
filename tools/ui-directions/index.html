@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Jacquarda+Bastarda+9&family=Jersey+10&family=Jersey+15&family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="directions.css">
+<link rel="stylesheet" href="fx.css">
 <style>
 /* The gallery round the prototypes: quiet and neutral, so it favours no direction. */
 html, body { margin: 0; background: #121116; color: #ddd6c4; font: 18px/1.35 'Jersey 10', monospace; }
@@ -38,6 +39,10 @@ html, body { margin: 0; background: #121116; color: #ddd6c4; font: 18px/1.35 'Je
 .floorrow .fi { font-size: 16px; color: #b8b0a0; margin: 0; }
 .floorrow .sw { display: flex; gap: 4px; margin-top: 8px; }
 .floorrow .sw i { width: 18px; height: 18px; display: block; outline: 2px solid #000; }
+.fxbar { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
+.fxbar button { font: 18px/1 'Jersey 10', monospace; background: #24222c; color: #ddd6c4; border: 2px solid #3a3744; padding: 5px 10px; cursor: pointer; }
+.fxbar button.on { background: #f0d98c; color: #1a140a; border-color: #f0d98c; }
+.fxnote { max-width: 100ch; color: #b8b0a0; margin: 0 0 12px; }
 .today img { width: 100%; display: block; outline: 2px solid #2a2832; }
 .notes { columns: 2 460px; column-gap: 32px; color: #b8b0a0; margin: 0 0 18px; }
 .notes p { margin: 0 0 10px; break-inside: avoid; }
@@ -53,7 +58,7 @@ body.bare .bar, body.bare .intro { display: none; }
 <div class="g">
   <header class="intro">
     <h1>One interface, six floors</h1>
-    <p class="lede">One kit for the whole interface, each part one material, so no screen looks like a separate feature. The owner chose D, Enamel &amp; Signal (8 Dec 2026); A to C stay here for comparison. Under it, each of the six floors is its own place: its passages carved through the floor's own matter on the map, its own battlefield, backdrop and light. Every screen is built from one markup and the game's own sprites and words.</p>
+    <p class="lede">One kit for the whole interface, each part one material, so no screen looks like a separate feature. The owner chose D, Enamel &amp; Signal (8 Dec 2026); A to C stay here for comparison. Under it, each of the six floors is its own place: its passages carved through the floor's own matter on the map, its own battlefield, backdrop and light. Every screen is built from one markup and the game's own sprites and words. Effects plays the kills (blood on good ones) and the finds by rarity.</p>
   </header>
   <nav class="bar" aria-label="What to show">
     <div class="grp" id="views"><span>View</span></div>
@@ -73,6 +78,7 @@ body.bare .bar, body.bare .intro { display: none; }
 <script src="directions.js"></script>
 <script src="floors.js"></script>
 <script src="screens.js"></script>
+<script src="fx.js"></script>
 <script>
 (function () {
   'use strict';
@@ -84,15 +90,16 @@ body.bare .bar, body.bare .intro { display: none; }
   document.head.append(st);
 
   const q = new URLSearchParams(location.search);
-  const state = { view: q.get('view') || 'dir', d: q.get('d') || 'enamel', s: q.get('s') || 'fight', f: +(q.get('f') || 3), full: q.has('full') };
+  const state = { view: q.get('view') || 'dir', d: q.get('d') || 'enamel', s: q.get('s') || 'fight', f: +(q.get('f') || 3), full: q.has('full'), fx: q.get('fx') || 'upset' };
   if (state.full) document.body.classList.add('full');
   if (q.has('bare')) document.body.classList.add('bare');
-  const VIEWS = { dir: 'One direction', compare: 'Compare directions', floors: 'The six floors', today: 'Today' };
+  const VIEWS = { dir: 'One direction', compare: 'Compare directions', floors: 'The six floors', fx: 'Effects', today: 'Today' };
 
   function setUrl() {
     const p = new URLSearchParams();
     if (state.view !== 'dir') p.set('view', state.view);
     p.set('d', state.d); p.set('s', state.s); p.set('f', state.f);
+    if (state.view === 'fx') p.set('fx', state.fx);
     if (state.full) p.set('full', '1');
     history.replaceState(null, '', '?' + p);
   }
@@ -125,6 +132,7 @@ body.bare .bar, body.bare .intro { display: none; }
     return a;
   }
   function fit() {
+    if (state.view === 'fx') return;
     document.querySelectorAll('.dv').forEach(dv => SCR.fitBoard(dv));
     document.querySelectorAll('.th .frame').forEach(fr => { const dv = fr.querySelector('.dv'); if (dv) dv.style.transform = `scale(${fr.clientWidth / 1440})`; });
   }
@@ -132,10 +140,33 @@ body.bare .bar, body.bare .intro { display: none; }
     const m = DIR.DIRS[d].meta;
     return `<div class="pitch"><span class="t">${m.tag}</span><h2>${m.name} <span style="color:#857b6c">· ${m.material}</span></h2><p>${m.pitch}</p></div>`;
   }
+  // The effects: one scene at a time, played in a loop (a pause at the end of each), or driven frame by frame
+  // by a recorder (?rec=1 leaves window.FXSCENE to it).
+  let fxRun = 0;
+  function fxView(out) {
+    const run = ++fxRun;
+    out.innerHTML = `<div class="fxbar">${Object.entries(UIFX.SCENES).map(([id, s]) => `<button type="button" data-fx="${id}" class="${id === state.fx ? 'on' : ''}">${s.name}</button>`).join('')}<button type="button" data-replay>Replay</button></div>
+      <p class="fxnote">${UIFX.SCENES[state.fx].note}</p><div class="${state.full ? '' : 'th'}"><span class="${state.full ? '' : 'frame'}"><div class="dv"></div></span></div>`;
+    if (state.full) out.querySelector('.fxbar').style.margin = '8px';
+    const dv = out.querySelector('.dv');
+    if (!state.full) dv.style.transform = `scale(${out.querySelector('.frame').clientWidth / 1440})`;
+    out.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { state.fx = b.dataset.fx; draw(); });
+    UIFX.setup(dv, state.fx).then(sc => {
+      if (run !== fxRun) return;
+      window.FXSCENE = sc; sc.frame(0);
+      if (q.has('rec')) return;
+      let t0 = performance.now();
+      out.querySelector('[data-replay]').onclick = () => { t0 = performance.now(); };
+      const tick = now => { if (run !== fxRun) return; const t = ((now - t0) / 1000) % (sc.dur + 1.2); sc.frame(t); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+  }
   function draw() {
     setUrl(); bar();
     const out = document.getElementById('out');
     out.innerHTML = '';
+    fxRun++;
+    if (state.view === 'fx') { fxView(out); return; }
     if (state.full) {
       const dv = document.createElement('div');
       SCR.render(dv, state.d, state.f, state.s);

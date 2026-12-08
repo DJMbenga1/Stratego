@@ -80,7 +80,7 @@
   --san-fill: #ece3c8; --san-lit: #ffffff;
   --k-piece: transparent; --k-piece-ink: #bdb49c; --k-upgrade: transparent; --k-upgrade-ink: #bdb49c; --k-relic: transparent; --k-relic-ink: #bdb49c;
   --art-bg: #17161c; --art-border: 2px solid #0b0a0e; --rare-edge: transparent;
-  --rar-common: #b4ad98; --rar-uncommon: #6fa8b8; --rar-rare: #d8ac52;
+  --rar-common: #b4ad98; --rar-uncommon: #6fa8b8; --rar-rare: #d8ac52; --rar-legendary: #ef7a4e;
   --f-btn: 'Silkscreen'; --btn-size: 16px; --btn-tt: uppercase; --tab-size: 16px; --btn-pad: 4px 10px 3px 12px;
   --disp-tt: uppercase; --disp-w: 700; --disp-big: 40px; --sec-size: 24px; --crest-size: 24px; --fname-size: 24px; --logo-size: 72px; --disp-ls: .02em;
   --lab-size: 13px; --lab-ls: .06em; --tag-size: 13px; --tag-tt: uppercase; --kbd-size: 13px; --plq-size: 16px;

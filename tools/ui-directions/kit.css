@@ -196,6 +196,7 @@
 .dv .card.r-rare { box-shadow: 0 0 0 4px var(--rare-edge, #c89c48), var(--card-shadow, 6px 6px 0 rgba(3, 2, 6, .6)); }
 .dv .card.r-uncommon { border-image: var(--a-card-u, var(--a-card)); }
 .dv .card.r-rare { border-image: var(--a-card-r, var(--a-card)); }
+.dv .card.r-legendary { border-image: var(--a-card-l, var(--a-card-r, var(--a-card))); box-shadow: 0 0 0 4px var(--rare-edge, #c89c48), var(--card-shadow, 6px 6px 0 rgba(3, 2, 6, .6)); --rar-col: var(--rar-legendary, inherit); }
 .dv .card.r-common { --rar-col: var(--rar-common, inherit); }
 .dv .card.r-uncommon { --rar-col: var(--rar-uncommon, inherit); }
 .dv .card.r-rare { --rar-col: var(--rar-rare, inherit); }

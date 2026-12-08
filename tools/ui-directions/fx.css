@@ -1,0 +1,12 @@
+/* Effects (fx.js): the overlay every effect is drawn on, the board's stains, the word and the title card.
+ * The overlay is one logical pixel to two CSS px, like every other piece of art. */
+.dv .fxo { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; z-index: 40; pointer-events: none; image-rendering: pixelated; }
+.dv .fxb { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; image-rendering: pixelated; }
+.dv .fxword { position: absolute; z-index: 41; display: none; transform-origin: 50% 100%; border-style: solid; border-image: var(--a-plq-you); border-width: var(--a-plq-you-bw);
+  padding: 5px 12px 4px; font: 400 22px/1 var(--f-disp); color: var(--plq-you-ink, #1f1e25); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; pointer-events: none; }
+.dv .fxtitle { position: absolute; z-index: 41; display: none; transform: translate(-50%, -50%); border-style: solid; border-image: var(--a-frame); border-width: var(--a-frame-bw);
+  background: var(--t-panel); background-clip: padding-box; padding: 16px 48px 14px; text-align: center; white-space: nowrap; pointer-events: none; }
+.dv .fxtitle b { display: block; font: 400 48px/1 var(--f-disp); color: var(--disp-col); text-transform: uppercase; }
+.dv .fxtitle span { display: block; margin-top: 10px; font: 400 16px/1 var(--f-lab); color: var(--sec-col); text-transform: uppercase; letter-spacing: .12em; }
+.dv .fxback, .dv .fxflash { position: absolute; z-index: 6; pointer-events: none; image-rendering: pixelated; }
+.dv .fxflash { display: none; background: #f6eed8; }

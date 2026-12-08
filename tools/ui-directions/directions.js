@@ -212,6 +212,10 @@
     const cardE = stripe => frame({ t: 5, r: 5, b: 6, l: 5, e: 8,
       sides: { top: [iron, lit, plateC, stripe, plateC], left: [iron, lit, plateC, stripe, plateC],
         right: [iron, shade, plateC, stripe, plateC], bottom: [iron, iron, shade, plateC, stripe, plateC] }, fill: null, corner: chamfer(1) });
+    // A legendary: a gilt edge where the others are lit, and a signal-vermilion pinstripe.
+    const cardL = frame({ t: 5, r: 5, b: 6, l: 5, e: 8,
+      sides: { top: [iron, '#e8c66a', plateC, '#e0603c', plateC], left: [iron, '#e8c66a', plateC, '#e0603c', plateC],
+        right: [iron, '#9a6a24', plateC, '#e0603c', plateC], bottom: [iron, iron, '#9a6a24', plateC, '#e0603c', plateC] }, fill: null, corner: chamfer(1) });
     // The art window: a recess, and a pool of lamplight on its floor (dithered, no gradient).
     const artBg = img(144, 64, g => {
       for (let y = 0; y < 64; y++) for (let x = 0; x < 144; x++) put(g, x, y, y > 46 ? '#131217' : '#17161c');
@@ -227,7 +231,7 @@
       },
       frames: {
         frame: big(black, cream), inset: frame({ t: 1, r: 1, b: 1, l: 1, e: 4, sides: { top: ['#0b0a0e'], left: ['#0b0a0e'], right: ['#34323d'], bottom: ['#34323d'] }, fill: '#17161b' }),
-        card: cardE('#8e8775'), 'card-u': cardE('#6fa8b8'), 'card-r': cardE('#c89c48'),
+        card: cardE('#8e8775'), 'card-u': cardE('#6fa8b8'), 'card-r': cardE('#c89c48'), 'card-l': cardL,
         art: frame({ t: 2, r: 2, b: 2, l: 2, e: 4, sides: { top: [iron, '#0f0e13'], left: [iron, '#0f0e13'], right: ['#3a3844', shade], bottom: ['#3a3844', shade] } }),
         btn: plateE(yellow, '#1f1e25'), 'btn-s': plateE(black, cream), 'btn-p': plateE(violet, cream),
         tab: plateE('#2c2b33', '#5a5664'), 'tab-on': plateE(yellow, '#1f1e25'),

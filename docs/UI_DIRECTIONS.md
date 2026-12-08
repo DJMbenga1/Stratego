@@ -144,7 +144,52 @@ rows, and the offers stuck to the top of an empty stage. The redraw:
 - **The screen**: your army on the left; the title, one line of state and the places filled; the three offers
   side by side; Pass and Dismiss a piece under them; the whole set centred in the stage.
 
-## 7. Bringing it into the game
+## 7. Effects: blood on good kills, louder finds
+
+The owner asked for visual effects (8 Dec 2026): blood spatter on good kills, and effects on spoils that grow
+with the rarity of the find. They are prototyped in `tools/ui-directions/fx.js` and shown in the gallery's
+**Effects** view (`?view=fx&fx=kill|upset|master|rare|legendary`), playing in a loop with a Replay button.
+
+**How they are drawn.** Pixel art like everything else: one logical pixel to two CSS px, moving in whole frames
+(24 a second), lit from the top left. Light is dithered (an ordered 4×4 pattern), never a gradient or a glow;
+the only translucent things are the flash (two or three frames) and the dim behind a legendary find, both one
+flat shade, as the modal's backdrop is. Each scene is a pure function of time (`frame(t)` draws the moment `t`
+seconds in), so it can be scrubbed or recorded frame by frame and nothing depends on the frame before.
+
+**Kills, in three weights** (they follow the game's gratification tiers, `GRAT_TIER` in `js/ui.js`):
+
+| Weight | When (in the game) | What you see |
+|---|---|---|
+| A clean kill | an ordinary capture (`attack`, `reveal`) | the loser flashes white, blinks and sinks; a small splash and a few drops on the stone past its square |
+| A good kill | an upset, first blood, a combo (`upset`, `combo`) | a beat of stillness (the hit-stop), the horror breaks into pieces of its own sprite, blood sprays across its square, splashes onto the next one and pools; the board jolts 2 px; the word (Upset, First blood, Combo 2) drops in over the square |
+| Master felled | the last blow of a master's fight (`master`) | a longer hit-stop, a flash over the whole screen, blood reaching the next squares, the screen shakes 4 px, then the title card |
+
+The blood lands where the blow went: a splash at the far edge of the square (where the victor does not cover
+it), spikes thrown that way with droplets past their tips, drops on ballistic arcs that land as splats with
+tails, and a pool under the fallen piece. **Stains stay on the board for the fight** and darken as they dry
+(the master scene shows two earlier kills' dried stains); a new fight starts on clean stone. A piece of
+yours that falls is not splashed: the blood is the reward for the kill. Books and sung pieces do not bleed
+(the game's `blood` list already leaves them out).
+
+**Finds, each rarity louder than the last:**
+
+| Rarity | Its arrival |
+|---|---|
+| Common | dealt (rising into place in steps), a puff of dust where it lands |
+| Uncommon | the same, then a glint across its art window and blue twinkles on its pinstripe |
+| Rare | dealt face down (an enamel back with a brass medallion); light gathers to it, it turns over with a flash, brass rays turn behind it and motes rise; its pips light one by one; the row jolts 2 px; afterwards a twinkle now and then |
+| Legendary | the room dims and a pillar of light falls; the card comes down it face down, light gathers, it turns over with a flash over the whole screen, a ring, two-tone rays (gilt and vermilion), sparks that burst and fall and a 4 px shake; its pips each throw a spark; afterwards embers rise from it and a shine crosses its face now and then |
+
+The legendary card is the fourth rarity colour: a gilt edge and a signal-vermilion pinstripe (`card-l` in
+`DIRS.enamel`, `--rar-legendary`). The light passes behind the cards, the words and the buttons, never over
+what you have to read.
+
+**Rules for bringing them in.** Effects never wait for you: every key works at once, and any key skips to the
+end state. The Animations setting and reduced motion turn off the shakes, flashes, hit-stops and moving
+particles; the stains still appear (as they land) and the cards are dealt face up. Nothing new is written on
+the screen: the words are the game's own (`GRAT_WORDS`), shown where they are today.
+
+## 8. Bringing it into the game
 
 1. **The kit first, in today's look.** Map the 167 skin assets onto the kit's parts: one panel, one inset,
    one card (kind and rarity on the header band; the tinted recruit and relic papers go), four buttons, a
@@ -161,9 +206,13 @@ rows, and the offers stuck to the top of an empty stage. The redraw:
 4. **Enamel & Signal.** Swap the kit's frames, textures and type for Enamel's (`DIRS.enamel` in
    `directions.js`, with its inks in `directions.css`). Update `docs/ART_DIRECTION.md` to it and
    `tools/skin-preview.html` to the kit.
-5. **Checks.** `npm test`, `tools/browser-check.js`, and the screenshots of every screen on every floor at
+5. **Effects.** Move `fx.js`'s raster, blood and rarity reveals into the game's gratification layer
+   (`js/ui.js`, which already plays a feat's title card, burst and shake on `.housing > canvas.fx-parts`): the
+   stains on a canvas between the board's tiles and its pieces, cleared when a fight starts.
+6. **Checks.** `npm test`, `tools/browser-check.js`, and the screenshots of every screen on every floor at
    1440×900 and a small window, compared with the prototype.
 
 The prototype's files: `pixel.js` (canvas helpers, nine-slice and texture builders), `data.js` (one run's
 worth of the game's words), `directions.js`, `floors.js`, `screens.js` (the markup), `kit.css` (the shared
-geometry), `directions.css` (each direction's inks and type), `today/` (the game as it is).
+geometry), `directions.css` (each direction's inks and type), `fx.js` and `fx.css` (the effects), `today/` (the game as
+it is).
