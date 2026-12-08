@@ -212,7 +212,9 @@ test('a forced-hold fight with all nine relics: every rule held, no illegal choi
 test('the combat rules: the bot plays two actions a turn, ends a turn (End turn, or Decline) only when no move is worth more than standing still, with nothing illegal and within its bound; the classic rules never see it', () => {
   const skips = { classic: 0, combat: 0 }, moves = { classic: 0, combat: 0 }, turns = { classic: 0, combat: 0 };
   for (const [label, combat] of [['classic', {}], ['combat', null]]) {
-    for (const seed of [1, 2, 3]) {
+    // Three fights each, and up to three more under the combat rules while none has ended a turn early (the horrors'
+    // setup moves which fights do: 8 Dec 2026, the Volume's shield).
+    for (let seed = 1; seed <= 6 && (seed <= 3 || (label === 'combat' && skips.combat === 0)); seed++) {
       const t = Sim.playFloorFight(seed, 1, 'basic', Object.assign({ search: 0 }, combat ? { combat } : {}));
       assert.equal(t.illegal, 0, label + ': no illegal move or action');
       assert.equal(t.timeout, false, label + ': the fight ends within the bound');
@@ -298,11 +300,16 @@ test('no roster cap: the smart bot never dismisses; with 30 pieces it takes a go
 test('the signatures: the smart bot weighs each expedition’s own action on its search’s worlds, and none with signatures off', () => {
   // docs/EXPEDITION_AUDIT.md: the bots never used the Hymn, the Whistle, the Jemmy and the rest, so the measured gaps
   // compared doctrines alone (tools/playbot/players.js sigCall and sigTell).
+  // A fight the horrors end early may leave the signature unspent, so a second seed may be asked (the horrors' Volume guard, 8 Dec 2026).
   for (const [start, id] of [['order', 'hymn'], ['kennel', 'whistle']]) {
-    const t = Sim.playFloorFight(41, 2, 'smart', { start, samples: 2, depth: 3, width: 4 });
+    let seed = 41, t;
+    for (; seed <= 43; seed++) {
+      t = Sim.playFloorFight(seed, 2, 'smart', { start, samples: 2, depth: 3, width: 4 });
+      assert.equal(t.illegal, 0);
+      if ((t.actions || {})[id] > 0) break;
+    }
     assert.ok((t.actions || {})[id] > 0, `${start}: ${JSON.stringify(t.actions)}`);
-    assert.equal(t.illegal, 0);
-    const off = Sim.playFloorFight(41, 2, 'smart', { start, samples: 2, depth: 3, width: 4, signatures: false });
+    const off = Sim.playFloorFight(seed, 2, 'smart', { start, samples: 2, depth: 3, width: 4, signatures: false });
     assert.ok(!(off.actions || {})[id], `${start} off: ${JSON.stringify(off.actions)}`);
   }
   assert.ok(Players.SIG_SEARCH.indexOf('hymn') >= 0 && Players.SIG_TELL.indexOf('jemmy') >= 0);

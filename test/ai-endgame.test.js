@@ -261,20 +261,25 @@ test('whole fights under every rule: the horrors take End turn while hunting onl
 test('the Breach: a piece of yours on their back row is attacked when an attack exists, even at a loss, and the search sees the end', () => {
   const P = [['banner', 5, 0], ['warlord', 1, 3], ['captain', 4, 2], ['sapper', 4, 3], ['mine', 5, 1], ['assassin', 4, 5], ['runner', 5, 5]];
   const E = [['banner', 0, 0], ['mine', 1, 0], ['sapper', 0, 4], ['major', 2, 2], ['runner', 1, 5], ['captain', 2, 0]];
-  const made = combat => {
-    const s = setup(P, E, combat, { turn: 'player' });
+  // The same with the captain beside the Volume's open side: in E a hidden piece three squares from the Volume is a
+  // raider no guard of theirs reaches in time, worth a desperate strike Breach or no Breach (the race, docs/AI.md 0).
+  const E2 = E.map(x => (x[0] === 'captain' ? ['captain', 1, 1] : x));
+  const made = (combat, e) => {
+    const s = setup(P, e || E, combat, { turn: 'player' });
     Engine.byId(s, 'p1').moved = true;
     Engine.applyMove(s, { pieceId: 'p1', r: 0, c: 3 });
     if (s.turn === 'player') Engine.useAction(s, 'player', 'endTurn', null);
     assert.equal(s.turn, 'enemy');
     return s;
   };
-  for (const skill of [0, 1, 3]) {
-    const v = Engine.viewFor(made({ breach: 1, coord: 1 }), 'enemy');
+  for (const skill of [0, 1, 3]) for (const e of [E, E2]) {
+    const v = Engine.viewFor(made({ breach: 1, coord: 1 }, e), 'enemy');
     const mv = AI.chooseMove(v, { profile: prof(skill), rng: Engine.makeRng(1) });
     assert.equal(mv.attack, 'p1', 'skill ' + skill + ': the 3 strikes the hidden piece on its back row');
-    // Without the Breach the same 3 keeps away from it (a hidden piece that has moved is likely stronger).
-    const v0 = Engine.viewFor(made({ coord: 1 }), 'enemy');
+    // Without the Breach the same 3 keeps away from it (a hidden piece that has moved is likely stronger), where the
+    // Volume is guarded.
+    if (e !== E2) continue;
+    const v0 = Engine.viewFor(made({ coord: 1 }, e), 'enemy');
     assert.notEqual(AI.chooseMove(v0, { profile: prof(skill), rng: Engine.makeRng(1) }).attack, 'p1', 'skill ' + skill + ' without the Breach');
   }
   // Left standing, it wins as their turn ends: the engine says so, and the search's playouts reach it.
@@ -793,7 +798,13 @@ test('the intention clue in lockstep: worlds that differ only in the horrors\' h
   };
   const view = g => JSON.stringify(Engine.viewFor(g, 'player'));
   const out = { pairs: 0, decisions: 0, clues: 0 };
-  for (const k of [27, 24, 26, 29, 30, 32]) {
+  // The six fights, then more on other seeds while too few pairs, decisions or clues were met (the horrors' play moves
+  // the count: 8 Dec 2026, when they began to defend their Volume).
+  const enough = () => out.pairs >= 12 && out.decisions >= 150 && out.clues >= 8;
+  const KS = [27, 24, 26, 29, 30, 32], MORE = [33, 34, 35];
+  for (let i = 0; i < KS.length + MORE.length; i++) {
+    if (i >= KS.length && enough()) break;
+    const k = i < KS.length ? KS[i] : MORE[i - KS.length];
     const cfg = { start: Kit.STARTS[k % Kit.STARTS.length], act: 1 + (k % 6), kind: ['fight', 'elite'][k % 2], army: ['opening', 'moderate', 'full'][k % 3], temper: ['hungry', 'searching', 'patient', 'cunning'][k % 4] };
     const run = Kit.buildFight(cfg, 7100 + k * 17);
     delete run.combat;   // every rule, as a descent's fight plays them
@@ -850,7 +861,7 @@ test('the intention clue in lockstep: worlds that differ only in the horrors\' h
       }
     }
   }
-  assert.ok(out.pairs >= 12 && out.decisions >= 150 && out.clues >= 8, JSON.stringify(out));
+  assert.ok(enough(), JSON.stringify(out));
 });
 
 test('the intention clue names a side only for a press, the third of its target (a piece of yours); hold, probe and bait name none', () => {

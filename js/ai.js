@@ -20,11 +20,12 @@
   function pick(arr, rng) { return arr[Math.floor(rng() * arr.length)]; }
 
   /* Columns a Runner can charge down: no lake between the two deployment zones. */
-  function laneColumns(s) {
-    const lanes = [];
+  // fixed (the Shifting Shelves): only an Eye's water counts, the shelving may open as the fight goes.
+  function laneColumns(s, fixed) {
+    const lanes = [], eyes = fixed ? (s.eyes || []) : null;
     for (let c = 0; c < s.cols; c++) {
       let open = true;
-      for (let r = s.deployRows; r < s.rows - s.deployRows; r++) if (Engine.isLake(s, r, c)) open = false;
+      for (let r = s.deployRows; r < s.rows - s.deployRows; r++) if (Engine.isLake(s, r, c) && (!eyes || eyes.some(([er, ec]) => er === r && ec === c))) open = false;
       if (open) lanes.push(c);
     }
     return lanes;
@@ -211,7 +212,10 @@
 
     // The board's geometry: the back row, its corners, and the Lake shadow (front-row squares whose column has water
     // between the two zones, so nothing charges straight down it; water directly ahead counts twice).
-    const lanes = laneColumns(s);
+    // Combat rules (the Shifting Shelves): a passage may open in any shelving of the middle rows, so the Lake shadow
+    // stands behind an Eye's water alone.
+    const shelving = xon(s, side, 'shelves'), lanes = laneColumns(s, shelving);
+    const water = (r, c) => Engine.inBounds(s, r, c) && Engine.isLake(s, r, c) && (!shelving || (s.eyes || []).some(([er, ec]) => er === r && ec === c));
     const geo = {
       back: free.filter(f => f.r === back),
       corners: free.filter(f => f.r === back && (f.c === 0 || f.c === s.cols - 1)),
@@ -230,7 +234,7 @@
     if (tpl === 'corner') cands = geo.corners;
     else if (tpl === 'lake') {
       cands = geo.shadow;
-      cw = sq => colW(sq) * (Engine.inBounds(s, sq.r + fwd, sq.c) && Engine.isLake(s, sq.r + fwd, sq.c) ? SETUP.shadowDirect : 1);
+      cw = sq => colW(sq) * (water(sq.r + fwd, sq.c) ? SETUP.shadowDirect : 1);
     } else if (tpl === 'open' || tpl === 'twin') cands = geo.back.filter(v => geo.back.some(n => Math.abs(n.c - v.c) >= SETUP.nestGap));
     else {
       const inner = geo.back.filter(f => f.c > 0 && f.c < s.cols - 1);
@@ -508,6 +512,9 @@
   // screen and its reach, the stay before turn 30, and how far a gated probe falls under the best quiet move.
   const MOTH = { base: 1.6, perHidden: 0.8, reserve: 1.4, reserveBar: 0.6, screen: 1.0, screenNear: 4, stay: 0.6, stayTurns: 30, gateDrop: 1.0, compactOpening: 1.5 };
   const GUARD = { flat: 0.8, near: 3, k: 0.5, kMin: 0.15 };
+  // Combat rules: the Volume's lethal danger (scoreMoves, VG): the least chance the player is taken to strike it, and
+  // the share of a raider's danger a step that sets a piece able to beat it beside it earns.
+  const VGUARD = { kMin: 0.35, prep: 0.5, approach: 0.4, race: 0.3, depth: 3, decay: 0.5 };
   const HUNT = { dangerHidden: 0.45, dangerKnown: 0.40, sure: 1.5, safe: 0.3 };
   // Sound play (P5; docs/AI.md 3.7-3.8 and "As built"). seven: a quiet step of the 7 beside a hidden piece that may beat
   // it costs that chance times its worth; once the 1s are in the falls the 7 presses twice as hard.
@@ -1267,6 +1274,383 @@
       for (const f of feints) v -= (exposure(from, to, p, m.attack || null, f.adj) - f.e0) * VOLUME_WORTH * GUARD.k * Kv * BLUFF.feint;
       return v;
     }
+    /* Combat rules (the Volume's lethal danger, VGUARD; a profile's play only, classic play never asks): the chance a
+     * piece of theirs can strike my Volume within its next turn, on the board as a move leaves it. One move: beside it,
+     * or a clear line a kind of it can run. Two moves of one piece, where the other side may make them (its public
+     * double movers, or under two actions a turn a Forward! left: the march's extra move and the turn's own action):
+     * a step or a run to an empty square beside the Volume, a run to a square a second run strikes it from, or a piece
+     * of mine beside it beaten first (by my own knowledge of that piece's kind). Each piece's chance is the mass of its
+     * kinds that can; the pieces' chances join as independent. A move is weighed by how far it raises or lowers that
+     * chance, at the Volume's worth times the chance the player strikes it (the player model, never under VGUARD.kMin);
+     * a quiet step that sets a piece beside such a raider, able to beat it, earns VGUARD.prep of the danger it may end. */
+    const VG = P && CR && myBanner && on('guard') ? (() => {
+      const fwdLeft = !!(coordOpp && (Engine.usesLeft(view, opp, 'forward') || 0) > 0 && Engine.ACTIONS && Engine.ACTIONS.forward);
+      const twice = q => dbl.all || fwdLeft || dbl.ids.indexOf(q.id) >= 0;
+      const V = myBanner, cols = view.cols, vi = V.r * cols + V.c;
+      // Combat rules (the Shifting Shelves): the shelving that opens as my turn ends is open when they move.
+      const opening = shelvesOpening(view, me);
+      const lakeV = (r, c) => Engine.isLake(view, r, c) && !(opening && opening.has(r * cols + c));
+      const adjV2 = [];
+      for (const [dr, dc] of Engine.DIRS) { const r = V.r + dr, c = V.c + dc; if (Engine.inBounds(view, r, c) && !lakeV(r, c)) adjV2.push([r, c]); }
+      const kv = Math.max(VGUARD.kMin, Kv);
+      return { V, cols, vi, adjV2, twice, lakeV, W: VOLUME_WORTH * kv, per: null, L0: 0 };
+    })() : null;
+    // The fight's outcome code by the two pieces and their kinds, where they stand (the Volume's terms ask it often, and
+    // a square or two off changes only a supporter's count: weighed from where the pieces stand now).
+    const vgCodeC = new Map();
+    const vgCode = (a, d, at, dt) => {
+      const k = a.id + '>' + d.id + ':' + at + ':' + dt;
+      let x = vgCodeC.get(k);
+      if (x === undefined) { x = code(a, d, at, dt, null, null, null); vgCodeC.set(k, x); }
+      return x;
+    };
+    // touch: a set that gathers every square the count looked at (the baseline's: a move that changes none of them
+    // changes nothing).
+    function lethal(F, T, mover, gone, perOut, touch) {
+      const { V, cols, adjV2, twice, lakeV } = VG;
+      const at = i => { if (touch) touch.add(i); if (i === T) return mover; if (i === F) return null; const o = grid[i]; return o && o.id === gone ? null : o; };
+      const lineClear = (r1, c1, r2, c2, skip) => {
+        const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
+        for (let r = r1 + dr, c = c1 + dc; r !== r2 || c !== c2; r += dr, c += dc) {
+          if (lakeV(r, c)) return false;
+          const i = r * cols + c;
+          if (i !== skip && at(i)) return false;
+        }
+        return true;
+      };
+      let keep = 1;
+      for (const q of oppAlive) {
+        if (q.id === gone || q.r < 0) continue;
+        const dV = Math.abs(q.r - V.r) + Math.abs(q.c - V.c);
+        const dq = dist(q), qi = q.r * cols + q.c;
+        const two = twice(q);
+        let anyFar = false;
+        for (const ty in dq) if (INFO[ty].mover && reachOpp(oppMods, ty) > 1) { anyFar = true; break; }
+        if (dV > (two ? 3 : 1) && !anyFar) continue;
+        let L = 0;
+        for (const ty in dq) {
+          const pr = dq[ty];
+          if (!pr || !INFO[ty].mover || restsOpp(q, ty)) continue;
+          const reach = reachOpp(oppMods, ty);
+          // One move: a strike from beside it, or down a clear line it can run.
+          let can = dV === 1 || ((q.r === V.r || q.c === V.c) && dV <= reach && lineClear(q.r, q.c, V.r, V.c, -1));
+          if (!can && two) {
+            // A step or a run to an empty square beside the Volume, or a piece of mine there beaten first.
+            for (const [r, c] of adjV2) {
+              const i = r * cols + c, o = at(i), d = Math.abs(q.r - r) + Math.abs(q.c - c);
+              if (d === 0) continue;
+              const one = d === 1 || ((q.r === r || q.c === c) && d <= reach && lineClear(q.r, q.c, r, c, -1));
+              if (!one) continue;
+              if (!o) { can = true; break; }
+              if (o.owner === me && o.type !== 'banner' && vgCode(q, o, ty, o.type) === 0) { can = true; break; }
+            }
+            // Two runs: along a clear line to a square from which a second line strikes the Volume.
+            if (!can && reach > 1) {
+              for (const [dr, dc] of Engine.DIRS) {
+                for (let k = 1; k <= reach && !can; k++) {
+                  const r = q.r + dr * k, c = q.c + dc * k;
+                  if (!Engine.inBounds(view, r, c) || lakeV(r, c) || at(r * cols + c)) break;
+                  const d2 = Math.abs(r - V.r) + Math.abs(c - V.c);
+                  if ((r === V.r || c === V.c) && d2 <= reach && lineClear(r, c, V.r, V.c, qi)) can = true;
+                }
+                if (can) break;
+              }
+            }
+          }
+          if (can) L += pr;
+        }
+        L = Math.min(1, L);
+        if (perOut && L > 0) perOut.push({ q, L });
+        keep *= 1 - L;
+      }
+      return 1 - keep;
+    }
+    /* The approach (the same layer): a piece of theirs that can arrive, within its next turn, on a square from which it
+     * would strike my Volume the turn after (beside it, or down a clear line a kind of it can run), gives me one turn to
+     * answer. The danger is an arrival I could not answer: no mover of mine beside that square that beats or trades it
+     * there, and, for a strike down a line, none beside a square of that line to block it. An arrival is a move to an
+     * empty square or onto a piece of mine it beats, or two moves of one piece where it may make them (VG.twice: the
+     * lethal term counts those that can strike as well). Each piece's chance is the mass of its kinds that can arrive so;
+     * the pieces' chances join as independent. */
+    function approach(F, T, mover, gone, touch) {
+      const { V, cols, twice, lakeV } = VG;
+      const at = i => { if (touch) touch.add(i); if (i === T) return mover; if (i === F) return null; const o = grid[i]; return o && o.id === gone ? null : o; };
+      const open = (r, c) => Engine.inBounds(view, r, c) && !lakeV(r, c);
+      const lineClear = (r1, c1, r2, c2, skip) => {
+        const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
+        for (let r = r1 + dr, c = c1 + dc; r !== r2 || c !== c2; r += dr, c += dc) {
+          if (lakeV(r, c)) return false;
+          const i = r * cols + c;
+          if (i !== skip && at(i)) return false;
+        }
+        return true;
+      };
+      const myMover = o => o && o.owner === me && o.type !== 'banner' && INFO[o.type] && INFO[o.type].mover && !heldNow(o);
+      // The squares a kind of this reach strikes the Volume from, each with the squares between it and the Volume.
+      const strikeC = new Map();
+      const strikeOf = reach => {
+        let out = strikeC.get(reach);
+        if (out) return out;
+        out = [];
+        for (const [dr, dc] of Engine.DIRS) {
+          const between = [];
+          for (let k = 1; k <= reach; k++) {
+            const r = V.r + dr * k, c = V.c + dc * k;
+            if (!open(r, c)) break;
+            out.push({ r, c, i: r * cols + c, between: between.slice() });
+            if (at(r * cols + c)) break;
+            between.push([r, c]);
+          }
+        }
+        strikeC.set(reach, out);
+        return out;
+      };
+      // Whether a mover of mine beside (r, c) beats or trades a piece of kind ty standing there (other than `taken`).
+      const answered = (q, ty, r, c, taken) => {
+        for (const [dr, dc] of Engine.DIRS) {
+          const r2 = r + dr, c2 = c + dc;
+          if (!Engine.inBounds(view, r2, c2)) continue;
+          const g = at(r2 * cols + c2);
+          if (!myMover(g) || g === taken) continue;
+          const res = vgCode(g, q, g.type, ty);
+          if (res === 0 || res === 2 || res === 3) return true;
+        }
+        return false;
+      };
+      const blocked = (between, taken) => between.some(([r, c]) => Engine.DIRS.some(([dr, dc]) => {
+        const r2 = r + dr, c2 = c + dc;
+        if (!Engine.inBounds(view, r2, c2)) return false;
+        const g = at(r2 * cols + c2);
+        return myMover(g) && g !== taken;
+      }));
+      // One move of a kind of this reach from (r1, c1) to (r2, c2), the board as it stands (skip: the mover's own square).
+      const oneTo = (r1, c1, r2, c2, reach, skip) => {
+        const d = Math.abs(r1 - r2) + Math.abs(c1 - c2);
+        return d === 1 || ((r1 === r2 || c1 === c2) && d <= reach && lineClear(r1, c1, r2, c2, skip));
+      };
+      let keep = 1;
+      for (const q of oppAlive) {
+        if (q.id === gone || q.r < 0) continue;
+        const two = twice(q), dq = dist(q), qi = q.r * cols + q.c;
+        let pa = 0;
+        for (const ty in dq) {
+          const pr = dq[ty];
+          if (!pr || !INFO[ty].mover || restsOpp(q, ty)) continue;
+          const reach = reachOpp(oppMods, ty);
+          for (const s of strikeOf(reach)) {
+            const d = Math.abs(q.r - s.r) + Math.abs(q.c - s.c);
+            if (d === 0) continue;
+            if (reach <= 1 && d > (two ? 2 : 1)) continue;
+            const o = at(s.i);
+            let taken = null;
+            if (o) {
+              // Onto a piece of mine it beats there (one move, from beside it or down a clear line).
+              if (o.owner !== me || o.type === 'banner' || !oneTo(q.r, q.c, s.r, s.c, reach, -1)) continue;
+              if (vgCode(q, o, ty, o.type) !== 0) continue;
+              taken = o;
+            } else {
+              let arrive = oneTo(q.r, q.c, s.r, s.c, reach, -1);
+              if (!arrive && two) {
+                for (const [dr, dc] of Engine.DIRS) {
+                  for (let k = 1; k <= reach && !arrive; k++) {
+                    const r1 = q.r + dr * k, c1 = q.c + dc * k;
+                    if (!open(r1, c1) || at(r1 * cols + c1)) break;
+                    if (oneTo(r1, c1, s.r, s.c, reach, qi)) arrive = true;
+                  }
+                  if (arrive) break;
+                }
+              }
+              if (!arrive) continue;
+            }
+            if (answered(q, ty, s.r, s.c, taken)) continue;
+            if (s.between.length && blocked(s.between, taken)) continue;
+            pa += pr;
+            break;
+          }
+        }
+        keep *= 1 - Math.min(1, pa);
+      }
+      return 1 - keep;
+    }
+    /* The race (the same layer): a piece of theirs VGUARD.depth turns or fewer from a square beside my Volume, but more
+     * than one (the approach and the lethal term count the nearer ones), wins the race there unless a mover of mine
+     * that beats or trades it can stand beside that square, or on it, before it strikes. Its walk: steps, or the runs of
+     * a kind that runs, round water and through its own side's pieces, ending on a piece of mine (the square beside the
+     * Volume it takes by beating what stands there); a turn less with two moves of one piece (VG.twice). Mine: round
+     * water and through my own pieces, ending on one of theirs. Each raider's danger is, for each of its two kinds of
+     * walk (stepping, running), the mass of those kinds times the worst square: the chance it beats what stands there,
+     * times the chance no mover of mine in time beats or trades it, VGUARD.decay a turn further off; the raiders join as
+     * independent. A move changes only its mover's own walk (or takes a raider off, or the mover). */
+    const RACE = VG ? (() => {
+      const { cols, lakeV } = VG, rows = view.rows, N = rows * cols, INF = 99;
+      const entries = VG.adjV2.map(([r, c]) => r * cols + c);
+      // Each square: 1 water, 2 a piece of mine that can step aside, 3 one that cannot (the Volume, a trap that cannot
+      // walk), 4 a piece of theirs, 0 empty.
+      const sq = new Uint8Array(N);
+      for (let i = 0; i < N; i++) {
+        const r = Math.floor(i / cols), c = i % cols, o = grid[i];
+        sq[i] = lakeV(r, c) ? 1 : !o ? 0 : o.owner === me ? (INFO[o.type] && INFO[o.type].mover ? 2 : 3) : 4;
+      }
+      // A walk from square s of up to `limit` turns: mine (side 0) through my pieces that step aside, onto theirs; theirs
+      // (side 1) through their own, onto mine; runs of up to `reach` over empty squares.
+      function walk(s, side, reach, limit) {
+        const d = new Int8Array(N).fill(INF), q = [s];
+        d[s] = 0;
+        for (let k = 0; k < q.length; k++) {
+          const i = q[k], nd = d[i] + 1;
+          if (nd > limit) continue;
+          const r = Math.floor(i / cols), c = i % cols;
+          for (let dir = 0; dir < 4; dir++) {
+            const dr = dir === 0 ? -1 : dir === 1 ? 1 : 0, dc = dir === 2 ? -1 : dir === 3 ? 1 : 0;
+            let r2 = r, c2 = c;
+            for (let j = 1; j <= reach; j++) {
+              r2 += dr; c2 += dc;
+              if (r2 < 0 || c2 < 0 || r2 >= rows || c2 >= cols) break;
+              const i2 = r2 * cols + c2, t = sq[i2];
+              if (t === 1) break;
+              if (d[i2] > nd) { d[i2] = nd; if (t === 0 || (side === 0 ? t === 2 : t === 4)) q.push(i2); }
+              if (t) break;
+            }
+          }
+        }
+        return d;
+      }
+      // A mover of mine is in time only from within this many squares of the Volume (a walk is never shorter than the
+      // squares between, and a square beside the Volume is one from it).
+      const near = i => Math.abs(Math.floor(i / cols) - VG.V.r) + Math.abs(i % cols - VG.V.c) <= VGUARD.depth + 1;
+      const isMover = g => g && g.owner === me && g.type !== 'banner' && INFO[g.type] && INFO[g.type].mover && !heldNow(g);
+      const defenders = view.pieces.filter(g => g.alive && g.r >= 0 && isMover(g));
+      const dWalk = new Map();
+      for (const g of defenders) { const i = g.r * cols + g.c; if (near(i)) dWalk.set(g.id, walk(i, 0, 1, VGUARD.depth - 1)); }
+      // A defender's turns to stand beside entry e, or on it.
+      const reachE = (d, e) => {
+        let m = d[e];
+        const r = Math.floor(e / cols), c = e % cols;
+        for (const [dr, dc] of Engine.DIRS) { const r2 = r + dr, c2 = c + dc; if (Engine.inBounds(view, r2, c2)) m = Math.min(m, d[r2 * cols + c2]); }
+        return m;
+      };
+      const raiders = [];
+      for (const q of oppAlive) {
+        if (q.r < 0) continue;
+        const dq = dist(q), cls = [{ m: 0, kinds: [] }, { m: 0, kinds: [] }];
+        let far = 1;
+        for (const ty in dq) {
+          if (!dq[ty] || !INFO[ty].mover) continue;
+          const reach = reachOpp(oppMods, ty), k = reach > 1 ? 1 : 0;
+          cls[k].m += dq[ty]; cls[k].kinds.push(ty);
+          if (reach > far) far = reach;
+        }
+        if (cls[0].m + cls[1].m <= 0) continue;
+        const two = VG.twice(q) ? 1 : 0, qs = q.r * cols + q.c;
+        const out = { q, cls: [] };
+        for (let k = 0; k < 2; k++) {
+          if (cls[k].m <= 0) continue;
+          const w = walk(qs, 1, k ? far : 1, VGUARD.depth + two);
+          const ent = [];
+          for (const e of entries) {
+            const A = w[e] - two;
+            if (w[e] >= INF || A < 2 || A > VGUARD.depth) continue;
+            // The chance it takes what stands there (mine: by my own knowledge of it).
+            const o = grid[e];
+            let pass = 1;
+            if (o && o.owner === me) {
+              let b = 0;
+              for (const ty of cls[k].kinds) if (vgCode(q, o, ty, o.type) === 0) b += dq[ty];
+              pass = b / cls[k].m;
+            } else if (o) pass = 1;
+            if (pass > 0) ent.push({ e, A, pass, oid: o && o.owner === me ? o.id : null });
+          }
+          if (ent.length) out.cls.push({ k, m: cls[k].m, kinds: cls[k].kinds, ent });
+        }
+        if (out.cls.length) raiders.push(out);
+      }
+      // The chance a defender beats or trades a raider of these kinds.
+      const beatC = new Map();
+      const beats = (g, q, C) => {
+        const { kinds, m } = C, key = g.id + '|' + q.id + '|' + C.k;
+        let x = beatC.get(key);
+        if (x === undefined) {
+          const dq = dist(q);
+          x = 0;
+          for (const ty of kinds) { const res = vgCode(g, q, g.type, ty); if (res === 0 || res === 2 || res === 3) x += dq[ty]; }
+          x /= m;
+          beatC.set(key, x);
+        }
+        return x;
+      };
+      return { raiders, defenders, dWalk, walk, reachE, beats, near };
+    })() : null;
+    // The race's danger with the mover's walk from T (T < 0: the mover gone), and the raider `gone` taken off.
+    function race(T, mover, gone) {
+      if (!RACE || !RACE.raiders.length) return 0;
+      const { raiders, defenders, dWalk, walk, reachE, beats, near } = RACE;
+      const isDef = mover && defenders.indexOf(mover) >= 0;
+      const mw = isDef && T >= 0 && near(T) ? walk(T, 0, 1, VGUARD.depth - 1) : null;
+      let keep = 1;
+      for (const R of raiders) {
+        if (R.q.id === gone) continue;
+        let dq = 0;
+        for (const C of R.cls) {
+          let worst = 0;
+          for (const E of C.ent) {
+            let safe = 0;
+            for (const g of defenders) {
+              if (g.id === E.oid) continue;
+              let d;
+              if (mover && g.id === mover.id) d = mw; else d = dWalk.get(g.id);
+              if (!d) continue;
+              if (reachE(d, E.e) > E.A - 1) continue;
+              const b = beats(g, R.q, C);
+              if (b > safe) safe = b;
+              if (safe >= 1) break;
+            }
+            const v = E.pass * (1 - safe) * Math.pow(VGUARD.decay, E.A - 2);
+            if (v > worst) worst = v;
+          }
+          dq += C.m * worst;
+        }
+        keep *= 1 - Math.min(1, dq);
+      }
+      return 1 - keep;
+    }
+    if (VG) {
+      VG.per = []; VG.tL = new Set(); VG.tA = new Set();
+      VG.L0 = lethal(-1, -1, null, null, VG.per, VG.tL); VG.A0 = approach(-1, -1, null, null, VG.tA); VG.R0 = race(-1, null, null);
+    }
+    // The three counts after a move from F to T (T < 0: the mover gone; gone: a piece of theirs taken off), as changes
+    // from where they stand; a quiet move that touches no square a count looked at, and a mover too far to reach the
+    // Volume's side in time before or after, leave it as it was.
+    function vgDelta(F, T, p, gone) {
+      const quiet = gone == null;
+      const L = quiet && !VG.tL.has(F) && !VG.tL.has(T) ? 0 : lethal(F, T, p, gone) - VG.L0;
+      const A = quiet && !VG.tA.has(F) && !VG.tA.has(T) ? 0 : approach(F, T, p, gone) - VG.A0;
+      const R = quiet && !RACE.near(F) && !RACE.near(T) ? 0 : race(T, p, gone) - VG.R0;
+      return L + VGUARD.approach * A + VGUARD.race * R;
+    }
+    // The lethal term for a quiet move of p to m, and the prep against a raider already there.
+    function lethalQuiet(p, m) {
+      if (!VG || p.type === 'banner') return 0;
+      const F = p.r * VG.cols + p.c, T = m.r * VG.cols + m.c;
+      let v = -vgDelta(F, T, p, null) * VG.W;
+      if (INFO[p.type].mover && VG.per.length) for (const { q, L } of VG.per) {
+        if (Math.abs(q.r - m.r) + Math.abs(q.c - m.c) !== 1 || Math.abs(q.r - p.r) + Math.abs(q.c - p.c) === 1) continue;
+        const dq = dist(q), at = [m.r, m.c];
+        let w = 0;
+        for (const ty in dq) { const res = code(p, q, p.type, ty, at, null, null); if (res === 0 || res === 3) w += dq[ty]; else if (res === 2) w += 0.5 * dq[ty]; }
+        v += w * L * VG.W * VGUARD.prep;
+      }
+      return v;
+    }
+    // The lethal term for an attack: as it stands after a win (survive), a loss (lose), a trade (trade).
+    function lethalAttack(p, m, q, survive, lose, trade) {
+      if (!VG || p.type === 'banner') return 0;
+      const F = p.r * VG.cols + p.c, T = m.r * VG.cols + m.c;
+      let d = 0;
+      if (survive > 0) d += survive * vgDelta(F, T, p, q.id);
+      if (lose > 0) d += lose * vgDelta(F, -1, p, '');
+      if (trade > 0) d += trade * vgDelta(F, -1, p, q.id);
+      return -d * VG.W;
+    }
     // The moth's screen and the reserve's stay (docs/AI.md 3.4): a moth in an open lane in front of its Volume pays for
     // leaving while a piece of theirs stands near, and the kept moth pays for crossing the middle early.
     const lanes = on('moth') ? laneColumns(view) : [];
@@ -1733,8 +2117,11 @@
         if (st) info.stay = st;
         if (hunter && p.id === hunter.id) info.hunter = true;
         if (escort && p.id === escort.id) info.escort = true;   // Combat rules (the pursuit)
-        const gq = guardCost(p, m);
+        // Combat rules: the Volume's lethal danger counts with the guard (the search's forced guard candidate reads both).
+        const lq = lethalQuiet(p, m);
+        const gq = guardCost(p, m) + lq;
         if (gq) info.guard = gq;   // the search's forced guard candidate reads it (js/search.js)
+        if (lq) info.lethal = lq;
         // Combat rules (the objectives): the Breach's guard and approach; near the Rout's line a mover's exposure.
         let ob = 0;
         if (BR) ob += breachMove(p, m, 1, null, 0, 0);
@@ -1854,7 +2241,14 @@
       if (tmp === 'searching' && info.why === 'probe' && (p.type === 'runner' || INFO[p.type].rank >= 4)) s -= TEMPER.searching.wait;
       // The probe gate (moth): checked once every move is scored (gate()).
       if (on('moth') && p.type === 'runner' && hiddenQ && pb < tau && !screens(q)) info.probe = true;
-      const gc = guardCost(p, m), mc = mothCost(p, m);
+      let la = 0;
+      if (VG) {
+        let lo = 0, tr = 0;
+        for (const ty in dq) { const res = code(p, q, p.type, ty); if (res === 1 && !safe) lo += dq[ty]; else if (res === 2 && !safeTie) tr += dq[ty]; }
+        la = lethalAttack(p, m, q, survive, lo, tr);
+        if (la) info.lethal = la;
+      }
+      const gc = guardCost(p, m) + la, mc = mothCost(p, m);
       if (gc) info.guard = gc;
       const st = stayCost(p);
       if (st) info.stay = st;
@@ -2581,6 +2975,16 @@
     for (const x of S.cells) if (x && !x.gone && !x.lake && !Engine.isLake(view, x.r, x.c)) out.add(x.r * view.cols + x.c);
     return out.size ? out : null;
   }
+  /* The Shifting Shelves: the shelved passages that open as the horrors' turn ends (the change lands as round `next`
+   * begins, after their turn), so the other side moves on them; as square indices, null when none. */
+  function shelvesOpening(view, me) {
+    if (me !== 'enemy' || !xon(view, me, 'shelves')) return null;
+    const S = view.memo && view.memo.enemy && view.memo.enemy.shelves;
+    if (!S || !Array.isArray(S.cells) || S.next !== (view.turnCount || 0) + 1) return null;
+    const out = new Set();
+    for (const x of S.cells) if (x && !x.gone && x.lake && Engine.isLake(view, x.r, x.c)) out.add(x.r * view.cols + x.c);
+    return out.size ? out : null;
+  }
   /* Steps from (r0, c0) to every square, round water and the squares in `block`, pieces aside. */
   function routeMap(view, r0, c0, block) {
     const d = new Array(view.rows * view.cols).fill(Infinity), q = [r0 * view.cols + c0];
@@ -3247,7 +3651,157 @@
     rng = rng || Math.random;
     const out = horrorSetup0(s, side, rng, opts);
     if (xon(s, side, 'forwardDeploy') && !(opts && opts.clearFront)) forwardPass(s, side, out, rng, opts || {});
+    // Combat rules (coord): the horrors' Volume is shielded from a raid on the other side's first turn (volumeShield).
+    // Your own default layout, drawn here too, is left as it was.
+    if (side === 'enemy' && out.plan && xon(s, Engine.opponent(side), 'coord')) return volumeShield(s, side, out, rng, opts || {});
     return out;
+  }
+  /* ---------- The Volume's shield at placement (combat rules) ----------
+   * Under two actions a turn, an extra move (Forward!, the Manuscript, Exploitation) lets one piece of the other side
+   * move twice in a turn: a runner down an open column and along the back row, or through a weak piece standing in
+   * front of the Volume, takes it on the first turn (measured: about one setup in seven before this). The raid is read
+   * from the side's own layout and the other side's public rules alone, as forwardSafe reads it: a test piece of every
+   * moving kind the other side fields and a runner, on every square of its zone in turn, making SHIELD.moves moves of
+   * its own (Engine.rawMoves, so lines, the pack's steps and tunnels are the engine's), passing a piece of ours only
+   * by beating it (Engine.resolve on that world: the martyr's rule and the other side's public rules; a tie struck from
+   * its own zone, where a friend stands beside it, is won under a formation or the pack). Abilities are hidden and not
+   * assumed. A layout a raid
+   * takes is mended (an empty square beside the Volume filled, a weak piece there traded for a firmer one, from
+   * squares no role holds); one still taken is drawn again on a stream of its own, and the safest draw is kept. */
+  const SHIELD = { moves: 2, mends: 6, redraws: 6 };
+  // A blocker's order (a runner is turned by all of them; the 7 and a 1 are never moved for it).
+  const BLOCKER = { mine: 0, sapper: 1, martyr: 2, major: 3, seer: 4, runner: 5, colonel: 6, captain: 7 };
+  function raidWorld(s, side, layout) {
+    const w = JSON.parse(JSON.stringify({ cols: s.cols, rows: s.rows, deployRows: s.deployRows, maxTurns: s.maxTurns, lakeGrid: s.lakeGrid, armies: s.armies, mods: s.mods, eyes: s.eyes || [] }));
+    Object.assign(w, { phase: 'battle', turn: Engine.opponent(side), turnCount: 1, extra: { player: null, enemy: null }, movedThisTurn: { player: [], enemy: [] },
+      memo: { player: {}, enemy: {} }, uses: { player: {}, enemy: {} }, burrow: [], pools: [], orders: {}, facts: { player: {}, enemy: {} } });
+    w.pieces = layout.map((it, i) => ({ id: 'h' + i, owner: side, type: it.type, r: it.r, c: it.c, alive: true, revealed: false, quirks: [], moved: false, steps: 0, moveOnce: 0 }));
+    return w;
+  }
+  /* The raids on the Volume: { n, entries } where n counts the (square, kind) starts that take it within k moves, and
+   * entries the squares a raid passes through last: the square beside the Volume it strikes from or along, and every
+   * piece of ours it beats on the way. */
+  function volumeRaids(s, side, layout, k) {
+    const vi = layout.findIndex(it => it.type === 'banner');
+    if (vi < 0) return { n: 0, entries: [] };
+    const opp = Engine.opponent(side), om = (s.mods && s.mods[opp]) || {};
+    const w = raidWorld(s, side, layout), vol = w.pieces[vi], cols = s.cols;
+    const kinds = new Set(['runner']);
+    for (const t of Object.keys(s.armies[opp] || {})) if ((s.armies[opp][t] || 0) > 0 && INFO[t] && INFO[t].mover) kinds.add(t);
+    for (const t of ((s.mods && s.mods[opp]) || {}).pack || []) if (INFO[t] && INFO[t].mover) kinds.add(t);
+    const entries = new Set();
+    const toward = (r, c) => [vol.r + Math.sign(r - vol.r), vol.c + Math.sign(c - vol.c)];
+    function go(tp, left, path) {
+      for (const m of Engine.rawMoves(w, tp)) {
+        if (m.attack) {
+          const X = w.pieces.find(p => p.id === m.attack);
+          if (!X || !X.alive) continue;
+          if (X === vol) {
+            const [er, ec] = toward(tp.r, tp.c);
+            entries.add(er * cols + ec);
+            for (const i of path) entries.add(i);
+            return true;
+          }
+          if (left <= 1) continue;
+          const res = Engine.resolve(w, tp, X);
+          // A tie struck from its own zone: a friend stands beside it there, so a formation or the pack wins it.
+          const tieWon = res === 'both' && INFO[tp.type].rank === INFO[X.type].rank && Engine.inZone(s, opp, tp.r, tp.c) &&
+            !!(om.formation || (om.pack && om.pack.indexOf(tp.type) >= 0));
+          if (res !== 'attacker' && !tieWon) continue;
+          const r0 = tp.r, c0 = tp.c;
+          X.alive = false; tp.r = X.r; tp.c = X.c;
+          const hit = go(tp, left - 1, path.concat([X.r * cols + X.c]));
+          X.alive = true; tp.r = r0; tp.c = c0;
+          if (hit) return true;
+        } else if (left > 1) {
+          // A move that cannot end within reach of the Volume with the moves left is not tried.
+          if (tp.type !== 'runner' && Math.abs(m.r - vol.r) + Math.abs(m.c - vol.c) > 2 * (left - 1)) continue;
+          const r0 = tp.r, c0 = tp.c;
+          tp.r = m.r; tp.c = m.c;
+          const hit = go(tp, left - 1, path);
+          tp.r = r0; tp.c = c0;
+          if (hit) return true;
+        }
+      }
+      return false;
+    }
+    let n = 0;
+    for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+      if (!Engine.inZone(s, opp, r, c) || Engine.isLake(w, r, c) || Engine.pieceAt(w, r, c)) continue;
+      for (const t of kinds) {
+        if (t !== 'runner' && Math.abs(r - vol.r) + Math.abs(c - vol.c) > 2 * k + 1) continue;
+        const tp = { id: 'raid', owner: opp, type: t, r, c, alive: true, revealed: false, quirks: [], moved: false, steps: 0, moveOnce: 0 };
+        w.pieces.push(tp);
+        if (go(tp, k, [])) n++;
+        w.pieces.pop();
+      }
+    }
+    return { n, entries: [...entries] };
+  }
+  function shieldMoves(s, side) {
+    const om = (s.mods && s.mods[Engine.opponent(side)]) || {};
+    // The Hobnailed Boots with a Forward!: one piece may make the march's two moves and the turn's own.
+    return SHIELD.moves + (Engine.copies(om, 'forcedMarch') > 0 && (om.forward || 0) > 0 ? 1 : 0);
+  }
+  /* Mends a layout a raid takes: each entry square beside the Volume left empty is filled, and each piece of ours a
+   * raid beats on an entry square is traded for a firmer one, from a square no role, bait or forward rank holds, never
+   * beside the Volume itself. The setup's own limits hold for every piece moved: no trap on the front row where the
+   * other side cleared it (the Cleared Aisle, opts.clearFront), no officer on a square it avoids (opts.avoid, the
+   * Masonry Lens). Returns the raids left. */
+  function mendShield(s, side, setup, k, opts) {
+    const layout = setup.layout, plan = setup.plan;
+    const cols = s.cols, vol = layout.find(it => it.type === 'banner');
+    const front = Engine.frontRow(s, side), avoid = (opts && opts.avoid) || [];
+    const allowed = (type, r, c) => !(opts && opts.clearFront && type === 'mine' && r === front) &&
+      !(INFO[type].mover && INFO[type].rank >= 4 && avoid.some(([ar, ac]) => ar === r && ac === c));
+    const fixed = new Set();
+    for (const x of (plan && plan.roles) || []) fixed.add(x.r * cols + x.c);
+    if (plan && plan.bait) fixed.add(plan.bait.r * cols + plan.bait.c);
+    for (const n of (plan && plan.nests) || []) fixed.add(n.r * cols + n.c);
+    let R = volumeRaids(s, side, layout, k);
+    for (let step = 0; step < SHIELD.mends && R.n > 0; step++) {
+      const at = i => layout.find(it => it.r * cols + it.c === i);
+      const donors = layout.filter(it => BLOCKER[it.type] != null && Engine.inZone(s, side, it.r, it.c) && !fixed.has(it.r * cols + it.c) &&
+        mdist(it, vol) > 1 && !(setup.forward && setup.forward.squares.some(([r, c]) => r === it.r && c === it.c)));
+      donors.sort((a, b) => BLOCKER[a.type] - BLOCKER[b.type] || a.r - b.r || a.c - b.c);
+      let done = false;
+      for (const i of R.entries.slice().sort((a, b) => a - b)) {
+        const r = Math.floor(i / cols), c = i % cols, x = at(i);
+        if (!Engine.inZone(s, side, r, c) || Engine.isLake(s, r, c)) continue;
+        if (!x) {
+          if (mdist({ r, c }, vol) !== 1) continue;
+          const d = donors.find(y => allowed(y.type, r, c));
+          if (!d) continue;
+          d.r = r; d.c = c; done = true; break;
+        }
+        if (x.type === 'banner' || BLOCKER[x.type] === 0) continue;
+        const role = plan && (plan.roles || []).find(y => y.r === r && y.c === c);
+        const firmer = donors.find(d => d !== x && BLOCKER[d.type] < (BLOCKER[x.type] != null ? BLOCKER[x.type] : 9) &&
+          !(role && (!INFO[d.type].mover || d.type === 'warlord')) && allowed(d.type, r, c) && allowed(x.type, d.r, d.c));
+        if (!firmer) continue;
+        [x.type, firmer.type] = [firmer.type, x.type];
+        done = true; break;
+      }
+      if (!done) break;
+      R = volumeRaids(s, side, layout, k);
+    }
+    return R.n;
+  }
+  function volumeShield(s, side, setup, rng, opts) {
+    const k = shieldMoves(s, side);
+    let left = mendShield(s, side, setup, k, opts);
+    if (!left) return setup;
+    let best = setup, bestN = left;
+    const seed = (rng() * 4294967296) >>> 0;
+    for (let i = 1; i <= SHIELD.redraws && bestN > 0; i++) {
+      const r2 = Engine.makeRng(Engine.hashOf(seed, 'shield' + i));
+      const out = horrorSetup0(s, side, r2, opts);
+      if (xon(s, side, 'forwardDeploy') && !opts.clearFront) forwardPass(s, side, out, r2, opts);
+      if (!out.plan) continue;
+      const n = mendShield(s, side, out, k, opts);
+      if (n < bestN) { best = out; bestN = n; }
+    }
+    return best;
   }
   // The Volume's exposure: the fewest steps from outside the side's zone to an empty square beside it (through empty
   // squares, round water), and how many squares beside it are empty.
@@ -3420,7 +3974,7 @@
   return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
-    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0,
+    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, volumeRaids,
     // Combat rules: the pursuit, the objectives, the intention's clue
     OBJ, walkCost, walkInt, walkWalls, firstOnWalk, combatHeld, intentClue, publicClue, pressTarget, clueDue, clueKept, intentRefill, intentPool, turnTargets, chooseProd };
 });
