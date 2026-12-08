@@ -790,6 +790,16 @@
     return g;
   })();
   FD.RANK_BADGES = Object.keys(BADGES);
+  /* The gilt badges (docs/ACCESSIONS.md 4): each expedition's badge in gold leaf, the accession of its Terror 5 seal.
+   * Worn off the fight (the cards' art, ui.js rankedArt); the board keeps the plain badge. Its shape is the expedition's
+   * own, its face gold with a fleck of leaf, the numeral cut, and a glint at its top left. */
+  const GILT = { o: '#2a1804', h: '#fff2b8', l: '#f2cc58', d: '#8a5a10', f: '#e2ae34', g: '#f6d470' };
+  const glint = (g, W, H, inside) => { for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) if (inside(x, y) && inside(x - 1, y) && inside(x, y - 1) && !inside(x - 2, y - 2)) { put(g, x + 1, y + 1, '#ffffff'); put(g, x + 2, y + 1, '#fff2b8'); put(g, x + 1, y + 2, '#fff2b8'); return; } };
+  for (const [id, b] of Object.entries(BADGES)) {
+    const inside = SHAPE[b.shape](17, 19);
+    I['rkg-' + id] = rankStrip(17, 19, inside, GILT, NUM, { ink: '#3a2206', lip: '#fff6c8', under: b.under ? UNDER[b.under](17, 19) : null, gy: BADGE_GY[b.shape][0],
+      post: (g, W, H) => { if (b.post) b.post(g, W, H); glint(g, W, H, inside); } });
+  }
   /* ---------- The restricted stacks (owner, 2 Dec 2026): the screens between fights ----------
    * Deep shelves with gaps where something watches, a violet fog over their floor, ink dripping from a heading,
    * a candle's burn. The wear on each card and page (damp edges, mould) is drawn to its size in ui.js. */

@@ -2907,8 +2907,9 @@
     const ORDERS = ['hold', 'advance', 'bayonets', 'noQuarter', 'volley'];
     Engine.ORDERS = ORDERS;
     defineAction({
-      id: 'orders', key: 'O', kind: 'deploy', held: m => !!m.orders,
-      canUse: (view, side) => view.phase === 'deploy' && !!view.mods[side].orders,
+      // The Colour Party (a variant, docs/ACCESSIONS.md 4) is dealt its order (ordersDealt): never chosen.
+      id: 'orders', key: 'O', kind: 'deploy', held: m => !!m.orders && !m.ordersDealt,
+      canUse: (view, side) => view.phase === 'deploy' && !!view.mods[side].orders && !view.mods[side].ordersDealt,
       targets: () => ORDERS.slice(),
       apply(s, side, id) { s.orders = Object.assign({}, s.orders, { [side]: id }); return true; },
     });
@@ -2975,7 +2976,9 @@
           const steam = new Map(engines.map(p => [p.id, p.steam || 0]));
           const excess = new Map(), over = new Map();
           // Steam for every action (a Works flag, js/expansions.js): a steam for each action the side took this turn.
-          const per = Engine.flagOn && Engine.flagOn(s, side, 'steamActs') ? Math.max(1, Math.min(Engine.MANY, moved.length)) : 1;
+          const per0 = Engine.flagOn && Engine.flagOn(s, side, 'steamActs') ? Math.max(1, Math.min(Engine.MANY, moved.length)) : 1;
+          // The Foundry (the Works' variant, docs/ACCESSIONS.md 4): steam builds twice as fast.
+          const per = s.mods[side].foundry ? Math.min(Engine.MANY, per0 * 2) : per0;
           for (const p of engines) {
             if (moved.includes(p.id) || p.steamShift === s.moves[side] - 1) continue;
             const generated = steam.get(p.id) + per + Engine.quirkN(s, p, 'condenser');

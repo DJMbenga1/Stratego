@@ -3252,6 +3252,15 @@
     i_pact_marshal: ["....vvv.....", "..vvVVvv....", ".vVVVyVVv...", ".vVVyHyVv...", "vVVyHyHyVv..", "vVVVyHyVVv..", "vVVVVyVVVv..", ".vVVVyVVv...", ".vvVVyVvv...", "..vVVVVVv...", "...vvvVv....", ".....v......"],
     i_lore_waking: ["..yyyy......", ".yhhhhyy....", ".yhVVhayyy..", ".yhVkVyhhy..", ".yhVVhahhy..", ".yyyyhahhy..", "...yhaVVhy..", "...yhaVkVy..", "...yhaVVhy..", "...yhhhhhy..", "....yyyyy...", "............"],
     i_lore_exchanges: ["..yyyy......", ".yhhhhyy....", ".yhaahayyy..", ".yhhhhyhhy..", ".yhaahahhy..", ".yyyyhVhhy..", "...yhVVVhy..", "...yhhVhhy..", "...yhVhVhy..", "...yhhhhhy..", "....yyyyy...", "............"],
+    // the expeditions' own pages (each with its gilt badges)
+    i_lore_regiment: ["..yyyy......", ".yhhhhyy....", ".yhaahayyy..", ".yhhhhyhhy..", ".yhaahahhy..", ".yyyyhhhhy..", "...yhyhhyy..", "...yhhyyhy..", "...yhyhhyy..", "...yhhyyhy..", "....yyyyy...", "............"],
+    i_lore_site: ["..yyyy......", ".yhhhhyy....", ".yhaahayyy..", ".yhhhhyhhy..", ".yhaahahhy..", ".yyyyhVVhy..", "...yhhVVhy..", "...yhhhVhy..", "...yhhhkhy..", "...yhhhkhy..", "....yyyyy...", "............"],
+    i_lore_fence: ["..yyyy......", ".yhhhhyy....", ".yhaahayyy..", ".yhhhhyhhy..", ".yhaahahhy..", ".yyyyhyyhy..", "...yhyYYyy..", "...yhyYYyy..", "...yhhyyhy..", "...yhhhhhy..", "....yyyyy...", "............"],
+    i_lore_tides: ["..yyyy......", ".yhhhhyy....", ".yhaahayyy..", ".yhhhhyhhy..", ".yhaahahhy..", ".yyyyhhhhy..", "...yhVhVhy..", "...yhhVhVy..", "...yhhhhhy..", "...yhVhVhy..", "....yyyyy...", "............"],
+    i_lore_stud: ["..yyyy......", ".yhhhhyy....", ".yhaahayyy..", ".yhhhhyhhy..", ".yhaahahhy..", ".yyyykhkhy..", "...yhhhhhy..", "...yhhkkhy..", "...yhhkkhy..", "...yhhhhhy..", "....yyyyy...", "............"],
+    i_lore_casebook: ["..yyyy......", ".yhhhhyy....", ".yhaahayyy..", ".yhhhhyhhy..", ".yhaahahhy..", ".yyyyhhhhy..", "...yhhVVhy..", "...yhVkkVy..", "...yhhVVhy..", "...yhhhhhy..", "....yyyyy...", "............"],
+    i_lore_pattern: ["..yyyy......", ".yhhhhyy....", ".yhaahayyy..", ".yhhhhyhhy..", ".yhaahahhy..", ".yyyyhkkhy..", "...yhkVVky..", "...yhkVVky..", "...yhhkkhy..", "...yhhhhhy..", "....yyyyy...", "............"],
+    i_lore_roster: ["..yyyy......", ".yhhhhyy....", ".yhaahayyy..", ".yhhhhyhhy..", ".yhaahahhy..", ".yyyyhkkhy..", "...yhkYYky..", "...yhkYYky..", "...yhhkkhy..", "...yhhhhhy..", "....yyyyy...", "............"],
     i_bargain_bound: ["..yyyyyyyy..", ".yVVVVVVVVy.", "yVVhVhVhVVVy", "yVVhVhVhVVVy", "yVVhhhhhVVVy", "yVhVhhhhVVVy", "yVVhhhhhVVVy", "yVVVhhhVVVVy", "yVVVdddVVVVy", "yVVVVVVVVVVy", ".yDDDDDDDDy.", "..yyyyyyyy.."],
   })) D[id] = { w: 12, h: 12, outline: '#120b12', pal: readingPalette, rows };
 })(typeof self !== 'undefined' ? self : this);

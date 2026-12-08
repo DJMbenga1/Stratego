@@ -2911,7 +2911,8 @@
    * sweeps) every relic named plays. */
   function relicEffects(ids, partyId, flags) {
     const mods = {}, run = {};
-    const P = partyId && STARTS[partyId];
+    // partyId: an expedition's id, or its record as a descent plays it (startOf: a variant laid over it).
+    const P = partyId && (typeof partyId === 'object' ? partyId : STARTS[partyId]);
     if (P) {
       for (const [k, v] of Object.entries(P.mods || {})) mods[k] = typeof v === 'number' ? (mods[k] || 0) + v : v;
       for (const [k, v] of Object.entries(P.run || {})) run[k] = typeof v === 'number' ? (run[k] || 0) + v : v;
@@ -3108,7 +3109,19 @@
     // The accessions (docs/ACCESSIONS.md).
     grammarWaking: { name: 'The Grammar of Waking', icon: 'i_lore_waking', limit: 5, text: 'Each master you slay after it woke raises your sanity limit by 2.' },
     bookExchanges: { name: 'The Book of Exchanges', icon: 'i_lore_exchanges', limit: 5, text: 'Once a fight, after one of your pieces is shown, it keeps a Swap.' },
+    // The expeditions' own pages (docs/ACCESSIONS.md 4), each sealed with its gilt badges until its Terror 5 seal, and
+    // shelved only for its own expedition.
+    regimentalHistory: { name: 'The Regimental History', icon: 'i_lore_regiment', limit: 4, party: 'grandarmy', unlock: 'gilt:grandarmy', text: 'Field promotions come one horror sooner: every second horror destroyed, not every third.' },
+    siteNotebook: { name: 'The Site Notebook', icon: 'i_lore_site', limit: 4, party: 'dig', unlock: 'gilt:dig', text: 'Each fight buries one more find.' },
+    fencesDaybook: { name: 'The Fence’s Daybook', icon: 'i_lore_fence', limit: 4, party: 'burglars', unlock: 'gilt:burglars', text: 'Each fight you win pays 10 more silver.' },
+    tideTables: { name: 'The Tide Tables', icon: 'i_lore_tides', limit: 4, party: 'order', needs: 'raising', unlock: 'gilt:order', text: 'Raising a fallen soldier costs 2 sanity less, never under 1.' },
+    studBook: { name: 'The Stud Book', icon: 'i_lore_stud', limit: 4, party: 'kennel', unlock: 'gilt:kennel', text: 'Each litter is one Terrier larger.' },
+    fenwickCasebook: { name: 'Dr. Fenwick’s Casebook', icon: 'i_lore_casebook', limit: 4, party: 'asylum', unlock: 'gilt:asylum', text: 'One more case file is open as each fight begins.' },
+    patternBook: { name: 'The Pattern Book', icon: 'i_lore_pattern', limit: 4, party: 'works', unlock: 'gilt:works', text: 'Each fight you win pays 1 more part.' },
+    nightRoster: { name: 'The Night Roster', icon: 'i_lore_roster', limit: 4, party: 'watch', unlock: 'gilt:watch', text: 'Each fight you win pays 1 more salvage.' },
   };
+  // Each expedition's page, by its id.
+  const GILT_LORE = { grandarmy: 'regimentalHistory', dig: 'siteNotebook', burglars: 'fencesDaybook', order: 'tideTables', kennel: 'studBook', asylum: 'fenwickCasebook', works: 'patternBook', watch: 'nightRoster' };
   const BARGAINS = {
     tradeOrdeal: { name: 'Trade the ordeal', icon: 'i_bargain_trade', price: 8, text: 'Redeal the master’s ordeal from its own deck.' },
     buySleep: { name: 'Buy its sleep', icon: 'i_bargain_sleep', price: 6, max: 1, turn: 20, text: 'Suppress the master’s opening burst when it wakes.' },
@@ -3190,6 +3203,14 @@
     lastThought: n => `The Last Thought x${n}: while Shaken, the first ${n} payment${n === 1 ? '' : 's'} of your own will each fight return 2 each.`,
     grammarWaking: n => `The Grammar of Waking x${n}: each master slain after it woke raises your sanity limit by ${2 * n}.`,
     bookExchanges: n => `The Book of Exchanges x${n}: up to ${n} Swap${n === 1 ? '' : 's'} a fight, one as each of your pieces is shown.`,
+    regimentalHistory: n => `The Regimental History x${n}: field promotions come ${n} horror${n === 1 ? '' : 's'} sooner, never sooner than every one.`,
+    siteNotebook: n => `The Site Notebook x${n}: each fight buries ${n} more find${n === 1 ? '' : 's'}.`,
+    fencesDaybook: n => `The Fence’s Daybook x${n}: each fight you win pays ${10 * n} more silver.`,
+    tideTables: n => `The Tide Tables x${n}: raising a fallen soldier costs ${2 * n} sanity less, never under 1.`,
+    studBook: n => `The Stud Book x${n}: each litter is ${n} Terrier${n === 1 ? '' : 's'} larger.`,
+    fenwickCasebook: n => `Dr. Fenwick’s Casebook x${n}: ${n} more case file${n === 1 ? ' is' : 's are'} open as each fight begins.`,
+    patternBook: n => `The Pattern Book x${n}: each fight you win pays ${n} more part${n === 1 ? '' : 's'}.`,
+    nightRoster: n => `The Night Roster x${n}: each fight you win pays ${n} more salvage.`,
     boundThing: n => `Take the bound thing x${n}: the Hand of Glory. Further copies add nothing.`,
     huntersCovenant: n => `The Hunter’s Covenant x${n}: ${n} more relic${n === 1 ? '' : 's'} in each elite’s spoils, with ${5 * n} sanity upkeep.`,
     nightSexton: n => `The Night-Sexton’s Bargain x${n}: a rest site’s night spent ${n + 1} times, with ${4 * n} sanity upkeep.`,
@@ -4115,6 +4136,60 @@
       units: ['mine', 'mine', 'warlord', 'sapper', 'runner', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
   };
   STARTS.library = STARTS.grandarmy;   // old saves
+  /* The variants (docs/ACCESSIONS.md 4, docs/UNLOCKS_AUDIT.md 5.9): a second face of each expedition, sealed until its
+   * Terror 3 seal (the Register's 'variant:<id>'), chosen on the wheel (V). A variant names only what it changes:
+   * cap, units, silver and sanity replace; mods and run are laid over the expedition's (a false or a 0 takes a rule
+   * away); doctrine, signature (null: none) and track replace the printed lines. It keeps its expedition's names, art
+   * and Terror seals. `changes` is the one line the wheel prints. */
+  const VARIANTS = {
+    grandarmy: { id: 'colourParty', name: 'The Colour Party', short: 'The post’s colour guard, sent down without its colonel.',
+      changes: 'Two 5s and no 7. The order of the day is dealt before each fight, never chosen.',
+      units: ['colonel', 'colonel', 'major', 'sapper', 'runner', 'assassin', 'mine'], mods: { ordersDealt: true },
+      doctrine: { name: 'Formation', text: 'Ties won beside a friend. A friend on a diagonal of the horror supports your attack too. Forward! once a fight. Before each fight, an order of the day is dealt you, secret from the horrors: you never choose it. When a veteran (3 kills) destroys a horror, the horrors beside it falter: no attack on their next turn.' } },
+    dig: { id: 'excavation', name: 'The Excavation', short: 'The Society’s full excavation: no shaft sunk, but the ground of every fight is chosen.',
+      changes: 'No Shaft. Until each fight begins, choose its ground from the floor’s three (Ground, in Actions).',
+      mods: { shaft: false, groundPick: true }, signature: null },
+    burglars: { id: 'longFirm', name: 'The Long Firm', short: 'A crew that buys its way in: every hand is hired, and every horror has a price.',
+      changes: '150 silver. Every recruit card is a purchase, at the trader’s price. A horror bought costs half.',
+      silver: 150, run: { longFirm: true },
+      doctrine: { name: 'Every face a lie', text: 'Three free disguises, which hold when moving. Sleight once a fight. 1s and 3s step two. An attack from behind fights two ranks higher. Once a fight, 20 silver buys one hidden horror onto your side for the fight. You do not learn what it is. At 50 silver, twice. Not the Volume.' },
+      track: { name: 'The take', text: 'Silver ×1.5. Traders 25% off, buy what you sell them, and keep one stolen relic under the counter. Every recruit is bought.' } },
+    order: { id: 'hollowChoir', name: 'The Hollow Choir', short: 'The Order’s choir, who raise no one: their dead come back singing.',
+      changes: 'No raising. Every piece of yours that falls rises once a fight, face up, on your back row as your next turn ends.',
+      run: { raise: 0, rites: false }, mods: { hollowChoir: true, offerings: false },
+      doctrine: { name: 'The choir', text: 'Every piece of yours that falls rises once a fight, face up, on your back row as your next turn ends (where the row is full, it stays down). At or above half sanity, a piece of yours that falls leaves flood you can walk. The first horror to enter it falls, and the flood dries. While Lucid, each pool spreads one square at the end of your turn.' },
+      track: { name: 'Bindings', text: 'Rest sites: bind two pieces into one, marked by the tide.' } },
+    kennel: { id: 'ratPit', name: 'The Rat Pit', short: 'The whole pit let loose: twenty-four set loose, none bigger than a 4.',
+      changes: 'Fields 24, and no piece above a 4: none is offered, promoted or fitted past it.',
+      cap: 24, units: ['major', 'major', 'sapper', 'runner', 'runner', 'runner', 'runner', 'assassin', 'martyr', 'martyr', 'mine'], run: { rankCeiling: 4 } },
+    asylum: { id: 'bedlam', name: 'Bedlam', short: 'The wards thrown open: every patient wears another face.',
+      changes: 'They read your moves again, but each hidden soldier of yours starts every fight wearing the face of another of your kinds.',
+      mods: { unreadable: false, bedlam: true, masksHold: true },
+      doctrine: { name: 'Bedlam', text: 'Each hidden soldier of yours starts every fight wearing the face of another kind your army fields: the face holds when it moves and comes off in a fight. A horror beside two of yours can only attack. Under half sanity, once a fight, move one horror, even into its own side (4 sanity; free while Shaken).' } },
+    works: { id: 'foundry', name: 'The Foundry', short: 'The foundry floor: seven engines and the furnace roaring.',
+      changes: 'Fields 7. Every machine is an engine. Steam builds twice as fast.',
+      cap: 7, units: ['warlord', 'captain', 'colonel', 'runner', 'assassin'], mods: { engines: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'], foundry: true },
+      doctrine: { name: 'The Foundry', text: 'Every machine is an engine: immune to 1s and martyrs, it moves every other turn. One that waits builds two steam for each action of that turn; at 3, a winning attack moves again. At four engines, couple a line of them into one train. It still moves every other turn. If one falls, the train splits.' } },
+    watch: { id: 'lamplighters', name: 'The Lamplighters', short: 'The Watch’s lamplighters: no wire, but a lantern on every trap.',
+      changes: 'No wire. The strongroom needs one shown trap. The cache gives a Bell Snare for every 3 salvage.',
+      mods: { drawWire: false, strongroomOne: true }, run: { cache: 3 }, signature: null,
+      doctrine: { name: 'The line advances', text: 'Bell Snares mark nearby horrors when they kill. Drop Grates can move once a fight. Spend 1 salvage to lay a Bell Snare behind a step, or vault either trap to strike beyond. The strongroom: with one of your traps shown beside your Lullaby, an attack on it fails and the attacker falls.' },
+      track: { name: 'Salvage', text: 'Start with 2 salvage. Gain 1 per trap the horrors clear in a fight you win. Spend it on portable traps or refits at rest. The cache: for every 3 salvage you hold as a fight begins, a hidden Bell Snare joins your setup rows for that fight, and the salvage is kept.' } },
+  };
+  for (const [id, V] of Object.entries(VARIANTS)) STARTS[id].variant = Object.assign(V, { of: id });
+  // An expedition as a descent plays it: its own record, or its variant laid over it (kept, so a run's effects read one object).
+  const STARTS_OF = {};
+  function startOf(id, variant) {
+    const P = STARTS[id] || STARTS.grandarmy, V = variant && P.variant;
+    if (!V) return P;
+    if (STARTS_OF[id]) return STARTS_OF[id];
+    return (STARTS_OF[id] = Object.assign({}, P, {
+      variantOf: id, variantId: V.id, name: V.name, short: V.short, cap: V.cap || P.cap, units: V.units || P.units,
+      silver: V.silver != null ? V.silver : P.silver, sanity: V.sanity != null ? V.sanity : P.sanity,
+      doctrine: V.doctrine || P.doctrine, signature: 'signature' in V ? V.signature : P.signature, track: V.track || P.track,
+      mods: Object.assign({}, P.mods, V.mods), run: Object.assign({}, P.run, V.run),
+    }));
+  }
 
   /* The party whose names are in use. The UI sets it when a descent starts or resumes. */
   const BASE_NAMES = Object.assign({}, NAMES.player), BASE_MARKS = Object.assign({}, MARKS.player);
@@ -4240,6 +4315,31 @@
           apply: (run, R) => { R.sanity(run, -8); R.addUnit(run, 'martyr').quirks.push('drowned'); return 'The lid slides aside. The Offering steps over it without breaking the hymn.'; } },
         { label: 'Leave it to the tide', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'The knocking keeps time as you walk away.'; } },
       ] },
+    // The three expeditions that had no room of their own (docs/ACCESSIONS.md 4), each sealed until its Terror 1 seal.
+    { id: 'regimentalReunion', title: 'The Regimental Reunion', icon: 'i_steel', when: run => run.startId === 'grandarmy',
+      text: "A mess table has been laid in the stacks, a place set for every man of the regiment and a card at each place. Most of the cards are in a hand you know. The old soldier at the head of the table keeps the place beside him for the youngest of you.",
+      options: [
+        { label: 'Let the old soldier teach', hint: 'Spend 6 sanity. Your newest soldier learns an ability one of your veterans knows.',
+          when: (run, R) => run.sanity > 6 && !!R.reunion(run),
+          apply: (run, R) => { R.sanity(run, -6); const t = R.reunion(run); t.u.quirks.push(t.q); return `Your ${label('player', t.from.type)} shows your ${label('player', t.u.type)} how it was done at the last war: it learns ${QUIRKS[t.q].name}.`; } },
+        { label: 'Drink to the absent', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'You stand for the toast. Down the table, the cards stand too.'; } },
+      ] },
+    { id: 'lockedCase', title: 'The Locked Reading Case', icon: 'i_rite', when: run => run.startId === 'burglars',
+      text: "A reading case stands alone in a bay of the stacks, its glass whole and its lock a good one. Under the glass a grimoire lies open at a rite. The house has chained the case to the floor, which tells you it is worth the trouble.",
+      options: Object.keys(RITES).map(id => ({
+        show: (run, R) => R.caseRites(run).includes(id),
+        label: 'Lift ' + RITES[id].name, hint: 'Spend 30 silver. Add this rite to your book.', when: r => r.silver >= 30 && !r.ritebook.includes(id),
+        apply: (r, api) => { api.silver(r, -30); r.ritebook.push(id); return 'The lock gives on the third pick. You copy the page by the light of the case and leave the book open where it was.'; },
+      })).concat({ label: 'Leave the glass whole', hint: 'Recover 3 sanity.', apply: (r, api) => { api.sanity(r, 3); return 'You leave the case as you found it. The page turns over behind you.'; } }) },
+    { id: 'seizedBoiler', title: 'The Seized Boiler', icon: 'i_gear', when: run => run.startId === 'works',
+      text: "A boiler has seized in the stacks, its gauge stopped past any pressure a boiler survives. Its fittings are good brass, and still too hot to touch. Something inside is knocking to be let out.",
+      options: [
+        { label: 'Strip the fittings', hint: 'Spend 5 sanity. Gain 3 parts.', when: run => run.sanity > 5,
+          apply: (run, R) => { R.sanity(run, -5); run.parts = (run.parts || 0) + 3; return 'The fitters work with their sleeves over their hands. The knocking follows the brass out.'; } },
+        { label: 'Strip it to the plates', hint: 'Spend 10 sanity. Gain 7 parts.', when: run => run.sanity > 10,
+          apply: (run, R) => { R.sanity(run, -10); run.parts = (run.parts || 0) + 7; return 'By the time the last plate comes away, there is nothing inside it. The knocking goes on in the stacks.'; } },
+        { label: 'Bleed the valve', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'The steam comes out in a long breath, then a word, then nothing.'; } },
+      ] },
     { id: 'catalogue', title: 'The Card Catalogue',
       text: "The drawers are marked with the surnames of Wrenhaven. The brass handle on your family’s drawer is bright from use. Nobody in your party will admit to having opened it.",
       options: [
@@ -4262,7 +4362,7 @@
           apply: (run, R) => { R.sanity(run, -4); R.haunt(run); R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } },
         // A 3 becomes a 6, keeping every ability the 6 can run (R.becomes, as a promotion).
         { label: 'Let them take up its calling', hint: 'Lose 8 sanity, a rank 3 becomes a rank 6',
-          when: run => run.army.some(u => u.type === 'sapper'),
+          when: (run, R) => run.army.some(u => u.type === 'sapper') && (!R || !R.rankFits || R.rankFits(run, 'captain')),
           apply: (run, R) => { R.sanity(run, -8); const u = run.army.find(x => x.type === 'sapper'); const r = R.becomes(run, u, 'captain'); return `Your ${name('player', 'sapper')} reads until the tide turns, and ties a cord at the wrist: now a ${label('player', u.type)}.${R.changedText(r)}`; } },
         { label: 'Burn it', hint: 'Recover 6 sanity', apply: (run, R) => { R.sanity(run, 6); return 'It burns slowly, page by page, as if it had time. You sleep well, after.'; } },
       ] },
@@ -4995,6 +5095,14 @@
       : `The Glass Skin: ${e.data.n === 1 ? 'a hidden horror' : e.data.n + ' hidden horrors'} of rank ${e.data.rank} beside ${yo(e, o)} soldier ${e.data.n === 1 ? 'is' : 'are'} shown.`,
     manyMouths: (e, o, g) => `The Many Mouths: ${yo(e, o)} soldier devours ${e.side === o ? 'a' : 'your'} shown ${nm(g, e.ids[1])} beside it.`,
   });
+  // The variants' fight rules (js/accessions.js).
+  Object.assign(FIRED, {
+    hollowChoir: (e, o) => e.data.kind === 'choirWaits' ? `The Hollow Choir: ${e.side === o ? 'your' : 'their'} fallen will rise as ${e.side === o ? 'your' : 'their'} next turn ends.`
+      : `The Hollow Choir: ${e.data.n === 1 ? 'a fallen piece rises' : e.data.n + ' fallen pieces rise'}, face up, on ${e.side === o ? 'your' : 'their'} back row.`,
+    bedlam: (e, o) => `Bedlam: ${e.data.n === 1 ? 'one of your soldiers wears' : e.data.n + ' of your soldiers wear'} the face of another kind.`,
+  });
+  Object.assign(RULE_NAMES, { hollowChoir: 'The Hollow Choir', bedlam: 'Bedlam' });
+  Object.assign(RULE_ICON, { hollowChoir: 'i_rite', bedlam: 'i_mask' });
   Object.assign(RULE_NAMES, { takenMantle: 'The Taken Mantle', mirroredFlesh: 'The Mirrored Flesh', glassSkin: 'The Glass Skin', manyMouths: 'The Many Mouths' });
   Object.assign(FIRED_KIND, { glassSkin: 'reveal' });
   Object.assign(RULE_ICON, { takenMantle: 'i_mantle', mirroredFlesh: 'i_mirrored', glassSkin: 'i_glass_skin', manyMouths: 'i_many_mouths' });
@@ -5937,16 +6045,18 @@
     if (A.family === 'lore') return LORE[A.id] || null;
     if (A.family === 'event') return EVENTS.find(e => e.id === A.id) || null;
     if (A.family === 'variant') return (STARTS[A.id] && STARTS[A.id].variant) || null;
+    // the gilt badges come with a page of the expedition's own lore
+    if (A.family === 'badge') return LORE[GILT_LORE[A.id]] || null;
     return null;
   }
-  const accessionName = A => { const r = accessionRecord(A); if (A.family === 'badge') return `${PARTY_WORD[A.id].replace(/^the /, 'The ')}’s gilt badges`; return r ? (r.name || r.title || A.id) : A.id; };
+  const accessionName = A => { const r = accessionRecord(A); if (A.family === 'badge') { const w = PARTY_WORD[A.id].replace(/^the /, 'The '); return `${w}${/s$/.test(w) ? '’' : '’s'} gilt badges`; } return r ? (r.name || r.title || A.id) : A.id; };
   // Each record names its accession (rec.unlock), read by the draws (Run.unlockOpen).
   for (const A of Object.values(ACCESSIONS)) { const r = accessionRecord(A); if (r && !r.unlock) r.unlock = A.key; }
   /* Which accessions a descent's deeds open: d, the deeds (run.deeds and the seals); open, those already open. */
   const accessionsDone = (d, open) => Object.values(ACCESSIONS).filter(A => !(open && open[A.key]) && A.done(d || {})).map(A => A.key);
 
   return {
-    ACCESSIONS, accessionRecord, accessionName, accessionsDone, SEAL_PARTIES, PARTY_WORD,
+    ACCESSIONS, accessionRecord, accessionName, accessionsDone, SEAL_PARTIES, PARTY_WORD, VARIANTS, startOf, GILT_LORE,
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,

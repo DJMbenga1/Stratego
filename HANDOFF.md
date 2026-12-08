@@ -30,7 +30,7 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Controls:** full mouse and keyboard (every button shows its key; Fight rules is T; the expedition wheel turns on the arrow keys or A/D, Enter sets out; party action is Q; Steel is E; Trade is I, with Feint on V; Survey is Y; Fortify (Engineer’s Kit) is J; the Missing Courier’s Dispatch is U; Stand down (an extra move a stacked count gave) is X; Stay (the Storming Ladder’s step) is Z; Pass (a side that can only make pinned attacks) is B; Seize (the Asylum, under half sanity) is H; Buy (the Burglars) is S; at placement the Runner’s Field Notes’ picks are U and the Masonry Lens’ switch E; Burrow (the Dig) is L and Couple (the Works) is C; coach Got it is O).
 - **Layout and pieces (owner, 30 Nov 2026):** the map and the board are the biggest thing on screen (`body.fit`: the board is the largest square the window leaves; in a fight the board sits between your army column (left) and the horrors' (right), as tall as the board; on phones the armies become strips above and below the board). **(1 Dec 2026)** The owner had the fight screen's right-hand column removed (Inspect, the Ranks box, Field notes): above the board there is only one bar (the fight's name and turn, the latest event with the hint under it, the action buttons, and a master's twists and doctrine as its last row), then the coach and the deployment trays when they apply. Everything Inspect used to say is on the details cards, including what an attack by the selected piece would do (`attackTip`); on a touch screen a tap on a piece shows its card. Pieces are never shown by a personal name, only role and rank (`C.label`); `u.name` still exists in saves but no screen or message uses it. The party is its own **Army tab** (key P, Esc back). Pointing at or focusing a piece, a piece in an army column, a party piece or an offer shows a details card (`tipHtml` in `ui.js`); a hidden horror's card shows only what you have learned of it (facts and pencil marks), and a grey (not found) chip in their column stands for its kind only, never a square (`hiddenKindTip`). The UI iterates `Engine.TYPES`/`INFO` for ranks, never a fixed list.
 
-## The unlocks audit, being built (8 Dec 2026)
+## The unlocks audit, built (8 Dec 2026)
 The owner: "Add and fix it all. We can add the unlock system for future use but I want everything unlocked for me
 right now. I would also ask you to think of creative alternative terrors." `docs/UNLOCKS_AUDIT.md` is the audit.
 - **Fixed:** expedition-only abilities are offered (B1: `earnable(run)`, `run.startId`); a lost descent keeps what it
@@ -40,8 +40,12 @@ right now. I would also ask you to think of creative alternative terrors." `docs
 - **The register** (`docs/ACCESSIONS.md`): `C.ACCESSIONS`, deeds in `run.deeds`, `meta.accessions`, The Register on the
   title screen, every draw gated by `Run.unlockOpen`. `ALL_ACCESSIONS_OPEN = true` (js/ui.js) deals everything for the
   owner; the bots deal everything; tests deal nothing unless they ask (`unlocks: 'all'`).
-- **Still to build:** the 47 cards themselves (section 5), in batches; the expedition variants, the three events and
-  the gilt badges last.
+- **The 47 accessions are built**, in batches B to E (`docs/ACCESSIONS.md` section 6 lists each batch's cards, files and
+  tests). Batch E: the eight variants (`C.VARIANTS`, `C.startOf`, `Run.startOf`, `run.variant`; V on the wheel), the
+  Grand Army's, Burglars' and Works' rooms, and each expedition's gilt badges (`js/skin.js` `rkg-*`, on the cards off
+  the fight) with its page of lore (`C.GILT_LORE`, shelved only for its expedition).
+- **Open:** the balance of the variants and the new Terrors is unmeasured (the owner playtests). When
+  `ALL_ACCESSIONS_OPEN` is switched off, the deeds already kept in `meta.accessions` open what they earned.
 
 ## The expedition audit, built (8 Dec 2026)
 `docs/EXPEDITION_AUDIT.md` compared the eight expeditions; its suggestions and its out-of-date lines are built (section 6

@@ -439,6 +439,70 @@
     });
     Engine.PRIVATE_MEMO.push('told', 'rentLoss', 'bridleLoss');
 
+    /* ---------- The expeditions' variants (docs/ACCESSIONS.md 4) ----------
+     * The Hollow Choir (the Order's): every mover of its side that falls (never a piece of this fight only, nor one the
+     * Hymn fused away) rises once a fight, face up, on its side's back row as its side's next turn ends; where the rows
+     * are full it stays down. The count of its side's turns ended is public (memo choirTurns), and so is the list. */
+    const soul = p => (p.unit && p.unit !== 'tome' ? 'u' + p.unit : p.id);
+    defineRule({
+      id: 'hollowChoir', mod: 'hollowChoir', seen: 'all', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || s.phase !== 'battle' || p.temp || !INFO[p.type] || !INFO[p.type].mover || ctx.cause === 'hymn') return;
+          const M = memoOf(s, side).choir || {}, k = soul(p);
+          if (M[k]) return;
+          // Its side's next turn's end: the one after this, if it fell on its own side's turn.
+          const at = (memoOf(s, side).choirTurns || 0) + (s.turn === side ? 2 : 1);
+          fx.memo(side, 'choir', Object.assign({}, M, { [k]: { id: p.id, at } }));
+          return { ids: [p.id], data: { kind: 'choirWaits' } };
+        },
+        turnEnd(s, ctx, side, fx) {
+          if (ctx.side !== side || s.phase !== 'battle') return;
+          const T = (memoOf(s, side).choirTurns || 0) + 1, M = Object.assign({}, memoOf(s, side).choir || {});
+          fx.memo(side, 'choirTurns', T);
+          const ids = [];
+          for (const k of Object.keys(M)) {
+            const e = M[k];
+            if (e.done || e.at > T) continue;
+            M[k] = Object.assign({}, e, { done: true });
+            const p = byId(s, e.id);
+            if (!p || p.alive) continue;
+            fx.enter(side, e.id, { revealed: true });
+            ids.push(e.id);
+          }
+          if (Object.keys(M).length) fx.memo(side, 'choir', M);
+          if (ids.length) return { ids, data: { kind: 'choir', n: ids.length } };
+        },
+      },
+    });
+
+    /* Bedlam (the Asylum's): as the fight begins, each hidden mover of its side that may wear a face puts on the face of
+     * another kind its army fields, never more faces of a kind than the army holds (Engine.maskRoom: a count that would
+     * give the face away), on the fight's own dice. The faces hold when moving (the variant's masksHold) and come off in
+     * a fight, as every disguise does; its own side's view is untouched. */
+    defineRule({
+      id: 'bedlam', mod: 'bedlam', seen: 'owner',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const list = s.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.revealed && !p.mask && mover(p) && Engine.hideable(p) && !Engine.unmaskable(s, p));
+          const kinds = Engine.TYPES.filter(t => INFO[t].mover && (s.armies[side][t] || 0) > 0);
+          const room = {};
+          for (const t of kinds) room[t] = Engine.maskRoom(s, { id: null, owner: side }, t);
+          const worn = [];
+          for (const p of list) {
+            const faces = kinds.filter(t => t !== p.type && room[t] > 0);
+            if (!faces.length) continue;
+            const t = faces[Math.floor(fx.rand() * faces.length)];
+            room[t]--;
+            fx.skin(p.id, t);
+            worn.push(p.id);
+          }
+          if (worn.length) return { ids: worn, data: { kind: 'bedlam', n: worn.length } };
+        },
+      },
+    });
+
     Engine.ACCESSIONS = ACC;
     return Engine;
   };

@@ -182,11 +182,15 @@ Rest sites (15), the inn, a fallen master, the roll call and some events give it
 
 | Terror | Name | Rule |
 | --- | --- | --- |
-| 1 | Crowded Halls | Every floor holds one more elite fight. |
-| 2 | Lean Nights | You go down with 6 less sanity, a night’s rest restores 5 less, and the inn restores 7. |
-| 3 | Sealed Ordeals | A master’s ordeal is hidden, its deck shown, until the battle begins. |
-| 4 | The Host Swells | The horrors bring stronger hosts, masters included. A Floor VI master raises one copied piece a rank. |
-| 5 | Two Ordeals | Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force. |
+| 1 | The Press | In every fight the horrors' strongest piece fights with Relentless (once a fight, after it wins an attack, it attacks again). In an elite or master fight their two strongest do. |
+| 2 | The Tithe | At each stair down the house takes a tithe of your choosing: one of your relics, 8 sanity, 40 silver, or a soldier, who sits out the floor below. |
+| 3 | They Remember | Old Habits stands in every elite and master fight: a piece of yours set where a piece of its rank (or a trap, or your Lullaby) stood at the start of your last fight starts face up. A master remembers your last three. |
+| 4 | The Unquiet Host | In every fight the first horror to fall rises again, hidden, on their back row. From Floor IV, the first two. |
+| 5 | The Vault Keeps Both | On Floor VI both masters wait. When the first falls the second wakes at once, with no rest between; a piece that fell to the first cannot be fielded against the second, and both masters' ordeals take their harsh form. |
+
+The old five (Crowded Halls, Lean Nights, Sealed Ordeals, The Host Swells, Two Ordeals) are kept in reserve (`docs/TERRORS.md` section 15).
+
+**The Register** (`docs/ACCESSIONS.md`, on the title screen): 47 accessions, each sealed until its deed is done once, in any descent, won or lost: relics, rites, mutations, pacts, lore and rooms, and for each expedition a **variant** (its Terror 3 seal), a second face of its card chosen on the wheel with V (the Colour Party, the Excavation, the Long Firm, the Hollow Choir, the Rat Pit, Bedlam, the Foundry, the Lamplighters), and its rank badges in **gilt** with a page of its own lore (its Terror 5 seal). For now every entry is dealt, sealed or not.
 
 Floors are longer from Floor II: three rows of rooms before the master on Floor I, four on II and III, five on IV, V and VI. The gates in `docs/TERRORS.md` section 14 (how often a descent should be won) have not been measured; the owner playtests balance.
 
@@ -241,7 +245,7 @@ The [7×7 battlefield notes](docs/BATTLEFIELD_7X7.md) cover the layouts, save co
 **New abilities.** Groundreader counts traps among adjacent hidden horrors after a step. Scavenger pays a sapper for clearing a trap and surviving. Unshaken reduces a piece’s base sanity toll when it falls.
 
 
-319 relics in Wrenhaven's world: the Plaster Mask you start with (disguises), 313 rules dealt as cards (56 common, 75 uncommon, 144 rare and 38 legendary; the Dig's three artefacts come only from its finds, the cursed Hand of Glory only from its bargain, and the accessions only once the Register opens them) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Cannon-Bronze Star (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card explains its rule and how repeated copies stack. One hundred and sixty-eight of the cards come from the revised catalog (docs/RELIC_CATALOG.md) and are part of the base game, dealt in every descent. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Fourteen events drawn from the house.
+319 relics in Wrenhaven's world: the Plaster Mask you start with (disguises), 313 rules dealt as cards (56 common, 75 uncommon, 144 rare and 38 legendary; the Dig's three artefacts come only from its finds, the cursed Hand of Glory only from its bargain, and the accessions only once the Register opens them) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Cannon-Bronze Star (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card explains its rule and how repeated copies stack. One hundred and sixty-eight of the cards come from the revised catalog (docs/RELIC_CATALOG.md) and are part of the base game, dealt in every descent. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Twelve events drawn from the house (two of them rare rooms), and every expedition's own rooms.
 
 The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without naming a piece:
 | Relic | Rarity | Rule |

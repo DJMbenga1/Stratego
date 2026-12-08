@@ -3335,7 +3335,8 @@
       if (!q || !q.alive || q.owner !== def.owner || q.id === def.id || q.id === hyp.gone) continue;
       if (q.revealed && !q.mask && !q.sold && q.seen !== 'start' && q.type === 'mine') n++;
     }
-    return n >= STRONGROOM_TRAPS;
+    // The Lamplighters (the Watch's variant, docs/ACCESSIONS.md 4): one shown trap is enough.
+    return n >= (s.mods[def.owner] && s.mods[def.owner].strongroomOne ? 1 : STRONGROOM_TRAPS);
   }
   function supported(s, att, def, hyp) {
     const at = hyp.defAt || [def.r, def.c];

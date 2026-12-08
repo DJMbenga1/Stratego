@@ -91,6 +91,7 @@ badges.
 | B | The Curator's Shelf-Mark, the Watchman's Lamp, the Restorer's Thread, the Follower's Glass, the Moth-Mother's Wick, the Mourning Ring; the Trespass Warrant, the Broken Colours; the Stack Key, the Copyist's Gloves; the Sealed Muster-Roll, the Sounding Cane, the Warded Tome; the Medal for Gallantry, the Reaper's Ledger, the Parley Flag; the Quartermaster's Chit, the Bell-Rope, the Gambler's Rosary, the Burial Club Card; the Hearth-Stone, the Plumb-Line; the Grammar of Waking and the Book of Exchanges (lore); the Hunter's Covenant, the Night-Sexton's Bargain, the Wanderer's Oath and the Marshal Below (pacts); the Hand of Glory and its bargain, Take the bound thing | `js/accessions.js` (the fight), `js/run.js` (the descent), `test/accessions-b.test.js` |
 | C | The Thinned Veil, the Vigil's Frost, the Climber's Rope, the Spent Dream, the Headless Host (rites); the Lodger's Rent-Book, the Unpicker's Needle, the Mare's Bridle, the Twice-Told Tale, the Annotated Floor-Plan, the Garrison Diary | `js/rites.js` and `js/accessions.js` (the fight), `js/run.js` (placement, the descent), `test/accessions-c.test.js` |
 | D | The Taken Mantle, the Mirrored Flesh, the Glass Skin, the Many Mouths (mutations) | `js/occult.js` (the fight), the engine's growth (`js/engine.js`), `test/accessions-d.test.js` |
+| E | The eight variants (the Colour Party, the Excavation, the Long Firm, the Hollow Choir, the Rat Pit, Bedlam, the Foundry, the Lamplighters); the Regimental Reunion, the Locked Reading Case, the Seized Boiler (rooms); each expedition's gilt badges and its page of lore (the Regimental History, the Site Notebook, the Fence's Daybook, the Tide Tables, the Stud Book, Dr. Fenwick's Casebook, the Pattern Book, the Night Roster) | `C.VARIANTS` and `C.startOf` (`js/content.js`), `js/accessions.js` (the Hollow Choir, Bedlam), `js/run.js` (the descent), `js/skin.js` (`rkg-*`), `test/variants.test.js`, `test/accessions-e.test.js` |
 
 Notes on batch B:
 
@@ -142,3 +143,28 @@ Notes on batch D:
   reveal with its printed limit: beside it, that rank); it starts face up as Pale Hunger does.
 - The Many Mouths eats the highest shown horror beside it that moves and is lower than its rank (the Mantle's, if it
   took one): two at a stroke, which is its own deed. It never draws back, as Gills and Predatory Limbs.
+
+Notes on batch E:
+
+- A variant is a second face of its expedition (`STARTS[id].variant`), chosen on the wheel with V once its Terror 3
+  seal is accessioned (`meta.variantPick`). `C.startOf(id, true)` lays it over the expedition: its fight rules (`mods`)
+  and descent rules (`run`) over the expedition's, `false` or `0` taking one away; its doctrine, signature, track,
+  field, units, silver and sanity replace. A descent keeps `run.variant`, and every read of the expedition goes through
+  `Run.startOf(run)`. A variant shares its expedition's Terrors and seals: the ladder is the expedition's, whichever
+  face climbs it.
+- The Colour Party's order of the day is dealt on the fight's seed and kept (`mods.ordersDealt`); the Excavation chooses
+  its ground from the floor's layouts until the fight begins (`Run.groundChoices`, `Run.chooseGround`; Ground, in Actions); the
+  Long Firm prices every recruit card in silver and halves the buy-off (`Run.buyoffPrice`); the Rat Pit is never
+  offered, promoted or joined above a 4 (`Run.rankFits`); the Foundry's steam builds twice as fast; the Lamplighters'
+  strongroom needs one shown trap (`mods.strongroomOne`) and the cache gives a snare for every 3 salvage.
+- The Hollow Choir raises no one: a fallen soldier rises of itself, face up, on its back row as its side's next turn
+  ends, once a fight each (`hollowChoir`). Bedlam is read, but every hidden mover wears another kind's face as the
+  fight begins, never more faces of a kind than the army holds (`Engine.maskRoom`), so the horrors' counts stay true:
+  the masks hide, never lie, and a mask holds on a move (`masksHold`).
+- The three rooms are their expeditions' own (`when`), sealed until the Terror 1 seal. The Regimental Reunion teaches
+  the newest soldier that can learn one an ordinary ability a veteran knows; the Locked Reading Case deals two rites as
+  the Spring Tide does, on its own seed; the Seized Boiler sells parts for sanity in two sizes.
+- The gilt badges are each expedition's own badge in gold leaf (`js/skin.js` `rkg-*`), worn on the cards off the fight;
+  the board keeps the plain badge. Each comes with a page of lore shelved only for its expedition (`LORE[id].party`,
+  `C.GILT_LORE`), a small push to the expedition's own track, adding by copy. The Tide Tables need a raising
+  (`needs: 'raising'`), so the Hollow Choir is never offered them.

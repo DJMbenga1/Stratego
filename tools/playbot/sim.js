@@ -518,8 +518,9 @@ function terrorOpts(cfg) {
   const bot = !!(cfg.terrorSet || cfg.reserves);
   // cfg.combat: the combat rules the fights play instead of the game's (Run.combatOf), {} for the classic rules.
   // cfg.unlocks: the accessions open to the descent ('all', or a map of keys; docs/ACCESSIONS.md), none when unset.
+  // cfg.variant: the expedition's variant (docs/EXPEDITIONS.md, Variants), where the accessions open it.
   return Object.assign({ terror, bot, terrorSet: cfg.terrorSet, reserves: cfg.reserves }, cfg.combat && typeof cfg.combat === 'object' ? { combat: cfg.combat } : {},
-    cfg.unlocks ? { unlocks: cfg.unlocks } : {});
+    cfg.unlocks ? { unlocks: cfg.unlocks } : {}, cfg.variant ? { variant: true } : {});
 }
 
 /* A whole descent. */

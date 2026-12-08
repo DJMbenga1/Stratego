@@ -216,7 +216,7 @@
   /* The optional lineup editor shows the board and both armies before placement, rebuilt when the lineup changes. */
   let preview = null;
   function lineupGame() {
-    const f = run.fight, key = `${f.nodeId}|${f.seed}|${f.lineup.join(',')}`;
+    const f = run.fight, key = `${f.nodeId}|${f.seed}|${f.board}|${f.lineup.join(',')}`;
     if (!preview || preview.key !== key) preview = { key, game: Run.previewGame(run) };
     return preview.game;
   }
@@ -347,7 +347,7 @@
     meta.terrors = meta.terrors || {};
     meta.terrors[startId] = { won: row.won, pick: n, carried: row.carried };
     delete meta.terrorNote;
-    run = Run.newRun({ start: startId, terror: n, first: !meta.runs, unlocks: ALL_ACCESSIONS_OPEN ? 'all' : Object.assign({}, meta.accessions) });
+    run = Run.newRun({ start: startId, terror: n, first: !meta.runs, variant: variantPicked(startId), unlocks: ALL_ACCESSIONS_OPEN ? 'all' : Object.assign({}, meta.accessions) });
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
     meta.runs++; saveMeta();
     SND.play('sting-set-out');
@@ -4385,7 +4385,8 @@
       if (!list.length) return '';
       return `<h3>${FAMILY_WORD[f]}</h3><ul class="register">${list.map(A => {
         const got = !!open[A.key], rec = C.accessionRecord(A);
-        const what = got || ALL_ACCESSIONS_OPEN ? `<b>${esc(C.accessionName(A))}.</b> ${esc((rec && (rec.text || rec.line)) || '')}` : '<b>Sealed.</b>';
+        const say = A.family === 'badge' && rec ? `Its rank badges in gilt on every card, and a page of its own: ${rec.name}. ${rec.text}` : (rec && (rec.text || rec.line || rec.changes)) || '';
+        const what = got || ALL_ACCESSIONS_OPEN ? `<b>${esc(C.accessionName(A))}.</b> ${esc(say)}` : '<b>Sealed.</b>';
         return `<li class="${got ? 'open' : 'sealed'}">${what} <span class="small">${got ? 'Accessioned.' : esc(A.deed)}</span></li>`;
       }).join('')}</ul>`;
     }).join('');
@@ -4413,6 +4414,11 @@
   // The same for the accessions register (the owner, 8 Dec 2026: "I want everything unlocked for me right now"): every
   // accession is dealt; the deeds are still kept and the register still opens entries, for when it is switched off.
   const ALL_ACCESSIONS_OPEN = true;
+  // An expedition's variant (docs/ACCESSIONS.md 4): open with its Terror 3 seal's accession; chosen on the wheel (V).
+  const variantOpen = id => !!(C.STARTS[id] && C.STARTS[id].variant && (ALL_ACCESSIONS_OPEN || (meta.accessions && meta.accessions['variant:' + id])));
+  const variantPicked = id => variantOpen(id) && !!(meta.variantPick && meta.variantPick[id]);
+  // An expedition's gilt badges (its Terror 5 seal's accession).
+  const giltOpen = id => !!(FD.Skin && FD.Skin.I['rkg-' + id]) && (ALL_ACCESSIONS_OPEN || !!(meta.accessions && meta.accessions['gilt:' + id]));
   function partyOpen(id) {
     if (ALL_EXPEDITIONS_OPEN && C.STARTS[id]) return true;
     const u = C.STARTS[id] && C.STARTS[id].unlock;
@@ -4606,15 +4612,19 @@
     </button>`;
   }
   function wheelDetails(id, measure = false) {
-    const s = C.STARTS[id], open = partyOpen(id);
+    const open = partyOpen(id), alt = open && variantOpen(id), picked = alt && variantPicked(id), s = C.startOf(id, picked);
     const details = measure ? '' : `data-act="expedition-details" data-id="${id}"`;
     const begin = measure ? '' : `data-act="begin" data-id="${id}"`;
+    // The variant (docs/ACCESSIONS.md 4): the card's second face, turned with V; its one line of changes under the name.
+    const face = alt ? `<button type="button" class="btn ghost" ${measure ? '' : `data-act="variant" data-id="${id}" data-k="V"`} aria-pressed="${picked}">${esc(picked ? C.STARTS[id].name : C.STARTS[id].variant.name)}${measure ? '<kbd class="hk">V</kbd>' : ''}</button>` : '';
     return `<div class="wheel-copy">
         <h2 ${measure ? '' : 'id="expedition-name" tabindex="-1"'}>${esc(s.name)}</h2>
         <p>${esc(s.short)}</p>
+        ${picked ? `<p class="wheel-variant">${esc(C.STARTS[id].variant.changes)}</p>` : ''}
         ${open ? sealRow(id) : ''}
       </div>
       <div class="wheel-actions">
+        ${face}
         <button type="button" class="btn ghost" ${details}>Details${measure ? '<kbd class="hk">I</kbd>' : ''}</button>
         ${open ? `<button type="button" class="btn wheel-begin" ${begin}>Set out${measure ? '<kbd class="hk">↵</kbd>' : ''}</button>` : `<p ${measure ? '' : 'class="wheel-lock"'}>${unlockText(s.unlock)}</p>`}
       </div>`;
@@ -4876,7 +4886,7 @@
   }
   function renderArmy() {
     const view = armyView(), f = run.fight, g = f?.game;
-    const s = C.STARTS[run.startId];
+    const s = Run.startOf(run);
     const lineup = f?.lineup || run.lineup ? new Set(f?.lineup || run.lineup) : null;
     const pieces = new Map((g?.pieces || []).filter(p => p.owner === 'player').map(p => [p.unit, p]));
     const status = u => {
@@ -5129,6 +5139,9 @@
     if (run.fight.bench.length || run.alternateLineup) actions.push(fightAction('lineup-save', 'Save alternate lineup'));
     if (run.alternateLineup) actions.push(fightAction('lineup-switch', 'Switch lineup'));
     if (run.fight.game) actions.push(fightAction('lineup-cancel', 'Cancel', { core: true }));
+    // The Excavation (a variant): the fight's ground, one of the floor's layouts (L cycles).
+    const grounds = Run.groundChoices(run);
+    if (grounds.length > 1) actions.push(fightAction('ground', `Ground ${grounds.indexOf(run.fight.board) + 1} of ${grounds.length}`, { icon: C.RULE_ICON.lay, key: 'L', core: true, why: 'The Excavation: choose this fight’s ground from the floor’s layouts.' }));
     return { hint: (hint || pa) ? `<span class="hint ${hint ? 'warn' : ''}">${esc(hint || pa)}</span>` : '', extra: '', actions };
   }
   /* The army columns in the lineup step: yours as the lineup stands, theirs as that lineup would meet them, by rank
@@ -5779,6 +5792,9 @@
       }
       const actions = [fightAction('start', 'Start fight', { core: true, primary: true })];
       actions.push(fightAction('shuffle', 'Shuffle', { core: true }));
+      // The Excavation (a variant): the fight's ground, until the fight begins.
+      const grounds = Run.groundChoices(run);
+      if (grounds.length > 1 && !ui.maskMode && !ui.scoutMode && !ui.layMode) actions.push(fightAction('ground', `Ground ${grounds.indexOf(run.fight.board) + 1} of ${grounds.length}`, { icon: C.RULE_ICON.lay, key: 'L', why: 'The Excavation: choose this fight’s ground from the floor’s layouts. Your pieces are set out again on it.' }));
       // Interaction: this board's remembered setup (this expedition's), when the board does not stand so already.
       const form = formationOf(g);
       if (form && !ui.maskMode && !ui.scoutMode && !ui.layMode && !formationShown(g, form)) {
@@ -5814,7 +5830,9 @@
       // The Grand Army's order of the day (O, cycles), the Dig's walls (J): choices made at placement.
       if (g.mods.player.orders) {
         const o = (g.orders && g.orders.player) || 'hold';
-        actions.push(fightAction('order', ORDER_NAME[o], { icon: C.RULE_ICON.orders, key: 'O', why: ORDER_TEXT[o] }));
+        // The Colour Party's order is dealt: shown, never changed.
+        const dealt = !!g.mods.player.ordersDealt;
+        actions.push(fightAction('order', ORDER_NAME[o], { icon: C.RULE_ICON.orders, key: 'O', disabled: dealt, why: dealt ? `${ORDER_TEXT[o]} Dealt for this fight.` : ORDER_TEXT[o] }));
       }
       if (g.mods.player.layWalls) {
         const left = g.mods.player.layWalls - (((g.memo && g.memo.player && g.memo.player.lay) || {}).n || 0);
@@ -6084,7 +6102,7 @@
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;
-          acts.push(fightAction('buyoff', 'Buy', { icon: C.RULE_ICON.buyoff, key, disabled: !can, cost: '40 silver', why: why || 'Buy one hidden horror onto your side. You do not learn what it is.' }));
+          acts.push(fightAction('buyoff', 'Buy', { icon: C.RULE_ICON.buyoff, key, disabled: !can, cost: `${run.mode === 'run' ? Run.buyoffPrice(run) : 40} silver`, why: why || 'Buy one hidden horror onto your side. You do not learn what it is.' }));
         } else if (A.id === 'raise' && run.mode === 'run') {
           const t = Run.raiseTarget(run, ui.raisePick);
           acts.push(fightAction('raise', t ? `Raise ${nm('player', t.type)}` : 'Raise', {
@@ -6444,7 +6462,8 @@
     ? SPARKS.slice(0, rarity === 'legendary' ? 6 : 3).map(([x, y], i) => `<span class="spark" aria-hidden="true" style="left:${x}%;top:${y}%;animation-delay:${-i * 0.37 - (x % 5) * 0.11}s"></span>`).join('') : '';
   // A role's rules on a card, without the "Rank 6." the art's corner and the title already show.
   // A piece's art with its rank on its expedition's badge in the corner, as on the board.
-  const rankedArt = (type, p) => `${p ? pieceSpr('player', p) : unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank" style="--n:${INFO[type].rank};--rk:var(--sk-rk-${badgeId()})">${INFO[type].rank}</span>` : ''}`;
+  // Off the fight, an expedition whose gilt badges are accessioned (its Terror 5 seal) wears them (js/skin.js rkg-*).
+  const rankedArt = (type, p) => `${p ? pieceSpr('player', p) : unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank" style="--n:${INFO[type].rank};--rk:var(--sk-rk${giltOpen(badgeId()) ? 'g' : ''}-${badgeId()})">${INFO[type].rank}</span>` : ''}`;
   /* One card. A card with choices (Teach's two abilities, a promotion's callings, the Works' refits) has a button
    * for each, data-id "index.choice"; the rest one button. `sold` marks a card already taken (the trader's sold,
    * the stair's taken). No details card opens over an offer: the card says all it needs. */
@@ -6926,7 +6945,7 @@
     if (!el) { el = document.createElement('div'); el.id = 'modal'; el.className = 'modal'; document.body.append(el); }
     let body = '';
     if (modal.kind === 'expedition-details') {
-      const id = modal.id, s = C.STARTS[id];
+      const id = modal.id, s = C.startOf(id, variantOpen(id) && variantPicked(id));
       const rules = [s.doctrine, s.signature, s.track].filter(Boolean);
       let trapIndex = 0;
       body = `<h2 id="expedition-dialog-name" tabindex="-1">${esc(s.name)}</h2>
@@ -7623,7 +7642,7 @@
       const n = C.effCount(run.relics, rid0);
       return n > 1 && r0.stack && r0.stack.line ? Object.assign({}, r0, { name: `${r0.name} x${n}`, text: C.lineBody(r0.stack.line(n)), stacked: true }) : r0;
     }).filter(Boolean) : [];
-    const P = C.STARTS[run.startId];
+    const P = Run.startOf(run);
     const sig = P && P.signature && P.signature.id === rid ? P.signature : null;   // the expedition's signature ability
     const party = !relics.length && P && P.doctrine && keys ? P : null;
     // What it does: the rule's own explanation, else the relic's or the party's text.
@@ -7887,6 +7906,7 @@
       case 'terror-list': modal = { kind: 'terror-list' }; SND.play('ui-open'); return render();
       case 'wheel': return turnWheel(+id);
       case 'wheel-to': { const d = +id - wheelIndex(), n = startIds().length; return turnWheel(Math.abs(d) > n / 2 ? -Math.sign(d) : Math.sign(d), +id); }
+      case 'variant': if (variantOpen(id)) { meta.variantPick = Object.assign({}, meta.variantPick, { [id]: !variantPicked(id) }); saveMeta(); SND.play('ui-wheel-step'); render(); } return;
       case 'expedition-details':
         modal = { kind: act, id }; SND.play('ui-open'); render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
       case 'wake-ok': return wakeDone();
@@ -8336,7 +8356,16 @@
       case 'scrap-pick': modal = { kind: 'scrap' }; hideTip(); return render();
       case 'scrap': { const t = Run.scrap(run, id); modal = null; if (t) { ui.outcome = t; SND.play('grow-refund'); } return render(); }
       case 'sell': { const t = Run.sell(run, id); if (t) { ui.outcome = t; SND.play(run.startId === 'burglars' ? 'exp-burg-fence' : 'grow-refund'); } return render(); }
-      case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('exp-army-orders'); return render(); }
+      case 'ground': {
+        // On the arranged board the lineup is reopened, the ground changed and the lineup locked again (arrangeFight).
+        const arranged = !inLineup();
+        if (arranged && !Run.editLineup(run)) return;
+        const ok = Run.chooseGround(run);
+        if (arranged) { if (ok) arrangeFight(); else delete run.fight.stage; }
+        if (ok) { preview = null; SND.play('ui-wheel-step'); }
+        return render();
+      }
+      case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; if (g.mods.player.ordersDealt) return; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('exp-army-orders'); return render(); }
       case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
       case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('exp-works-couple'); return render(); }
       case 'falseKing': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'falseKing', sel.id)) SND.play('select'); return render(); }

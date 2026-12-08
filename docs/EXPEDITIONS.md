@@ -140,3 +140,20 @@ side in `js/fieldwork.js`):
 - **The playbot uses the signatures** (tools/playbot/players.js `sigCall`, `sigTell`): each held and open is weighed on
   the search's own worlds; the Jemmy and the Smoked Mirror, which only tell, by a rule.
 
+
+## Variants (8 Dec 2026)
+
+Each expedition has a second face, sealed in the Register until its Terror 3 seal (`docs/ACCESSIONS.md` 4, batch E)
+and chosen on the wheel with V. A variant keeps its expedition's names, ranks and Terrors and turns one of its
+themes another way; `C.STARTS[id].variant` holds the changes and `C.startOf(id, true)` lays them over the expedition.
+
+| Expedition | Variant | What changes |
+|---|---|---|
+| Grand Army | The Colour Party | Two 5s and no 7; the order of the day is dealt on the fight's seed, never chosen. |
+| Dig | The Excavation | No Shaft; until each fight begins, choose its ground from the floor's layouts (your pieces are set out again on it). |
+| Burglars | The Long Firm | Five pieces and 150 silver; every recruit card is a purchase at the trader's price; a horror bought costs half. |
+| Order | The Hollow Choir | No raising and no rites from elites or masters; every piece that falls rises of itself, face up, on its back row as your next turn ends, once a fight. The track keeps the Bindings. |
+| Kennel | The Rat Pit | A field of 24; nothing above a 4 is offered, promoted or joins. |
+| Asylum | Bedlam | Read, not unreadable; every hidden mover wears another kind's face, never more of a kind than the army holds, and keeps it on a move. |
+| Works | The Foundry | Five pieces and a field of 7; every machine is an engine; steam builds twice as fast. |
+| Watch | The Lamplighters | No wire; the strongroom needs one shown trap; the cache gives a Bell Snare for every 3 salvage. |

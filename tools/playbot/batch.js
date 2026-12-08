@@ -8,6 +8,7 @@
  *   rules; by default every fight plays the game's combat rules, Run.combatOf)
  * node tools/playbot/batch.js ... --flags classic   (the rules' flags, Run.setFlags, a comma list: every flag is a base rule, so
  *   by default a descent plays them all; 'classic' plays none, '-rewardEconomy' names one off, 'classic,grants' only that one)
+ * node tools/playbot/batch.js ... --variant   (the expedition sets out as its variant, where the accessions open it)
  * node tools/playbot/batch.js ... --unlocks none   (deal only what a new player is dealt; by default every accession of the
  *   register is dealt, as the owner plays: docs/ACCESSIONS.md)
  */
@@ -17,10 +18,10 @@ const fs = require('fs');
 
 if (isMainThread) {
   const args = {};
-  // --classic stands alone (no value); every other flag takes one.
+  // --classic and --variant stand alone (no value); every other flag takes one.
   for (let i = 2; i < process.argv.length; i++) {
     const k = process.argv[i].replace(/^--/, '');
-    if (k === 'classic') { args.classic = true; continue; }
+    if (k === 'classic' || k === 'variant') { args[k] = true; continue; }
     args[k] = process.argv[++i];
   }
   const runs = +args.runs || 20, seed0 = +args.seed || 1, threads = Math.min(+args.threads || os.cpus().length, runs);
@@ -35,6 +36,7 @@ if (isMainThread) {
   if (args.combat === 'classic' || args.classic) cfg.combat = {};   // --combat classic (or --classic): the fights play the classic combat rules
   // --unlocks none: only what a new player is dealt (docs/ACCESSIONS.md); the default deals every accession, as the owner plays.
   if (cfg.unlocks == null) cfg.unlocks = args.unlocks === 'none' ? null : 'all';
+  if (args.variant) cfg.variant = true;   // --variant: the expedition sets out as its variant (the Colour Party, the Excavation...)
   if (args.flags) cfg.flags = String(args.flags).split(',').filter(Boolean);   // --flags classic: the classic rules' flags (none)
   const jobs = Array.from({ length: runs }, (_, i) => seed0 + i);
   const results = [];
