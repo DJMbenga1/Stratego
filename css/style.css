@@ -780,6 +780,8 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 .cell.lake { cursor: default; }
 .cell.zone::after { box-shadow: inset 0 0 0 2px rgba(242, 169, 59, .32); background: rgba(242, 169, 59, .05); }
 .cell.last-from::after { box-shadow: inset 0 0 0 2px rgba(236, 227, 200, .18); }
+/* The Miner's Lamp (a Dig artefact): the squares a lifted lamp lights. */
+.cell.lamplit::after { box-shadow: inset 0 0 0 2px rgba(240, 217, 140, .30); background: rgba(240, 217, 140, .09); }
 .watch-wire-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; }
 .watch-wire-overlay line { vector-effect: non-scaling-stroke; stroke-linecap: round; }
 .watch-wire-overlay .wire-shadow { stroke: #443029; stroke-width: 4px; }

@@ -8,6 +8,9 @@
  * position matched the record before exactly.
  * Taken again for its Milestone 5 (8 Dec 2026): four mods joined the defaults (orderedMind, brokenSeal, unquietChampion,
  * hollowThrone); with them taken out of the defaults every fight and position matched the record before exactly.
+ * Taken again for the expedition audit (8 Dec 2026): seven mods joined the defaults (diagSupport, morale, strongroom,
+ * scent, smokedMirror, minersLamp, curseTablet); with them taken out of the defaults every fight and position matched the
+ * record before exactly.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-victory.js [path/to/js]  */
 'use strict';
 const fs = require('fs'), path = require('path');

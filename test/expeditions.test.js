@@ -379,7 +379,9 @@ function playExpedition(id, seed) {
   const s = Engine.createGame(Object.assign({}, board, { armies: { player: ARMY, enemy: ARMY }, mods: { player: pm, enemy: {} }, seed: (rng() * 4e9) >>> 0 }));
   for (const side of ['enemy', 'player']) Engine.placeArmy(s, side, AI.chooseSetup(s, side, rng));
   // The second pass's placement choices and hidden abilities, at random.
-  if (pm.orders) Engine.deployAction(s, 'player', 'orders', Engine.ORDERS[Math.floor(rng() * 4)]);
+  if (pm.orders) Engine.deployAction(s, 'player', 'orders', Engine.ORDERS[Math.floor(rng() * Engine.ORDERS.length)]);
+  // Veterans (the Grand Army's morale and memory read the descent's kills): some pieces come in with kills.
+  if (pm.morale) for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && rng() < 0.4) p.career = 3;
   for (let k = 0; k < (pm.layWalls || 0); k++) { const ts = Engine.ACTIONS.lay.targets(Engine.viewFor(s, 'player'), 'player'); if (ts.length) Engine.deployAction(s, 'player', 'lay', ts[Math.floor(rng() * ts.length)]); }
   const marks = id === 'order' ? ['drowned', 'barnacled', 'hollow'] : id === 'works' ? ['boiler'] : [];
   for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && marks.length && rng() < 0.3) p.quirks = [marks[Math.floor(rng() * marks.length)]];

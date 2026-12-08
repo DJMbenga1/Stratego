@@ -1,6 +1,6 @@
 # Wrenhaven Watch
 
-The eighth expedition unlocks on reaching Floor VI. It fields up to 14 pieces plus the Lullaby and starts with three Bell Snares, three Drop Grates, and two salvage.
+The eighth expedition unlocks on reaching Floor VI. It fields up to 13 pieces plus the Lullaby (14 on an old eight-column board) and starts with a Bell Snare, a Drop Grate, four movers and two salvage.
 
 ## Traps
 
@@ -13,6 +13,13 @@ Both count as traps for attacks, vaulting, Draw the Wire, and salvage. The horro
 
 - Toggle **Lay behind**, then make a one-square step. The mover leaves a visible Bell Snare on the square it left and spends one salvage. The toggle resets after a trap is laid.
 - A mover can vault a friendly trap to strike the horror immediately beyond it. Resolve the attack normally. A vault can capture the Volume.
+
+## The strongroom
+
+With two of your traps shown beside your Lullaby (each truly shown, not a face or shown from the start), an attack on the
+Lullaby fails and the attacker falls (`mods.strongroom`, `Engine.strongroomed`). The rule reads public facts only, so the
+odds, the horrors' fight table (`AI.fightFlags` bit 8) and the clash agree. A 3 that clears one of the two opens the
+strongroom again; the horrors' answer is the 3 they always had.
 
 ## Draw the Wire (G)
 
@@ -27,6 +34,8 @@ The wire follows its anchors while they line up with open ground between them. I
 ## Salvage
 
 After a win, recover one salvage per trap the horrors cleared. Portable traps and Trapworks refits draw from the same supply. Each **Barbed** or **Creeping** refit costs two salvage and uses the existing ability stacking rules.
+
+**The cache** (`run.cache: 6`, js/run.js `watchCache`): for every 6 salvage you hold as a fight begins, a hidden Bell Snare of that fight alone (`temp`, it pays no salvage) joins your setup rows, back row first, where a square is free. The salvage is kept, so a Watch that saves its salvage fights behind more traps. The Barracks Door stops it, as it stops every piece that enters.
 
 Two unknown-room encounters are exclusive to the Watch. **The Watch Locker** trades sanity for supplies. **The Last Gate** offers a Steady Beadle for salvage. Both offer a chance to recover sanity.
 

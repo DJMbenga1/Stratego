@@ -2338,6 +2338,26 @@
       stack: { kind: 'add', line: n => `The Archaeologist’s Monograph x${n}: ${n + 1} times the finds, 3 sanity each kept.` },
       works: 'A Dig that digs for relics.', against: 'A purse of sanity running low.',
       links: { with: ['p:dig', 'surveyors_journal'], against: [] } },
+    // The Dig's artefacts (docs/EXPEDITION_AUDIT.md; js/fieldwork.js): old, odd rules, each with a price, drawn only from
+    // its buried finds (js/run.js artefactFor), never offered on a reward screen, a trader's shelf or an event.
+    smoked_mirror: { name: 'The Smoked Mirror', lore: 'A disc of polished black stone in a leather case. What it shows is darker than the room.', icon: 'r_smoked_mirror', rarity: 'uncommon', price: 85, party: 'dig', artefact: true,
+      tags: ['intel'], mods: { smokedMirror: 1 },
+      text: 'An artefact. For 6 sanity and no move or action: learn which row the horrors’ Volume stands on.',
+      stack: { kind: 'custom', max: 1, line: n => `The Smoked Mirror x${n}: the Volume’s row, for 6 sanity. Further copies add nothing.` },
+      works: 'A purse of sanity to spend on the Volume.', against: 'A thin purse of sanity.',
+      links: { with: ['p:dig'], against: [] } },
+    miners_lamp: { name: 'The Miner’s Lamp', lore: 'A brass safety lamp, its gauze black with soot. The flame leans toward whatever is hiding.', icon: 'r_miners_lamp', rarity: 'uncommon', price: 85, party: 'dig', artefact: true,
+      tags: ['intel'], mods: { minersLamp: 1 },
+      text: 'An artefact. For no move or action, a soldier of yours lifts a lamp and is shown. Any piece, yours or a horror, that ends a move within two steps of a lamp is shown. A lamp goes out if its bearer falls.',
+      stack: { kind: 'add', line: n => `The Miner’s Lamp x${n}: a lamp lights ${n + 1} steps around it.` },
+      works: 'A soldier holding a lane the horrors must cross.', against: 'An army that must stay hidden to win.',
+      links: { with: ['p:dig'], against: [] } },
+    curse_tablet: { name: 'The Lead Curse Tablet', lore: 'A sheet of lead, folded and nailed. The name scratched inside has been worn away by the hands that read it.', icon: 'r_curse_tablet', rarity: 'uncommon', price: 85, party: 'dig', artefact: true,
+      tags: ['elite'], mods: { curseTablet: 1 },
+      text: 'An artefact. For 3 sanity and no move or action: curse a horror. It fights one rank lower for the rest of the fight.',
+      stack: { kind: 'add', line: n => `The Lead Curse Tablet x${n}: a cursed horror fights ${n} rank${n === 1 ? '' : 's'} lower.` },
+      works: 'Cursing the horror your attack must beat.', against: 'A curse laid on a trap or the Volume.',
+      links: { with: ['p:dig'], against: [] } },
     // Batch I4 (docs/RELIC_CATALOG.md): the Order of the Quiet Tide's sacrifices, floods and risings. A soldier "given up"
     // is one the Hymn sings away or a Martyr of yours fallen in its own attack; a horror "drowned" stepped onto your flood.
     salt_altar: { name: 'The Salt-Stained Altar', lore: 'A slab of chapel stone gone white with salt. Whatever was laid on it left the stain behind.', icon: 'r_salt_altar', rarity: 'common', price: 55, flag: 'saltAltar', party: 'order',
@@ -3787,11 +3807,11 @@
     grandarmy: { name: 'The Grand Army Post', unlock: null, short: "Veterans of the town's Grand Army recently returned from the war.", cap: 13,
       text: 'The Wrenhaven post has sent its veterans below, in the hope that what was found beneath Marrow’s library might restore what they lost in the war.',
       names: { warlord: 'Colonel', captain: 'War Eagle', colonel: 'Drum Major', major: 'Orderly Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Field Photographer', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
-      doctrine: { name: 'Formation', text: 'Ties won beside a friend. Forward! once a fight. Before each fight, a secret order of the day.' },
+      doctrine: { name: 'Formation', text: 'Ties won beside a friend. A friend on a diagonal of the horror supports your attack too. Forward! once a fight. Before each fight, a secret order of the day. When a veteran (3 kills) destroys a horror, the horrors beside it falter: no attack on their next turn.' },
       signature: { id: 'steel', name: 'Steel', key: 'E', text: 'Once a fight, for sanity: a losing attack draws back.' },
-      track: { name: 'Veterans', text: 'Kills 2, 5, 8: an ability. Every 3rd kill: a rank, up to 6. The second time a veteran (3 kills) destroys a kind of horror, that kind starts face up for the rest of the descent.' },
+      track: { name: 'Veterans', text: 'Kills 2, 5, 8: an ability. Every 3rd kill: a rank, up to 6. The second time a veteran (3 kills) destroys a kind of horror, that kind starts face up for the rest of the descent. Rest sites: a piece with 5 kills is mentioned in dispatches, and another piece learns one of its abilities.' },
       tags: ['tempo'],   // the doctrine's own tags add no reward affinity (docs/ROGUELIKE.md 6)
-      mods: { formation: true, forward: 1, steel: 1 , orders: true, memory: true}, run: { fieldPromote: 3, veterans: true },
+      mods: { formation: true, forward: 1, steel: 1 , orders: true, memory: true, diagSupport: true, morale: true }, run: { fieldPromote: 3, veterans: true, mentions: true },
       units: ['warlord', 'major', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     dig: { name: 'The Antiquarian Society’s Dig', unlock: null, short: "Local antiquarians and hired navvies in search of what lies beneath the library.", cap: 13,
       text: 'The Antiquarian Society has hired navvies and terriers to investigate the source of the power discovered beneath the library.',
@@ -3799,8 +3819,8 @@
       animals: ['runner', 'seer', 'assassin'],
       doctrine: { name: 'Tunnels', text: 'Tunnel under one square of shelving or water. Pick and shovel: twice a fight, a 3 digs out shelving beside it, and is revealed. Laying the walls: before each fight, move two walls. Burrow: a 3, instead of moving, opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed. The second mouth joins the two. A piece that steps into one comes out beside the other. Either side may.' },
       signature: { id: 'shaft', name: 'The Shaft', key: 'G', text: 'Tunnel from one wall or water tile to another. Pick a piece beside the entrance, then a highlighted empty square at the far end. One of your turn’s actions, once per fight.' },
-      track: { name: 'Finds', text: 'Two finds hide in the walls of every fight: dig them out and keep them if you win. A relic from 1 win in 3, and from every elite and master.' },
-      mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2, burrow: true}, run: { finds: 0.34, findsSure: true , buried: 2},
+      track: { name: 'Finds', text: 'Two finds hide in the walls of every fight: dig them out and keep them if you win. One find in three is an artefact. A relic from 1 win in 3, and from every elite and master. Each floor has a dig site: a fight among more shelving, with four finds.' },
+      mods: { tunnel: true, demolish: 2, shaft: true , layWalls: 2, burrow: true}, run: { finds: 0.34, findsSure: true , buried: 2, digSite: true },
       units: ['warlord', 'major', 'sapper', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 50, sanity: 40 },
     burglars: { name: 'The Burglars’ Crew', unlock: { floor: 2 }, short: "A crew of Boston cracksmen, hired to steal.", cap: 11,
       text: 'Cracksmen off the Boston boats, paid by a private patron to bring back a volume said to hold some of the power discovered below.',
@@ -3824,10 +3844,10 @@
       text: 'The ratcatcher, his trapper and his dogs have cleared every cellar in Wrenhaven but this one. The new trade in relics has made it worth their while.',
       names: { warlord: 'Mastiff', captain: 'Ratcatcher', colonel: 'Dog Warden', major: 'Gamekeeper', sapper: 'Trapper', runner: 'Terrier', seer: 'Canary', assassin: 'Poisoner', martyr: 'Mad Dog', mine: 'Gin Trap' },
       animals: ['warlord', 'runner', 'martyr'],
-      doctrine: { name: 'The pack', text: 'Dogs step two and win ties beside a dog. 1s and 2s attack a flanked horror a rank higher; three around a horror drag it down. 13 set up; the rest come out as yours fall. At 12 dogs, up to three share a square; an attack kills only the top. At 16, five. The Whistle can pile them.' },
+      doctrine: { name: 'The pack', text: 'Dogs step two and win ties beside a dog. Scent: as the fight begins, each dog on your front row learns how many traps the horrors set up in its file. Three around a horror drag it down. 13 set up; the rest come out as yours fall. At 12 dogs, up to three share a square; an attack kills only the top. At 16, five. The Whistle can pile them.' },
       signature: { id: 'whistle', name: 'The Whistle', key: 'G', text: 'Once a fight, instead of moving: every dog steps toward a square. They learn which are dogs.' },
       track: { name: 'Litters', text: 'After each master, a Terrier per 3 dogs. New 1s and 2s bring an ability.' },
-      mods: { pack: ['warlord', 'runner', 'martyr'], underdogs: true, whistle: true , mob: true}, run: { litters: true, follows: 3, runts: true , underfoot: 0.5},
+      mods: { pack: ['warlord', 'runner', 'martyr'], scent: true, whistle: true , mob: true}, run: { litters: true, follows: 3, runts: true , underfoot: 0.5},
       units: ['warlord', 'major', 'sapper', 'runner', 'runner', 'runner', 'assassin', 'martyr', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     asylum: { name: 'The Alienist’s Asylum', unlock: { floor: 5 }, short: "An alienist, his attendants, and the patients who dreamt of the library.", cap: 12,
       text: 'The alienist from the hill asylum descends with his attendants and patients, hoping the discoveries below will explain the singing they all heard.',
@@ -3841,19 +3861,19 @@
       text: 'Machinists from the Tide Engine’s own shop descend with a walking engine, hoping to put the newly discovered power to industrial use.',
       names: { warlord: 'Walking Engine', captain: 'Clockwork Man', colonel: 'Steam Man', major: 'Riveter', sapper: 'Fitter', runner: 'Tin Runner', seer: 'Automaton', assassin: 'Clockwork Tick', martyr: 'Shotfirer', mine: 'Live Boiler' },
       machines: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'],
-      doctrine: { name: 'Walking Engines', text: '6s and 7s: immune to 1s and martyrs, move every other turn. Each turn one waits builds steam; at 3, a winning attack moves again. At four engines, couple a line of them into one train. It still moves every other turn. On the 7×7 battlefield, a quiet step of the front takes every car and can lead them around a corner. If one falls, the train splits.' },
+      doctrine: { name: 'Walking Engines', text: '6s and 7s: immune to 1s and martyrs, move every other turn. One that waits builds a steam for each action of that turn; at 3, a winning attack moves again. At four engines, couple a line of them into one train. It still moves every other turn. On the 7×7 battlefield, a quiet step of the front takes every car and can lead them around a corner. If one falls, the train splits.' },
       signature: { id: 'overhaul', name: 'Overhaul', key: 'G', text: 'Once a fight, 3 parts: a fallen machine returns, face down.' },
-      track: { name: 'Parts and fittings', text: 'Parts per horror destroyed (2 for 5+). Rest sites: fit rank (up to 7), armour, gears, plating or a boiler, or scrap a piece for 2 parts.' },
+      track: { name: 'Parts and fittings', text: 'Parts per horror destroyed (2 for 5+). Rest sites: fit rank (up to 7), armour, gears, plating or a boiler, let something possess a machine (a mutation, for sanity too), or scrap a piece for 2 parts.' },
       mods: { engineFive: true, engines: ['warlord', 'captain'], overhaul: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'] , steam: true, train: true}, run: { parts: true, heavy: true, workshop: true, overhaulCost: 3 },
       units: ['warlord', 'captain', 'sapper', 'runner', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     watch: { name: 'The Wrenhaven Watch', unlock: { floor: 6 }, short: "Wrenhaven's night-watch, armed with their own traps.", cap: 13,
       text: 'The town watch and their sawyers descend to secure the passages before rival expeditions lay claim to the power beneath them.',
       names: { warlord: 'Watch Captain', captain: 'Sergeant', colonel: 'Inspector', major: 'Beadle', sapper: 'Sawyer', runner: 'Urchin', seer: 'Lamplighter', assassin: 'Spring-gun', martyr: 'Bollard', mine: 'Trap' },
-      doctrine: { name: 'The line advances', text: 'Bell Snares mark nearby horrors when they kill. Drop Grates can move once a fight. Spend 1 salvage to lay a Bell Snare behind a step, or vault either trap to strike beyond.' },
+      doctrine: { name: 'The line advances', text: 'Bell Snares mark nearby horrors when they kill. Drop Grates can move once a fight. Spend 1 salvage to lay a Bell Snare behind a step, or vault either trap to strike beyond. The strongroom: with two of your traps shown beside your Lullaby, an attack on it fails and the attacker falls.' },
       signature: { id: 'drawWire', name: 'Draw the Wire', key: 'G', text: 'Once a fight, free: show two aligned traps and link them across open ground. The wire stretches with the traps, even diagonally, until either is destroyed. Horrors crossing it fall; yours cross freely.' },
-      track: { name: 'Salvage', text: 'Start with 2 salvage. Gain 1 per trap the horrors clear in a fight you win. Spend it on portable traps or refits at rest.' },
-      mods: { layLine: true, drawWire: true },
-      run: { salvage: true, trapworks: true }, trapParts: 2,
+      track: { name: 'Salvage', text: 'Start with 2 salvage. Gain 1 per trap the horrors clear in a fight you win. Spend it on portable traps or refits at rest. The cache: for every 6 salvage you hold as a fight begins, a hidden Bell Snare joins your setup rows for that fight, and the salvage is kept.' },
+      mods: { layLine: true, drawWire: true, strongroom: true },
+      run: { salvage: true, trapworks: true, cache: 6 }, trapParts: 2,
       units: ['mine', 'mine', 'warlord', 'sapper', 'runner', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
   };
   STARTS.library = STARTS.grandarmy;   // old saves
@@ -3925,6 +3945,34 @@
         { label: 'Brace the gate', recruits: true, hint: 'Spend 2 salvage. A Steady Beadle (4) joins.', when: run => (run.trapParts || 0) >= 2,
           apply: (run, R) => { run.trapParts -= 2; R.addUnit(run, 'major').quirks.push('steady'); return 'You run the wire through the hinge. The Beadle tests it once, then falls in beside you.'; } },
         { label: 'Relieve the Beadle', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'You take a turn at the gate while the Beadle rests. By the time you leave, the other side has gone quiet.'; } },
+      ] },
+    { id: 'fallenGallery', title: 'The Fallen Gallery', icon: 'i_find', when: run => run.startId === 'dig',
+      text: "A run of shelving has come down across the passage. Under the spill of sermons is the corner of a crate, stencilled with the Society’s mark and a date forty years old.",
+      options: [
+        { label: 'Dig it out', hint: 'Spend 4 sanity. A find: keep one of two relics.', when: run => run.sanity > 4,
+          apply: (run, R) => { R.sanity(run, -4); return R.queueFind(run, 'The Fallen Gallery') ? 'The navvies prise the lid. Straw, and under the straw, two things wrapped in newspaper.' : 'The crate holds nothing but a purse of old coin: 40 silver.'; } },
+        { label: 'Shore it up', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'You prop the shelving back with a pick handle and go round.'; } },
+      ] },
+    { id: 'oldTrench', title: 'The Old Trench', icon: 'i_find', when: run => run.startId === 'dig',
+      text: "A trench has been cut through the floor of the stacks, older than the library above it. A string runs along it from peg to peg, each peg labelled in a hand you do not know.",
+      options: [
+        { label: 'Follow the string', hint: 'Spend 20 silver. The next fight buries two more finds.', when: run => run.silver >= 20,
+          apply: (run, R) => { R.silver(run, -20); run.extraFinds = (run.extraFinds || 0) + 2; return 'The navvies follow the string into the dark. They come back with a list of where to dig.'; } },
+        { label: 'Pull up the pegs', hint: 'Gain 15 silver.', apply: (run, R) => { R.silver(run, 15); return 'The pegs are brass. The string goes slack, then taut again, from the other end.'; } },
+      ] },
+    { id: 'whelpingBox', title: 'The Whelping Box', icon: 'i_brood', when: run => run.startId === 'kennel',
+      text: "A returns trolley has been lined with shredded catalogue cards. A stray has whelped in it. The pups’ eyes are not yet open, and the mother is fat on something from the floor below.",
+      options: [
+        { label: 'Take the pups', recruits: true, hint: 'Spend 6 sanity. Two Terriers join the pack.', when: run => run.sanity > 6,
+          apply: (run, R) => { R.sanity(run, -6); R.addUnit(run, 'runner'); R.addUnit(run, 'runner'); return 'The Ratcatcher buttons two of them into his coat. The mother watches you go.'; } },
+        { label: 'Leave them', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'You wheel the trolley into a quiet bay and leave it there.'; } },
+      ] },
+    { id: 'ratPit', title: 'The Rat-Pit', icon: 'i_hunger', when: run => run.startId === 'kennel',
+      text: "A ring of planks in the stacks, a floor of sawdust, a tally chalked on the wall: the house’s own rat-pit, long out of use. The rats have come back to it, and they are not small.",
+      options: [
+        { label: 'Blood the young dogs', hint: 'Spend 4 sanity. The next litter is two Terriers larger.', when: run => run.sanity > 4,
+          apply: (run, R) => { R.sanity(run, -4); run.litterBonus = (run.litterBonus || 0) + 2; return 'The young dogs come out of the pit slower than they went in, and they follow closer after.'; } },
+        { label: 'Board it up', hint: 'Gain 15 silver.', apply: (run, R) => { R.silver(run, 15); return 'Under the sawdust, the stakes of the last night’s betting: 15 silver.'; } },
       ] },
     { id: 'lockedWard', title: 'The Locked Ward', icon: 'i_ward', when: run => run.startId === 'asylum',
       text: "Two patients stand behind the grille in the clothes they wore at the asylum. One asks whether Dr. Fenwick has sent for them. The key turns before you touch it.",
@@ -4265,7 +4313,7 @@
   /* What decided a clash beyond rank (Engine.explain's `by`), one rules-first sentence each, as `observer` reads
    * it. ctx = { attSide, result, attType, defType, observer, relics, startId, bossId }. The tie rules belong to the side that won,
    * the exceptions to the attacker, the protections to the defender. */
-  const BY_OWNER = { lesserHand: 'att', brand: 'def', wetPowder: 'def', underdogs: 'att', backstab: 'att', support: 'att', exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def', saltCircle: 'def' };
+  const BY_OWNER = { lesserHand: 'att', brand: 'def', wetPowder: 'def', underdogs: 'att', backstab: 'att', support: 'att', exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def', saltCircle: 'def', strongroom: 'def' };
   const BY_TIE = ['hold', 'barnacled', 'formation', 'rally', 'pack', 'pincer', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
   function clashBy(by, ctx) {
     ctx = ctx || {};
@@ -4307,6 +4355,7 @@
         engineFive: () => `${named('The Walking Engine')}: ${w} 7 has no eye for a 1 to put out.`,
         tomeWarded: () => `${named('Warded book')}: the 1 is stopped dead at ${w} book.`,
         wardsHold: () => `${named('St. Wren’s Candle Stubs')}: ${w} trap holds against the 3.`,
+        strongroom: () => `${named('The strongroom')}: two shown traps guard ${w} ${side === 'player' ? 'Lullaby' : 'Volume'}; the attacker falls.`,
         saltCircle: () => `${named('Salt Circle')}: the circle round ${w} ${side === 'player' ? 'Lullaby' : 'Volume'} destroys the first that attacks it.`,
         sense: () => `Forgery-sense: ${w} piece cleared the trap.`,
         assassinKillsCaptain: () => `${named('The 1 strikes first')}: ${w} 1 struck the ${rk(ctx.defType) || 6} down.`,
@@ -4361,11 +4410,13 @@
     pinningFire: 'The Gatling Crank', breakthrough: 'The Storming Ladder', chain: 'The Signaller’s Flags',
     humanWave: 'The Lowell Mill Bell', professionalArmy: 'The Regulars’ Manual', armyWithdraw: 'The Regulars’ Manual', stay: 'Stay',
     seize: 'Seize', tidepool: 'Flood', buyoff: 'Buy', memory: 'Veterans’ memory', burrow: 'Burrow', couple: 'Couple', train: 'The train',
+    falter: 'Morale', volley: 'Volley', smokedMirror: 'The Smoked Mirror', minersLamp: 'The Miner’s Lamp', curseTablet: 'The Lead Curse Tablet', cache: 'The cache', strongroom: 'The strongroom', scent: 'Scent',
     signaller: 'Signaller', warden: 'Warden', bellSnare: 'Bell Snare', dropGrate: 'Drop Grate', decoy: 'Decoy', recruiter: 'Recruiter', cartographer: 'Cartographer', mason: 'Mason', bodyguard: 'Bodyguard',
   });
   Object.assign(RULE_ICON, {
     pinningFire: 'r_pin', breakthrough: 'r_break', chain: 'r_chain', humanWave: 'r_wave', professionalArmy: 'r_army', armyWithdraw: 'r_army', stay: 'r_break',
     seize: 'i_sanity', tidepool: 'i_rite', buyoff: 'i_silver', memory: 'i_star', burrow: 'act_burrow', couple: 'i_gear', train: 'i_gear',
+    falter: 'i_fear', volley: 'i_star', smokedMirror: 'r_smoked_mirror', minersLamp: 'r_miners_lamp', curseTablet: 'r_curse_tablet', cache: 'pp_watch_mine', strongroom: 'pp_watch_mine', scent: 'pp_kennel_runner',
   });
   const RULE_TIPS = {
     counterfeitObituary: RELICS.counterfeit_obituary.text,
@@ -4563,6 +4614,26 @@
         : 'Draw the Wire: the two traps are linked.',
       layLine: (e, o) => `The line advances: ${e.side === o ? 'you leave' : 'they leave'} a trap behind.`,
       orders: (e, o) => e.data.order === 'hold' ? `${e.side === o ? 'Your' : 'Their'} order of the day shows: Hold the line.` : `${e.side === o ? 'Your' : 'Their'} order of the day: Advance (one more Forward!).`,
+      falter: (e, o, g) => e.side === o
+        ? `Morale: your veteran ${nm(g, e.ids[0])} wins, and ${e.data.n === 1 ? 'the horror beside it falters' : `${e.data.n} horrors beside it falter`}: no attack on their next turn.`
+        : `Morale: ${e.data.n === 1 ? 'one of yours falters' : `${e.data.n} of yours falter`}: no attack on your next turn.`,
+      volley: (e, o, g) => e.side === o
+        ? `Volley: your order of the day shows. A piece beside the ${nm(g, e.ids[e.ids.length - 1])} may attack it at once.`
+        : `Volley: their order of the day shows. They may attack your ${nm(g, e.ids[e.ids.length - 1])} again at once.`,
+      smokedMirror: (e, o, g) => {
+        const d = g ? Math.abs(e.data.row - Engine.backRow(g, e.side === 'player' ? 'enemy' : 'player')) : 0;
+        return `The Smoked Mirror: the horrors’ Volume stands on ${d === 0 ? 'their back row' : d === 1 && g.deployRows === 2 ? 'their front row' : `the ${['', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'][d] || (d + 1) + 'th'} row from their side`}, one of the ${e.data.n} there.`;
+      },
+      minersLamp: (e, o, g) => e.data.kind === 'lamp'
+        ? `The Miner’s Lamp: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} lifts a lamp, and is shown.`
+        : `The Miner’s Lamp: the ${nm(g, e.ids[0])} steps into the light, and is shown.`,
+      scent: (e, o, g) => {
+        const fs = (e.data && e.data.files) || [], file = c => 'file ' + 'abcdefghij'[c];
+        const line = fs.map(f => `${f.n === 0 ? 'no trap' : f.n === 1 ? 'one trap' : countWord(f.n) + ' traps'} in ${file(f.c)}`).join(', ');
+        return `Scent: your dogs nose across the middle: ${line || 'nothing'}.`;
+      },
+      cache: e => `The cache: ${e.data.n === 1 ? 'a hidden Bell Snare joins' : e.data.n + ' hidden Bell Snares join'} your setup rows for this fight.`,
+      curseTablet: (e, o, g) => `The Lead Curse Tablet: ${e.side === o ? 'the' : 'your'} ${nm(g, e.ids[0])} is cursed, and fights ${e.data.k > 1 ? e.data.k + ' ranks' : 'one rank'} lower for the rest of the fight.`,
       steam: (e, o, g) => `Full steam: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} rolls on, and moves again.`,
       mob: (e, o, g) => `The Mob: ${e.data.n} small dogs drag ${e.side === o ? 'the' : 'your'} ${nm(g, e.ids[0])} down.`,
       // Committal's word (the committalConsent flag): an offer, and one no word answered.

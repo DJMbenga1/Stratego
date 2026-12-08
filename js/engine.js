@@ -12,7 +12,7 @@
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
   // The combat rules (js/combat.js: coordinated turns, Probe, supported attacks...) install the same way, after the
   // rules; each is held through its side mod, which every fight of a descent sets (docs/COMBAT.md).
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); require('./rites.js')(api); require('./minds.js')(api); }
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); require('./rites.js')(api); require('./minds.js')(api); require('./fieldwork.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -152,6 +152,9 @@
     lanternBack: 0,         // every attack that would lose draws back; each after the first a fight costs the run sanity (the Lantern)
     // The expeditions' doctrines
     formation: false,       // a piece with a friend beside it wins tied fights (the Grand Army)
+    diagSupport: false,     // this side's supported attacks count a friend on a diagonal of the defender too (the Grand Army's Formation)
+    strongroom: false,      // with two of this side's traps truly shown beside its Volume, an attack on the Volume fails (the Watch)
+    morale: false,          // a veteran (3 kills, career and fight) that destroys a horror makes the horrors beside it falter (the Grand Army)
     forward: 0,             // times a fight two pieces move in one turn (the Grand Army)
     tunnel: false,          // pieces can step under one lake square to the open square beyond (the Dig)
     masksHold: false,       // a disguise survives moving in a way its false rank can't (the Burglars)
@@ -266,6 +269,9 @@
     blackAnatomy: 0, perfectSpecimen: 0,
     // The minds' relics and the Hollow Throne (js/minds.js, docs/OCCULT_OVERHAUL.md section 7).
     orderedMind: 0, brokenSeal: 0, unquietChampion: 0, hollowThrone: 0,
+    scent: false,           // the Kennel's Scent: front-row dogs learn the traps in their files as the fight begins (js/fieldwork.js)
+    // The Dig's artefacts, drawn only from its buried finds (js/fieldwork.js, docs/EXPEDITION_AUDIT.md).
+    smokedMirror: 0, minersLamp: 0, curseTablet: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -1025,6 +1031,9 @@
       flood: rows => q('flood', rows),
       // A piece is held (the Restraint): it neither moves nor attacks for its side's next n turns.
       hold: (id, n) => q('hold', id, n),
+      // A piece falters (the Grand Army's morale): it makes no attack on its side's next turn (this one, if it is
+      // its side's turn now and it has not ended). Public.
+      falter: id => q('falter', id),
       // A piece is destroyed outside a fight (the Mob): revealed, then fallen, its killer credited.
       slay: (id, killerId, cause) => q('slay', id, killerId, cause),
       // An engine's steam (the Works), public.
@@ -1172,6 +1181,7 @@
         }
       }
       else if (k === 'hold') { const p = byId(s, a); if (p && p.alive) p.heldLoss = Math.max(p.heldLoss || 0, armyLoss(s, p.owner) + b); }
+      else if (k === 'falter') { const p = byId(s, a); if (p && p.alive) p.falter = Math.max(p.falter || 0, ((s.moves && s.moves[p.owner]) || 0) + 1); }
       else if (k === 'pool') addPool(s, g.side, a, b, c);
       else if (k === 'spread') spreadPools(s, g.side);
       else if (k === 'borrow') borrowPiece(s, a, b);
@@ -1466,7 +1476,7 @@
     } else {
       const n = s.pieces.filter(q => q.owner === side).length;
       p = { id: spec.id || (side === 'player' ? 'p' : 'e') + 'n' + n, owner: side, type: spec.type, r: sq.r, c: sq.c,
-        unit: spec.unit || null, ...(spec.admitted ? { admitted: spec.admitted } : {}), ...(spec.temp ? { temp: true } : {}), quirks: (spec.quirks || []).slice(), alive: false, kills: 0, moveOnce: 0, withdraws: 0, withdrawFrom: [] };
+        unit: spec.unit || null, ...(spec.admitted ? { admitted: spec.admitted } : {}), ...(spec.temp ? { temp: true } : {}), ...(spec.career ? { career: spec.career } : {}), quirks: (spec.quirks || []).slice(), alive: false, kills: 0, moveOnce: 0, withdraws: 0, withdrawFrom: [] };
       s.pieces.push(p);
       s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
       // A piece that enters mid-fight counts in the stalemate score from its entry.
@@ -2093,6 +2103,9 @@
   // A horror whose committal waits for its holder's word (the committalConsent flag, js/rules.js) stays strapped down.
   const heldNow = (s, p) => !!(p.heldLoss && armyLoss(s, p.owner) - Number(!p.alive) < p.heldLoss) ||
     !!(p.alive && p.owner && s.memo && s.memo[opponent(p.owner)] && s.memo[opponent(p.owner)].committalAsk && s.memo[opponent(p.owner)].committalAsk[p.id]);
+  /* Faltering (the Grand Army's morale): a piece that faltered makes no attack until its side's turn ends (p.falter, the
+   * count of its side's turns it waits for; public). */
+  const falterNow = (s, p) => !!(p && p.falter && s.phase === 'battle' && ((s.moves && s.moves[p.owner]) || 0) < p.falter);
   /* Held down (the Asylum): two or more pieces of the other side beside it, when that side holds it down. */
   function heldDown(s, p) {
     const o = p.owner === 'player' ? 'enemy' : 'player', om = s.mods && s.mods[o];
@@ -2178,7 +2191,7 @@
     let any = false;
     for (const q of s.pieces) {
       if (q.owner !== side || !q.alive) continue;
-      const raw = guardPost(s, q, rawMoves(s, q));
+      const raw = quietOnly(s, q, guardPost(s, q, rawMoves(s, q)));
       if (!raw.length) continue;
       any = true;
       for (const mv of raw) if (gateOk(s, q, mv)) return false;
@@ -2310,8 +2323,18 @@
     const beside = (r, c) => vol.some(v => Math.abs(v.r - r) + Math.abs(v.c - c) === 1);
     return beside(p.r, p.c) ? raw.filter(mv => beside(mv.r, mv.c)) : raw;
   }
+  /* A faltering piece keeps its moves that do not attack, unless nothing of its side could move otherwise: then the
+   * falter lapses for that move, as the Restraint's holds do (a side never loses by being stuck). */
+  function quietOnly(s, p, raw) {
+    if (!raw.length || !falterNow(s, p) || !raw.some(mv => mv.attack)) return raw;
+    const quiet = raw.filter(mv => !mv.attack);
+    if (quiet.length) return quiet;
+    const other = s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !stillNow(s, q) && INFO[q.type] &&
+      (INFO[q.type].mover || q.moveOnce > 0) && rawMoves(s, q).some(mv => !mv.attack || !falterNow(s, q)));
+    return other ? quiet : raw;
+  }
   function movesFor(s, p) {
-    const raw = guardPost(s, p, rawMoves(s, p));
+    const raw = quietOnly(s, p, guardPost(s, p, rawMoves(s, p)));
     // Combat rules (coord): a turn's second baseline action is by another piece, and attacks only if the first did not.
     if (raw.length && COMBAT_HOOKS.coordFilter && combatOn(s, p.owner, 'coord')) return movesFor0(s, p, COMBAT_HOOKS.coordFilter(s, p, raw));
     return movesFor0(s, p, raw);
@@ -2381,7 +2404,7 @@
     // The Storming Ladder steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
     // A Strike (the action economy, js/grants.js) must attack.
     const rootX = locked && rootedHolds(s, p);
-    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.knownTarget || ex.oneStep || ex.attackOnly || ex.diagonalOnly || rootX)) {
+    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.knownTarget || ex.oneStep || ex.attackOnly || ex.diagonalOnly || ex.targetId || rootX)) {
       return rawMoves(Object.assign({}, s, { extra: null }), p).filter(m => {
         // Rooted Flesh takes an extra move only to attack.
         if (rootX && !m.attack) return false;
@@ -2392,6 +2415,8 @@
         if (!m.attack) return true;
         if (ex.noAttack) return false;
         const tgt = pieceAt(s, m.r, m.c);
+        // A Strike at one horror alone (the Grand Army's Volley).
+        if (ex.targetId && (!tgt || tgt.id !== ex.targetId)) return false;
         if (ex.noVolume && tgt && tgt.type === 'banner') return false;
         if (ex.openTarget && tgt && !tgt.revealed) return false;
         // A known target (the catalog's kept attacks): a horror shown, or narrowed to one kind by the side's facts.
@@ -2625,7 +2650,7 @@
     // Combat rules (coord): the baseline filter, per piece, before the gates.
     const cf = COMBAT_HOOKS.coordFilter && combatOn(s, side, 'coord') ? COMBAT_HOOKS.coordFilter : null;
     // The Watch's Volume guard (js/expansions.js volumeGuard) as movesFor reads it: unflagged, rawMoves as it was.
-    const rawOf = p => { const raw = guardPost(s, p, rawMoves(s, p)); return cf ? cf(s, p, raw) : raw; };
+    const rawOf = p => { const raw = quietOnly(s, p, guardPost(s, p, rawMoves(s, p))); return cf ? cf(s, p, raw) : raw; };
     if (!gated(s, side)) {
       for (const p of s.pieces) if (p.owner === side && p.alive) out.push(...rawOf(p));
       return withPass(s, side, out);
@@ -2801,6 +2826,8 @@
     // The level of a strike by a lower rank that won (7.3): a 1's (the exception, the Quarrymen’s Dynamite) is 1, a Giant-killer's S.
     let strike = 1;
     if (def === 'banner' && att === 'assassin' && dm.tomeWarded) set('defender', 'tomeWarded');
+    // The strongroom (the Watch): the Volume between two of its side's shown traps is not taken; the attacker falls.
+    if (def === 'banner' && o.defStrongroom) set('defender', 'strongroom');
     if (def === 'mine') {
       // Clearing a trap (7.2): the 3's own level, which St. Wren’s Candle Stubs takes away; Forgery-sense's copies, which a second
       // St. Wren’s Candle Stubs takes away as well.
@@ -3230,6 +3257,9 @@
       // (knownMover): shown as a mover, or hidden and moved where traps cannot walk; the same on the state and any view.
       attSupport: !!(def && attM.support && !(a.counts && a.counts.phaseFlesh) && supported(s, att, def, hyp)),
       attBehind: !!(def && attM.backstab && behind(s, att, def, hyp)),
+      // The strongroom (the Watch): two of the defender's traps truly shown beside its square. Public facts only, so
+      // every view agrees; decide() applies it when the defender is the Volume.
+      defStrongroom: !!(def && defM.strongroom && strongroomed(s, def, hyp)),
       attSteam: att.steam || 0,
       composure: !!(def && defM.composure),
       namedRank: def && !def.revealed && s.memo && s.memo[att.owner]?.trueName,
@@ -3267,9 +3297,31 @@
   }
   /* Combat rules (support): a piece of the attacker's side, other than the attacker, orthogonally beside the defender's
    * square, that both sides know as a mover (knownMover). */
+  /* The squares that support an attack, around the defender: beside it, and for a side whose doctrine says so (the
+   * Grand Army's Formation, mods.diagSupport) on its diagonals too. Public positions only, so every view agrees. */
+  const DIAGS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+  const SUPPORT_ALL = DIRS.concat(DIAGS);
+  const supportDirs = m => (m && m.diagSupport ? SUPPORT_ALL : DIRS);
+  /* The strongroom (the Watch's doctrine): STRONGROOM_TRAPS of the defender's own traps beside its square, each truly
+   * shown (as knownMover reads a shown piece: not a face, not shown from the start, not sold), read the same on the
+   * state and on every view. */
+  const STRONGROOM_TRAPS = 2;
+  function strongroomed(s, def, hyp) {
+    hyp = hyp || {};
+    const at = hyp.defAt || [def.r, def.c];
+    let n = 0;
+    for (const [dr, dc] of DIRS) {
+      const r = at[0] + dr, c = at[1] + dc;
+      if (!inBounds(s, r, c)) continue;
+      const q = pieceAt(s, r, c);
+      if (!q || !q.alive || q.owner !== def.owner || q.id === def.id || q.id === hyp.gone) continue;
+      if (q.revealed && !q.mask && !q.sold && q.seen !== 'start' && q.type === 'mine') n++;
+    }
+    return n >= STRONGROOM_TRAPS;
+  }
   function supported(s, att, def, hyp) {
     const at = hyp.defAt || [def.r, def.c];
-    for (const [dr, dc] of DIRS) {
+    for (const [dr, dc] of supportDirs(s.mods && s.mods[att.owner])) {
       const r = at[0] + dr, c = at[1] + dc;
       if (!inBounds(s, r, c)) continue;
       const q = pieceAt(s, r, c);
@@ -4268,7 +4320,17 @@
    * is unreadable), far, steps, pinned, seen. An opponent piece's abilities show only once a fight has
    * revealed it; killedBy shows only while the killer stands known. The viewer's own pieces also carry what
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
-  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldLoss', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold', 'boneTurn', 'rootTurn'];
+  /* Marks that tell nothing of what a piece is (PUBLIC_MARKS: the Lead Curse Tablet's curse, laid on a horror by the other
+   * side's choice), shown on every view even while the piece is hidden, so the odds on screen and the horrors' search
+   * read them alike. */
+  const PUBLIC_MARKS = [];
+  function publicMarks(p) {
+    if (!p.combatMark || !PUBLIC_MARKS.length) return {};
+    let out = null;
+    for (const k of PUBLIC_MARKS) if (p.combatMark[k]) (out = out || {})[k] = p.combatMark[k];
+    return out ? { combatMark: out } : {};
+  }
+  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldLoss', 'falter', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold', 'boneTurn', 'rootTurn'];
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed', 'seatThefts', 'temp']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'awakeLoss', 'openingArmy', 'twistLoss', 'wokeTurn', 'falls', 'eyes', 'tide', 'tideDelay', 'tideTurned', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
@@ -4373,7 +4435,7 @@
         const pile = (p.under && p.under.length) || 0;
         if (p.owner === side) {
           return { id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!p.revealed, type: p.type,
-            moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!pinOf(s, p), heldLoss: p.heldLoss || 0, steam: p.steam || 0, seen: p.seen || null,
+            moved: !!p.moved, movedFar: !!p.movedFar, far: p.far || 0, steps: p.steps || 0, pinned: !!pinOf(s, p), heldLoss: p.heldLoss || 0, falter: p.falter || 0, steam: p.steam || 0, seen: p.seen || null,
             quirks: (p.quirks || []).slice(), killedBy, pile, piled: !!p.piled, borrowed: !!p.borrowed,
             mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, seatThefts: p.seatThefts || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
             lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.combatMark ? { combatMark: { ...p.combatMark } } : {}), ...(p.barbs != null ? { barbs: p.barbs } : {}),
@@ -4394,14 +4456,14 @@
           id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!known,
           type: p.revealed || sold ? p.type : masked ? p.mask : null, pile, piled: !!p.piled, sold: !!sold,
           moved: blind ? false : !!p.moved, movedFar: blind ? false : !!p.movedFar,
-          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!pinOf(s, p), heldLoss: p.heldLoss || 0, seen,
+          far: blind ? 0 : p.far || 0, steps: blind ? 0 : p.steps || 0, pinned: !!pinOf(s, p), heldLoss: p.heldLoss || 0, falter: p.falter || 0, seen,
           // Steam shows only on a piece truly face up whose engine is public: by its type (the side's engines are printed)
           // or by a Boiler its fight has shown. A hidden or disguised piece's steam would tell it is an engine.
           steam: p.revealed && (ways || isEngine(s.mods[p.owner], p.type, null)) ? p.steam || 0 : 0,
           // Abilities are public once a fight has revealed the piece, hidden otherwise (a disguise shows none).
           quirks: ways ? (p.quirks || []).slice() : p.lidlessSeen ? ['lidless'] : [],
           killedBy,
-          ...(ways && p.combatMark ? { combatMark: { ...p.combatMark } } : {}),
+          ...(ways && p.combatMark ? { combatMark: { ...p.combatMark } } : publicMarks(p)),
           ...(ways && p.barbs != null ? { barbs: p.barbs } : {}),
           ...(ways && p.boneTurn != null ? { boneTurn: p.boneTurn } : {}),
           ...(ways && p.rootTurn != null ? { rootTurn: p.rootTurn } : {}),
@@ -4432,11 +4494,11 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, uncapped, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, PIECE_MODS, barAction, actionBarred, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    PRIVATE_MEMO, GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    PRIVATE_MEMO, PUBLIC_MARKS, GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, floodSanity, floodHigh, floodLucid, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, burrowPairs, mouthJoined, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
-    backSquareNear, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
+    backSquareNear, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, falterNow, supportDirs, strongroomed, STRONGROOM_TRAPS, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireLinks, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
     COMBAT_HOOKS, combatOn, supported, knownMover, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,

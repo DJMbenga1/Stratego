@@ -293,7 +293,11 @@ function playOut(worlds, m, cfg, depth, pre) {
     const r = rngFrom(seed);
     try { if (pre && !pre(s)) { total += -999; continue; } if (m) Engine.applyMove(s, m); } catch (e) { total += -999; continue; }
     for (let ply = 0; ply < depth && s.phase === 'battle'; ply++) {
-      const mv = AI.chooseMove(Engine.viewFor(s, s.turn), { rng: r, temperature: s.turn === 'player' && s.extra && s.extra.player ? 0 : 0.25 });
+      // A wire standing against the side to move (the Watch's Draw the Wire): the game's own AI (js/ai.js, the same
+      // scores as the frozen reference, which predates the wire, and the wire's price), so the playouts never walk the
+      // horrors into a wire the real horrors would step round.
+      const chooser = Engine.wireCells && Engine.wireCells(s, Engine.opponent(s.turn)).length ? LIVE : AI;
+      const mv = chooser.chooseMove(Engine.viewFor(s, s.turn), { rng: r, temperature: s.turn === 'player' && s.extra && s.extra.player ? 0 : 0.25 });
       if (!mv) break;
       // A move the side's own view offers that the sampled world refuses (a disagreement between the view's legal
       // moves and the state's) ends this playout where it stands, counted in PLAYOUT (the fight record's
@@ -412,6 +416,87 @@ function prodCall(g, cfg, core, belief) {
     if (v > bv) { bv = v; best = t; }
   }
   return best && bv > core.value ? { action: { id: 'prod', target: best } } : null;
+}
+
+/* The expeditions' signatures and the Dig's artefacts (docs/EXPEDITION_AUDIT.md: the bots never used them, so every
+ * measured gap compared doctrines, not how the expeditions play). Each held and open is weighed on the search's own
+ * worlds, as the Prodding Rod is: up to cfg.sigWidth (6) of its targets, each played out with the action first (a free
+ * action then followed by the best two moves or the game AI's, a turn-using one by both sides on the game AI), and the
+ * best is called when it beats the plain best move by cfg.sigMargin (0.5 for a free action kept for later; a
+ * turn-using one replaces the move). The run's price in sanity (the Seize, the artefacts) is weighed at cfg.sigPrice
+ * (0.2) a point and paid only while the run keeps cfg.sigReserve (0.25) of its limit, and each piece of yours it shows
+ * at cfg.sigShow (1); Overhaul's parts are the run's
+ * check. The two that only tell (the Jemmy, the Smoked Mirror) are taken by a rule in act(), since a sampled world
+ * already knows what they would tell. Returns { action } or null. */
+const SIG_SEARCH = ['hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'shaft', 'sleight', 'seize', 'curseTablet'];
+const SIG_TELL = ['jemmy', 'smokedMirror'];
+function sigPrice(run, id) {
+  if (!run || run.mode !== 'run') return 0;
+  if (id === 'seize') return Run.seizeCost ? Run.seizeCost(run) : 0;
+  return (Run.ARTEFACT_PRICE && Run.ARTEFACT_PRICE[id]) || 0;
+}
+function sigOpen(run, g, cfg, id) {
+  if (cfg.signatures === false || !Engine.ACTIONS[id] || !Engine.canAction(g, 'player', id)) return false;
+  if (run && run.mode === 'run') {
+    if (id === 'overhaul' && Run.overhaulWhy(run)) return false;
+    if (id === 'seize' && Run.seizeWhy && Run.seizeWhy(run)) return false;
+    if (Run.ARTEFACT_PRICE && Run.ARTEFACT_PRICE[id] && Run.artefactWhy(run, id)) return false;
+    const cost = sigPrice(run, id);
+    if (cost && run.sanity - cost < (cfg.sigReserve != null ? cfg.sigReserve : 0.25) * run.maxSanity) return false;
+  }
+  return true;
+}
+function sigCall(run, g, cfg, core, rng) {
+  if (!core || !core.worlds || !core.worlds.length) return null;
+  const view = Engine.viewFor(g, 'player'), depth = cfg.depth || 8, width = cfg.sigWidth || 6;
+  const margin = cfg.sigMargin != null ? cfg.sigMargin : 0.5, perSanity = cfg.sigPrice != null ? cfg.sigPrice : 0.2;
+  let best = null, bv = -Infinity;
+  for (const id of SIG_SEARCH) {
+    if (!sigOpen(run, g, cfg, id)) continue;
+    const A = Engine.ACTIONS[id];
+    let ts = A.targets(view, 'player') || [];
+    if (ts.length > width) {
+      // A sample of the targets on the bot's own stream, so a long list (the Whistle's squares) stays cheap.
+      const pool = ts.slice(); ts = [];
+      while (ts.length < width && pool.length) ts.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    }
+    const price = perSanity * sigPrice(run, id);
+    for (const t of ts) {
+      // What the action shows of yours (Draw the Wire's two traps, the Hymn's pair) is priced at cfg.sigShow (1) a
+      // piece: a few plies never see the horrors walk round a shown trap or read the Lullaby from it.
+      let shown = 0, k = 0;
+      const mineShown = s => s.pieces.filter(p => p.owner === 'player' && p.alive && p.revealed && p.seen !== 'start').length;
+      const pre = s => { const b = mineShown(s), ok = !!Engine.useAction(s, 'player', id, t); if (ok) { shown += Math.max(0, mineShown(s) - b); k++; } return ok; };
+      let v = playOut(core.worlds, null, cfg, depth, pre);
+      if (A.kind !== 'turn') for (const c of (core.top || []).slice(0, 2)) v = Math.max(v, playOut(core.worlds, c.m, cfg, depth, pre));
+      v -= price + (A.kind === 'turn' ? 0 : margin) + (cfg.sigShow != null ? cfg.sigShow : 1) * (k ? shown / k : 0);
+      if (v > bv) { bv = v; best = { id, target: t }; }
+    }
+  }
+  return best && bv > core.value ? { action: best } : null;
+}
+// The two that only tell: the Jemmy on the hidden horror beside you the notes know least (at cfg.jemmyDoubt, 1 bit,
+// or more); the Smoked Mirror while no horror is the Volume at 0.9 or more in the notes.
+function sigTell(run, g, cfg) {
+  const belief = () => playerBelief(g, cfg.blind), view = Engine.viewFor(g, 'player');
+  if (sigOpen(run, g, cfg, 'jemmy')) {
+    const b = belief();
+    let best = null, bh = cfg.jemmyDoubt != null ? cfg.jemmyDoubt : 1;
+    for (const t of Engine.ACTIONS.jemmy.targets(view, 'player') || []) {
+      const id = typeof t === 'string' ? t : t && (t.at || t.id);
+      const q = id && view.pieces.find(x => x.id === id);
+      if (!q) continue;
+      const h = entropy(Deduce.distOf(b, q));
+      if (h >= bh) { bh = h; best = t; }
+    }
+    if (best != null) return { action: { id: 'jemmy', target: best } };
+  }
+  if (sigOpen(run, g, cfg, 'smokedMirror')) {
+    const b = belief();
+    const known = view.pieces.some(q => q.owner === 'enemy' && q.alive && (Deduce.distOf(b, q).banner || 0) >= 0.9);
+    if (!known) return { action: { id: 'smokedMirror', target: null } };
+  }
+  return null;
 }
 
 /* The Trade action (roguelike pass 5) as candidates of the search, for the sources with a count kept for later
@@ -1379,6 +1464,10 @@ function makePlayer(kind, cfg) {
         const a = AI.chooseFortify(Engine.viewFor(g, 'player'), { belief: playerBelief(g, cfg.blind), minGain: cfg.fortifyGain });
         if (a) return { action: a };
       }
+      // The signatures that only tell (the Jemmy, the Smoked Mirror), by their rule (sigTell).
+      const tell = acts && sigTell(run, g, cfg);
+      if (tell) return tell;
+      const canSig = acts && cfg.search && SIG_SEARCH.some(id => sigOpen(run, g, cfg, id));
       const canSteel = acts && cfg.search && run.mode === 'run' && !Run.steelWhy(run);
       // Steeled last call: the attack it was called for, while it is still legal.
       if (this.steelThen && Engine.steeled(g, 'player')) {
@@ -1399,8 +1488,10 @@ function makePlayer(kind, cfg) {
       }
       if (cfg.search) {
         const lookTrade = canTrade && cfg.tradeMode !== 'heuristic';
-        if (canProd || canFwd || canSteel || lookTrade) {
+        if (canProd || canFwd || canSteel || lookTrade || canSig) {
           const core = searchCore(g, Object.assign({}, cfg, { always: true }), rng, tele);
+          const sg = canSig && sigCall(run, g, cfg, core, rng);
+          if (sg) return sg;
           const tr = lookTrade && tradeCall(g, cfg, core, core.belief);
           const trSrc = tr && tr.action && tr.action.target && tr.action.target.src;
           if (tr && (traded.indexOf(trSrc) < 0 || Engine.usesLeft(g, 'player', trSrc) === Infinity)) { traded.push(trSrc); return tr; }
@@ -1417,4 +1508,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { PLAYOUT, RELIC_MIN, skipCall, combatCall, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { PLAYOUT, RELIC_MIN, SIG_SEARCH, SIG_TELL, sigCall, sigTell, skipCall, combatCall, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

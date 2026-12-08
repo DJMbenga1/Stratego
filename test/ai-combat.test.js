@@ -515,14 +515,14 @@ test('supported attacks: AI.estimate and the one-ply score read the +1, and a hi
 
 test('the fight table\'s positional flags (Underdogs, backstab, supported attacks) are the engine\'s, read from either side\'s view on any squares', () => {
   // AI.fightFlags keeps the flags once per pair of pieces and squares (js/ai.js fightTable); Engine.fightPair is the rule.
-  const eng = o => (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0) + (o.attSupport ? 4 : 0);
+  const eng = o => (o.attFlank ? 1 : 0) + (o.attBehind ? 2 : 0) + (o.attSupport ? 4 : 0) + (o.defStrongroom ? 8 : 0);
   let n = 0;
   const bits = new Set();
   for (const [start, seed] of [['kennel', 5], ['burglars', 6], ['grandarmy', 7], ['asylum', 8]]) {
     const run = labFight({ start, act: 3, combat: ALL, army: 'moderate' }, seed, 0);
     const g = run.fight.game, pick = seededPlayer(seed);
     // Both sides hold the rule of the other expedition too, so every flag is asked from both views.
-    for (const sd of ['player', 'enemy']) Object.assign(g.mods[sd], { underdogs: true, backstab: true });
+    for (const sd of ['player', 'enemy']) Object.assign(g.mods[sd], { underdogs: true, backstab: true, strongroom: true });
     for (let ply = 0; ply < 40 && g.phase === 'battle'; ply++) {
       if (ply % 4 === 0) for (const side of ['player', 'enemy']) {
         const v = Engine.viewFor(g, side), on = v.pieces.filter(p => p.alive && p.r >= 0);

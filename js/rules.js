@@ -2902,8 +2902,9 @@
     // Orders of the day (the Grand Army): one order chosen at placement (the deploy action 'orders', key O), secret
     // (s.orders, on its own side's view only) until it shows: Hold the line when it wins a tie, Advance as the fight
     // starts (the Forward! counter shows it). Fix bayonets (Steel free) and No quarter (kills count double for
-    // Veterans) are the run's.
-    const ORDERS = ['hold', 'advance', 'bayonets', 'noQuarter'];
+    // Veterans) are the run's. Volley (once a fight, a lost attack is followed by another at the same horror) is in
+    // js/expansions.js, with the grants; it shows when it fires.
+    const ORDERS = ['hold', 'advance', 'bayonets', 'noQuarter', 'volley'];
     Engine.ORDERS = ORDERS;
     defineAction({
       id: 'orders', key: 'O', kind: 'deploy', held: m => !!m.orders,
@@ -2961,7 +2962,8 @@
       },
     });
 
-    // Steam (the Works): at the end of its side's turn, every engine that did not move builds one steam, up to full
+    // Steam (the Works): at the end of its side's turn, every engine that did not move builds one steam (one for each
+    // action its side took, under the flag steamActs), up to full
     // (Engine.steamCap: three, more with a Pressure Chamber). Moving spends it; at full steam a winning attack rolls on (the engine's applyMove).
     defineRule({
       id: 'steam', seen: 'all',
@@ -2972,9 +2974,11 @@
           const engines = s.pieces.filter(p => p.owner === side && p.alive && Engine.isEngine(s.mods[side], p.type, p.quirks));
           const steam = new Map(engines.map(p => [p.id, p.steam || 0]));
           const excess = new Map(), over = new Map();
+          // Steam for every action (a Works flag, js/expansions.js): a steam for each action the side took this turn.
+          const per = Engine.flagOn && Engine.flagOn(s, side, 'steamActs') ? Math.max(1, Math.min(Engine.MANY, moved.length)) : 1;
           for (const p of engines) {
             if (moved.includes(p.id) || p.steamShift === s.moves[side] - 1) continue;
-            const generated = steam.get(p.id) + 1 + Engine.quirkN(s, p, 'condenser');
+            const generated = steam.get(p.id) + per + Engine.quirkN(s, p, 'condenser');
             steam.set(p.id, Math.min(Engine.steamCap(s, p), generated));
             over.set(p.id, generated - steam.get(p.id));
             excess.set(p.id, Math.min(generated - steam.get(p.id), Engine.quirkN(s, p, 'steamTransmission')));
@@ -3883,6 +3887,31 @@
       },
     });
 
+    /* A veteran (the Grand Army's Veterans): a piece with 3 kills, those of the descent before this fight (p.career, its
+     * unit's kills, written as the fight starts) and this fight's together. */
+    const VETERAN = 3;
+    Engine.VETERAN = VETERAN;
+    Engine.veteran = p => !!p && ((p.career || 0) + (p.kills || 0)) >= VETERAN;
+    /* Morale (the Grand Army): when a veteran of yours destroys a horror, in its attack or its defence, every horror
+     * that moves and stands beside the veteran falters: it makes no attack on its side's next turn (Engine.falterNow,
+     * public). Never the Volume or a trap, which never attack. */
+    defineRule({
+      id: 'falter', mod: 'morale', seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const k = ctx.killer, v = ctx.piece;
+          if (s.phase !== 'battle' || !k || !k.alive || k.owner !== side || !v || v.owner === side || !Engine.veteran(k)) return;
+          const ids = [];
+          for (const [dr, dc] of Engine.DIRS) {
+            const q = Engine.pieceAt(s, k.r + dr, k.c + dc);
+            if (!q || !q.alive || q.owner === side || !INFO[q.type] || !INFO[q.type].mover) continue;
+            fx.falter(q.id);
+            ids.push(q.id);
+          }
+          return ids.length ? { ids: [k.id].concat(ids), data: { kind: 'falter', n: ids.length } } : undefined;
+        },
+      },
+    });
     // The Grand Army: the second time a veteran (3 kills) destroys a kind of horror, that kind starts face up later.
     defineRule({
       id: 'memory', mod: 'memory', seen: 'all',
@@ -3896,7 +3925,7 @@
         },
         killed(s, ctx, side, fx) {
           const k = ctx.killer, v = ctx.piece;
-          if (!k || k.owner !== side || (k.kills || 0) < 3 || !v || v.owner === side || v.type === 'banner') return;
+          if (!k || k.owner !== side || !Engine.veteran(k) || !v || v.owner === side || v.type === 'banner') return;
           const m = Object.assign({}, (s.memo[side] && s.memo[side].memory) || {});
           m[v.type] = (m[v.type] || 0) + 1;
           fx.memo(side, 'memory', m);

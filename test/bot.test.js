@@ -294,3 +294,16 @@ test('no roster cap: the smart bot never dismisses; with 30 pieces it takes a go
   assert.ok(lu.length >= 1 && lu.length <= C.CAP);
   assert.ok(Run.lockLineup(run));
 });
+
+test('the signatures: the smart bot weighs each expedition’s own action on its search’s worlds, and none with signatures off', () => {
+  // docs/EXPEDITION_AUDIT.md: the bots never used the Hymn, the Whistle, the Jemmy and the rest, so the measured gaps
+  // compared doctrines alone (tools/playbot/players.js sigCall and sigTell).
+  for (const [start, id] of [['order', 'hymn'], ['kennel', 'whistle']]) {
+    const t = Sim.playFloorFight(41, 2, 'smart', { start, samples: 2, depth: 3, width: 4 });
+    assert.ok((t.actions || {})[id] > 0, `${start}: ${JSON.stringify(t.actions)}`);
+    assert.equal(t.illegal, 0);
+    const off = Sim.playFloorFight(41, 2, 'smart', { start, samples: 2, depth: 3, width: 4, signatures: false });
+    assert.ok(!(off.actions || {})[id], `${start} off: ${JSON.stringify(off.actions)}`);
+  }
+  assert.ok(Players.SIG_SEARCH.indexOf('hymn') >= 0 && Players.SIG_TELL.indexOf('jemmy') >= 0);
+});
