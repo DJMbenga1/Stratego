@@ -350,7 +350,7 @@
     run = Run.newRun({ start: startId, terror: n, first: !meta.runs });
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
     meta.runs++; saveMeta();
-    SND.play('select');
+    SND.play('sting-set-out');
     render();
   }
   function quick(preset) {
@@ -423,7 +423,7 @@
     const pts = [];
     { let x = x1, y = y1; const dx = Math.abs(x2 - x), dy = -Math.abs(y2 - y), sx = x < x2 ? 1 : -1, sy = y < y2 ? 1 : -1; let err = dx + dy;
       for (;;) { pts.push([x, y]); if (x === x2 && y === y2) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x += sx; } if (e2 <= dx) { err += dx; y += sy; } } }
-    travelling = true; SND.play('tick');
+    travelling = true; SND.play('map-step');
     to.classList.add('going');
     const dur = 300 * k, t0 = performance.now(), ctx = cv.getContext('2d');
     // The floor's matter kicked up at the head of the way, rings round the room reached (js/fx.js walk).
@@ -447,14 +447,14 @@
     requestAnimationFrame(step);
   }
   function enterNode(id, keyboard) {
-    const sanityBefore = run.sanity;
+    const sanityBefore = run.sanity, room = Run.nodeById(run, id);
     Run.enterNode(run, id);
     ui = fresh();
     if (inLineup()) arrangeFight();
-    SND.play('select');
+    SND.play(room && room.kind === 'reading' && run.pending && run.pending.room ? 'occ-reading' : ROOM_SOUND[room && room.kind] || 'ui-confirm');
     render();
     if (keyboard) $('[data-act="start"]')?.focus({ preventScroll: true });
-    if (run.sanity < sanityBefore) floatSanity(run.sanity - sanityBefore, '.haunt-plaque');
+    if (run.sanity < sanityBefore) floatSanity(run.sanity - sanityBefore, '.haunt-plaque', 'san-haunt');
   }
 
   /* ---------- Fight: the optional lineup editor ----------
@@ -489,12 +489,12 @@
     const f = run.fight, before = hostNow(), u = run.army.find(x => x.uid === uid);
     if (!u) return;
     const inLine = f.lineup.indexOf(uid) >= 0;
-    let did = null, focus = uid;
+    let did = null, focus = uid, swap = false;
     if (inLine && ui.luSel) {
       const inU = run.army.find(x => x.uid === ui.luSel);
       if (Run.benchSwap(run, uid, ui.luSel)) {
         did = `Your ${pl('player', inU.type)} takes the field in place of your ${pl('player', u.type)}.`;
-        focus = inU.uid;
+        focus = inU.uid; swap = true;
       }
       ui.luSel = null;
     } else if (inLine) {
@@ -504,7 +504,7 @@
       if (why) {
         // The lineup is full: this piece waits, chosen, for the lineup piece it will replace.
         ui.luSel = ui.luSel === uid ? null : uid;
-        if (ui.luSel) { say(`All ${Run.fieldCap(run)} places are filled: choose the piece in the lineup that your ${pl('player', u.type)} replaces.`, 'warn'); SND.play('tick'); }
+        if (ui.luSel) { say(`All ${Run.fieldCap(run)} places are filled: choose the piece in the lineup that your ${pl('player', u.type)} replaces.`, 'warn'); SND.play('ui-refuse'); }
         else say('Nothing moved.');
         return focus;
       }
@@ -514,7 +514,7 @@
     if (!did) return focus;
     say(`${did} ${hostChange(before, hostNow())}`);
     ui.hostFresh = { before };
-    SND.play('move');
+    SND.play(swap ? 'arr-swap' : 'arr-place');
     return focus;
   }
   function arrangeFight(replacement = null) {
@@ -569,7 +569,7 @@
     }
     arrangeFight(fielded && incoming ? { out: uid, in: incoming } : null);
     say(fielded ? (incoming ? 'The reserve takes the field.' : 'The piece goes to the bench.') : 'The reserve takes the field.');
-    SND.play('move'); render();
+    SND.play(fielded && incoming ? 'arr-swap' : 'arr-place'); render();
     if (keyboard) {
       const focus = incoming && fielded ? incoming : uid;
       ui.luCur = lineupCursorAt(lineupRows(), focus);
@@ -769,8 +769,9 @@
     }
     items.push(...twistLines(res));
     setReport(items, 'As the fight began');
+    SND.play(fightSound());
     if (res.sanityLoss) floatSanity(-res.sanityLoss);
-    if (res.reveals.length) { ui.flips = res.reveals.slice(); SND.play('reveal'); }
+    if (res.reveals.length) { ui.flips = res.reveals.slice(); const files = fired.some(e => e.rule === 'caseFiles'); setTimeout(() => SND.play(files ? 'exp-asy-casefile' : 'know-shown-start', { n: res.reveals.length }), 700); }
     render();
     if (keyboard) focusBoard();
     ui.flips = [];
@@ -784,20 +785,20 @@
     const g = game();
     // The Runner’s Field Notes (U): a hidden horror in their front row is picked, or a pick taken back; anything else ends the mode.
     if (ui.scoutMode) {
-      if (p && p.owner === 'enemy' && Engine.deployAction(g, 'player', 'scout', p.id)) { ui.inspect = p.id; SND.play('tick'); }
+      if (p && p.owner === 'enemy' && Engine.deployAction(g, 'player', 'scout', p.id)) { ui.inspect = p.id; SND.play('ui-press'); }
       else if (!(p && p.owner === 'enemy')) ui.scoutMode = false;
       return render();
     }
     if (ui.maskMode) {
-      if (p && p.owner === 'player' && p.type !== 'banner') { ui.maskFor = p.id; ui.inspect = p.id; SND.play('tick'); }
+      if (p && p.owner === 'player' && p.type !== 'banner') { ui.maskFor = p.id; ui.inspect = p.id; SND.play('arr-pick'); }
       return render();
     }
     if (ui.luSel && p?.owner === 'player' && p.unit && p.type !== 'banner') return arrangeUnit(p.unit, false);
     if (!ui.deploySel) {
-      if (p?.owner === 'player') { ui.deploySel = { r, c }; ui.inspect = p.id; SND.play('tick'); }
+      if (p?.owner === 'player') { ui.deploySel = { r, c }; ui.inspect = p.id; SND.play('arr-pick'); }
       else if (p) ui.inspect = p.id;
     } else if (ui.deploySel.r === r && ui.deploySel.c === c) ui.deploySel = null;
-    else if (Engine.swapInZone(g, 'player', ui.deploySel, { r, c })) { ui.deploySel = null; SND.play('move'); }
+    else if (Engine.swapInZone(g, 'player', ui.deploySel, { r, c })) { ui.deploySel = null; SND.play('arr-deploy-swap'); }
     else if (p?.owner === 'player') { ui.deploySel = { r, c }; ui.inspect = p.id; }
     else if (p) ui.inspect = p.id;
     render();
@@ -840,7 +841,7 @@
       const ev = x !== y && Run.useAction(run, 'sleight', { a: x, b: y });
       if (ev) {
         const a = byId(ui.sleightFirst), e = Engine.firedFor(ev, 'player').find(f => f.rule === 'sleight');
-        setReport([firedLine(e, `Sleight of hand: your ${nm('player', a.type)} and ${nm('player', p.type)} trade places. The horrors saw nothing.`)]); SND.play('shuffle');
+        setReport([firedLine(e, `Sleight of hand: your ${nm('player', a.type)} and ${nm('player', p.type)} trade places. The horrors saw nothing.`)]); SND.play('exp-burg-sleight');
       }
       ui.sleightMode = false; ui.sleightFirst = null;
       return ev ? paceFree(ev, before) : render();
@@ -859,11 +860,12 @@
     if (p && p.owner !== 'player' && ui.sel && knownBook(g, p) && setPursuit(byId(ui.sel), p)) { ui.inspect = p.id; return render(false); }
     if (p && p.owner === 'player') {
       ui.inspect = p.id;
-      const can = Engine.movesFor(g, p).length > 0 || ctxReady(g, p);
+      const can = Engine.movesFor(g, p).length > 0 || ctxReady(g, p), was = ui.sel;
       ui.sel = ui.sel === p.id ? null : can ? p.id : null;
       // Kept selection: a soldier that cannot move now is only looked at; one parked for your next turn stays kept.
       ui.keepSel = can ? ui.sel : ui.keepSel === p.id ? p.id : null;
-      if (ui.sel) SND.play('tick');
+      if (ui.sel) SND.play('brd-select');
+      else if (was === p.id) SND.play('brd-deselect');
     } else if (p) ui.inspect = p.id;
     else { ui.sel = null; ui.keepSel = null; }
     renderBattleSelection();
@@ -973,7 +975,7 @@
     if (!path) return false;
     const look = routeLook(g, p);
     ui.route = { id: p.id, path, at: [p.r, p.c], foes: look.foes, attack: !!look.attack, acts: look.acts || [], extra: look.extra, field: look.field, cands: candMap(g), len: path.length };
-    SND.play('tick');
+    SND.play('ui-press');
     return true;
   }
   // The next step: the route's next square, if it is a quiet move your soldier may make now.
@@ -1158,8 +1160,8 @@
   const tradeTargets = () => coordTargets('trade', Engine.ACTIONS.trade.targets(Engine.viewFor(game(), 'player'), 'player'));
   function tradeClick(p) {
     const ts = tradeTargets();
-    if (p && p.owner === 'player' && ts.some(t => t.a === p.id)) { ui.tradeA = p.id; ui.tradeB = null; ui.inspect = p.id; SND.play('tick'); return render(); }
-    if (p && ui.tradeA && ts.some(t => t.a === ui.tradeA && t.b === p.id)) { ui.tradeB = p.id; ui.inspect = p.id; SND.play('tick'); return render(); }
+    if (p && p.owner === 'player' && ts.some(t => t.a === p.id)) { ui.tradeA = p.id; ui.tradeB = null; ui.inspect = p.id; SND.play('brd-select'); return render(); }
+    if (p && ui.tradeA && ts.some(t => t.a === ui.tradeA && t.b === p.id)) { ui.tradeB = p.id; ui.inspect = p.id; SND.play('ui-press'); return render(); }
     ui.tradeMode = false; ui.tradeA = null; ui.tradeB = null;
     return render();
   }
@@ -1188,7 +1190,7 @@
   }
   function prodClick(p) {
     const ts = prodTargets(), by = prodBy();
-    if (p && p.owner === 'player' && ts.some(t => t.by === p.id)) { ui.prodBy = p.id; ui.inspect = p.id; SND.play('tick'); return render(); }
+    if (p && p.owner === 'player' && ts.some(t => t.by === p.id)) { ui.prodBy = p.id; ui.inspect = p.id; SND.play('brd-select'); return render(); }
     const pick = p && ts.filter(t => t.at === p.id && (!by || t.by === by));
     if (!pick || pick.length !== 1) { ui.prodMode = false; ui.prodBy = null; return render(); }
     ui.prodMode = false; ui.prodBy = null; ui.sel = null;
@@ -1227,7 +1229,7 @@
   }
   function fortifyClick(r, c) {
     const g = game(), ts = fortifyTargets(), by = fortifyBy(), p = Engine.pieceAt(g, r, c);
-    if (p && p.owner === 'player' && ts.some(t => t.by === p.id)) { ui.fortifyBy = p.id; ui.inspect = p.id; SND.play('tick'); return render(); }
+    if (p && p.owner === 'player' && ts.some(t => t.by === p.id)) { ui.fortifyBy = p.id; ui.inspect = p.id; SND.play('brd-select'); return render(); }
     const pick = by && ts.find(t => t.by === by && t.r === r && t.c === c);
     ui.fortifyMode = false; ui.fortifyBy = null;
     if (!pick) return render();
@@ -1322,9 +1324,10 @@
   function castRite(target) {
     modal = null;
     if (!target) return render();
+    riteRead = target.id;
     const before = snapshot(), ev = Run.useAction(run, 'rite', target);
     if (!ev) return render();
-    if (game().phase === 'deploy') render();
+    if (game().phase === 'deploy') { SND.play(riteSound(target.id)); render(); }
     else handleEvent(ev, before, '');
     const board = $('.board');
     if (board && !reduced && settings.anim !== 'off') {
@@ -1358,7 +1361,7 @@
     if (!sigHasBy(ts)) {
       const t = ts.find(x => x.r === r && x.c === c);
       // The Whistle as a maneuver (a flag): the first choice of a square shows the steps, the second whistles.
-      if (t && id === 'whistle' && g.mods.player.xf_whistleManeuver && !(ui.whistleAt && ui.whistleAt.r === r && ui.whistleAt.c === c)) { ui.whistleAt = { r, c }; SND.play('tick'); return render(); }
+      if (t && id === 'whistle' && g.mods.player.xf_whistleManeuver && !(ui.whistleAt && ui.whistleAt.r === r && ui.whistleAt.c === c)) { ui.whistleAt = { r, c }; SND.play('ui-press'); return render(); }
       ui.whistleAt = null;
       if (t) return sigUse(id, t);
       ui.sigMode = null; return render();
@@ -1366,7 +1369,7 @@
     const by = sigBy(ts);
     const t = by && ts.find(x => x.by === by && ((x.at && p && x.at === p.id) || (x.r === r && x.c === c)));
     if (t) return sigUse(id, t);
-    if (p && ts.some(x => x.by === p.id) && (p.owner === 'player' || id === 'seize')) { ui.sigBy = p.id; ui.inspect = p.id; SND.play('tick'); return render(); }
+    if (p && ts.some(x => x.by === p.id) && (p.owner === 'player' || id === 'seize')) { ui.sigBy = p.id; ui.inspect = p.id; SND.play(p.owner === 'player' ? 'brd-select' : 'ui-press'); return render(); }
     ui.sigMode = null; ui.sigBy = null;
     return render();
   }
@@ -1416,7 +1419,7 @@
       else if (id === 'probe' && mine.length === 1) ui.pairBy = mine[0];
     }
     ui.sel = null;
-    if (ui.pairMode) SND.play('select');
+    if (ui.pairMode) SND.play('ui-press');
     render();
   }
   function pairClick(r, c) {
@@ -1430,7 +1433,7 @@
     // A first pick of a horror with one soldier beside it probes at once (a probe is once a fight: never after another pick).
     if (id === 'probe' && !ui.pairBy && p.owner !== 'player' && from.length === 1) return pairUse(id, from[0][2]);
     ui.pairBy = ui.pairBy === p.id ? null : p.id; ui.inspect = p.id;
-    SND.play('tick');
+    SND.play(!ui.pairBy ? 'brd-deselect' : p.owner === 'player' ? 'brd-select' : 'ui-press');
     return render();
   }
   function pairUse(id, t) {
@@ -1590,7 +1593,7 @@
     if (!found || !found.path.length) return false;
     const look = routeLook(g, p);
     ui.route = { id: p.id, path: found.path, at: [p.r, p.c], foes: look.foes, attack: !!look.attack, acts: look.acts || [], extra: look.extra, field: look.field, cands: candMap(g), guard: found.guard, len: found.path.length };
-    SND.play('tick');
+    SND.play('ui-press');
     return true;
   }
   // Before the fight (the lineup and Arrange): its battlefield condition and its objective, each a small plaque that
@@ -1612,6 +1615,7 @@
     return tipHead('', spr(C.RULE_ICON[id] || 'i_star', '', '◆'), esc(C.RULE_NAMES[id] || id), obj ? 'An objective' : 'A battlefield condition') + `<p>${esc(body)}</p>`;
   }
 
+  let vaulting = false;
   function playerMove(mv) {
     const g = game();
     const me = byId(mv.pieceId);
@@ -1621,6 +1625,7 @@
       if (!q.revealed) note = ` (You had ${pct(Deduce.attackOdds(me.type, Deduce.distOf(playerBelief(), q), oddsOpts(me, q)).win)} to win.)`;
     }
     const before = snapshot();
+    vaulting = !!(mv.attack && mv.vault);   // the Watch's vault: the clash's contact is its own
     const ev = Run.playerMove(run, mv);
     ui.sel = null; ui.foeMove = null; ui.queued = null;
     if (mv.layTrap) ui.layTrap = false;
@@ -1748,14 +1753,16 @@
       const hand = () => {
         if (!live() || ui.foeTurn !== F || !F.pending) return;
         F.pending = false;
-        if (presK()) showBanner('foe', 'The horrors’ turn');
+        if (presK()) { showBanner('foe', 'The horrors’ turn'); cheer('brd-their-turn'); }
         updateFightStatus();
       };
       if (!F.pending) hand();
       else (slide ? slide.painted : Promise.resolve()).then(() => paceAt(base(), hand, PACE.handoverWait * presK(), true));
     }
+    let tock = 0;
+    const tick = () => { if (!live() || !ui.thinking) return; cheer('brd-thinking', { again: true }); tock = setTimeout(tick, 1000); };
     const hint = setTimeout(() => {
-      if (live()) { ui.thinking = true; updateFightStatus(); }
+      if (live()) { ui.thinking = true; updateFightStatus(); tick(); }
     }, (slide?.duration ?? pause) + lead + THINK.show);
     holdIdle(t);
     function slice() {
@@ -1768,7 +1775,7 @@
       else setTimeout(slice, 0);
     }
     async function finish(thought) {
-      clearTimeout(hint);
+      clearTimeout(hint); clearTimeout(tock);
       releaseIdle(t);
       paceMark('thought', { ms: performance.now() - t0, worker: !!onWorker, pause });
       if (slide) await slide.painted;
@@ -1830,7 +1837,7 @@
       ui.foeTurn = null;
       if (g.phase !== 'battle') return;
       ui.busy = false;
-      if (g.turn === 'player' && !ui.woke && presK()) showBanner('you', 'Your turn', PACE.banner);
+      if (g.turn === 'player' && !ui.woke && presK()) { showBanner('you', 'Your turn', PACE.banner); cheer('brd-your-turn'); }
       render(false);
     };
     paceAt(performance.now(), go, PACE.settle * presK());
@@ -1913,6 +1920,7 @@
   }
   const clearBanner = () => document.querySelectorAll('.housing .turn-banner').forEach(el => el.remove());
 
+  const poolsOf = g => (g.pools || []).filter(x => x.owner === 'player').length;   // your flood on the board (the Order)
   function snapshot() {
     const g = game();
     // Significance: the game on the screen records the ranks its clashes are fought at (never a copy of it).
@@ -1921,7 +1929,7 @@
     return { revealed: new Set(g.pieces.filter(p => p.revealed).map(p => p.id)), alive: new Set(g.pieces.filter(p => p.alive).map(p => p.id)),
       // Significance: the fallen (to see one rise) and each side's extra move as it stood (to see one given).
       dead: new Set(g.pieces.filter(p => !p.alive).map(p => p.id)), extra: { player: (g.extra && g.extra.player) || null, enemy: (g.extra && g.extra.enemy) || null },
-      turn: g.phase === 'battle' ? `${g.turn}:${(g.moves && g.moves[g.turn]) || 0}:${g.turnCount || 0}` : null, round: g.turnCount || 0,
+      turn: g.phase === 'battle' ? `${g.turn}:${(g.moves && g.moves[g.turn]) || 0}:${g.turnCount || 0}` : null, round: g.turnCount || 0, pools: poolsOf(g),
       // The turn on the screen: the actions of the side to move so far (public), to tell which one the event was.
       side: g.phase === 'battle' ? g.turn : null, coord: g.phase === 'battle' ? coordNow(g, g.turn) : null,
       // Gratification: the clashes and the falls seen so far (the point the fight's record was kept at).
@@ -2344,25 +2352,136 @@
   }
   // A sound of these, asked only with the Sound setting on (js/audio.js keeps three at once).
   const cheer = (name, opt) => { if (settings.sound && !SND.muted) SND.play(name, opt); };
-  function gratSounds(ev, G) {
+  /* The sound library (js/sound/, picked in the Sound Lab): each moment plays its own id, one sound a moment; an older
+   * name stays where a moment has none. These pick the id from what the event was. */
+  // A step on the board: the horrors' own; your rule-made steps (a tunnel, light feet, an engine); a run; a light or
+  // heavy foot by rank (a 4 takes the light one, its rank lifting it).
+  function moveSound(ev) {
+    if (ev.side !== 'player') return ['brd-horror-step'];
+    const span = ev.from && ev.to ? Math.abs(ev.from[0] - ev.to[0]) + Math.abs(ev.from[1] - ev.to[1]) : 1, rank = paceRank(ev.type);
+    if (ev.tunnel || ev.burrow) return ['exp-dig-tunnel'];
+    if ((ev.fired || []).some(e => e.rule === 'layLine' && e.data && e.data.kind === 'trapLaid')) return ['exp-watch-snare'];
+    if (ev.type === 'mine' && ((byId(ev.pieceId) || {}).quirks || []).indexOf('dropGrate') >= 0) return ['exp-watch-grate'];
+    if (run && run.startId === 'burglars' && span === 2 && (rank === 1 || rank === 3)) return ['exp-burg-feet'];
+    if (run && run.startId === 'works' && rank >= 6) return ['exp-works-engine'];
+    if (ev.type === 'runner' && span > 1) return ['brd-run', { n: span }];
+    return rank >= 5 ? ['brd-step-heavy'] : ['brd-step-light', { rank: Math.max(1, Math.min(4, rank || 1)) }];
+  }
+  // An action of the turn: the expeditions' own, the rite by its grade, the horrors' voice; the Probe, the swap and a
+  // decline are said by Gratification (gratSounds).
+  const ACTION_SOUND = { steel: 'exp-army-steel', forward: 'exp-army-forward', demolish: 'exp-dig-pick', shaft: 'exp-dig-shaft', burrow: 'exp-dig-burrow',
+    jemmy: 'exp-burg-jemmy', sleight: 'exp-burg-sleight', buyoff: 'exp-burg-buy', hymn: 'exp-order-hymn', raise: 'exp-order-raise', whistle: 'exp-kennel-whistle',
+    restraint: 'exp-asy-restraint', authorise: 'exp-asy-commit', declineCommittal: 'exp-asy-release', seize: 'exp-asy-move', overhaul: 'exp-works-overhaul',
+    drawWire: 'exp-watch-wire', endTurn: 'brd-end-turn', probe: null, swap: null, decline: null, declineAll: null };
+  let riteRead = null, wireSeen = {};   // the rite being read (castRite), for its grade's sound; the Spare Spool's segments drawn
+  function actionSound(ev) {
+    const a = ev.action;
+    if (a in ACTION_SOUND && !ACTION_SOUND[a]) return null;
+    if (ev.side !== 'player') return 'hor-voice';
+    if (a === 'rite') return riteSound(riteRead);
+    if (a === 'drawWire') { const g = game(), m = (g && g.memo && g.memo.player) || {}, n = m.wireSegDrawn || 0, was = wireSeen.g === g ? wireSeen.n : 0; wireSeen = { g, n }; if (n > was) return 'exp-watch-spool'; }
+    return ACTION_SOUND[a] || 'select';
+  }
+  const riteSound = id => { const g = C.RITES[id] && C.RITES[id].grade; return g === 'forbidden' ? 'occ-rite-forbidden' : g === 'developed' ? 'occ-rite-developed' : 'occ-rite'; };
+  // A master's waking: its own sound (the Climber and the Moth-Mother have theirs as their fight begins).
+  const wakeSound = boss => (boss && boss !== 'climber' && boss !== 'mothmother' ? 'hor-wake-' + boss : 'sting-wake');
+  // The fight's opening sting, by its kind: the Climber and the Moth-Mother begin with their own.
+  function fightSound() {
+    const f = run && run.fight;
+    if (!f || run.mode !== 'run') return 'arr-begin';
+    if (f.kind === 'boss') return f.boss === 'climber' || f.boss === 'mothmother' ? 'hor-wake-' + f.boss : 'sting-master-fight';
+    return f.kind === 'elite' ? 'sting-elite' : 'sting-fight';
+  }
+  // Entering a room of the map, by its kind.
+  const ROOM_SOUND = { fight: 'map-fight', elite: 'map-elite', boss: 'map-master', shop: 'map-shop', camp: 'map-camp', reading: 'map-reading', event: 'map-event',
+    recruit: 'map-recruit', quartermaster: 'map-event' };
+  // A change of sanity just made (d): a line crossed says it before its size; a price paid by choice, a haunt, a toll
+  // and a stare are asked by name (floatSanity's third argument).
+  function sanitySound(d) {
+    const now = run.sanity, was = now - d, mind = n => Run.mindOf({ mode: 'run', sanity: n, maxSanity: run.maxSanity });
+    if (d > 0) return mind(now) === 'lucid' && mind(was) !== 'lucid' ? 'san-lucid' : 'san-gain';
+    if (now > 0 && now <= 3 && was > 3) return 'san-last';
+    if (mind(now) === 'shaken' && mind(was) !== 'shaken') return 'san-shaken';
+    return -d >= 5 ? 'san-loss-big' : 'san-loss';
+  }
+  // An offer taken (a reward, a find, a recruit, a boon): what it gives, how rare, and a second copy as a double.
+  function offerSound(o, uid) {
+    if (!o) return 'grow-draft';
+    if (o.kind === 'relic' && C.RELICS[o.id]) {
+      const R = C.RELICS[o.id];
+      if (R.curse) return 'grow-relic-cursed';
+      if ((run.relics || []).indexOf(o.id) >= 0) return 'grow-double';
+      return R.rarity === 'common' ? 'grow-relic-common' : R.rarity === 'uncommon' ? 'grow-relic-uncommon' : 'grow-relic-rare';
+    }
+    if (o.kind === 'unit') return o.changed || (o.quirks || []).some(q => C.MUTATIONS && C.MUTATIONS[q]) ? 'occ-changed' : 'grow-recruit';
+    if (o.kind === 'promote' || o.promote || (o.kind === 'refit' && o.what === 'rank')) return 'grow-rank';
+    if (o.kind === 'refit') return 'exp-works-workshop';
+    const q = o.q || o.quirk;
+    if (q && C.QUIRKS[q]) {
+      const Q = C.QUIRKS[q], u = run.army.find(x => x.uid === (o.uid || uid));
+      if (o.mutation || (C.MUTATIONS && C.MUTATIONS[q])) return 'occ-mutation';
+      if (Q.curse) return 'grow-relic-cursed';
+      if (u && (u.quirks || []).indexOf(q) >= 0) return 'grow-double';
+      return (Q.tier || 1) >= 3 ? 'grow-ability-rare' : Q.tier === 2 ? 'grow-ability-major' : 'grow-ability';
+    }
+    return 'grow-draft';
+  }
+  // The screens: the Spoils after a won fight, a descent's end, offer cards dealt; a floor gone down (the stair, then the
+  // new floor's sting as its name is shown).
+  let sndAct = null, sndScreen = null;
+  function screenSound(was) {
+    if (!run || run.mode !== 'run' || page !== 'run' || tab !== 'game') return;
+    // Once a screen: a visit to the Army and back is no new screen.
+    const at = run.screen + (ui.lastFight ? ':f' : ''), prev = /^run:/.test(was) ? sndScreen : null;
+    sndScreen = at;
+    if (ui.lastFight || prev === at) return;
+    if (run.screen === 'over') return cheer(run.over && run.over.won ? 'sting-descent-won' : 'sting-descent-lost', { lead: true });
+    if (run.screen === 'reward' && prev === 'reward:f') return cheer('grow-spoils');
+    if (['reward', 'find', 'stair', 'recruit'].indexOf(run.screen) >= 0 && prev && prev !== 'map' && $('#screen .card.offer:not(.sold)')) setTimeout(() => cheer('ui-card-flip'), 120);
+  }
+  function floorSound() {
+    const was = sndAct;
+    sndAct = run && run.mode === 'run' ? { run, act: run.act } : null;
+    if (!was || !sndAct || was.run !== run || run.act <= was.act) return;
+    cheer('map-stair');
+    setTimeout(() => cheer('sting-floor', { lead: true }), Math.max(600, 700 * animK()));
+  }
+  function readingSound(shelf) {
+    const card = run.pending && run.pending.shelves && run.pending.shelves[shelf];
+    if (card && card.kind === 'rite') return card.form ? 'occ-rite-form' : 'occ-shelf';
+    return (card && { pact: 'occ-pact', lore: 'occ-lore', mutation: 'occ-mutation', changed: 'occ-changed' }[card.kind]) || 'occ-shelf';
+  }
+  // A boon newly waiting on the map.
+  let sndBoons = null;
+  function boonSound() {
+    const was = sndBoons, n = run && run.mode === 'run' ? Run.boonsOf(run).length : 0;
+    sndBoons = { run, n };
+    if (was && was.run === run && n > was.n && page === 'run') cheer('occ-boon-wait');
+  }
+  function gratSounds(ev, G, pres) {
     if (!settings.sound) return;
     const want = [], add = (name, pri, opt) => want.push({ name, pri, opt });
-    if (G.master) add('master-fall', 10, { lead: true });
-    if (G.upset === 'player') add('upset', 9);   // your upset only: the brass stab is no sound for your own piece's fall
-    if (G.first) add(G.first === 'yours' ? 'blood-yours' : 'blood-theirs', 8);
+    if (G.master) add('sting-master-falls', 10, { lead: true });
+    if (G.upset === 'player') add('clash-upset', 9);   // your upset only: the brass stab is no sound for your own piece's fall
+    if (G.first) add(G.first === 'yours' ? 'clash-first-yours' : 'clash-first-theirs', 8);
     // A combo's bell rings with each count of the chain (Significance).
     for (const e of G.fired) {
       const d = e.data || {};
-      if (e.rule === 'breach' && d.kind === 'breach') add(d.side === 'player' ? 'breach-yours' : 'breach-theirs', 6);
-      else if (e.rule === 'rout' && d.kind === 'routNear') add('breaking-near', 6);
-      else if (e.rule === 'pressure' && d.kind === 'pressure' && d.stage >= 1 && d.stage <= 4) add('pressure-' + d.stage, 5);
-      else if (d.kind === 'manuscript') add('manuscript', 5);
-      else if (d.kind === 'shelvesShift') add('shelves', 5);
-      else if (e.rule === 'probe' && d.kind === 'probe') add('probe', 3);
-      else if (e.rule === 'swap' && d.kind === 'swap') add('swap', 3);
-      else if (e.rule === 'decline') add('decline', 2);
+      if (e.rule === 'breach' && d.kind === 'breach') add(d.side === 'player' ? 'cond-breach-yours' : 'cond-breach-theirs', 6);
+      else if (e.rule === 'rout' && d.kind === 'routWin') add('cond-breaking', 7);
+      else if (e.rule === 'rout' && d.kind === 'routNear') add('cond-breaking-near', 6);
+      else if (e.rule === 'pressure' && d.kind === 'pressure' && d.stage >= 1 && d.stage <= 4) add('cond-pressure-' + d.stage, 5);
+      else if (d.kind === 'manuscript') add('cond-manuscript', 5);
+      else if (d.kind === 'shelvesShift') add('cond-shelves', 5);
+      else if (d.kind === 'shelvesWarn') add('cond-shelves-warn', 4);
+      else if (e.rule === 'probe' && d.kind === 'probe') add('know-probe', 3, { answer: d.answer });
+      else if (d.kind === 'compare' && e.side === 'player') add('know-compare', 3);
+      else if (e.rule === 'swap' && d.kind === 'swap') add(e.side === 'player' ? 'brd-swap' : 'hor-voice', 3);
+      else if (e.rule === 'decline') add(e.side === 'player' ? 'brd-decline' : 'hor-voice', 2);
     }
-    if (G.supported) add('support', 4);
+    // A supported attack the clash's scene named as a step has had its sound there.
+    const told = pres && pres.sig && pres.sig.scene && pres.sig.ranks && pres.sig.ranks.you && pres.sig.ranks.you.steps.some(st => st.by === 'support');
+    if (G.supported && !told) add('clash-support', 4);
     // Three at most for one event, the more telling first, a breath apart and after the clash's own sound.
     const seen = new Set(), pick = want.sort((x, y) => y.pri - x.pri).filter(w => !seen.has(w.name) && seen.add(w.name)).slice(0, 3);
     pick.forEach((w, i) => setTimeout(() => cheer(w.name, w.opt), (ev.attack ? 90 : 30) + i * 120));
@@ -2518,7 +2637,7 @@
   function gratTell(ev, pres) {
     const G = pres && pres.grat;
     if (!G) return;
-    gratSounds(ev, G);
+    gratSounds(ev, G, pres);
     if (!pres.k || pres.skipped || ui.paceSkip || !$('.housing')) { ui.routeDone = null; return; }
     gratParticles(ev, pres, G);
     const life = Math.round(GRAT.call * pres.k), S = pres.sig;
@@ -2724,7 +2843,7 @@
     if (g.phase !== 'battle' || !ex || !ex.armed || ex === was) return null;
     const src = ex.src && typeof ex.src === 'string' ? ex.src : null;
     const said = src && (side === 'player' || Engine.firedFor(ev, 'player').some(e => e.rule === src));
-    return { side, name: said ? sigName(src, side) : null };
+    return { side, name: said ? sigName(src, side) : null, src };
   }
   // A rank's step in the clash: quicker as they come, and a step of more than one held a little longer.
   const sigStep = (i, st) => Math.max(SIG.stepMin, SIG.step - SIG.stepFall * i) + (Math.abs(st.n) > 1 ? 60 : 0);
@@ -2867,7 +2986,13 @@
     sigLater(SIG.extra * k, () => el.remove());
   }
   // A feat: the title card over the board, its sound, a burst at its square and a restrained shake.
-  const FEAT_SOUND = { assassin: 'feat-assassin', heroic: 'feat-heroic', odds: 'feat-odds', stroke: 'feat-stroke', risen: 'feat-risen' };
+  const FEAT_SOUND = { assassin: 'clash-assassin', heroic: 'feat-heroic', odds: 'feat-odds', stroke: 'clash-stroke', risen: 'feat-risen' };
+  // An extra action given: yours (Exploitation's step its own), or theirs.
+  const extraSound = x => (x.side !== 'player' ? 'hor-extra' : x.src === 'exploit' ? 'brd-exploit' : 'brd-extra');
+  // A rule's name over a soldier: the horrors' voice, an expedition's own rule, or the older chime by its weight.
+  const CARD_SOUND = { mob: 'exp-kennel-mob', kennel: 'exp-kennel-out', steam: 'exp-works-steam', bellSnare: 'exp-watch-ring' };
+  const cardSound = card => (card.side === 'enemy' ? 'hor-voice' : CARD_SOUND[card.first && card.first.rule]
+    || (card.weight === 'rare' ? 'ability-rare' : card.weight === 'major' ? 'ability-major' : 'ability'));
   const FEAT_BURST = { assassin: ['ink', 'brass'], heroic: ['brass', 'dust'], odds: ['brass', 'brass'], stroke: ['scrap', 'ink'], risen: ['mote', 'mote'] };
   function sigFeatShow(f, k) {
     const housing = $('.housing'), g = game();
@@ -2900,7 +3025,7 @@
       out.push({ kind: 'ambush', words: 'Ambush!', sub: paid, side: 'player', at: ev.to || null, sound: 'ambush', relics });
     }
     if (ev.tide) out.push({ kind: 'tide', words: 'The tide turns', side: 'enemy', at: null, sound: 'reveal' });
-    if (ev.shuffled && !ev.woke) out.push({ kind: 'shift', words: 'It shifts', side: 'enemy', at: null, sound: 'shuffle' });
+    if (ev.shuffled && !ev.woke) out.push({ kind: 'shift', words: 'It shifts', side: 'enemy', at: null, sound: 'hor-twist-shuffle' });
     return out;
   }
   function sigOmenShow(o, k) {
@@ -2966,8 +3091,8 @@
     if (!k) {
       // Instant: the report says it all; the sounds still say it, once.
       const n = S.chainFrom + S.acts.filter(x => x.chain).length;
-      if (n >= 2) cheer('combo', { n });
-      if (S.extra) cheer('extra');
+      if (n >= 2) cheer('cond-combo', { n });
+      if (S.extra) cheer(extraSound(S.extra));
       if (feats[0]) cheer(FEAT_SOUND[feats[0].kind], { lead: true });
       S.omens.forEach((o, i) => setTimeout(() => cheer(o.sound, { again: true }), i * 160));
       S.wordsAt = 0;
@@ -2993,17 +3118,17 @@
         if (card) {
           sigFloat(card, k);
           if (FD.FX) FD.FX.brackets({ el: cellAt(card.at), side: card.side, k });
-          cheer(card.weight === 'rare' ? 'ability-rare' : card.weight === 'major' ? 'ability-major' : 'ability', { again: true });
+          cheer(cardSound(card), { again: true });
         }
         sigGlint(x.relics, k);
         fxRelics(x.relics, x.at, k);
-        if (step >= 2) { sigChain(step, S.turn, k); cheer('combo', { n: step, again: true }); }
+        if (step >= 2) { sigChain(step, S.turn, k); cheer('cond-combo', { n: step, again: true }); }
       });
       t += sigGap(x) * k;
     }
     if (S.extra) {
       const at = t;
-      sigLater(at, () => { sigExtraShow(S.extra, k); cheer('extra'); });
+      sigLater(at, () => { sigExtraShow(S.extra, k); cheer(extraSound(S.extra)); });
       t += 420 * k;
     }
     S.wordsAt = t;
@@ -3154,6 +3279,7 @@
     const clue = clueText(ev, g);
     if (clue) items.push(line(clue, 'other', 'eld', { icon: C.RULE_ICON.intent || null, rule: 'intent' }));
     // Interaction: a route stops on anything new round it, and says why.
+    const routed = !!(ui.route && ui.route.stepping) && ev.side === 'player' && !ev.attack;
     const routeStop = routeWatch(ev, before);
     if (routeStop) items.push(line(routeStop, 'other'));
     setReport(items, null, before.turn);
@@ -3163,15 +3289,24 @@
     }
     if (ev.attack && scened) { /* the scene played its sound */ }
     else if (ev.attack) clashSound(ev);
-    else SND.play(ev.action ? 'select' : 'move');
-    if (ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('reveal'), 120);
-    if (ev.called || ev.mended || ev.grief || ev.followed || ev.moths || ev.litCorner || (ev.lamped && ev.lamped.length) || (ev.eyeSeen && ev.eyeSeen.length)) setTimeout(() => SND.play('gaze'), 300);
+    else if (ev.action) { const a = actionSound(ev); if (a) SND.play(a); }
+    else if (ev.wireKill && ev.side !== 'player') SND.play('exp-watch-cross');
+    else if (!ev.pass && ev.side !== 'player' && poolsOf(g) < (before.pools || 0) && ev.pieceId && byId(ev.pieceId) && !byId(ev.pieceId).alive) SND.play('exp-order-drown');
+    else SND.play(...(ev.pass ? ['move'] : routed ? ['brd-route'] : moveSound(ev)));
+    // A master's waking says its own twist and its pieces shown (below).
+    const woke = !!(ev.woke && run.fight && run.fight.boss);
+    if (!woke && ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('know-reveal'), 120);
+    if (!woke && ev.notes.some(n => n.kind === 'maskBroken' && n.why !== 'fight')) setTimeout(() => SND.play('know-disguise-broken'), 160);
+    const twist = ev.climbed ? 'hor-twist-climb' : ev.called ? 'hor-twist-call' : ev.mended ? 'hor-twist-mend' : ev.grief ? 'hor-twist-grief' : ev.followed ? 'hor-twist-follow'
+      : ev.moths ? 'hor-twist-moths' : ev.litCorner || (ev.lamped && ev.lamped.length) ? 'hor-twist-lamp' : ev.eyeSeen && ev.eyeSeen.length ? 'know-eye' : null;
+    if (twist && !woke) setTimeout(() => SND.play(twist), 300);
+    if (poolsOf(g) > (before.pools || 0)) setTimeout(() => SND.play('exp-order-flood'), 250);
     // An ambush, the tide and a shift are told in the event's beats, after its names and its feat (sigBeats: omens).
     // A master wakes: the fight stops on its banner until it is read (Enter, or the button).
     if (ev.woke && run.fight && run.fight.boss) {
       ui.woke = { boss: run.fight.boss, burst: ev.woke.burst, lines: burst.map(it => it.text).slice(0, 3), fx: true };
-      setTimeout(() => SND.play('reveal'), 150);
-      if (ev.shuffled) SND.play('shuffle');
+      const boss = run.fight.boss;
+      setTimeout(() => SND.play(wakeSound(boss), { lead: true }), 150);
     }
     floatFightSanity(ev);
     if (ev.treated) floatSanity(ev.treated);
@@ -3281,14 +3416,13 @@
     ui.summary = summary;
     ui.showEnd = true;
     ui.lostFx = !summary.won;   // the board goes dark from its edges (js/fx.js defeat), once it is drawn
-    // Gratification: the end card's accolades, from the fight's record; the fight's end (a book shut), the fanfare as
-    // before (a master's fall has had its own, longer one, as it was told), and a flawless win's shimmer. A fanfare
-    // leads (js/audio.js): it takes a voice when all three are ringing, so a win or a loss is never left without one.
+    // Gratification: the end card's accolades, from the fight's record; the sting of a win or a loss (a master's fall
+    // has had its own, longer one, as it was told; the old book shut is gone, the sting holds the moment), and a
+    // flawless win's. A sting leads (js/audio.js): it is never left without a voice.
     ui.accolades = accoladesOf(g, f);
-    cheer('fight-end');
-    const fanfare = !!(summary.won && f.boss && ui.pres && ui.pres.grat && ui.pres.grat.master);   // 'master-fall', asked as it is told
-    if (!fanfare) setTimeout(() => SND.play(summary.won ? 'victory' : 'defeat', { lead: true }), 500);
-    if (summary.won && !fellAny(g)) setTimeout(() => cheer('flawless'), 950);
+    const fanfare = !!(summary.won && f.boss && ui.pres && ui.pres.grat && ui.pres.grat.master);   // 'sting-master-falls', asked as it is told
+    if (!fanfare) setTimeout(() => SND.play(summary.won ? 'sting-win' : 'sting-lost', { lead: true }), 500);
+    if (summary.won && !fellAny(g)) setTimeout(() => cheer('sting-flawless'), 950);
     if (run.mode === 'run' && run.screen === 'over') recordRunEnd();
   }
 
@@ -3407,11 +3541,13 @@
     return { word: 'Lost', cls: 'bad' };
   }
   function clashSound(ev) {
-    const r = ev.attack.result, mine = ev.side === 'player';
-    if (ev.attack.defType === 'mine' && r !== 'attacker') SND.play('boom');
-    else if (r === 'both') SND.play('trade');
-    else if ((r === 'attacker' || r === 'capture') === mine) SND.play('win');
-    else SND.play('lose');
+    const r = ev.attack.result, mine = ev.side === 'player', D = ev.attack.defType, won = (r === 'attacker' || r === 'capture') === mine;
+    if (D === 'mine' && r !== 'attacker') SND.play('clash-trap');
+    else if (r === 'both') SND.play(INFO[mine ? ev.type : D] && INFO[mine ? ev.type : D].martyr && ev.type !== D ? 'clash-martyr' : 'clash-tie');
+    else if (r === 'withdrew') SND.play(mine ? 'clash-seer' : 'hor-voice');
+    else if (D === 'banner' && (r === 'attacker' || r === 'capture')) SND.play(mine ? 'clash-volume' : 'clash-lullaby');
+    else if (D === 'mine' && won) SND.play('clash-clear-trap');
+    else SND.play(won ? 'clash-win' : 'clash-lose');
   }
 
   /* ---------- The clash as a scene (owner, 2 Dec 2026) ----------
@@ -3719,7 +3855,7 @@
       const ra = cd.getBoundingClientRect(), mx = ra.left + ra.width / 2 - ux * s * .5, my = ra.top + ra.height / 2 - uy * s * .5;
       const sprites = [...A.querySelectorAll('.spr'), ...D.querySelectorAll('.spr')];
       sprites.forEach(e => { e.style.filter = 'brightness(0) invert(1)'; });
-      SND.play('select');
+      SND.play(vaulting && ev.side === 'player' ? 'exp-watch-vault' : 'clash-begin');
       await sWait(25);
       sprites.forEach(e => { e.style.filter = ''; });
       if (SCENE.skip) return skipped();
@@ -3778,7 +3914,9 @@
             const st = x.steps[j];
             r = j === x.steps.length - 1 ? x.rank : Math.max(1, r + st.n);
             clashStep(vs, bs[who === 'you' ? 0 : 1], st, r, who);
-            cheer(st.n > 0 ? 'rank-up' : 'rank-down', { n: i + 1, again: true });
+            // A support or a backstab is its own sound (the support said here, not after); any other step its rank's tick.
+            const named = st.n > 0 && (st.by === 'support' ? 'clash-support' : st.by === 'backstab' ? (run && run.startId === 'burglars' && who === 'you' ? 'exp-burg-backstab' : 'clash-backstab') : null);
+            cheer(named || (st.n > 0 ? 'clash-rank-up' : 'clash-rank-down'), named ? { again: true } : { n: i + 1, again: true });
             sigGlint(st.relics, SCENE.k);
             // Your chain climbs with it (its bell is the step's own tick here).
             if (who === 'you') { link += st.by ? 1 : st.more || 1; if (link >= 2) sigChain(link, S.turn, SCENE.k); }
@@ -3789,7 +3927,7 @@
       }
       for (const v of (S && S.verdict) || []) {
         clashVerdict(vs, v);
-        cheer('verdict', { again: true });
+        cheer(v.id === 'formation' ? 'exp-army-formation' : v.id === 'pack' ? 'exp-kennel-pack' : 'verdict', { again: true });
         sigGlint(v.relics, SCENE.k);
         await sWait(SIG.verdict / scale);
         if (SCENE.skip) { vs.remove(); return skipped(); }
@@ -3864,14 +4002,15 @@
     const card = animK() && e.pointerType !== 'touch' && e.target.isConnected && e.target.closest('.card.offer:not(.sold)');
     if (hotCard && hotCard !== card) { hotCard.classList.remove('hot'); hotCard.style.transform = ''; hotCard = null; }
     if (!card) return;
+    if (hotCard !== card) cheer('ui-card-hover');
     const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
     hotCard = card; card.classList.add('hot');
     card.style.transform = `perspective(700px) translateY(-8px) rotateX(${(-y * 10).toFixed(1)}deg) rotateY(${(x * 12).toFixed(1)}deg)`;
   }
 
-  function floatSanity(d, anchor) {
+  function floatSanity(d, anchor, snd) {
     if (!d || !run || run.mode !== 'run') return;
-    if (d < 0) SND.play('sanity');
+    if (snd !== false) SND.play(snd || sanitySound(d));
     setTimeout(() => {
       const bar = $('#sanbar');
       if (!bar) return;
@@ -3895,12 +4034,12 @@
     for (const toll of ev.toll || []) {
       const p = ev.casualties?.find(x => x.id === toll.id) || byId(toll.id);
       if (!p) continue;
-      floatSanity(-toll.n, cellAt(p.r, p.c));
+      floatSanity(-toll.n, cellAt(p.r, p.c), 'san-toll');
       rest -= toll.n;
     }
     if (ev.stare) for (const e of ev.fired || []) {
       if (e.rule !== 'stare' || e.side !== 'player') continue;
-      floatSanity(-C.SANITY.stare, cellAt(...e.data.at));
+      floatSanity(-C.SANITY.stare, cellAt(...e.data.at), 'san-stare');
       rest -= C.SANITY.stare;
     }
     if (ev.wakeSanity) {
@@ -4084,7 +4223,7 @@
     paintBoardCursor();
     // A new screen arrives with a short rise. Ordinary redraws don't replay the entrance.
     const key = `${page}:${run ? run.screen : ''}:${ui.lastFight ? 'f' : ''}:${tab}`;
-    const changed = key !== screenKey;
+    const changed = key !== screenKey, wasKey = screenKey;
     if (changed) {
       screenKey = key;
       root.classList.add('enter');
@@ -4094,6 +4233,8 @@
     drawLamp();
     fxStains();
     if (changed) fxDeal();
+    if (changed) screenSound(wasKey);
+    floorSound(); boonSound();
     fxMeters();
     fxBoardTurns();
     fxRunMarks();
@@ -4265,6 +4406,7 @@
   }
   const currentPortraits = stage => stage.querySelector('.wheel-figures:not(.wheel-leaving, .wheel-drag-preview)');
   let wheelDrag = null;
+  let wheelRest = 0;
   function turnWheel(d, to, release) {
     cancelWheelDrag();
     const n = startIds().length;
@@ -4272,7 +4414,8 @@
     const focus = document.activeElement;
     wheelAt = to != null ? to : (at + d + n) % n;
     if (wheelAt === at) return;
-    SND.play('tick');
+    SND.play('ui-wheel-step');
+    clearTimeout(wheelRest); wheelRest = setTimeout(() => { if (page === 'starts') SND.play('ui-wheel-settle'); }, 260);
     const track = $('.wheel-track'), center = track.querySelector('.wheel-card');
     const oldArt = currentPortraits(center.querySelector('.wheel-stage'));
     const ids = startIds(), id = ids[wheelAt], start = C.STARTS[id], locked = !partyOpen(id);
@@ -5535,9 +5678,9 @@
     const ts = layTargets(), at = x => x[0] === r && x[1] === c;
     if (ui.layFrom) {
       const t = ts.find(x => x.from[0] === ui.layFrom[0] && x.from[1] === ui.layFrom[1] && at(x.to));
-      if (t) { Engine.deployAction(game(), 'player', 'lay', t); SND.play('move'); ui.layFrom = null; if (!layTargets().length) ui.layMode = false; return render(); }
+      if (t) { Engine.deployAction(game(), 'player', 'lay', t); SND.play('exp-dig-walls'); ui.layFrom = null; if (!layTargets().length) ui.layMode = false; return render(); }
     }
-    if (ts.some(x => at(x.from))) { ui.layFrom = [r, c]; SND.play('tick'); return render(); }
+    if (ts.some(x => at(x.from))) { ui.layFrom = [r, c]; SND.play('ui-press'); return render(); }
     ui.layMode = false; ui.layFrom = null; return render();
   }
   // The Pencilled Plan (the revised catalog, batch I2): a kept move of the earth, a shelf and then an empty square, for nothing.
@@ -5553,7 +5696,7 @@
         return render();
       }
     }
-    if (ts.some(x => at(x.from))) { ui.earthFrom = [r, c]; SND.play('tick'); return render(); }
+    if (ts.some(x => at(x.from))) { ui.earthFrom = [r, c]; SND.play('ui-press'); return render(); }
     ui.earthMode = false; ui.earthFrom = null; return render();
   }
   // Spare letters, for an action that shares a key with another, or whose own key the screen holds (SCREEN_KEYS).
@@ -6647,7 +6790,7 @@
   }
   function openNote(p) {
     if (!noteable(p)) return false;
-    ui.notePad = p.id; hideTip(); SND.play('tick');
+    ui.notePad = p.id; hideTip(); SND.play('ui-open');
     render();
     return true;
   }
@@ -6701,6 +6844,7 @@
     const from = expeditionDialog() ? modal.kind : modal?.kind === 'rif' ? 'rulesin' : inspect ? modal.kind : null;
     const id = modal?.id;
     const previous = modal?.returnFocus;
+    if (modal) SND.play('ui-close');
     modal = null;
     render();
     const focus = previous?.isConnected ? previous : from && $(`[data-act="${from}"]${['foe-rank', 'relic'].includes(from) ? `[data-id="${CSS.escape(id)}"]` : ''}`);
@@ -7511,6 +7655,7 @@
     if (!html) return hideTip();
     const t = tipEl();
     hideAbility();
+    if (!tipFrom || tipFrom.el !== el) cheer('ui-tooltip');
     t.innerHTML = html; t.hidden = false;
     t.classList.toggle('side-foe', !!el.querySelector && (!!el.querySelector('.piece.foe') || el.matches('.pc.foe, .armycol.foe [data-tip]')));
     placeTip(t, el);
@@ -7633,6 +7778,7 @@
         stopEnemyWorker(); fightToken++;
         run = Run.sanitize(saved); page = 'run'; ui = fresh(); modal = null; tab = 'game';
         C.setParty(run.startId);
+        SND.play('ui-continue');
         if (inLineup()) arrangeFight();
         else if (run.fight) {
           // The report as it stood is saved with the fight (run.fight.report), so a reload shows it.
@@ -7652,13 +7798,13 @@
         }
         return startRun(id, 0);
       }
-      case 'terror-pick': if (modal && modal.kind === 'terror') { modal.pick = +id; SND.play('tick'); render(); } return;
+      case 'terror-pick': if (modal && modal.kind === 'terror') { modal.pick = +id; SND.play('ui-press'); render(); } return;
       case 'terror-go': if (modal && modal.kind === 'terror') { const tid = modal.id, n = modal.pick; meta.startPick = tid; return startRun(tid, n); } return;
-      case 'terror-list': modal = { kind: 'terror-list' }; return render();
+      case 'terror-list': modal = { kind: 'terror-list' }; SND.play('ui-open'); return render();
       case 'wheel': return turnWheel(+id);
       case 'wheel-to': { const d = +id - wheelIndex(), n = startIds().length; return turnWheel(Math.abs(d) > n / 2 ? -Math.sign(d) : Math.sign(d), +id); }
       case 'expedition-details':
-        modal = { kind: act, id }; render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
+        modal = { kind: act, id }; SND.play('ui-open'); render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
       case 'wake-ok': return wakeDone();
       case 'pass': return playerMove({ pass: true });
       case 'lay-trap': ui.layTrap = !ui.layTrap; return render();
@@ -7675,11 +7821,11 @@
           if (gm.phase === 'battle' && gm.turn === 'enemy' && !ui.woke) { const t = ++fightToken; horrorsThink(t, presLeft()); }
           return;
         }
-        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
+        if (ev) { const fired = Engine.firedFor(ev, 'player'), a = actionSound({ action: aid, side: 'player' }); if (a) SND.play(a); setReport(fired.map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
         return render();
       }
-      case 'rulesin': return openFightInspector('rif', el);
-      case 'foe-rank': if (INFO[id]) return openFightInspector(act, el, id); return;
+      case 'rulesin': SND.play('ui-open'); return openFightInspector('rif', el);
+      case 'foe-rank': if (INFO[id]) { SND.play('ui-open'); return openFightInspector(act, el, id); } return;
       case 'fight-actions':
         hideTip();
         ui.fightActionsOpen = !ui.fightActionsOpen;
@@ -7748,7 +7894,7 @@
       case 'trade-go': return tradeGo(id === '1');
       case 'steel': {
         const before = snapshot(), ev = Run.useAction(run, 'steel', null);
-        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('select'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); if (ev.sanityLoss) floatSanity(-ev.sanityLoss); return paceFree(ev, before); }
+        if (ev) { const fired = Engine.firedFor(ev, 'player'); SND.play('exp-army-steel'); setReport(fired.map(e => firedLine(e)).concat(twistLines(ev))); if (ev.sanityLoss) floatSanity(-ev.sanityLoss, null, false); return paceFree(ev, before); }
         return render();
       }
       case 'earth': ui.earthMode = !ui.earthMode; ui.earthFrom = null; ui.sel = null; return render();
@@ -7786,7 +7932,7 @@
       case 'raise-pick': {
         const list = Run.raiseChoices(run), cur = Run.raiseTarget(run, ui.raisePick);
         if (list.length) ui.raisePick = list[(Math.max(0, list.findIndex(p => cur && p.id === cur.id)) + 1) % list.length].id;
-        SND.play('tick');
+        SND.play('ui-press');
         return render();
       }
       case 'raise': {
@@ -7795,23 +7941,23 @@
         if (out) {
           const p = byId(out.raised), fired = Engine.firedFor(out, 'player');
           const others = fired.filter(e => e.rule !== 'raise').map(e => firedLine(e));
-          setReport([firedLine(fired.find(e => e.rule === 'raise'), `The tide gives back: your ${pl('player', p.type)} rises on your back row, face down.`), ...twistLines(out), ...others]); floatSanity(-out.sanityLoss); SND.play('gaze');
+          setReport([firedLine(fired.find(e => e.rule === 'raise'), `The tide gives back: your ${pl('player', p.type)} rises on your back row, face down.`), ...twistLines(out), ...others]); floatSanity(-out.sanityLoss, null, false); SND.play('exp-order-raise');
           // Its beats, as any action's: the Raise named over the risen soldier, then the Risen card (Significance).
           return paceFree(Object.assign({ side: 'player', action: 'raise' }, out), before);
         }
         return render();
       }
-      case 'note-tag': { const n = noteOf(ui.notePad); n.tag = n.tag === id ? null : id; ui.notePad = null; SND.play('tick'); return render(); }
-      case 'note-x': { const n = noteOf(ui.notePad); n.x = n.x.indexOf(id) >= 0 ? n.x.filter(t => t !== id) : n.x.concat(id); SND.play('tick'); return render(); }
-      case 'note-clear': if (run.fight.notes) delete run.fight.notes[ui.notePad]; ui.notePad = null; return render();
-      case 'note-close': ui.notePad = null; return render();
-      case 'howto-sec': modal.sec = id; { const d = document.querySelector('#modal .rules-page'); if (d) d.scrollTop = 0; } return render();
+      case 'note-tag': { const n = noteOf(ui.notePad); n.tag = n.tag === id ? null : id; ui.notePad = null; SND.play('know-pencil'); return render(); }
+      case 'note-x': { const n = noteOf(ui.notePad); n.x = n.x.indexOf(id) >= 0 ? n.x.filter(t => t !== id) : n.x.concat(id); SND.play('know-pencil'); return render(); }
+      case 'note-clear': if (run.fight.notes) delete run.fight.notes[ui.notePad]; ui.notePad = null; SND.play('know-pencil'); return render();
+      case 'note-close': ui.notePad = null; SND.play('ui-close'); return render();
+      case 'howto-sec': SND.play('ui-page'); modal.sec = id; { const d = document.querySelector('#modal .rules-page'); if (d) d.scrollTop = 0; } return render();
       case 'quick': return quick(id);
-      case 'title': return toTitle();
-      case 'howto': modal = { kind: 'howto' }; return render();
-      case 'menu': modal = { kind: 'menu' }; return render();
-      case 'roster': case 'tab': SND.play('tick'); return switchTab(id === 'game' ? 'game' : 'army');
-      case 'tab-back': return switchTab('game');
+      case 'title': SND.play('ui-back'); return toTitle();
+      case 'howto': modal = { kind: 'howto' }; SND.play('ui-open'); return render();
+      case 'menu': modal = { kind: 'menu' }; SND.play('ui-open'); return render();
+      case 'roster': case 'tab': SND.play('ui-tab'); return switchTab(id === 'game' ? 'game' : 'army');
+      case 'tab-back': SND.play('ui-tab'); return switchTab('game');
       case 'army-filter': armyView().filter = id; return render(false);
       case 'army-compare': armyView().compare = !armyView().compare; return render(false);
       case 'army-compare-unit': {
@@ -7820,19 +7966,20 @@
         return render(false);
       }
       case 'relic':
+        SND.play('ui-open');
         if (tab === 'game' && (run.screen === 'fight' || ui.lastFight)) return openFightInspector(act, el, id);
         modal = { kind: 'relic', id }; return render();
-      case 'sanity': modal = { kind: 'sanity' }; return render();
+      case 'sanity': modal = { kind: 'sanity' }; SND.play('ui-open'); return render();
       case 'close': return closeModal();
       case 'abandon': modal.confirm = true; return render();
       case 'abandon-yes': stopEnemyWorker(); fightToken++; run.fight = null; run.over = { won: false, reason: 'abandoned', act: run.act }; run.screen = 'over'; recordRunEnd(); modal = null; tab = 'game'; ui = fresh(); return render();
       case 'cut-pick': modal = { kind: 'cut' }; return render();
       case 'cut': {
         const [uid, mutation] = id.split(':');
-        if (Run.cutMutation(run, uid, mutation)) modal = null;
+        if (Run.cutMutation(run, uid, mutation)) { modal = null; SND.play('san-price'); }
         return render();
       }
-      case 'rites': modal = { kind: 'rites' }; return render();
+      case 'rites': modal = { kind: 'rites' }; SND.play(run.startId === 'order' ? 'occ-tidebook' : 'ui-open'); return render();
       case 'rite-pick': {
         const targets = Run.riteTargets(run, id);
         if (!targets.length) return render();
@@ -7842,6 +7989,7 @@
       case 'rite-read': return modal && castRite(Run.riteTargets(run, modal.id)[Number(id)]);
       case 'admit': case 'admit-keep': {
         const name = Run.admit(run, id, act === 'admit-keep'), card = el && el.closest('.card');
+        if (name) SND.play('grow-recruit');
         return renderPicked(name && card);
       }
       case 'night-change': modal = { kind: 'night-change', change: id }; return render();
@@ -7853,32 +8001,35 @@
         }
         return render();
       }
-      case 'pact': if (C.PACTS[id]) { modal = { kind: 'pact', id }; return render(); } return;
+      case 'pact': if (C.PACTS[id]) { modal = { kind: 'pact', id }; SND.play('ui-open'); return render(); } return;
       case 'break-pact': {
         if (!Run.breakPact(run, Number(id))) return;
+        SND.play('occ-pact-price');
         render();
         return;
       }
-      case 'settle-pacts': Run.settlePacts(run); return render();
+      case 'settle-pacts': { const before = run.sanity; Run.settlePacts(run); if (run.sanity < before) SND.play('occ-pact-price'); return render(); }
       case 'trade-ordeal': {
-        const name = Run.buyReading(run, modal.shelf, id);
-        if (name) ui.outcome = name;
+        const snd = readingSound(modal.shelf), name = Run.buyReading(run, modal.shelf, id);
+        if (name) { ui.outcome = name; SND.play(snd); }
         modal = null;
         return render();
       }
       case 'witness-choose':
-        modal = { kind: 'witness-piece', shelf: modal.shelf, page: 0 };
+        modal = { kind: 'witness-piece', shelf: modal.shelf, page: 0 }; SND.play('ui-press');
         return render();
       case 'read-draft': {
         const shelf = Number(id), card = run.pending.shelves[shelf];
         if (!card || !card.draft || Run.readingWhy(run, shelf)) return;
         modal = { kind: card.kind === 'mutation' ? 'read-mutation' : 'read-changed', shelf, page: 0 };
+        SND.play('occ-shelf');
         return render();
       }
       case 'boon': {
         const i = Number(id), b = Run.boonsOf(run)[i];
         if (!b) return;
         modal = { kind: { notes: 'boon-notes', rite: 'boon-rite', recruit: 'boon-recruit', relic: 'boon-relic', covenant: 'boon-covenant' }[b.kind] || 'boon-inherit', boon: i, page: 0 };
+        SND.play('ui-open');
         return render();
       }
       case 'boon-mut':
@@ -7896,13 +8047,14 @@
         if (got) {
           const u = run.army.find(x => x.uid === got.uid), what = C.MUTATIONS[got.id] || C.RITES[got.id] || C.RELICS[got.id];
           ui.outcome = ch && ch.kind === 'recruit' ? `${u ? Run.roleName(u) : 'A recruit'} joins you.` : `${u ? Run.roleName(u) + ': ' : ''}${what ? what.name : ''}.`;
+          SND.play('occ-boon');
           saveRun();
         }
         return render();
       }
       case 'boon-leave':
         if (modal && modal.boon != null) { Run.declineBoon(run, modal.boon); saveRun(); }
-        modal = null;
+        modal = null; SND.play('ui-close');
         return render();
       case 'read-mut':
         if (Run.readingWhy(run, modal.shelf, { id })) return;
@@ -7915,6 +8067,7 @@
         const name = Run.buyReading(run, shelf, pick);
         modal = null;
         if (name) {
+          SND.play(act === 'read-mut-who' ? 'occ-mutation' : 'occ-changed');
           ui.outcome = u ? `${Run.roleName(u)}: ${name}.` : name;
           return renderPicked($(`[data-reading-shelf="${shelf}"]`));
         }
@@ -7933,9 +8086,10 @@
           modal = { kind: 'ordeal-trade', shelf };
           return render();
         }
-        const name = Run.buyReading(run, shelf, act === 'witness-name' ? id : undefined);
+        const snd = readingSound(shelf), name = Run.buyReading(run, shelf, act === 'witness-name' ? id : undefined);
         modal = null;
         if (name) {
+          SND.play(snd);
           const u = act === 'witness-name' && run.army.find(u => u.uid === id);
           ui.outcome = u ? `${Run.roleName(u)} witnessed ${name}.` : name;
           return renderPicked($(`[data-reading-shelf="${shelf}"]`));
@@ -7944,6 +8098,7 @@
       }
       case 'read-ask':
         ui.outcome = Run.askReading(run) ? null : 'The shelves offer nothing new.';
+        if (!ui.outcome) SND.play('san-price');
         return render();
       case 'node': ui.outcome = null; return travelTo(id, keyboard);
       // Deploy
@@ -7956,7 +8111,7 @@
           const rng = f.seed > 0 ? Engine.makeRng(Engine.hashOf(f.seed, 'shuffle', f.shuffles)) : Math.random;
           Engine.placeArmy(g, 'player', Run.playerSetup(run, g, rng));
         }
-        ui.deploySel = null; SND.play('move'); return render();
+        ui.deploySel = null; SND.play('arr-shuffle'); return render();
       }
       // Interaction: faster placement.
       case 'formation': case 'quickstart': {
@@ -7964,7 +8119,7 @@
         const done = !!form && !formationShown(g, form) && applyFormation(form);
         ui.deploySel = null;
         if (act === 'quickstart') { ui.rules = null; ui.scoutMode = false; ui.maskMode = false; ui.layMode = false; return beginFight(keyboard); }
-        if (done) { say('Your pieces stand as they did the last time on this board.'); SND.play('move'); }
+        if (done) { say('Your pieces stand as they did the last time on this board.'); SND.play('arr-shuffle'); }
         return render();
       }
       // Named setups: open the list (B), save the board under a name, choose one, rename it, delete it.
@@ -7980,7 +8135,7 @@
         const entry = Object.assign({ name }, formationNow(g)), at = list.findIndex(x => x.name === name);
         if (at >= 0) list[at] = entry; else list.push(entry);
         storeNamed(g, list);
-        say(`Setup saved: ${name}.`); SND.play('select');
+        say(`Setup saved: ${name}.`); SND.play('ui-confirm');
         return render();
       }
       case 'setup-use': {
@@ -7989,7 +8144,7 @@
         const done = !formationShown(g, x) && applyFormation(x);
         ui.deploySel = null;
         say(done ? `Your pieces stand as in ${x.name}.` : `Your pieces already stand as in ${x.name}.`);
-        if (done) SND.play('move');
+        if (done) SND.play('arr-shuffle');
         return render();
       }
       case 'setup-rename':
@@ -8011,8 +8166,8 @@
         return render();
       }
       case 'maskmode': ui.maskMode = !ui.maskMode; ui.maskFor = null; ui.benchSel = null; ui.scoutMode = false; return render();
-      case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play('select'); return render(); }
-      case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; return render();
+      case 'mask': { const g = game(); if (ui.maskFor) Engine.setMask(g, ui.maskFor, id || null); SND.play(id ? 'arr-mask-on' : 'arr-mask-off'); return render(); }
+      case 'bench': ui.benchSel = ui.benchSel === id ? null : id; ui.maskMode = false; if (ui.benchSel) SND.play('arr-pick'); return render();
       case 'start': ui.rules = null; ui.scoutMode = false; return beginFight(keyboard);
       case 'arrange-unit': return arrangeUnit(id, keyboard);
       case 'lu': {
@@ -8042,7 +8197,7 @@
       }
       case 'lineup-cancel': return cancelLineup();
       case 'lock':
-        arrangeFight(); render();
+        arrangeFight(); SND.play('arr-lock'); render();
         if (keyboard) $('[data-act="start"]')?.focus({ preventScroll: true });
         return;
       // Battle
@@ -8054,25 +8209,29 @@
       // Screens
       case 'reward': {
         const [i, sub] = id === '' ? [null, null] : String(id).split('.').map(Number);
+        const pend = run.pending, card = i == null ? null : pend && pend.options && pend.options[i], vet = !!(pend && pend.veteranChoice), silver0 = run.silver;
+        const snd = card ? offerSound(Run.choiceOf(card, Number.isFinite(sub) ? sub : null)) : null;
         const t = Run.chooseReward(run, i, Number.isFinite(sub) ? sub : null);
         if (t == null) return render();
-        if (run.screen === 'over') recordRunEnd(); ui = fresh(); ui.outcome = t; SND.play(i == null ? 'coin' : 'select');
+        if (run.screen === 'over') recordRunEnd(); ui = fresh(); ui.outcome = t; SND.play(snd || (run.silver > silver0 ? 'grow-silver' : 'ui-confirm'));
+        if (!vet && run.pending && run.pending.veteranChoice) setTimeout(() => cheer('exp-army-veteran'), 400);
         return renderPicked(pickedCard());
       }
       case 'stair': {
         const [k, sub] = String(id).split('.');
+        const o = run.pending && (k === 'teach' ? run.pending.teach : run.pending.offers && run.pending.offers[+k]), snd = o ? offerSound(Run.choiceOf(o, sub != null ? +sub : null)) : 'ui-confirm';
         const t = Run.stairPick(run, k === 'teach' ? 'teach' : +k, sub != null ? +sub : null);
-        if (t) { ui = fresh(); ui.outcome = t; SND.play('select'); }
+        if (t) { ui = fresh(); ui.outcome = t; SND.play(snd); }
         return renderPicked(t && pickedCard());
       }
       case 'stair-done': Run.stairDone(run); ui = fresh(); return render();
       case 'study-pick': modal = { kind: 'study', from: id || 'camp' }; hideTip(); return render();
       case 'study-who': modal.uid = id; hideTip(); return render();
-      case 'study-back': modal.uid = null; return render();
+      case 'study-back': modal.uid = null; SND.play('ui-back'); return render();
       case 'study': {
         const from = modal && modal.from, uid = modal && modal.uid; modal = null;
         const t = from === 'shop' ? Run.buy(run, 'teach', uid, id) : Run.campStudy(run, uid, id);
-        if (t) { if (from !== 'shop') ui = fresh(); ui.outcome = t; SND.play(from === 'shop' ? 'coin' : 'select'); }
+        if (t) { if (from !== 'shop') ui = fresh(); ui.outcome = t; SND.play(from === 'shop' ? 'grow-spend' : 'grow-ability'); }
         return render();
       }
       case 'retrain-pick': modal = { kind: 'retrain' }; hideTip(); return render();
@@ -8082,11 +8241,11 @@
       case 'mention-q': modal = { kind: 'mention', vet: modal && modal.vet, q: id }; hideTip(); return render();
       case 'mention': { const t = Run.mention(run, modal && modal.vet, modal && modal.q, id); modal = null; if (t) ui.outcome = t; return render(); }
       case 'scrap-pick': modal = { kind: 'scrap' }; hideTip(); return render();
-      case 'scrap': { const t = Run.scrap(run, id); modal = null; if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
-      case 'sell': { const t = Run.sell(run, id); if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
-      case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('select'); return render(); }
+      case 'scrap': { const t = Run.scrap(run, id); modal = null; if (t) { ui.outcome = t; SND.play('grow-refund'); } return render(); }
+      case 'sell': { const t = Run.sell(run, id); if (t) { ui.outcome = t; SND.play(run.startId === 'burglars' ? 'exp-burg-fence' : 'grow-refund'); } return render(); }
+      case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('exp-army-orders'); return render(); }
       case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
-      case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('select'); return render(); }
+      case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('exp-works-couple'); return render(); }
       case 'falseKing': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'falseKing', sel.id)) SND.play('select'); return render(); }
       case 'mirrorBattalion': case 'companyOfOne': case 'centralFurnace': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', act, sel.id)) SND.play('select'); return render(); }
       case 'reliquary': {
@@ -8103,28 +8262,31 @@
         const before = snapshot(), ev = Run.useAction(run, 'buyoff', null);
         if (!ev) return render();
         setReport([firedLine(Engine.firedFor(ev, 'player').find(e => e.rule === 'buyoff'), 'Bought: a hidden horror crosses to your side. You do not know what it is.')]);
-        SND.play('coin');
+        SND.play('exp-burg-buy');
         return paceFree(ev, before);
       }
       case 'bind-keep': modal = { kind: 'bind', keep: id }; hideTip(); return render();
-      case 'bind': { const t = Run.bind(run, modal && modal.keep, id); modal = null; if (t) { ui.outcome = t; SND.play('gaze'); } return render(); }
+      case 'bind': { const t = Run.bind(run, modal && modal.keep, id); modal = null; if (t) { ui.outcome = t; SND.play('exp-order-binding'); } return render(); }
       case 'fit-pick': modal = { kind: 'fit' }; hideTip(); return render();
       case 'fit-who': modal = { kind: 'fit', uid: id }; hideTip(); return render();
-      case 'fit': { const t = Run.fit(run, modal && modal.uid, id); if (t) { ui.outcome = t; SND.play('coin'); modal = null; } return render(); }
+      case 'fit': { const t = Run.fit(run, modal && modal.uid, id); if (t) { ui.outcome = t; SND.play('exp-works-workshop'); modal = null; } return render(); }
       case 'trap-fit-pick': modal = { kind: 'trap-fit' }; hideTip(); return render();
       case 'trap-fit-who': modal = { kind: 'trap-fit', uid: id }; hideTip(); return render();
-      case 'trap-fit': { const t = Run.trapFit(run, modal && modal.uid, id); if (t) { ui.outcome = t; SND.play('coin'); modal = null; } return render(); }
+      case 'trap-fit': { const t = Run.trapFit(run, modal && modal.uid, id); if (t) { ui.outcome = t; SND.play('exp-watch-salvage'); modal = null; } return render(); }
       case 'retrain': {
         const before = run.sanity; modal = null;
         const t = Run.campRetrain(run, id);
-        if (t) { ui.outcome = t; SND.play('select'); render(); floatSanity(run.sanity - before); return; }
+        if (t) { ui.outcome = t; SND.play(run.sanity < before ? 'san-price' : 'ui-confirm'); render(); floatSanity(run.sanity - before, null, false); return; }
         return render();
       }
-      case 'recruit': { const t = Run.recruitPick(run, id === '' ? null : +id); ui = fresh(); ui.outcome = t; return renderPicked(t && pickedCard()); }
+      case 'recruit': {
+        const o = id === '' ? null : run.pending && run.pending.offers && run.pending.offers[+id], snd = o ? offerSound(o) : 'ui-confirm';
+        const t = Run.recruitPick(run, id === '' ? null : +id); ui = fresh(); ui.outcome = t; if (t) SND.play(snd); return renderPicked(t && pickedCard());
+      }
       case 'buy-unit': case 'buy-relic': case 'buy-provision': {
         const slot = keyboard ? [...document.querySelectorAll('.shop-stock button[data-act]')].indexOf(el) : -1;
         const t = Run.buy(run, act.slice(4), +id);
-        if (t) { ui.outcome = t; SND.play('coin'); }
+        if (t) { ui.outcome = t; SND.play('grow-spend'); }
         renderPicked(t && pickedCard());
         if (t && slot >= 0) {
           const buttons = [...document.querySelectorAll('.shop-stock button[data-act]')];
@@ -8133,15 +8295,15 @@
         }
         return;
       }
-      case 'find': { const t = Run.takeFind(run, id === '' ? null : +id); if (t) { ui = fresh(); ui.outcome = t; SND.play('select'); } return renderPicked(t && pickedCard()); }
+      case 'find': { const t = Run.takeFind(run, id === '' ? null : +id); if (t) { ui = fresh(); ui.outcome = t; SND.play(id === '' ? 'ui-confirm' : 'exp-dig-find'); } return renderPicked(t && pickedCard()); }
       case 'service':
         if (id === 'promote') { modal = { kind: 'pick-unit', from: 'shop' }; return render(); }
         if (id === 'teach') { modal = { kind: 'study', from: 'shop' }; return render(); }
         if (id === 'cleanse') { modal = { kind: 'pick-cleanse' }; return render(); }
-        { const t = Run.buy(run, id); if (t) { ui.outcome = t; SND.play('coin'); if (id === 'rest') floatSanity(C.INN.restore); } } return render();
+        { const t = Run.buy(run, id); if (t) { ui.outcome = t; SND.play(id === 'rest' ? 'grow-rest' : 'grow-spend'); if (id === 'rest') floatSanity(C.INN.restore, null, false); } } return render();
       case 'leave': Run.leave(run); ui = fresh(); return render();
-      case 'camp-rest': { const n = Run.restAmount(run); const t = Run.campRest(run); ui = fresh(); ui.outcome = t; render(); floatSanity(n); return; }
-      case 'camp-whelp': { const t = Run.campWhelp(run); ui = fresh(); ui.outcome = t; SND.play('select'); return render(); }
+      case 'camp-rest': { const n = Run.restAmount(run); const t = Run.campRest(run); ui = fresh(); ui.outcome = t; SND.play('grow-rest'); render(); floatSanity(n, null, false); return; }
+      case 'camp-whelp': { const t = Run.campWhelp(run); ui = fresh(); ui.outcome = t; SND.play('exp-kennel-litter'); return render(); }
       case 'eat-pick': modal = { kind: 'eat' }; hideTip(); return render();
       case 'saint-next': {
         const ok = run.army.filter(u => !Run.saintWhy(run, u.uid)).map(u => u.uid);
@@ -8150,26 +8312,26 @@
       }
       case 'saint-none': Run.offerToSaint(run, null); return render();
       case 'eat-relic': modal = { kind: 'eat', relic: id }; hideTip(); return render();
-      case 'eat': { const relic = modal && modal.relic; modal = null; const t = relic ? Run.campEat(run, relic, id) : null; if (t) { ui.outcome = t; SND.play('select'); } return render(); }
-      case 'buy-sanity': { const [w, i] = String(id).split('.'); const t = Run.buy(run, w, +i, undefined, 'sanity'); if (t) { ui.outcome = t; SND.play('coin'); } return renderPicked(t && pickedCard()); }
+      case 'eat': { const relic = modal && modal.relic; modal = null; const t = relic ? Run.campEat(run, relic, id) : null; if (t) { ui.outcome = t; SND.play('ui-confirm'); } return render(); }
+      case 'buy-sanity': { const [w, i] = String(id).split('.'); const t = Run.buy(run, w, +i, undefined, 'sanity'); if (t) { ui.outcome = t; SND.play('san-price'); } return renderPicked(t && pickedCard()); }
       case 'pick-unit': modal = { kind: 'pick-unit', from: id }; return render();
       case 'promote': {
         const from = modal && modal.from; modal = null;
         const [uid, to] = String(id).split(':');
         const t = from === 'camp' ? Run.campTrain(run, uid, to || undefined) : Run.buy(run, 'promote', uid, to || undefined);
-        if (t) { if (from === 'camp') ui = fresh(); ui.outcome = t; SND.play('coin'); }
+        if (t) { if (from === 'camp') ui = fresh(); ui.outcome = t; SND.play('grow-rank'); }
         return render();
       }
       case 'dismiss-pick': modal = { kind: 'dismiss' }; hideTip(); return render();
-      case 'page-prev': case 'page-next': if (modal) modal.page = Math.max(0, (modal.page | 0) + (act === 'page-next' ? 1 : -1)); hideTip(); return render();
+      case 'page-prev': case 'page-next': if (modal) modal.page = Math.max(0, (modal.page | 0) + (act === 'page-next' ? 1 : -1)); SND.play('ui-page'); hideTip(); return render();
       case 'dismiss-ask': modal = { kind: 'dismiss', uid: id, picked: !!(modal && modal.kind === 'dismiss') }; hideTip(); return render();
       case 'dismiss-yes': {
         const t = modal && Run.dismiss(run, modal.uid);
         modal = null;
-        if (t) { ui.dismissed = t; SND.play('coin'); }
+        if (t) { ui.dismissed = t; SND.play('grow-dismiss'); }
         return render();
       }
-      case 'cleanse': modal = null; { const t = Run.buy(run, 'cleanse', id); if (t) ui.outcome = t; } return render();
+      case 'cleanse': modal = null; { const t = Run.buy(run, 'cleanse', id); if (t) { ui.outcome = t; SND.play('grow-spend'); } } return render();
       case 'event': { const before = run.sanity; Run.eventChoose(run, +id); render(); if (run.sanity !== before) floatSanity(run.sanity - before); return; }
       case 'event-done': Run.eventDone(run); if (run.screen === 'over') recordRunEnd(); ui = fresh(); return render();
     }
@@ -8344,7 +8506,7 @@
     const i = list.findIndex(p => p.id === ui.sel);
     const p = list[(i + dir + list.length) % list.length];
     choose(p.id); ui.inspect = p.id; ui.cursor = { r: p.r, c: p.c }; ui.kbd = true;
-    SND.play('tick');
+    SND.play('brd-select');
     renderBattleSelection();
     focusBoard();
   }
@@ -8396,7 +8558,7 @@
       e.preventDefault();
       const open = Run.terrorOpen(meta, modal.id), dir = e.key === 'ArrowDown' ? 1 : -1;
       modal.pick = Math.max(0, Math.min(open, (modal.pick | 0) + dir));
-      SND.play('tick'); render(); return;
+      SND.play('ui-press'); render(); return;
     }
     if (page === 'starts' && !modal && ARROWS[e.key] && ARROWS[e.key][1]) { e.preventDefault(); turnWheel(ARROWS[e.key][1]); return; }
     if (!modal && t?.matches('.map [data-act="node"]') && ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(e.key)) {
@@ -8444,6 +8606,8 @@
       hideAbility();
       if (tapTip(e)) return;
       const el = e.target.closest('[data-act]');
+      const locked = !el && e.target.closest('[aria-disabled="true"]');
+      if (locked) cheer(locked.closest('.map') ? 'map-locked' : 'ui-refuse');
       if (!el || el.disabled) return;
       if (el.dataset.act !== 'cell') return onAct(el.dataset.act, el.dataset.id, el, e.detail === 0);
       ui.cursor = { r: +el.dataset.r, c: +el.dataset.c }; ui.kbd = false;
@@ -8472,6 +8636,7 @@
       if (!k) return;
       settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
       SND.muted = !settings.sound;
+      if (e.target.type === 'checkbox') SND.play('ui-toggle', { on: e.target.checked });
       SND.musicOn = settings.music !== false;
       SND.setMenu(page !== 'run');   // the menu loop plays on every page before a descent
       SND.refresh();
@@ -8640,7 +8805,7 @@
       if (d.setup) {
         if (c) {
           const r = +c.dataset.r, cc = +c.dataset.c;
-          if (Engine.swapInZone(g, 'player', { r: d.r, c: d.c }, { r, c: cc })) { ui.deploySel = null; SND.play('move'); }
+          if (Engine.swapInZone(g, 'player', { r: d.r, c: d.c }, { r, c: cc })) { ui.deploySel = null; SND.play('arr-deploy-swap'); }
         }
         return render();
       }

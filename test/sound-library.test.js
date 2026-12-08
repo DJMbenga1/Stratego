@@ -73,6 +73,38 @@ test('a recording named in js/sound/music-files.js: one file, a file a level (a 
   assert.equal(A.recordingFor(2).volume, 1, 'no louder than the element can play');
 });
 
+/* The library's sounds left unwired, each with its reason. Everything else the game plays at its moment (js/ui.js). */
+const UNWIRED = {
+  'ui-set-out': 'Set out is the descent\'s start, and its sting (sting-set-out) is that moment\'s one sound.',
+  'cond-stalemate': 'the apart count is never shown before the fight ends (js/engine.js, the apart rule: nothing is said before the end).',
+  'exp-burg-take': 'counted into the silver as the fight ends, under the end card\'s sting: no moment of its own on the screen.',
+  'exp-works-part': 'counted as the fight ends, under the end card\'s sting: no moment of its own on the screen.',
+  'exp-order-tidemark': 'taken in the Binding itself, whose own sound (exp-order-binding) plays.',
+  'exp-asy-held': 'a standing limit on a horror\'s moves, never an event.',
+  'exp-works-rest': 'an engine resting is a turn it does not move: no event to play it on.',
+  'san-rout': 'the rout\'s sanity is paid inside a fall\'s toll (one float, san-toll).',
+  'occ-pact-pays': 'a pact pays out inside js/run.js, with no event the screen tells.',
+};
+// Ids the game builds from a family's prefix: the pressure's stage, a master's own waking.
+const FAMILIES = [['cond-pressure-', /^cond-pressure-[1-4]$/], ['hor-wake-', /^hor-wake-/]];
+
+test('every library sound but the silent ones is played by the game (named in js/ui.js), or listed as left unwired with its reason', () => {
+  const { Lab, FD } = load();
+  const ui = fs.readFileSync(path.join(ROOT, 'js', 'ui.js'), 'utf8');
+  const named = id => ui.includes(`'${id}'`) || FAMILIES.some(([prefix, re]) => re.test(id) && ui.includes(`'${prefix}' +`));
+  const missing = [];
+  for (const s of Lab.sounds) {
+    if (FD.Audio.chosen(s.id) === 'silence') { assert.ok(!(s.id in UNWIRED), `${s.id} is silent: no reason needed`); continue; }
+    if (s.id in UNWIRED) { assert.ok(!named(s.id), `${s.id} is listed as unwired but the game plays it`); assert.ok(UNWIRED[s.id].length > 10, s.id); continue; }
+    if (!named(s.id)) missing.push(s.id);
+  }
+  assert.deepEqual(missing, [], 'played nowhere and given no reason');
+  for (const id of Object.keys(UNWIRED)) assert.ok(Lab.sounds.some(s => s.id === id), `${id} is a sound of the library`);
+  // Every master's own waking is a master of the game's (the family's prefix builds it from the fight's master).
+  const C = require('../js/content.js');
+  for (const s of Lab.sounds.filter(x => /^hor-wake-/.test(x.id))) assert.ok(C.BOSSES[s.id.slice(9)], `${s.id} names a master`);
+});
+
 test('in the game: the floor music follows the menus, a descent\'s map and a fight, the Music setting, and a named recording', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); } catch (e) { browser = null; } }

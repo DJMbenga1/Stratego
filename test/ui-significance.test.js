@@ -149,10 +149,12 @@ test('a clash ticks your rank a step at a time, each named, its relic lit; then 
     assert.ok(spear.t < ex.t && ex.t < plate.t, 'the clash, then its consequences, in order');
     // Nothing is said twice: no word repeats the support the clash named.
     assert.ok(!B.some(b => /ab-float/.test(b.cls) && /Supported/.test(b.text)), 'the support is not named again over the soldier');
-    // Its sounds: each step's tick, rising; the ability's; the chain's bell; the extra move's.
+    // Its sounds (the library's ids): the support's own, then the next step's tick; the ability's; the chain's bell;
+    // Exploitation's extra step.
     const snd = await page.evaluate(() => window.__snd.slice());
-    for (const n of ['rank-up:1', 'rank-up:2', 'ability-major', 'combo:3', 'extra']) assert.ok(snd.includes(n), 'sound: ' + n);
-    assert.ok(snd.indexOf('rank-up:1') < snd.indexOf('rank-up:2') && snd.indexOf('rank-up:2') < snd.indexOf('ability-major'));
+    for (const n of ['clash-support', 'clash-rank-up:2', 'ability-major', 'cond-combo:3', 'brd-exploit']) assert.ok(snd.includes(n), 'sound: ' + n);
+    assert.ok(snd.indexOf('clash-support') < snd.indexOf('clash-rank-up:2') && snd.indexOf('clash-rank-up:2') < snd.indexOf('ability-major'));
+    assert.equal(snd.filter(n => n === 'clash-support').length, 1, 'the support sounded once, in the clash');
     // The board is open again once it has all been told, the extra move waiting.
     await ready(page);
     assert.equal((await saved(page)).game.extra.player.armed, true);
@@ -186,8 +188,8 @@ test('Instant shows no beat and sounds it once; a skip clears every beat; neithe
         await page.waitForTimeout(1200);
         assert.deepEqual(await beats(page), [], 'Instant: no beat on the screen');
         assert.deepEqual(await page.evaluate(() => window.__glints), [], 'no relic lit');
-        const snd = await page.evaluate(() => window.__snd.filter(n => /^(combo|extra|feat-|ability|rank-)/.test(n)));
-        assert.deepEqual(snd, ['combo:3', 'extra'], 'the chain and the extra move sounded once');
+        const snd = await page.evaluate(() => window.__snd.filter(n => /^(cond-combo|brd-extra|brd-exploit|hor-extra|feat-|clash-assassin|clash-stroke|ability|clash-rank-)/.test(n)));
+        assert.deepEqual(snd, ['cond-combo:3', 'brd-exploit'], 'the chain and the extra move sounded once');
       }
       await ready(page);
       const f = await saved(page);
@@ -233,7 +235,7 @@ test('a feat has its title card once a fight: your 1 strikes their 7 down (Assas
     });
     assert.ok(off, 'the soldier stays in sight');
     const snd = await page.evaluate(() => window.__snd.slice());
-    assert.ok(snd.includes('feat-assassin') && snd.includes('verdict'), 'its sounds');
+    assert.ok(snd.includes('clash-assassin') && snd.includes('verdict'), 'its sounds');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
@@ -470,7 +472,7 @@ test('the seldom feats have their cards: A Heroic Defence, Against the Odds, Two
       assert.ok(B.filter(b => /fx-step|fx-verdict|ab-float/.test(b.cls)).every(b => b.t < feat.t), kind + ': the card comes last');
       if (kind === 'risen') assert.ok(B.some(b => /ab-float/.test(b.cls) && /rare/.test(b.cls) && b.t < feat.t), 'the raise named before the card');
       await page.waitForTimeout(100);
-      assert.ok((await page.evaluate(() => window.__snd.slice())).includes('feat-' + kind), kind + ': its sound');
+      assert.ok((await page.evaluate(() => window.__snd.slice())).includes(kind === 'stroke' ? 'clash-stroke' : 'feat-' + kind), kind + ': its sound');
       assert.deepEqual(errors, []);
       await page.close();
     }
@@ -513,11 +515,11 @@ test('the old big words are beats: an ambush, the tide and a shift, each on its 
       await cell(page, 5, 3).click();
       await cell(page, 4, 3).click();
       if (anim === 'full') await page.waitForFunction(() => window.__beats.some(b => /f-shift/.test(b.cls)), null, { timeout: 15000 });
-      else await page.waitForFunction(() => window.__snd.includes('shuffle'), null, { timeout: 15000 });
+      else await page.waitForFunction(() => window.__snd.includes('hor-twist-shuffle'), null, { timeout: 15000 });
       await ready(page);
       const B = await beats(page), omens = B.filter(b => /\bomen\b/.test(b.cls));
-      const snd = await page.evaluate(() => window.__snd.filter(n => ['ambush', 'reveal', 'shuffle'].includes(n)));
-      assert.deepEqual(snd, ['ambush', 'reveal', 'shuffle'], anim + ': each sounded once, in order');
+      const snd = await page.evaluate(() => window.__snd.filter(n => ['ambush', 'reveal', 'hor-twist-shuffle'].includes(n)));
+      assert.deepEqual(snd, ['ambush', 'reveal', 'hor-twist-shuffle'], anim + ': each sounded once, in order');
       assert.equal(await page.evaluate(() => window.__loose), 0, 'no word over the whole screen');
       if (anim === 'full') {
         assert.deepEqual(omens.map(b => [b.cls, b.text]), [['feat omen you f-ambush', 'Ambush!+6 silver'], ['feat omen foe f-tide', 'The tide turns'], ['feat omen foe f-shift', 'It shifts']]);
