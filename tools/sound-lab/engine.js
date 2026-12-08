@@ -142,6 +142,9 @@
     // An envelope on a gain: attack, then either a percussive fall (exp, the default) or a hold and a release (o.hold).
     function env(param, t, dur, o) {
       const vol = o.vol == null ? 0.3 : o.vol, a = o.attack == null ? 0.004 : o.attack;
+      // Silent from now, not only from t: a gain is 1 until its first event, and a source started a sample early
+      // (t built by adding steps) would pass that sample at full volume.
+      param.value = 0.0001;
       param.setValueAtTime(0.0001, t);
       if (a > 0.02) param.linearRampToValueAtTime(vol, t + a);
       else param.exponentialRampToValueAtTime(Math.max(vol, 0.0002), t + Math.max(a, 0.001));
@@ -244,6 +247,7 @@
         const osc = ctx.createOscillator(), pg = ctx.createGain();
         osc.frequency.value = fr;
         osc.detune.value = (ratio * 37) % 7 - 3;   // a little beating, the same each strike
+        pg.gain.value = 0.0001;
         pg.gain.setValueAtTime(0.0001, t);
         pg.gain.exponentialRampToValueAtTime(vol * amp, t + 0.003);
         pg.gain.exponentialRampToValueAtTime(0.0001, t + dur * life);
@@ -363,6 +367,7 @@
     k.paper = (t, dur, o) => {
       o = o || {};
       const g = ctx.createGain(), rnd = Lab.rng(o.seed || 3);
+      g.gain.value = 0;
       g.gain.setValueAtTime(0, t);
       const steps = Math.max(4, Math.round(dur * 60));
       for (let i = 0; i <= steps; i++) {
