@@ -135,3 +135,22 @@ test('The Binding keeps a mutation once, keeps its exclusions, and a lent one st
   // Every mutation it holds fits it, with none it excludes.
   for (const q of u.quirks.filter(x => C.MUTATIONS[x])) assert.ok(C.mutationFits(q, u.type, run.startId, u.quirks.filter(x => x !== q)), q);
 });
+
+test('two still pieces never ask each other: a resting engine and a resting Stone Bones', () => {
+  const s = Engine.createGame('skirmish');
+  const mk = (id, owner, type, r, c, extra) => Object.assign({ id, owner, type, r, c, alive: true, revealed: true, seen: 'fight', mask: null, moved: false, movedFar: false,
+    far: 0, steps: 0, lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: owner === 'player' ? 'u' + id : null }, extra || {});
+  // The Barnacled rest as an engine does (on an even turn); Stone Bones rests the turn after it moved.
+  s.pieces = [mk('p0', 'player', 'major', 4, 2, { quirks: ['stoneBones'], boneTurn: 1 }), mk('p1', 'player', 'runner', 5, 0, { quirks: ['barnacled'] }),
+    mk('e0', 'enemy', 'colonel', 0, 2), mk('e1', 'enemy', 'warlord', 0, 5)];
+  s.phase = 'battle'; s.turn = 'player'; s.turnCount = 2; s.moves = { player: 1, enemy: 1 };
+  Engine.fillUses(s);
+  const [a, b] = ['p0', 'p1'].map(id => Engine.byId(s, id));
+  assert.doesNotThrow(() => { Engine.movesFor(s, a); Engine.movesFor(s, b); });
+  // Nothing else of theirs could move, so both rests lapse.
+  assert.ok(Engine.movesFor(s, a).length > 0 && Engine.movesFor(s, b).length > 0);
+  // With a third piece free to move, both rest.
+  s.pieces.push(mk('p2', 'player', 'sapper', 5, 6));
+  assert.equal(Engine.movesFor(s, a).length, 0);
+  assert.equal(Engine.movesFor(s, b).length, 0);
+});
