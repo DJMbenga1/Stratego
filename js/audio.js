@@ -1,5 +1,7 @@
-/* None of Us May Wake: tiny WebAudio synth for sound effects, plus a quiet loop on the title screen.
+/* None of Us May Wake: tiny WebAudio synth for sound effects, plus a quiet loop in the menus.
  * FD.Audio.play(name, opt); FD.Audio.muted = true|false; FD.Audio.setMenu(true|false). Starts on the first user gesture.
+ * The menu loop plays on the title, its dialogs and the expedition picker without a break, and stops only when a descent
+ * (or a single fight) begins; it starts from its beginning the next time the menus are reached.
  * No audio files but the title loop: every effect is made here. At most three effects ring at once; a fight's fanfare
  * (opt.lead) takes the voice that began first when all three are ringing, so it is never the one dropped. */
 (function (root) {
@@ -10,7 +12,7 @@
   const out = () => bus || master;
   let menuTrack = null;
   const MENU_SRC = 'audio/the-door-that-should-not-open.mp3';
-  const MENU_VOL = 0.28;
+  const MENU_VOL = 0.14;   // half what it was (owner, 8 Dec 2026)
 
   function ensure() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
@@ -165,9 +167,11 @@
     return menuTrack;
   }
 
-  function stopMenu() {
+  // Pause the loop: a mute keeps its place, leaving the menus rewinds it.
+  function stopMenu(rewind) {
     if (!menuTrack) return;
     menuTrack.pause();
+    if (rewind) { try { menuTrack.currentTime = 0; } catch (e) { /* ignore */ } }
   }
 
   function tryMenu(self) {
@@ -209,10 +213,14 @@
     names: () => Object.keys(SOUNDS),
     length: name => LEN[name] || 0.3,
     unlock() { ensure(); tryMenu(this); },
+    // on: the player is in the menus (the title, its dialogs, the expedition picker), not in a descent.
     setMenu(on) {
+      const was = this.menuOn;
       this.menuOn = !!on;
-      if (!on) stopMenu();
+      if (!on) stopMenu(was);
       else tryMenu(this);
     },
+    // The menu loop's volume (0 to 1): for tests and tools.
+    menuVolume: () => MENU_VOL,
   };
 })(typeof self !== 'undefined' ? self : this);

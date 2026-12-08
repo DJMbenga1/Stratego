@@ -3904,7 +3904,7 @@
       if (changed && run?.screen === 'reward' && !ui.lastFight) $('.spoils [data-act="reward"]:not(:disabled)')?.focus({ preventScroll: true });
     }
     if (!modal && armyFocused && tab === 'army') restoreArmyControl(armyFocused);
-    SND.setMenu(page === 'title');
+    SND.setMenu(page !== 'run');   // the menu loop plays on every page before a descent
     if (boardModel) gratDodge();   // Gratification: no word stays over the chosen soldier's plates
   }
   // What the main tab is called on each screen.
@@ -8240,7 +8240,7 @@
       if (!k) return;
       settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
       SND.muted = !settings.sound;
-      SND.setMenu(page === 'title');
+      SND.setMenu(page !== 'run');   // the menu loop plays on every page before a descent
       saveSettings();
       render();
     });
