@@ -8,7 +8,7 @@ The owner (2 December 2026): every expedition should play around one or two them
 | Dig | 13 | tunnels; breaking the ground; finds | Tunnels, **Pick and shovel** | **The Shaft** | **Finds** |
 | Burglars | 11 | faces; the take; light feet | Every face a lie, **Light feet** | **The Jemmy** | **The take** |
 | Order | 13 | the fallen rise; rites; bindings | The tide gives back | **The Hymn** | **Rites**, **the Binding** |
-| Kennel | 20 | the pack; the runts; litters (the swarm) | The pack, **Underdogs** | **The Whistle** | **Litters**, **the pack follows**, **runts** |
+| Kennel | 20 | the pack; the runts; litters (the swarm) | The pack, **Scent** | **The Whistle** | **Litters**, **the pack follows**, **runts** |
 | Asylum | 12 | sanity; holding horrors down; unreadable | Unreadable, **Held down** | **The Restraint** | **Case files**, **Treatment** |
 | Works | 10 | slow, heavy engines; parts; fittings | **Walking Engines**, heavy hiring | **Overhaul** | **Parts and fittings** |
 | Watch | 13 | traps pushed forward; salvage | **The line advances** | **Draw the Wire** | **Salvage** |
@@ -38,7 +38,7 @@ The owner (2 December 2026): every expedition should play around one or two them
 
 ## Ratcatcher's Kennel: the swarm
 - **The pack** (as before): dogs step two squares; a dog attacking beside another dog wins tied fights.
-- **Underdogs**: a 1 or 2 of yours that attacks a horror another piece of yours already stands beside fights one rank higher.
+- **Scent** (8 Dec 2026, replacing Underdogs, which the base game's supported attack had copied): as the fight begins, each dog on your front row learns how many traps the horrors set up in its file (a count over those horrors, so the pencil marks never claim more).
 - **The Whistle** (G): once a fight, instead of moving, choose a square: every dog of yours steps one square toward it, nearest first, if its way is open (never an attack). The horrors learn that each dog that stepped is a dog.
 - **Litters** (as before, at rest sites) and **the pack follows**: after each master, a litter follows you down the stair: one Terrier (2) for every three dogs (at least one).
 - **Runts**: every 1 or 2 that joins the Kennel brings an ability.
@@ -67,7 +67,7 @@ Both deployment rows are open, with 13 places plus the Volume. The Kennel can co
 - Holds (the Restraint): `p.heldTill` (public), a piece is held while `s.moves[owner] < heldTill`. Held pieces neither move nor attack; if every move of a side is held, the holds lapse for that turn (the side never loses by being stuck).
 - Held down: a horror beside two or more pieces of an `mods.holdDown` side keeps only its attacks.
 - Engines: `mods.engines` (types); `engineFive` stays as the Walking Engine's 7.
-- Underdogs: `fightOpts` sets `attBoost` (public positions only), so the odds, the AI and Deduce agree.
+- Underdogs: `fightOpts` sets `attBoost` (public positions only), so the odds, the AI and Deduce agree. No expedition holds it since 8 December 2026 (the Kennel's Scent took its place); the rule stays for a relic or an ordeal.
 - Light feet: a movement rule (`MOVE_RULES`), so `Engine.farTypes` tells Deduce.
 - The Shaft and the Whistle move pieces through the `shift` effect: a one-square move as far as the marks are concerned, firing `moved`.
 - The Jemmy writes facts for its holder only (`fx.learn`), never a public reveal.
@@ -112,5 +112,31 @@ Burglars' kept moves for Sleight and the bribe and five abilities; the Order's c
 Kennel's Whistle maneuver with its preview and six pack abilities; the Asylum's Committal records, its authorise-or-decline
 step (`committalConsent`), Clinical Insight, Admission's ability and six clinical abilities; the Works' seven fittings and a
 steam capacity per engine; the Watch's wire redraw, the Spare Spool's wire segments (`wireSegments`), Advance the Line,
-Drop Grate's own steps, the Volume's guard and seven refits. All are off until the owner switches them on, except
-Committal's word and the Spare Spool, standard since 7 December 2026 (on in every descent).
+Drop Grate's own steps, the Volume's guard and seven refits. All of it is a base rule, played in every descent (the
+owner, 7 December 2026: there are no experimental rules); a flag survives only as a switch a test uses to compare with
+the classic rules.
+
+## The expedition audit (8 Dec 2026)
+
+docs/EXPEDITION_AUDIT.md compared the eight and built what it found missing, each as a base rule (most of the fight's
+side in `js/fieldwork.js`):
+
+- **Grand Army** (needed the most: the base game had copied its +1s): **morale** (a veteran, 3 kills, that destroys a
+  horror makes the horrors beside it falter: no attack on their next turn), **Formation's diagonals** (a friend on a
+  diagonal of the horror supports the attack), **Volley** among the orders of the day (a lost attack is followed by a Strike at the same horror from a piece beside it), and **Mentioned in
+  dispatches** at rest sites (a piece with 5 kills teaches another piece one of its abilities).
+- **Dig** (its treasure): **artefacts**, three relics drawn only from its buried finds (one find in three): the Smoked
+  Mirror (the row the Volume stands on, 6 sanity), the Miner's Lamp (a shown bearer lights every piece that ends a move
+  near it) and the Lead Curse Tablet (a horror fights a rank lower, 3 sanity); a **dig site** each floor (a fight among
+  more shelving, four finds); the events the Fallen Gallery and the Old Trench, which pay in finds.
+- **Watch** (a power for what it gathers, and the Volume): **the strongroom** (with two of its traps shown beside the
+  Lullaby, an attack on the Lullaby fails and the attacker falls; a 3 that clears one opens it) and **the cache** (for
+  every 6 salvage held as a fight begins, a hidden Bell Snare joins your setup rows for that fight; the salvage is kept).
+- **Kennel**: **Scent** in place of Underdogs (above), and the events the Whelping Box (two Terriers) and the Rat-Pit
+  (the next litter two larger).
+- **Works**: **Possession** at the Workshop (3 parts and 6 sanity: a machine takes a mutation no machine could, chosen by
+  the dark) and **steam for every action** (an engine that waits builds a steam for each action its side took that
+  turn, the flag `steamActs`, so the wait pays as it did before two actions).
+- **The playbot uses the signatures** (tools/playbot/players.js `sigCall`, `sigTell`): each held and open is weighed on
+  the search's own worlds; the Jemmy and the Smoked Mirror, which only tell, by a rule.
+

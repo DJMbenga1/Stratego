@@ -1,7 +1,8 @@
 # The eight expeditions: an audit (8 December 2026)
 
-The question: are any expeditions short of content, uniqueness or special features beside the others? Nothing here is
-built. Section 4 is a list of suggestions for the owner to choose from, made with the principles in
+The question: are any expeditions short of content, uniqueness or special features beside the others? The owner
+asked for every suggestion and fix to be built (8 December 2026); section 6 says what was built and how it measured.
+Section 4 is the list of suggestions as written, made with the principles in
 `docs/FACTION_CONTENT.md` section 1: a new kind is better than a new number, don't stamp one mechanic on every faction,
 and don't add to a faction only for symmetry.
 
@@ -127,7 +128,7 @@ Each is marked with its kind, checked against FACTION_CONTENT.md section 3. Numb
 - Not built for anyone, so even across the eight: masters that answer an expedition, variants as unlocks, and
   achievements (idea bank 4.8).
 
-## 5. Out-of-date lines found on the way
+## 5. Out-of-date lines found on the way (all fixed)
 
 - FACTION_CONTENT.md 1.6 says boards are 8×8; they are 7×7 (CLAUDE.md).
 - FACTION_CONTENT.md 1.1 names what seven expeditions own; the Watch is missing.

@@ -4,12 +4,12 @@ For future sessions. `docs/EXPEDITIONS.md` says what each expedition is now. Thi
 
 ## 1. Principles (from the owner, 2 December 2026)
 
-1. **Each expedition owns a part of the game, and its content deepens that part.** Grand Army: command, fight resolution, careers. Dig: the ground and treasure. Burglars: faces, money, position. Order: death and change. Kennel: numbers and the low ranks. Asylum: denial, control and sanity. Works: heavy engines and upgrades.
-2. **Don't stamp one mechanic on every faction.** "Fights one rank higher" exists twice already (Underdogs, Backstab's two ranks); a third copy makes the factions blur. Before adding a mechanic, check the table in section 3 for its kind. A new kind is better than a new number.
+1. **Each expedition owns a part of the game, and its content deepens that part.** Grand Army: command, fight resolution, careers. Dig: the ground and treasure. Burglars: faces, money, position. Order: death and change. Kennel: numbers and the low ranks. Asylum: denial, control and sanity. Works: heavy engines and upgrades. Watch: the ground held with traps, and the Volume they guard.
+2. **Don't stamp one mechanic on every faction.** "Fights one rank higher" existed twice (Underdogs, Backstab's two ranks), and the base game's supported attack made a third, so the Kennel traded Underdogs for Scent (docs/EXPEDITION_AUDIT.md); a third copy makes the factions blur. Before adding a mechanic, check the table in section 3 for its kind. A new kind is better than a new number.
 3. **Not every faction needs something in every category.** The Burglars needed almost nothing; adding to them for symmetry was wrong. Leave a faction alone when its part of the game is already full.
 4. **Content should change what the player wants to field or how the player sets up**, not only add power: the Works wants few 6s and 7s, the Kennel many 1s and 2s, the Order wants pieces to fall.
 5. **Rules text is short and rules-only.** No "works well with", no playstyle blurbs, no lore beyond the one flavor line on the wheel (`STARTS[id].short`). A card or doctrine line should fit on one or two lines.
-6. **The standing rules hold** (CLAUDE.md): learn mainly by attacking; reveals are power-ups with their own limits; no caps on what you own; once-a-fight actions keep their count, and any other limit is a price per use; pieces go by their role; boards 8×8, two rows deep.
+6. **The standing rules hold** (CLAUDE.md): learn mainly by attacking; reveals are power-ups with their own limits; no caps on what you own; once-a-fight actions keep their count, and any other limit is a price per use; pieces go by their role; boards 7×7, two rows deep.
 7. **Honesty.** Nothing may make either side's pencil marks lie. A rule that hides information is fine; one that would let Deduce rule out a true type is a bug. Add the faction to the never-misleading fights in `test/expeditions.test.js` whenever its rules change.
 8. **The horrors never hold expedition content.** Masters have doctrines of their own (`C.BOSSES`), and a master may answer an expedition (see 4.8), but no expedition rule is given to them.
 
@@ -37,22 +37,27 @@ Every new rule or action needs: a `RULE_NAMES` entry, a `FIRED` line (one senten
 | Kind | Used by |
 | --- | --- |
 | Wins ties | Formation (GA), the pack (Kennel), Hold the line (GA order), Barnacled (Order mark), Steady and Rallying (any) |
-| Fights N ranks higher | Underdogs +1 (Kennel), Backstab +2 (Burglars) |
+| Fights N ranks higher | Backstab +2 (Burglars); the Lead Curse Tablet's -1 on a horror (Dig artefact); Underdogs +1 (an engine rule no expedition holds since 8 Dec 2026) |
 | Draw back instead of losing | Steel (GA), the seer, Wary, the Lantern and others |
 | Extra or bonus moves | Forward! (GA), full steam's roll-on (Works), the Fallen Officer’s Sword |
 | Moving pieces without a move | the Shaft (Dig), the Whistle (Kennel) |
-| Freezing horrors | the Restraint (Asylum), Held down (Asylum) |
-| Private knowledge | the Jemmy (Burglars), Case files (Asylum) |
+| Freezing horrors | the Restraint (Asylum), Held down (Asylum), morale's falter: no attack for a turn (GA) |
+| Private knowledge | the Jemmy (Burglars), Case files (Asylum), Scent: the traps in a file, as the fight begins (Kennel), the Smoked Mirror: the Volume's row (Dig artefact) |
 | Hiding information | disguises and Sleight (Burglars), Unreadable (Asylum) |
 | Changing the ground | tunnels, Pick and shovel, laying the walls (Dig), Engineer's Kit (relic) |
 | Bringing pieces back | Raise and Offerings (Order), Overhaul (Works), Drowned (Order mark), the kennel's reserve (Kennel) |
+| Pieces for one fight | the cache: hidden Bell Snares for salvage held (Watch); the Borrowed Regiment and the Dark Assembly (any) |
+| Guarding the Volume | the strongroom: two shown traps beside it (Watch); the Volume's guard (Watch) |
+| Showing pieces of both sides | the Miner's Lamp: a shown bearer lights pieces that end a move near it (Dig artefact) |
 | Combining pieces | the Hymn and the Binding (Order) |
 | Converting horrors | Committal (Asylum) |
 | Destroying without a fight | the Mob (Kennel) |
 | Charging up over time | steam (Works) |
 | Pre-fight command choice | Orders of the day (GA) |
-| Economy | the take and the fence (Burglars), parts and scrap (Works), finds (Dig) |
-| Growing the army | litters and the pack follows (Kennel), Veterans (GA) |
+| Economy | the take and the fence (Burglars), parts and scrap (Works), finds and artefacts (Dig) |
+| Growing the army | litters and the pack follows, the Whelping Box and the Rat-Pit (Kennel), Veterans (GA) |
+| Teaching between pieces | Mentioned in dispatches (GA) |
+| The occult for machines | Possession: a machine takes a mutation for parts and sanity (Works) |
 | Sanity as a weapon | Seize (Asylum): under half sanity, once a fight, take one horror's move |
 | Corpse-flood | the Order, at or above half sanity: flood on the empty square, one charge; it spreads while Lucid |
 | Buying a piece for the fight | the Burglars: 40 silver, hidden, gone after the fight; twice at 100 |
@@ -108,7 +113,8 @@ Each idea is marked **S** (supplements the playstyle) or **C** (changes or branc
 - **Unit, S: the Lurcher** (a 2 that steps two and runs like a runner only toward a horror), from litters only.
 - **Breeding, C:** at a rest site, choose the litter's ability from two (a bred line), at the cost of the night.
 - **Unlock, C: the Rat Pit variant:** fields 24 (with a deeper kennel) but no piece above 4.
-- Keep away from "+rank" (Underdogs has it).
+- Keep away from "+rank": the base game's supported attack has it, and the Kennel gave up Underdogs for Scent (built 8 Dec 2026), with the Whelping Box and the Rat-Pit, its events that pay in litters.
+- **Relic, S: Bloodhound's Collar.** Scent reaches one file further each side of a front-row dog.
 
 ### 4.6 Asylum: denial, control, sanity
 - **Sanity as a weapon (an unused kind):** **Contagion**: when your sanity is under half, horrors beside your pieces lose their draw-backs (the seer's, Wary, a master's shared ones).
@@ -119,6 +125,7 @@ Each idea is marked **S** (supplements the playstyle) or **C** (changes or branc
 - **Unlock, C: the Bedlam variant:** no Unreadable; instead the horrors see your pieces' types wrong (each is shown as a random type until it fights). Check honesty: this hides, it must never lie to your own marks.
 
 ### 4.7 Works: engines and upgrades
+- Built 8 Dec 2026: **Possession** (a fitting: 3 parts and 6 sanity, a machine takes a mutation, chosen by the dark) and **steam for every action** (`steamActs`).
 - **More fittings** (Works only): **Governor** (an engine that waits builds 2 steam a turn), **Ram** (at full steam it also clears traps it attacks), **Plate glass** (it can't be revealed except by a fight).
 - **Relic, S: Pressure Gauge.** Your engines start each fight with 1 steam.
 - **Relic, C: Coupling Rods.** Two of your engines side by side move together, as one move.
@@ -128,7 +135,11 @@ Each idea is marked **S** (supplements the playstyle) or **C** (changes or branc
 
 ### 4.9 Wrenhaven Watch
 
-Portable traps, vaulting attacks, Draw the Wire, and Trapworks refits are live. **The Watch Locker** and **The Last Gate** give the Watch its own encounters and two more ways to manage salvage. See [Watch rules](WATCH.md).
+Portable traps, vaulting attacks, Draw the Wire, and Trapworks refits are live. **The Watch Locker** and **The Last Gate** give the Watch its own encounters and two more ways to manage salvage. The strongroom (the Volume between two shown traps) and the cache (hidden Bell Snares for the salvage held) were built 8 Dec 2026. See [Watch rules](WATCH.md).
+
+- **Relic, S: the Sexton's Keys.** The strongroom needs one shown trap, not two, while the Lullaby has not moved.
+- **Event, C: the Flooded Strongroom.** Spend salvage for a Drop Grate that starts shown beside your Lullaby.
+- **Unit, S: the Lamplighter** (a 3 that may stand on a trap of yours, from the Last Gate only).
 
 ### 4.8 Across expeditions
 - **Masters that answer an expedition:** a master with a twist aimed at one faction's strength (one that breaks walls the Dig laid, one that frees strapped horrors, one that drowns the Kennel's reserve). Offered only to that expedition, from Terror 2 up (docs/TERRORS.md).

@@ -42,6 +42,7 @@
     shop: { name: 'Trader', icon: 'n_shop' }, camp: { name: 'Rest', icon: 'n_camp' }, event: { name: 'Unknown', icon: 'n_event' },
     quartermaster: { name: 'Quartermaster’s Visit', icon: 'n_recruit' },
     recruit: { name: 'Recruit', icon: 'n_recruit' }, reading: { name: 'Reading Room', icon: 'n_reading' },
+    digsite: { name: 'Dig site', icon: 'i_find' },
   };
 
   /* ---------- Settings, meta progress, saves ---------- */
@@ -1253,8 +1254,10 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine'];
+  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine', 'minersLamp', 'curseTablet'];
   const SIG_HINT = {
+    minersLamp: ['Choose a soldier of yours to lift the lamp. It is shown.'],
+    curseTablet: ['Choose a horror to curse.'],
     emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
     secondMuster: ['Choose a soldier beside the arriving reserve.'],
     brokenSpring: ['Choose a nearby engine to receive one steam instead of the bonus move.'],
@@ -2555,7 +2558,7 @@
   // Short names for what decides a clash beyond rank (C.clashBy says each in full in the report).
   const SIG_WORDS = { combatGrowth: 'Rank bonus', support: 'Supported attack', exception: 'The strike', trueName: 'The true name', formation: 'Formation', rally: 'Rallying',
     pack: 'The pack', steady: 'Steady', tiesWin: 'Ties win', captainTies: 'Ties win', warlordTies: 'Ties win', iron: 'Ironclad', slayer: 'Giant-killer',
-    grudge: 'Grudge', barbed: 'Barbed', engineFive: 'The Walking Engine', tomeWarded: 'Warded book', wardsHold: 'St. Wren’s Candle Stubs', saltCircle: 'Salt Circle',
+    grudge: 'Grudge', barbed: 'Barbed', engineFive: 'The Walking Engine', tomeWarded: 'Warded book', wardsHold: 'St. Wren’s Candle Stubs', saltCircle: 'Salt Circle', strongroom: 'The strongroom',
     sense: 'Forgery-sense', assassinKillsCaptain: 'The 1 strikes first', hold: 'Hold the line', barnacled: 'Barnacled', hollow: 'Hollow', martyr: 'The martyr',
     closeQuarters: 'Close quarters', lesserHand: 'The lesser hand', wetPowder: 'Wet powder', firstStitch: 'The First Stitch', pincer: 'The Netmender’s Pincers', brand: 'The Brand' };
   // The clash's own stages that are the clash itself, not a rule acting on it.
@@ -2630,7 +2633,7 @@
     const out = [];
     for (const id of a.by || []) {
       if (SIG_PLAIN.indexOf(id) >= 0 || out.some(x => x.id === id)) continue;
-      const owner = SIG_STRIKE.indexOf(id) >= 0 || id === 'lesserHand' ? BY_OWNER.att : ['iron', 'tomeWarded', 'wardsHold', 'barbed', 'engineFive', 'saltCircle', 'wetPowder', 'brand'].indexOf(id) >= 0 ? BY_OWNER.def : won;
+      const owner = SIG_STRIKE.indexOf(id) >= 0 || id === 'lesserHand' ? BY_OWNER.att : ['iron', 'tomeWarded', 'wardsHold', 'barbed', 'engineFive', 'saltCircle', 'strongroom', 'wetPowder', 'brand'].indexOf(id) >= 0 ? BY_OWNER.def : won;
       const name = sigName(id, owner);
       if (name) out.push({ id, name, owner: owner || null, relics: owner === 'player' ? sigRelics(id) : sigTheirs(id) });
     }
@@ -4581,7 +4584,8 @@
       if (node.row === 0 && (!run.pos || trail[0] === node.id)) {
         paths.push([X(node), 0, X(node), Y(0), isOpen ? 'open' : 'done']);
       }
-      const info = NODE_INFO[node.kind];
+      // The Dig's dig site: a fight, named for what it is.
+      const info = node.kind === 'fight' && node.digsite ? NODE_INFO.digsite : NODE_INFO[node.kind];
       const icon = node.kind === 'boss' ? spr(boss.sprite, '', '☠') : spr(info.icon, '', info.name[0]);
       const room = C.RECRUIT_ROOMS[Run.recruitRoom(run, node)] || C.READING_ROOMS[Run.readingRoom(run, node)];
       const label = node.kind === 'boss' ? boss.name : node.kind === 'quartermaster'
@@ -5201,6 +5205,8 @@
           if (Engine.inZone(g, 'player', r, c)) cls.push('zone');
           if (ds && !Engine.pieceAt(g, r, c) && Engine.canSwapInZone(g, 'player', ds, { r, c })) cls.push('can-move', 'zone');
         }
+        // The Miner's Lamp (a Dig artefact, js/fieldwork.js): the squares a lifted lamp lights, public to both sides.
+        if (g.phase === 'battle' && Engine.lampLit && Engine.lampLit(g, 'player', r, c)) cls.push('lamplit');
         if (lm && g.phase !== 'deploy' && !fm) {
           if (lm.from[0] === r && lm.from[1] === c) cls.push('last-from');
           if (lm.to[0] === r && lm.to[1] === c) cls.push('last-to');
@@ -5513,7 +5519,8 @@
       const strapped = p.admitted || p.committed;
       return `<div class="piece you ${extra.join(' ')}"${sl}>${stand()}${pieceSpr(strapped ? 'enemy' : 'player', p)}${rk}${badges}${belief}${ord}${strapped ? '<span class="admission-strap"></span>' : ''}</div>`;
     }
-    const badge = (mv && sel && mv.attack && !(sel.borrowed && !sel.revealed) ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '');
+    const badge = (mv && sel && mv.attack && !(sel.borrowed && !sel.revealed) ? oddsBadge(sel, p, pb, mv) : '') + (g.phase === 'battle' && Engine.heldNow(g, p) ? `<span class="pheld" title="Held: it cannot move or attack this turn">${spr('i_asleep', '', 'z')}</span>` : '')
+      + (g.phase === 'battle' && !Engine.heldNow(g, p) && Engine.falterNow(g, p) ? `<span class="pheld" title="Faltering: it makes no attack this turn">${spr('i_fear', '', '!')}</span>` : '');
     // A shown horror's ordeal marks: what it fights at (the Glutton's meals), its cut stitch.
     // A shown turncoat (Turncoats) is one of yours, in your party's art, with the horrors' violet cockade.
     const tc = (p.revealed || g.phase === 'over') && g.turned && g.turned.ids && g.turned.ids[p.id];
@@ -5571,8 +5578,8 @@
     return '';
   }
 
-  const ORDER_NAME = { hold: 'Hold the line', advance: 'Advance', bayonets: 'Fix bayonets', noQuarter: 'No quarter' };
-  const ORDER_TEXT = { hold: 'Unmoved pieces win ties when attacked.', advance: 'One more Forward!', bayonets: 'Steel costs no sanity.', noQuarter: 'Kills count double for Veterans.' };
+  const ORDER_NAME = { hold: 'Hold the line', advance: 'Advance', bayonets: 'Fix bayonets', noQuarter: 'No quarter', volley: 'Volley' };
+  const ORDER_TEXT = { hold: 'Unmoved pieces win ties when attacked.', advance: 'One more Forward!', bayonets: 'Steel costs no sanity.', noQuarter: 'Kills count double for Veterans.', volley: 'Once a fight, a lost attack: a piece beside that horror attacks it at once.' };
   const layTargets = () => { const g = game(); return g && g.phase === 'deploy' && Engine.ACTIONS.lay.canUse(Engine.viewFor(g, 'player'), 'player') ? Engine.ACTIONS.lay.targets(Engine.viewFor(g, 'player'), 'player') : []; };
   function layClick(r, c) {
     const ts = layTargets(), at = x => x[0] === r && x[1] === c;
@@ -5872,13 +5879,14 @@
             id: A.id, icon: C.RULE_ICON[A.id], key, uses: left, disabled: !myTurn || !Engine.canAction(g, 'player', A.id),
           }));
         } else if (SIGS.indexOf(A.id) >= 0) {
-          const paid = A.id === 'overhaul' ? Run.overhaulWhy : A.id === 'authorise' ? Run.authoriseWhy : null;
+          const paid = A.id === 'overhaul' ? Run.overhaulWhy : A.id === 'authorise' ? Run.authoriseWhy : Run.ARTEFACT_PRICE[A.id] ? (r => Run.artefactWhy(r, A.id)) : null;
           const can = myTurn && Engine.canAction(g, 'player', A.id) && !(paid && run.mode === 'run' && paid(run));
           const why = paid && run.mode === 'run' ? paid(run) : null;
           const active = ui.sigMode === A.id, targets = active ? sigTargets(A.id) : [], prompts = sigHint(g, A.id);
           const prompt = active ? turnWords(g, prompts[sigHasBy(targets) && sigBy(targets) ? 1 : 0] || prompts[0] || '') : '';
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
-          const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : A.id === 'authorise' && run.mode === 'run' ? `${C.SANITY.committal} sanity` : '';
+          const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : A.id === 'authorise' && run.mode === 'run' ? `${C.SANITY.committal} sanity`
+            : Run.ARTEFACT_PRICE[A.id] && run.mode === 'run' ? `${Run.ARTEFACT_PRICE[A.id]} sanity` : '';
           acts.push(fightAction('sig', C.RULE_NAMES[A.id], {
             id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: true, active, pressed: active,
             disabled: !can, uses: A.uses ? left : null, cost, why, prompt,
@@ -5888,6 +5896,11 @@
           const why = run.mode === 'run' ? Run.omniscientWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
             cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Show every hidden horror mover.' }));
+        } else if (A.id === 'smokedMirror') {
+          // The Smoked Mirror (a Dig artefact): the row of the horrors' Volume, for its sanity.
+          const why = run.mode === 'run' ? Run.artefactWhy(run, A.id) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
+          acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
+            cost: run.mode === 'run' ? `${Run.ARTEFACT_PRICE[A.id]} sanity` : '', why: why || 'Learn which row the horrors’ Volume stands on.' }));
         } else if (A.id === 'collectiveDelusion') {
           // The Night Nurse’s Report (the revised catalog, batch I5): every shown horror two of yours stand beside, strapped
           // down at once, for its sanity.
@@ -6599,6 +6612,7 @@
         ${run.startId === 'order' ? nightCard('immersion', 'Immersion', `Spend ${C.IMMERSE} sanity. Give one piece a tide-mark.`) : ''}
         ${run.army.some(u => u.quirks.some(q => C.MUTATIONS[q])) ? `<article class="box card paper reading-card"><span class="art">${spr('i_gills', '', '')}</span><h3>Cut it out</h3><p>Remove one mutation for ${C.MUTATION.cut} sanity. The night stays yours.</p><button type="button" class="btn eld" data-act="cut-pick" ${run.sanity <= C.MUTATION.cut ? 'disabled' : ''}>Choose a mutation</button></article>` : ''}
         ${Run.effects(run).run.binding ? `<article class="box card paper"><span class="art">${spr('i_rite', '', '+')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>The Binding</h3><p>Two pieces become one: the higher role, a rank up if equal, every ability of both and one more. The other is gone.</p>${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' ? '<p class="full-line">One binding a night.</p>' : ''}<button type="button" class="btn" data-act="bind-pick" ${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' || run.army.length < 2 ? 'disabled' : ''}>Choose two</button></article>` : ''}
+        ${Run.effects(run).run.mentions ? (() => { const full = !!(run.pending && run.pending.mentioned), can = !full && run.army.some(u => !Run.mentionWhy(run, u.uid)); return `<article class="box card paper"><span class="art">${spr('i_star', '', '*')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>Mentioned in dispatches</h3><p>A piece with ${Run.MENTION_KILLS} kills is mentioned, once a descent. Another piece learns one of its abilities.</p>${full ? '<p class="full-line">One mention a night.</p>' : ''}<button type="button" class="btn" data-act="mention-pick" ${can ? '' : 'disabled'}>Choose who</button></article>`; })() : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">${run.parts || 0} parts · the night stays yours</span><h3>The Workshop</h3><p>Fit a piece: ${Object.values(Run.fittingsFor(run)).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} parts.</p><button type="button" class="btn" data-act="fit-pick" ${run.army.some(u => Object.keys(Run.fittingsFor(run)).some(w => !Run.fitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose who</button></article>` : ''}
         ${Run.effects(run).run.trapworks ? `<article class="box card paper"><span class="art">${spr(C.RULE_ICON.layLine, '', '*')}</span><span class="kind">${run.trapParts || 0} salvage · the night stays yours</span><h3>The Trapworks</h3><p>Refit a trap: ${Object.values(Run.trapFittingsFor(run)).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} salvage.</p><button type="button" class="btn" data-act="trap-fit-pick" ${run.army.some(u => u.type === 'mine' && Object.keys(Run.trapFittingsFor(run)).some(w => !Run.trapFitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose which trap</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
@@ -7026,6 +7040,23 @@
       const list = run.army.slice().sort(byUnit);
       body = `<h2>Scrap whom?</h2><p class="muted">${Run.SCRAP_PARTS} parts each. It cannot be undone.</p>
         <div class="roster">${paged(list.map(u => { const why = Run.scrapWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="scrap" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(why || unitNote(u) || 'No abilities')}</span></span></button>`; }))}</div>`;
+    } else if (modal.kind === 'mention') {
+      // Mentioned in dispatches: the veteran, the ability it teaches, then the piece that learns it.
+      const v = modal.vet && run.army.find(u => u.uid === modal.vet);
+      if (v && modal.q) {
+        const list = run.army.filter(u => u !== v).sort(byUnit);
+        body = `<h2>Who learns ${esc(C.QUIRKS[modal.q].name)}?</h2><p class="muted">From your ${esc(pl('player', v.type))}, mentioned in dispatches.</p>
+          <div class="roster">${paged(list.map(u => { const why = Run.mentionWhy(run, v.uid, modal.q, u.uid); return `<button type="button" class="unit-chip" data-act="mention" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(why || unitNote(u) || 'No abilities')}</span></span></button>`; }))}</div>
+          <div class="row"><button type="button" class="btn ghost" data-act="mention-vet" data-id="${v.uid}">Another ability</button></div>`;
+      } else if (v) {
+        body = `<h2>What does your ${esc(pl('player', v.type))} teach?</h2><p class="muted">A copy: it keeps the ability.</p>
+          <div class="cards">${Run.mentionAbilities(run, v).map(q => `<button type="button" class="btn opt" data-act="mention-q" data-id="${esc(q)}"><b>${esc(C.QUIRKS[q].name)}</b><br><span class="muted">${esc(C.QUIRKS[q].text || '')}</span></button>`).join('')}</div>
+          <div class="row"><button type="button" class="btn ghost" data-act="mention-pick">Another veteran</button></div>`;
+      } else {
+        const list = run.army.filter(u => (u.kills || 0) >= Run.MENTION_KILLS || u.mentioned).sort(byUnit);
+        body = `<h2>Who is mentioned in dispatches?</h2><p class="muted">A piece with ${Run.MENTION_KILLS} kills, once a descent.</p>
+          <div class="roster">${paged(list.map(u => { const why = Run.mentionWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="mention-vet" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? `disabled title="${esc(why)}"` : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b> · ${u.kills || 0} kills<br><span class="muted">${esc(why || unitNote(u) || 'No abilities')}</span></span></button>`; }))}</div>`;
+      }
     } else if (modal.kind === 'bind') {
       // The Binding: the one that stays, then the one bound into it.
       const k = modal.keep && run.army.find(u => u.uid === modal.keep);
@@ -7378,8 +7409,11 @@
     event: 'Something unknown. You learn what it is when you go in.',
     quartermaster: 'Choose a recruit from the named specialty, a lesson, or a relic.',
     recruit: 'Someone who could join you: take one new piece into your army, or none.',
+    digsite: 'A fight among more shelving than most, with four finds buried in it.',
   };
   function nodeTip(kind, nodeId) {
+    const nd = nodeId ? Run.nodeById(run, nodeId) : null;
+    if (kind === 'fight' && nd && nd.digsite) kind = 'digsite';
     const info = NODE_INFO[kind];
     if (!info) return '';
     const boss = kind === 'boss' ? C.BOSSES[Run.bossOf(run, run.act)] : null;
@@ -8088,6 +8122,10 @@
       }
       case 'retrain-pick': modal = { kind: 'retrain' }; hideTip(); return render();
       case 'bind-pick': modal = { kind: 'bind' }; hideTip(); return render();
+      case 'mention-pick': modal = { kind: 'mention' }; hideTip(); return render();
+      case 'mention-vet': modal = { kind: 'mention', vet: id }; hideTip(); return render();
+      case 'mention-q': modal = { kind: 'mention', vet: modal && modal.vet, q: id }; hideTip(); return render();
+      case 'mention': { const t = Run.mention(run, modal && modal.vet, modal && modal.q, id); modal = null; if (t) ui.outcome = t; return render(); }
       case 'scrap-pick': modal = { kind: 'scrap' }; hideTip(); return render();
       case 'scrap': { const t = Run.scrap(run, id); modal = null; if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
       case 'sell': { const t = Run.sell(run, id); if (t) { ui.outcome = t; SND.play('coin'); } return render(); }
@@ -8234,7 +8272,7 @@
     'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['setup-use', 'admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'read-draft', 'read-mut', 'read-mut-who', 'read-recruit', 'boon', 'boon-mut', 'boon-who', 'boon-take', 'boon-pick', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['setup-use', 'admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'read-draft', 'read-mut', 'read-mut-who', 'read-recruit', 'boon', 'boon-mut', 'boon-who', 'boon-take', 'boon-pick', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'mention-pick', 'mention-vet', 'mention-q', 'mention', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→' };

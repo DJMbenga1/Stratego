@@ -80,6 +80,9 @@ function stressViews(n, combat) {
     const set = STRESS_RELICS[k % STRESS_RELICS.length].filter(id => ids.has(id));
     let run;
     try { run = fightRun(5000 + k, { start: STARTS[(k * 3) % STARTS.length], floor: 1 + ((k * 5) % 6), relics: set, combat }); begin(run); } catch (e) { continue; }
+    // Underdogs is an engine rule no expedition holds now (the Kennel's Scent took its place, docs/EXPEDITION_AUDIT.md);
+    // the fast port still branches on it, so the Kennel's fights here hold it, to keep that path compared.
+    if (run.startId === 'kennel') run.fight.game.mods.player.underdogs = true;
     let j = 0;
     playRef(run, 80, g => { if (j++ % 7 === 3 && out.length < n) out.push({ g: JSON.parse(JSON.stringify(g)), view: Engine.viewFor(g, 'enemy') }); }, k + 11);
   }

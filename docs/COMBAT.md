@@ -163,8 +163,11 @@ turn begins has lost (section 14).
     movement can be read (not the Asylum's).
 - So a moved hidden piece counts even when it is in fact a trap that creeps by an ability of its own (Creeping), as
   the pencil marks read it. A trap or the Volume known as one never supports.
-- It adds to the Kennel's Underdogs (a flanked 1 or 2, one rank) and the Burglars' backstab (from behind, two ranks):
-  a flanked Kennel 1 or 2 fights two ranks higher.
+- It adds to the Burglars' backstab (from behind, two ranks) and to Underdogs (a flanked 1 or 2, one rank; an engine
+  rule no expedition holds since 8 December 2026, when the Kennel's Scent took its place). The Grand Army's support
+  counts a friend on the defender's diagonals too (Formation, `mods.diagSupport`).
+- The Watch's strongroom is no growth: with two of its traps truly shown beside its Lullaby, an attack on the Lullaby
+  fails and the attacker falls (`Engine.strongroomed`, public facts only; `fightFlags` bit 8).
 - It reads public facts only, so the clash, the odds on screen and the horrors' estimate (js/ai.js `fightFlags`) count
   it alike, on every view. The clash names it.
 

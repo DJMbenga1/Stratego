@@ -369,6 +369,26 @@
       } },
     });
 
+    /* Volley (an order of the day, the Grand Army; docs/EXPEDITION_AUDIT.md): once a fight, when an attack of yours is
+     * lost and the horror still stands, a soldier of yours beside that horror may attack it at once (a Strike at that
+     * horror alone). The order shows as it fires. */
+    defineGrant('volley', { type: 'strike', origin: 'doctrine', what: 'a soldier beside the horror that won' });
+    defineRule({
+      id: 'volley', mod: 'orders', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        if (ctx.side !== side || ctx.attackResult !== 'defender' || !ctx.defenderId || !s.orders || s.orders[side] !== 'volley') return;
+        if (count(s, side, 'volley').fight >= 1) return;
+        const d = Engine.byId(s, ctx.defenderId);
+        if (!d || !d.alive || d.owner === side) return;
+        const by = beside(s, d, side).filter(q => mover(q) && (!ctx.mover || q.id !== ctx.mover.id)).map(q => q.id).sort();
+        if (!by.length || blocked(s, side, 'volley', ctx)) return;
+        fx.arm(side, { lock: { among: by }, attackOnly: true, targetId: d.id, src: 'volley', type: 'strike', ownerOnly: true, standDown: true, optional: true });
+        counted(s, side, 'volley', fx);
+        if (!(s.memo[side] && s.memo[side].orders)) fx.memo(side, 'orders', { shown: 'volley' }, true);
+        return { ids: by.concat([d.id]), data: { kind: 'volley' } };
+      } },
+    });
+
     /* ---------- The Dig: reshaping the field (the third addendum, section 2) ---------- */
     party('digManeuvers', 'dig', { name: 'Engineering maneuvers', text: 'Knocking shelving down and opening a burrow mouth no longer take the turn: after either, you still make your move (under coordinated turns each is the maneuver).' });
     party('shaftStrike', 'dig', { name: 'The Shaft: up and at them', text: 'The soldier the Shaft brings up may step one square or attack at once.' },
@@ -647,6 +667,9 @@
     });
 
     /* ---------- The Works: power stored and released (the third addendum, section 7) ---------- */
+    // The rhythm under two actions (docs/EXPEDITION_AUDIT.md): an engine that waits builds a steam for each action its
+    // side took that turn, so the wait pays as it did when a turn was one action (js/rules.js, the steam rule).
+    party('steamActs', 'works', { name: 'Steam for every action', text: 'An engine that waits builds one steam for each action its side took that turn, not one a turn.' });
     // The fittings: each a flag, fitted at the Workshop under it (js/run.js fittingsFor), an engine's alone.
     party('pressureChamber', 'works', { group: 'ability', name: 'Pressure Chamber', text: 'A fitting: the engine holds one more steam (full steam is four).' });
     party('reinforcedPiston', 'works', { group: 'ability', name: 'Reinforced Piston', text: 'A fitting: at full steam the engine attacks one rank higher.' });

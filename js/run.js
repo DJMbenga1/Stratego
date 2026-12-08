@@ -1013,7 +1013,8 @@
   // The relics a draw may deal: any you may be offered, held or not, but never the start relic or a provision (the
   // trader's shelf alone sells those).
   function relicPool(run, rarity) {
-    return Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity !== 'start' && C.RELICS[id].rarity !== 'provision' &&
+    // The Dig's artefacts come only from its buried finds (artefactFor).
+    return Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity !== 'start' && C.RELICS[id].rarity !== 'provision' && !C.RELICS[id].artefact &&
       relicOpen(run, C.RELICS[id]) && (!rarity || C.RELICS[id].rarity === rarity));
   }
   // An event's relic: one common (relicDraw's 'event' pool, never a Standing Order), or 40 silver when none is left.
@@ -1263,7 +1264,16 @@
     while (picks.length < 2 && choices.length) picks.push(choices.splice(Math.floor(rng() * choices.length), 1)[0]);
     return picks;
   }
-  const R = { roleName, roleOf, sanity, silver, haunt, mutatedRecruit, springRites, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic: acquireQuietly, giveRandomRelic, relicName, randomUnit, weightedUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand, takeRelic };
+  const R = { roleName, roleOf, sanity, silver, haunt, mutatedRecruit, springRites, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic: acquireQuietly, giveRandomRelic, relicName, randomUnit, weightedUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand, takeRelic,
+    queueFind: (run, title) => queueFind(run, title) };
+  /* A find an event pays (the Dig's): the find's two relic cards (findDraw), waiting until the room is left (showQueued);
+   * 40 silver when none is left. Returns whether a card waits. */
+  function queueFind(run, title) {
+    const found = findDraw(run);
+    if (!found.length) { silver(run, 40); return false; }
+    (run.catalogQueue ||= []).push({ title: title || 'A find', options: found.map(id => ({ kind: 'relic', id, lane: 'relic' })), pass: true });
+    return true;
+  }
 
   /* ---------- Map ---------- */
   // Each floor: three rows of rooms, then the floor's master.
@@ -1360,7 +1370,37 @@
         stop.kind = 'quartermaster';
       }
     }
+    if (effects(run).run.digSite) markDigSite(map, seed);
     return map;
+  }
+  /* The Dig's dig site (docs/EXPEDITION_AUDIT.md): one fight on each floor, chosen on its own stream (the run's other
+   * draws keep their order), is a dig site: DIG_SITE.shelves more squares of the middle rows are shelving (the board
+   * never cut in two) and DIG_SITE.finds finds are buried in place of the doctrine's own. */
+  const DIG_SITE = { shelves: 5, finds: 4 };
+  function markDigSite(map, seed) {
+    const fights = map.rows.slice(0, -1).flat().filter(n => n.kind === 'fight');
+    if (!fights.length) return null;
+    const n = fights[Engine.hashOf(seed, 'dig site', map.act) % fights.length];
+    n.digsite = true;
+    return n;
+  }
+  // The dig site's shelving, as the fight's game is made: on the fight's own seed, never on an Eye, the board one region.
+  function digSiteShelves(g, seed) {
+    const rng = Engine.makeRng(Engine.hashOf(seed, 'dig site shelves'));
+    const sq = [];
+    for (let r = g.deployRows; r < g.rows - g.deployRows; r++) for (let c = 0; c < g.cols; c++)
+      if (!Engine.isLake(g, r, c) && !(g.eyes || []).some(([er, ec]) => er === r && ec === c)) sq.push([r, c]);
+    for (let i = sq.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [sq[i], sq[j]] = [sq[j], sq[i]]; }
+    const out = [];
+    for (const [r, c] of sq) {
+      if (out.length >= DIG_SITE.shelves) break;
+      const grid = g.lakeGrid.slice();
+      grid[r * g.cols + c] = 1;
+      if (!Engine.oneRegion(g, grid)) continue;
+      g.lakeGrid[r * g.cols + c] = 1;
+      out.push([r, c]);
+    }
+    return out;
   }
   // Deal rooms on their own stream. Keep each required stop and leave routes around the grille.
   function stockReadingRooms(run, map) {
@@ -2158,6 +2198,7 @@
       stage: 'lineup', kind: node.kind, nodeId: node.id, boss: bossId, name: enc.name, text: enc.text,
       grief: !!(bossId && C.BOSSES[bossId].grief),
       board: board.id, maxTurns, twists, wake, wall, ordeals, soldHour, seed: (rand(run) * 4294967295) >>> 0,
+      ...(node.kind === 'fight' && node.digsite && effects(run).run.digSite ? { digsite: true } : {}),
       condition: conditionOf(k, encounterSeed),
       objective: objectiveOf(k, encounterSeed),   // Combat rules (the objectives): the Breach, the Rout or none
       host, lineup, game: null, relapsed: run.army.filter(u => relapses(run, u)).map(u => u.type), bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
@@ -2330,7 +2371,7 @@
       if (pactCount(run, 'hollowThrone')) pmods.hollowThrone = pactCount(run, 'hollowThrone');
     }
     const { initial, waiting } = deploymentUnits(run, units);
-    if (waiting.length) pmods.kennel = waiting.map(u => ({ type: u.type, unit: u.uid, quirks: u.quirks.slice(), admitted: u.admitted }));
+    if (waiting.length) pmods.kennel = waiting.map(u => ({ type: u.type, unit: u.uid, quirks: u.quirks.slice(), admitted: u.admitted, ...(u.kills ? { career: u.kills } : {}) }));
     units = initial;
     // Lock composition bonuses to pieces that actually start on the board. The relic stack
     // already includes the Twin Glass, and the existing action and placement rules enforce their own limits.
@@ -2404,6 +2445,7 @@
       // The combat rules (docs/COMBAT.md, js/combat.js): every fight's, with its battlefield condition if it has one.
       combat: combatOf(run, f),
     }));
+    if (f.digsite) f.siteShelves = digSiteShelves(g, f.seed);
     // Turncoats (docs/ORDEALS.md 3.20): which of yours the host holds (lockLineup names their pieces); in no view.
     if ((f.ordeals || []).some(o => o && o.id === 'turncoats')) {
       g.turned = { list: turncoatsNow(run, fielded, f.ordeals).map(u => ({ uid: u.uid, type: u.type })), ids: {} };
@@ -2687,7 +2729,13 @@
     if (g.orders && g.orders.player) run.lastOrder = g.orders.player;
     // The Dig's buried finds: hidden in the walls as the fight begins (the walls laid at placement included).
     // The Archaeologist’s Monograph (the revised catalog, batch I2): the finds once more a copy (twice them with one).
-    if (effects(run).run.buried && run.mode === 'run') f.buried = buryFinds(run, g, Math.min(Engine.MANY, effects(run).run.buried * (1 + (effects(run).run.archaeologistsFolly || 0))));
+    // A dig site buries DIG_SITE.finds in place of the doctrine's own.
+    // An event's finds (the Old Trench, run.extraFinds) join the next fight's, and are spent by it.
+    if (effects(run).run.buried && run.mode === 'run') {
+      const base = (f.digsite ? DIG_SITE.finds : effects(run).run.buried) + (run.extraFinds || 0);
+      f.buried = buryFinds(run, g, Math.min(Engine.MANY, base * (1 + (effects(run).run.archaeologistsFolly || 0))));
+      if (run.extraFinds) delete run.extraFinds;
+    }
     if (effects(run).mods.layLine) {
       g.memo.player = g.memo.player || {};
       g.memo.player.trapBag = run.trapParts || 0;
@@ -2697,7 +2745,14 @@
     // The Borrowed Regiment (a pact) and the Dark Assembly (a relic, under half your sanity as the fight begins): the
     // Changed for this fight only, on your rows where there is room (never past the Barracks Door).
     if (run.mode === 'run') hostOfTheFight(run, g, sev);
+    if (run.mode === 'run') watchCache(run, g, sev);
     lendAbilities(run, g, sev);
+    // A piece's kills before this fight (its unit's), so a veteran is known in the fight (Engine.veteran: the Grand
+    // Army's memory and morale). Private to its side, as kills are.
+    for (const p of g.pieces) {
+      const u = p.owner === 'player' && p.unit && p.unit !== 'tome' ? run.army.find(x => x.uid === p.unit) : null;
+      if (u && u.kills) p.career = u.kills;
+    }
     f.startNotes = Engine.startBattle(g, sev);
     if (run.mode === 'run') mindsAtStart(run, g, sev);
     if (run.startId === 'asylum') run.extraCaseFiles = 0;
@@ -3816,6 +3871,16 @@
     if (!Engine.canAction(g, 'player', 'buyoff')) return 'No hidden horror left to buy.';
     return null;
   }
+  /* The Dig's artefacts (js/fieldwork.js): the sanity each use costs, paid as it is used (spent). A use that would leave
+   * no sanity is refused. */
+  const ARTEFACT_PRICE = { smokedMirror: 6, curseTablet: 3 };
+  function artefactWhy(run, id) {
+    const g = run.fight && run.fight.game, R = C.RULE_NAMES[id] || id;
+    if (!g || g.phase !== 'battle' || !g.mods.player[id]) return `No ${R} in this fight.`;
+    if (!Engine.canAction(g, 'player', id)) return id === 'smokedMirror' ? 'Already looked this fight.' : 'No horror to curse.';
+    if (run.mode === 'run' && run.sanity <= ARTEFACT_PRICE[id]) return `It takes more than ${ARTEFACT_PRICE[id]} sanity.`;
+    return null;
+  }
   function dispatchWhy(run) {
     const g = run.fight && run.fight.game;
     if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No Missing Courier’s Dispatch in this fight.';
@@ -4008,6 +4073,24 @@
     }
     if (ids.length) sev.fired.push({ rule: 'hostOfTheFight', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
   }
+  /* The Watch's cache (its track; docs/EXPEDITION_AUDIT.md): for each CACHE salvage held as the battle begins (the
+   * salvage is kept), a hidden Bell Snare of this fight only enters on your setup rows, back row first, where a square
+   * is free (never past the Barracks Door). It counts in your army, as every piece that enters does. */
+  function watchCache(run, g, sev) {
+    const per = effects(run).run.cache || 0;
+    if (!per || g.mods.player.doorThatCloses) return;
+    const n = Math.min(Engine.MANY, Math.floor((run.trapParts || 0) / per));
+    if (!n) return;
+    const rng = Engine.makeRng(Engine.hashOf(run.fight.seed, 'watch cache'));
+    const ids = [];
+    for (let i = 0; i < n; i++) {
+      const id = Engine.enterPiece(g, 'player', { id: 'pcache' + i, type: 'mine', quirks: ['bellSnare'], temp: true }, { rng });
+      if (!id) break;
+      ids.push(id);
+    }
+    if (ids.length) sev.fired.push({ rule: 'cache', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
+    run.fight.cached = ids.length;
+  }
   // As the battle begins: the Clear Flame (Lucid: a Recon for your 2s, a copy each), the Circle Below (your trap
   // nearest the horrors keeps a free step a copy), the Whispering Dark (under half already).
   function mindsAtStart(run, g, sev) {
@@ -4149,6 +4232,7 @@
     if (id === 'buyoff' && buyoffWhy(run)) return null;
     if (id === 'authorise' && authoriseWhy(run)) return null;
     if (id === 'omniscientEye' && omniscientWhy(run)) return null;
+    if (ARTEFACT_PRICE[id] && artefactWhy(run, id)) return null;
     if (id === 'otherVoice' && otherVoiceWhy(run)) return null;
     if (id === 'collectiveDelusion' && delusionWhy(run)) return null;
     // The prices are read before the action: credit the Thesis writes from what the action shows is for the next one.
@@ -4196,6 +4280,7 @@
       if (b) { const mm = g.memo.player ||= {}; mm.bribes = Object.assign({}, mm.bribes, { [b.ids[0]]: BUYOFF }); }
     }
     // The Many-Pupilled Glass Eye: its price replaces every sighting's (docs/RELIC_CATALOG.md batch D).
+    if (ARTEFACT_PRICE[id] && run.mode === 'run') { const cost = ARTEFACT_PRICE[id]; sanity(run, -cost, 'spend', id); ev.artefactSanity = cost; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
     if (id === 'omniscientEye' && run.mode === 'run') { const cost = omniscientPrice(run); sanity(run, -cost, 'spend', 'omniscientEye'); ev.omniscientSanity = cost; ev.freeSights = true; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
     if (id === 'cursedExchange' && run.mode === 'run') {
       const given = (g.memo.player.exchange && g.memo.player.exchange.given) || [], uid = given[given.length - 1], u = run.army.find(x => x.uid === uid);
@@ -4258,6 +4343,22 @@
       sanity(run, Math.min(Engine.MANY, 3 * k), 'recovery', 'surveyorsJournal');
       (ev.fired = ev.fired || []).push({ rule: 'surveyorsJournal', side: 'player', ids: [], data: { sanity: run.sanity - before, paid: true }, seen: 'owner' });
     }
+  }
+  /* The Dig's artefacts (docs/EXPEDITION_AUDIT.md): a find kept as a fight is won is an artefact ARTEFACT_ODDS of the time,
+   * on its own seed (so the run's other draws keep their order), chosen among those another copy would change (by the
+   * offer's weights: a copy held fades it, one at its stack's max is never dealt); otherwise, or with none left, the
+   * uncommon relic it always was. Returns the relic id given, or null. */
+  const ARTEFACT_ODDS = 1 / 3;
+  function artefactFor(run, f, i) {
+    const rng = Engine.makeRng(Engine.hashOf(f.seed, 'artefact', i, run.act || 1));
+    if (rng() >= ARTEFACT_ODDS) return null;
+    const w = {};
+    for (const id of Object.keys(C.RELICS)) if (C.RELICS[id].artefact && relicOpen(run, C.RELICS[id])) { const x = relicWeight(run, id); if (x > 0) w[id] = x; }
+    const ids = Object.keys(w);
+    if (!ids.length) return null;
+    let t = rng() * ids.reduce((a, id) => a + w[id], 0), id = ids[ids.length - 1];
+    for (const x of ids) { t -= w[x]; if (t < 0) { id = x; break; } }
+    return acquireQuietly(run, id);
   }
   /* The Archaeologist’s Monograph (batch I2): each find kept as a fight is won costs FOLLY_PRICE sanity, counted as spent (the
    * Hathorne Hill Well). A find whose price would leave no sanity is left in the spoil, never taken: the descent is never
@@ -4906,7 +5007,7 @@
             if (run.sanity <= FOLLY_PRICE) { summary.follyLeft = (summary.follyLeft || 0) + 1; continue; }
             sanity(run, -FOLLY_PRICE, 'spend', 'archaeologistsFolly'); wellSpend(run, FOLLY_PRICE); summary.follyPaid = (summary.follyPaid || 0) + FOLLY_PRICE;
           }
-          const id = giveRandomRelic(run, 'uncommon'); summary.dug.push(relicName(id));
+          const id = artefactFor(run, f, i) || giveRandomRelic(run, 'uncommon'); summary.dug.push(relicName(id));
         }
         // The occult finds: never after the last master (the descent is over there).
         if (!last) summary.dugOccult = digOccult(run, f);
@@ -5775,7 +5876,7 @@
         if (engineering) {
           const pool = Object.keys(C.RELICS).filter(id => {
             const r = C.RELICS[id];
-            return r.tags?.includes('engineer') && ['common', 'uncommon', 'rare'].includes(r.rarity) &&
+            return r.tags?.includes('engineer') && ['common', 'uncommon', 'rare'].includes(r.rarity) && !r.artefact &&
               relicOpen(run, r) && relicWeight(run, id) > 0 && !not.includes(id);
           });
           id = pool[Math.floor(rand(run) * pool.length)];
@@ -5812,7 +5913,9 @@
       const every = effects(run).run.follows;
       if (every) {
         const animals = C.STARTS[run.startId].animals || [];
-        const n = Math.max(1, Math.floor(run.army.filter(u => animals.indexOf(u.type) >= 0).length / every));
+        // The Rat-Pit (an event) makes the next litter larger.
+        const n = Math.max(1, Math.floor(run.army.filter(u => animals.indexOf(u.type) >= 0).length / every)) + (run.litterBonus || 0);
+        delete run.litterBonus;
         for (let i = 0; i < n; i++) { const u = recruitUnit(run, 'runner', ABILITY_CHANCE.stair); if (u) run.reinforced.push(u.uid); }
       }
       // No free pieces come down the stair any more (pass 5.5): pieces come from rewards, recruits and the trader.
@@ -6254,6 +6357,48 @@
     run.pending = Object.assign({}, run.pending, { bound: true });
     return `Bound: your ${C.label('player', v.type)} is gone into your ${C.label('player', from)}${to !== from ? `, now a ${C.label('player', to)}` : ''}.${mark ? ` The tide marks it: ${quirkName(mark)}.` : ''}${changedText(r)}`;
   }
+  /* Mentioned in dispatches (the Grand Army's track; docs/EXPEDITION_AUDIT.md): at a rest site, once a night and free of
+   * it, a piece with MENTION_KILLS kills or more that has not been mentioned before is mentioned in dispatches
+   * (u.mentioned, for good), and another piece of yours learns one of its abilities: a copy, so the veteran keeps it.
+   * Never a curse, a mutation, a lent ability or one of a specialist's own, and never one the pupil's role cannot hold
+   * or would gain nothing from (gainWhy, addsNothing). */
+  const MENTION_KILLS = 5;
+  function mentionAbilities(run, vet) {
+    if (!vet) return [];
+    const out = [];
+    for (const q of vet.quirks || []) {
+      const Q = C.QUIRKS[q];
+      if (!Q || Q.curse || C.MUTATIONS[q] || Q.only === 'specialist' || Q.only === 'mutation' || (Q.only && Q.only !== run.startId) || (vet.lent || []).includes(q) || out.includes(q)) continue;
+      out.push(q);
+    }
+    return out;
+  }
+  function mentionWhy(run, vetUid, q, pupilUid) {
+    if (!effects(run).run.mentions) return 'Only the Grand Army sends dispatches.';
+    if (run.screen !== 'camp') return 'Only at a rest site.';
+    if (run.pending && run.pending.mentioned) return 'One mention a night.';
+    const v = run.army.find(u => u.uid === vetUid);
+    if (!v) return GONE;
+    if (v.mentioned) return 'Mentioned in dispatches already.';
+    if ((v.kills || 0) < MENTION_KILLS) return `It takes ${MENTION_KILLS} kills.`;
+    const qs = mentionAbilities(run, v);
+    if (!qs.length) return 'It has no ability to teach.';
+    if (q == null) return null;
+    if (qs.indexOf(q) < 0) return 'It cannot teach that.';
+    if (pupilUid == null) return null;
+    const u = run.army.find(x => x.uid === pupilUid);
+    if (!u) return GONE;
+    if (u === v) return 'Choose another piece to learn it.';
+    return gainWhy(u.type, u.quirks, q, abilityMultOf(run)) || (addsNothing(u.quirks, q, u.type, abilityMultOf(run)) ? `${C.QUIRKS[q].name} would add nothing.` : null);
+  }
+  function mention(run, vetUid, q, pupilUid) {
+    if (q == null || pupilUid == null || mentionWhy(run, vetUid, q, pupilUid)) return null;
+    const v = run.army.find(u => u.uid === vetUid), u = run.army.find(x => x.uid === pupilUid);
+    v.mentioned = true;
+    u.quirks.push(q);
+    run.pending = Object.assign({}, run.pending, { mentioned: true });
+    return `Your ${C.label('player', v.type)} is mentioned in dispatches. Your ${C.label('player', u.type)} learns ${C.QUIRKS[q].name} from it.`;
+  }
   /* The Workshop (the Works' track): at a rest site, free of the night and as often as the parts allow, a fitting for
    * any piece that moves: a rank, armour (Steady), gears (Light-footed) or plating (Ironclad). */
   const FITTINGS = { rank: { cost: 4, name: 'Rank', text: 'a rank higher, up to 7' }, armour: { cost: 3, name: 'Armour', q: 'steady', text: 'wins tied fights' },
@@ -6263,7 +6408,13 @@
     transmission: { cost: 4, name: 'Transmission', q: 'steamTransmission', text: C.QUIRKS.steamTransmission.text },
     flywheel: { cost: 5, name: 'Flywheel', q: 'flywheel', text: C.QUIRKS.flywheel.text },
     boilerAttachment: { cost: 5, name: 'Boiler Attachment', q: 'boilerAttachment', text: C.QUIRKS.boilerAttachment.text },
+    // Possession (docs/EXPEDITION_AUDIT.md, the Works' answer to the occult): a machine takes a mutation no machine
+    // could, chosen by the dark (the run's stream) among those it may hold, for its parts and POSSESSION_SANITY.
+    possession: { cost: 3, sanity: 6, name: 'Possession', text: 'and 6 sanity: something from below gets into the works, and a machine takes a mutation, chosen by the dark' },
   };
+  const POSSESSION_SANITY = 6;
+  // The mutations a machine of this kind may be possessed by: those it would fit if it were flesh.
+  const possessions = (run, u) => Object.keys(C.MUTATIONS).filter(id => C.mutationFits(id, u.type, null, u.quirks));
   // The flagged fittings (the third addendum, section 7; js/expansions.js): each at the Workshop while its flag is on.
   const FLAGGED_FITTINGS = { pressureChamber: 4, reinforcedPiston: 4, counterweight: 3, emergencyValve: 4, auxiliaryDrive: 4, salvageArm: 3, synchronizedGears: 4 };
   function fittingsFor(run) {
@@ -6283,6 +6434,11 @@
     if ((run.parts || 0) < cost) return `Needs ${cost} parts`;
     // The Works' rank fitting goes up to 7: a 6 becomes its Walking Engine.
     if (what === 'rank') return C.PROMOTE[u.type] ? null : 'It can rise no higher this way.';
+    if (what === 'possession') {
+      if (!(C.STARTS[run.startId].machines || []).includes(u.type)) return 'Only a machine; flesh is taken other ways.';
+      if (run.sanity <= POSSESSION_SANITY) return `It takes more than ${POSSESSION_SANITY} sanity.`;
+      return possessions(run, u).length ? null : 'Nothing more can get into it.';
+    }
     const engine = Engine.isEngine(C.STARTS[run.startId].mods, u.type, u.quirks);
     if (what === 'boiler') return engine ? 'It is an engine already.' : null;
     if ((['condenser', 'transmission', 'flywheel', 'boilerAttachment'].includes(what) || Object.hasOwn(FLAGGED_FITTINGS, what)) && !engine) return 'Fit a Boiler first.';
@@ -6306,6 +6462,12 @@
     if (waiting > 0) run.gear = { at: gearAt(run), n: waiting - 1 };
     else if (k) run.gear = { at: gearAt(run), n: k };
     if (what === 'rank') { const from = u.type, p = becomes(run, u, C.PROMOTE[u.type]); u.trackSteps = (u.trackSteps || 0) + 1; return `Fitted: your ${C.label('player', from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
+    if (what === 'possession') {
+      const ids = possessions(run, u), q = ids[Math.floor(rand(run) * ids.length)];
+      sanity(run, -POSSESSION_SANITY, 'spend', 'possession');
+      u.quirks.push(q);
+      return `Something from below gets into the works. Your ${C.label('player', u.type)} has ${C.MUTATIONS[q].name}: ${C.MUTATIONS[q].text}`;
+    }
     u.quirks.push(F.q);
     return `Fitted: your ${C.label('player', u.type)} has ${F.name.toLowerCase()} (${F.text}).`;
   }
@@ -6536,7 +6698,7 @@
     setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets, riteForm, storedForm, riteDraft, giveRite,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, tollParts, readingRoom, readingDraw, mutationRecipients, mutationPrice, changedCost, boonsOf, boonChoices, claimBoon, declineBoon, anatomyScan, inLineup, canEditLineup, editLineup, previewGame,
@@ -6546,6 +6708,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
-    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, FITTINGS, fittingsFor, fitWhy, fit, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
+    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, MENTION_KILLS, mentionAbilities, mentionWhy, mention, FITTINGS, fittingsFor, fitWhy, fit, POSSESSION_SANITY, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
   };
 });

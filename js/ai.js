@@ -702,16 +702,21 @@
   function fightFlags(view, att, def, hyp, at) {
     if (!def) return 0;
     const m = (view.mods && view.mods[att.owner]) || Engine.MOD_DEFAULTS || {};
-    if (!m.underdogs && !m.backstab && !m.support) return 0;
+    const dm = (view.mods && view.mods[def.owner]) || Engine.MOD_DEFAULTS || {};
+    // The strongroom (the Watch): the defender's own shown traps beside its square, the engine's own reading.
+    const room = dm.strongroom && Engine.strongroomed(view, def, hyp) ? 8 : 0;
+    if (!m.underdogs && !m.backstab && !m.support) return room;
     at = at || ((r, c) => Engine.pieceAt(view, r, c));
     const d = hyp.defAt || [def.r, def.c];
-    let f = 0;
-    if (m.underdogs || m.support) for (const [dr, dc] of Engine.DIRS) {
+    let f = room;
+    // The squares beside the defender; a side whose Formation supports on the diagonals too (mods.diagSupport) reads
+    // those for its support alone (Underdogs stays beside).
+    if (m.underdogs || m.support) for (const [dr, dc] of (m.support ? Engine.supportDirs(m) : Engine.DIRS)) {
       const r = d[0] + dr, c = d[1] + dc;
       if (!Engine.inBounds(view, r, c)) continue;
       const q = at(r, c);
       if (!q || !q.alive || q.owner !== att.owner || q.id === att.id || q.id === hyp.gone) continue;
-      if (m.underdogs) f |= 1;
+      if (m.underdogs && (dr === 0 || dc === 0)) f |= 1;
       // Supported: a piece both sides know as a mover (Engine.knownMover), the same on every view and the state.
       if (m.support && Engine.knownMover(view, q)) f |= 4;
     }
@@ -728,7 +733,7 @@
     const posHeld = Engine.posRulesHeld(view);
     // Combat rules (support): a supported attack reads the squares beside the defender, as Underdogs does, so its
     // fights are built per pair too, and the support is part of the kept outcome's key (flags, below).
-    const pairNeeds = ['player', 'enemy'].some(sd => view.mods[sd] && (view.mods[sd].underdogs || view.mods[sd].backstab || view.mods[sd].support));
+    const pairNeeds = ['player', 'enemy'].some(sd => view.mods[sd] && (view.mods[sd].underdogs || view.mods[sd].backstab || view.mods[sd].support || view.mods[sd].strongroom));
     const MODD = Engine.MOD_DEFAULTS;
     const packed = (q, t, attacking) => { const m = view.mods[q.owner] || MODD; return attacking && m.pack && m.pack.indexOf(t) >= 0 ? 1 : 0; };
     const sqi = at => (at ? at[0] * view.cols + at[1] + 1 : 0);
@@ -789,7 +794,7 @@
         if (fl != null) flags = fl;
         else { flags = fightFlags(view, att, def, { attAt, defAt, gone }, atSq); flagC.set(fk, flags); }
       }
-      const k = (A.uid * 65536 + D.uid) * 8 + flags;
+      const k = (A.uid * 65536 + D.uid) * 16 + flags;
       let tab = G.res.get(k);
       if (!tab) {
         if (pairNeeds && !o) o = Engine.fightPair(view, att, def, A, D, { attType: a, defType: d, attAt, defAt, gone });
