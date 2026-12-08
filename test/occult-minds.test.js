@@ -388,3 +388,24 @@ test('the Nameless Legion: the Changed more often in the Reading Room, and a dra
   run.pacts = ['namelessLegion', 'namelessLegion'];
   assert.equal(Run.readingDraw(run, 'changed', 1).draft.length, base + 2);
 });
+
+test('a save keeps every gift waiting on the map (a rite draft too) and what the Last Covenant lent', () => {
+  const run = Run.newRun({ seed: 9 });
+  run.act = 2;
+  run.pacts = ['endlessMuster', 'fleshCovenant', 'unseenPatron', 'choirBelow', 'lastCovenant'];
+  run.lore = { hereticsGospel: 1 };
+  Run.masterBoons(run); Run.floorBoons(run);
+  const kinds = run.boons.map(b => b.kind).sort();
+  assert.deepEqual(kinds, ['covenant', 'notes', 'recruit', 'relic', 'rite', 'rite']);
+  const i = run.boons.findIndex(b => b.kind === 'covenant'), id = Run.boonChoices(run, i).draft[0], u = Run.mutationRecipients(run, id)[0];
+  assert.ok(Run.claimBoon(run, i, { id, uid: u.uid }));
+  const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  assert.deepEqual(back.boons.map(b => b.kind).sort(), kinds.filter(k => k !== 'covenant'));
+  assert.deepEqual(back.army.find(x => x.uid === u.uid).lent, [id]);
+  // Claimed after the load, each still pays.
+  for (let k = back.boons.length - 1; k >= 0; k--) {
+    const ch = Run.boonChoices(back, k);
+    const pick = ch.kind === 'recruit' ? { i: 0 } : ch.kind === 'notes' ? { id: ch.draft[0], uid: Run.mutationRecipients(back, ch.draft[0])[0].uid } : { id: ch.draft[0] };
+    assert.ok(Run.claimBoon(back, k, pick), ch.kind);
+  }
+});

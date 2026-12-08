@@ -69,6 +69,8 @@
     const kits = new Map();
     for (const u of run.army || []) {
       u.quirks = quirks(u.quirks);
+      // The Last Covenant's lent mutations: only those the soldier still holds.
+      if (u.lent != null) { u.lent = Array.isArray(u.lent) ? u.lent.filter(q => u.quirks.includes(q)) : []; if (!u.lent.length) delete u.lent; }
       if (run.startId === 'watch' && u.type === 'mine' && !u.admitted) {
         const base = C.watchTrap(u);
         const kit = base || C.WATCH_TRAPS[trapIndex % C.WATCH_TRAPS.length];
@@ -134,7 +136,15 @@
       }
       run.pacts = Array.isArray(run.pacts) ? run.pacts.filter(id => Object.hasOwn(C.PACTS, id)) : [];
       anatomyOf(run);
-      run.boons = Array.isArray(run.boons) ? run.boons.filter(b => b && (b.kind === 'notes' ? Array.isArray(b.draft) : b.kind === 'inherit' && typeof b.uid === 'string')) : [];
+      // The gifts waiting on the map, each kind by its shape (docs/OCCULT_OVERHAUL.md sections 5 to 7).
+      const boonOk = b => {
+        if (!b || typeof b !== 'object') return false;
+        if (b.kind === 'inherit') return typeof b.uid === 'string';
+        if (b.kind === 'recruit') return Array.isArray(b.offers);
+        if (b.kind === 'covenant') return Array.isArray(b.draft) && typeof b.floor === 'number';
+        return ['notes', 'rite', 'relic'].includes(b.kind) && Array.isArray(b.draft);
+      };
+      run.boons = Array.isArray(run.boons) ? run.boons.filter(boonOk) : [];
       run.lore = Object.fromEntries(Object.entries(C.LORE).flatMap(([id, item]) =>
         run.lore?.[id] > 0 ? [[id, Math.min(item.max || Engine.MANY, Engine.copies(run.lore, id))]] : []));
       run.bargains = Object.fromEntries(Object.keys(C.BOSS_POOL).flatMap(act => Array.isArray(run.bargains?.[act])
