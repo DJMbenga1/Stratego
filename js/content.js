@@ -816,7 +816,7 @@
   const abilityRuns = (q, type) => !!(QUIRKS[q] && I_(type) && (QUIRKS[q].runs ? QUIRKS[q].runs(type) : I_(type).mover));
   const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse && !QUIRKS[q].only && !QUIRKS[q].flag);
   // The common pool for a run (js/run.js): EARNABLE, and each flagged ability whose flag the run holds.
-  // An expedition's own flagged abilities (only: its id) join its pool too (party: run.start). A track's own (the Order's
+  // An expedition's own flagged abilities (only: its id) join its pool too (party: run.startId). A track's own (the Order's
   // tide-marks, the Works' fittings: track) come only by their track.
   const earnableFor = (flags, party) => EARNABLE.concat(Object.keys(QUIRKS).filter(q => QUIRKS[q].flag && !QUIRKS[q].track && (!QUIRKS[q].only || QUIRKS[q].only === party) && !QUIRKS[q].curse && flags && flags[QUIRKS[q].flag]));
   // The curses are never doubled by the Copying Press (docs/STACKING.md 5.2): the engine learns which they are here.
@@ -2906,9 +2906,9 @@
     sellFace: { name: 'Sell it a face', icon: 'i_bargain_face', price: -10, text: 'The master learns one of your hidden pieces at the start. If it cannot take a face, it takes 10 sanity.' },
     sellHour: { name: 'Sell it an hour', icon: 'i_bargain_hour', price: -8, turn: 10, min: 20, text: 'At half your starting field, the master reveals your last moved piece.' },
     // The four Terror reserves, kept as choices (the switches stay off). Each is this floor's master fight only.
-    lightSleep: { name: 'Let it sleep light', icon: 'i_bargain_light', price: -8, text: 'This master’s recurring twists need one fewer loss, and its ordeal may trigger sooner.' },
+    lightSleep: { name: 'Let it sleep light', icon: 'i_bargain_light', price: -8, text: 'This master’s recurring twists need one fewer loss, and its ordeals may trigger sooner.' },
     nameFaces: { name: 'Name two faces', icon: 'i_bargain_faces', price: -14, short: 10, text: 'This master learns two of your pieces at the start, never your Lullaby, a disguised piece or a Lidless one. Each face it cannot take costs 10 sanity.' },
-    harshForm: { name: 'Take the harsh form', icon: 'i_bargain_harsh', price: -8, max: 1, text: 'This master’s ordeal takes its harsh form.' },
+    harshForm: { name: 'Take the harsh form', icon: 'i_bargain_harsh', price: -8, max: 1, text: 'This master’s ordeals take their harsh form.' },
     dreadToll: { name: 'Pay the dread', icon: 'i_bargain_dread', price: -6, text: 'In this master’s fight, seeing a horror that already costs sanity costs 1 more.' },
   };
   const PACTS = {
@@ -3698,10 +3698,10 @@
     gate: ['frost', 'pinning', 'wearyFeet', 'noRetreat', 'undertow', 'rider'] };
   // Pairs never dealt together ('wall': any walled master; 'brand:sapper': the Brand on your 3s).
   const ORDEAL_EXCLUDE = [['familyLikeness', 'seenIsSpent'], ['brand:sapper', 'wall'], ['brand:mine', 'wall']];
-  /* The Terrors' hooks (docs/TERRORS.md 14, built as data for the Terrors pass to switch on): at Terror 3 a master's
-   * ordeals are sealed (its deck shown) until the battle begins, after the lineup is locked; at Terror 5 every master
-   * brings a second ordeal from its deck (or its floor's pool), sealed too under Terror 3. */
-  const ORDEAL_TERRORS = { seal: 3, second: 5 };
+  /* The ordeals' reserves (docs/TERRORS.md 15; once Terrors 3 and 5): Sealed Ordeals hides a master's ordeals (its deck
+   * shown) until the battle begins, after the lineup is locked; Two Ordeals brings a second from its deck (or its
+   * floor's pool), sealed too while Sealed Ordeals is on. Each is a reserve id (C.TERROR_RESERVES). */
+  const ORDEAL_TERRORS = { seal: 'sealed', second: 'two' };
   const ordealLine = (o) => { const O = ORDEALS[o.id]; return O ? O.line(o.params || O.params || null) : ''; };
   // The ordeal's state for the fight bar ('' when it has none).
   const ordealState = (o, g) => { const O = ORDEALS[o.id]; return O && O.state ? O.state(g, o) : ''; };
@@ -3714,7 +3714,8 @@
       if (!O) continue;
       if (o.sealed) {
         const may = (o.deck || []).filter(id => ORDEALS[id] && ORDEALS[id].built).map(id => ORDEALS[id].name);
-        out.push(may.length > 1 ? `Ordeal: sealed until the battle begins: ${may.slice(0, -1).join(', ')} or ${may[may.length - 1]}.` : 'Ordeal: sealed until the battle begins.');
+        out.push(may.length > 1 ? `Ordeal: sealed until the battle begins: ${may.slice(0, -1).join(', ')} or ${may[may.length - 1]}.`
+          : may.length ? `Ordeal: sealed until the battle begins, though it can only be ${may[0]}.` : 'Ordeal: sealed until the battle begins.');
         continue;
       }
       out.push(`Ordeal: ${O.name}. ${ordealLine(o)}`);
@@ -3732,19 +3733,32 @@
   const bossText = b => b.text;
   const BOSS_POOL = { 1: ['curator', 'watchman'], 2: ['restorer', 'lodger'], 3: ['vigil', 'follower'], 4: ['mourner', 'unpicker'], 5: ['climber', 'mothmother'], 6: ['sleeper', 'mare'] };
 
-  /* Terrors (docs/TERRORS.md 14, which overrides section 2). Five rules, one added at each Terror, kept by
-   * the ones below. A win at Terror n with an expedition opens Terror n+1 for that expedition only. */
-  const TERROR = { rest: 5, sanity: 6, scale: 1.1, over: 2, inn: 5 };
+  /* Terrors (docs/TERRORS.md 15, which overrides sections 2 and 14; the owner, 8 Dec 2026: the first five felt weak and
+   * outdated). Five rules, one added at each Terror and kept by the ones below; each bends what the game is about (who
+   * strikes, what you carry down, how you set up, what stays dead, how the descent ends) rather than a number. A win at
+   * Terror n with an expedition opens Terror n+1 for that expedition only. */
+  const TERROR = {
+    rest: 5, sanity: 6, scale: 1.1, over: 2, inn: 5,          // the reserves' numbers (Lean Nights, The Host Swells)
+    tithe: { sanity: 8, silver: 40 },                         // The Tithe's prices at each stair
+    unquiet: [1, 1, 1, 2, 2, 2],                              // The Unquiet Host: horrors that rise again, by floor
+    remember: { elite: 1, boss: 3 },                          // They Remember: how many of your last setups each recalls
+  };
   const TERRORS = [
-    { n: 1, id: 'crowded', name: 'Crowded Halls', line: 'Every floor holds one more elite fight.' },
-    { n: 2, id: 'lean', name: 'Lean Nights', line: 'You go down with 6 less sanity, a night’s rest restores 5 less, and the inn restores 7.' },
-    { n: 3, id: 'sealed', name: 'Sealed Ordeals', line: 'A master’s ordeal is hidden, its deck shown, until the battle begins.' },
-    { n: 4, id: 'swell', name: 'The Host Swells', line: 'The horrors bring stronger hosts, masters included. A Floor VI master raises one copied piece a rank.' },
-    { n: 5, id: 'two', name: 'Two Ordeals', line: 'Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force.' },
+    { n: 1, id: 'press', name: 'The Press', line: 'In every fight the horrors’ strongest piece fights with Relentless (once a fight, after it wins an attack, it attacks again). In an elite or master fight their two strongest do.' },
+    { n: 2, id: 'tithe', name: 'The Tithe', line: `At each stair down the house takes a tithe of your choosing: one of your relics, ${TERROR.tithe.sanity} sanity, ${TERROR.tithe.silver} silver, or a soldier, who sits out the floor below.` },
+    { n: 3, id: 'remember', name: 'They Remember', line: 'Old Habits stands in every elite and master fight: a piece of yours set where a piece of its rank (or a trap, or your Lullaby) stood at the start of your last fight starts face up. A master remembers your last three.' },
+    { n: 4, id: 'unquiet', name: 'The Unquiet Host', line: 'In every fight the first horror to fall rises again, hidden, on their back row. From Floor IV, the first two.' },
+    { n: 5, id: 'both', name: 'The Vault Keeps Both', line: 'On Floor VI both masters wait. When the first falls the second wakes at once, with no rest between; a piece that fell to the first cannot be fielded against the second, and both masters’ ordeals take their harsh form.' },
   ];
-  // Reserves (docs/TERRORS.md 14 and section 2). All off. A bot run may name them in opts.reserves.
-  // The four ideas are in the game as Reading Room bargains (lightSleep, nameFaces, harshForm, dreadToll), this floor's master only.
+  // Reserves (docs/TERRORS.md 15). All off. A bot run may name them in opts.reserves. The first five were the Terrors
+  // until 8 Dec 2026; the last four are in the game as Reading Room bargains (lightSleep, nameFaces, harshForm,
+  // dreadToll), this floor's master only.
   const TERROR_RESERVES = {
+    crowded: { on: false, name: 'Crowded Halls', line: 'Every floor holds one more elite fight.' },
+    lean: { on: false, name: 'Lean Nights', line: `You go down with ${TERROR.sanity} less sanity, a night’s rest restores ${TERROR.rest} less, and the inn restores ${INN.restore - TERROR.inn}.` },
+    sealed: { on: false, name: 'Sealed Ordeals', line: 'A master’s ordeal is hidden, its deck shown, until the battle begins.' },
+    swell: { on: false, name: 'The Host Swells', line: 'The horrors bring stronger hosts, masters included. A Floor VI master raises one copied piece a rank.' },
+    two: { on: false, name: 'Two Ordeals', line: 'Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force.' },
     lightSleepers: { on: false, name: 'Light Sleepers', line: 'Masters’ recurring twists and some ordeals trigger after fewer losses.' },
     knownFaces: { on: false, name: 'Known Faces', line: 'Every elite and master starts the fight knowing two of your pieces, never your Lullaby and never a disguised piece.' },
     dread: { on: false, name: 'Dread', line: 'Seeing a horror that already costs sanity costs 1 more.' },
@@ -3855,7 +3869,7 @@
       doctrine: { name: 'Unreadable', text: 'They learn nothing from your moves. A horror beside two of yours can only attack. Under half sanity, once a fight, move one horror, even into its own side (4 sanity; free while Shaken).' },
       signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act until its army loses another piece. If it survives, you may commit it to fight for you (4 sanity) or let it go.' },
       track: { name: 'Case files and Treatment', text: 'Each master: one more horror revealed per fight (up to 3). +2 sanity per held horror destroyed. Sightings cost half.' },
-      mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, treatment: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
+      mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
       units: ['warlord', 'major', 'sapper', 'runner', 'seer', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
     works: { name: 'The Machinist’s Works', unlock: { win: true }, short: "Machinists of the Tide Engine, sending their own creations into the depths.", cap: 10,
       text: 'Machinists from the Tide Engine’s own shop descend with a walking engine, hoping to put the newly discovered power to industrial use.',
@@ -4783,6 +4797,10 @@
     return `The sea comes in.${drown}${d.floated ? ` ${d.floated > 1 ? 'The Volumes float' : 'A Volume floats'} forward, shown.` : ''}`;
   };
   // Turncoats: as the battle begins (e.data.types: the turned pieces' kinds).
+  // The Terrors in the fight (docs/TERRORS.md 15, js/terrors.js). e.side holds the rule: the horrors'.
+  FIRED.unquiet = (e, o) => { const t = (e.data && e.data.types) || []; const who = e.side === o ? 'your' : 'their';
+    return `The Unquiet Host: ${list1(t.map(x => `${who} fallen ${short(e.side, x)}`))} ${t.length > 1 ? 'rise' : 'rises'} again, face down, on ${who} back row.`; };
+  RULE_NAMES.unquiet = 'The Unquiet Host'; RULE_ICON.unquiet = 'i_skull'; FIRED_KIND.unquiet = 'other';
   FIRED.turncoats = (e, o) => { const t = (e.data && e.data.types) || []; return `Turncoats: ${list1(t.map(x => `${e.side === o ? 'their' : 'your'} ${short(e.side === o ? Engine.opponent(o) : o, x)}`))} ${t.length > 1 ? 'fight' : 'fights'} for the horrors.`; };
   FIRED.turningGlass = (e, o) => e.data && e.data.kind === 'righted' ? `The glass turns back: ${e.side === o ? 'your' : 'their'} ranks fight as printed.`
     : `The glass turns: ${e.side === o ? 'your' : 'their'} ranks fight upside down, 7 as 1 and 1 as 7.`;
@@ -5523,7 +5541,99 @@
     return `How they play here. ${aiSay(aiSkillOf(act, 'fight'))} Elites play a step sharper, the master two steps.`;
   }
 
+  /* ---------- The accessions register (docs/ACCESSIONS.md; docs/UNLOCKS_AUDIT.md 4) ----------
+   * An accession is content sealed until its deed is done once, in any descent, won or lost (meta.accessions). Sealed,
+   * it is in no pool, so a descent with nothing accessioned plays as it did; open, it is one more card that may be dealt,
+   * held, stacked and doubled like any other. family: the table it is in; id: its record; deed: the words printed on
+   * the sealed entry (a goal, never advice); done(d): whether a descent's deeds did it (d: Run.deedsOf, with the seals
+   * of the meta). An expedition's own accession is dealt only in that expedition's descents (its record's `only`). */
+  const at = (k, n = 1) => d => (d[k] || 0) >= n;
+  const sealed = (id, t) => d => (d['seal:' + id] == null ? -1 : d['seal:' + id]) >= t;
+  const ACCESSIONS = {
+    // The masters' trophies: slay that master.
+    curators_shelfmark: { family: 'relic', id: 'curators_shelfmark', deed: 'Slay the Curator.', done: at('slay:curator') },
+    watchmans_lamp: { family: 'relic', id: 'watchmans_lamp', deed: 'Slay the Watchman.', done: at('slay:watchman') },
+    restorers_thread: { family: 'relic', id: 'restorers_thread', deed: 'Slay the Restorer.', done: at('slay:restorer') },
+    lodgers_rentbook: { family: 'relic', id: 'lodgers_rentbook', deed: 'Slay the Lodger.', done: at('slay:lodger') },
+    vigilsFrost: { family: 'rite', id: 'vigilsFrost', deed: 'Slay the Vigil.', done: at('slay:vigil') },
+    followers_glass: { family: 'relic', id: 'followers_glass', deed: 'Slay the Follower.', done: at('slay:follower') },
+    mourning_ring: { family: 'relic', id: 'mourning_ring', deed: 'Slay the Mourner.', done: at('slay:mourner') },
+    unpickers_needle: { family: 'relic', id: 'unpickers_needle', deed: 'Slay the Unpicker.', done: at('slay:unpicker') },
+    climbersRope: { family: 'rite', id: 'climbersRope', deed: 'Slay the Climber.', done: at('slay:climber') },
+    mothmothers_wick: { family: 'relic', id: 'mothmothers_wick', deed: 'Slay the Moth-Mother.', done: at('slay:mothmother') },
+    spentDream: { family: 'rite', id: 'spentDream', deed: 'Slay the Sleeper.', done: at('slay:sleeper') },
+    mares_bridle: { family: 'relic', id: 'mares_bridle', deed: 'Slay the Mare.', done: at('slay:mare') },
+    // Ways to win.
+    trespass_warrant: { family: 'relic', id: 'trespass_warrant', deed: 'Win a fight by the Breach.', done: at('winBy:breach') },
+    broken_colours: { family: 'relic', id: 'broken_colours', deed: 'Win a fight by the Rout.', done: at('winBy:rout') },
+    headlessHost: { family: 'rite', id: 'headlessHost', deed: 'Win a fight in which a 1 of yours struck down their 7.', done: at('oneStruckSeven') },
+    // The battlefield conditions.
+    stack_key: { family: 'relic', id: 'stack_key', deed: 'Win a fight in which the Shifting Shelves changed twice.', done: at('shelvesTwice') },
+    copyists_gloves: { family: 'relic', id: 'copyists_gloves', deed: 'Read the Forbidden Manuscript in three fights of one descent.', done: at('manuscript', 3) },
+    // Events and actions.
+    sealed_muster_roll: { family: 'relic', id: 'sealed_muster_roll', deed: 'Win a fight with five of your pieces still unseen.', done: at('unseenFive') },
+    twice_told_tale: { family: 'relic', id: 'twice_told_tale', deed: 'Slay a master in a fight in which you used your signature.', done: at('signatureMaster') },
+    sounding_cane: { family: 'relic', id: 'sounding_cane', deed: 'Win a fight in which a horror you Probed then fell to you.', done: at('probedFell') },
+    warded_tome: { family: 'relic', id: 'warded_tome', deed: 'Win a fight in which one of their 1s fell to a trap of yours.', done: at('trapTookOne') },
+    // Feats, information and setup.
+    gallantry_medal: { family: 'relic', id: 'gallantry_medal', deed: 'Make three Heroic Defences in one descent.', done: at('heroic', 3) },
+    reapers_ledger: { family: 'relic', id: 'reapers_ledger', deed: 'Fell two horrors at a stroke.', done: at('stroke') },
+    parley_flag: { family: 'relic', id: 'parley_flag', deed: 'Win a fight in which every piece you fielded was shown.', done: at('allShown') },
+    thinnedVeil: { family: 'rite', id: 'thinnedVeil', deed: 'Win a fight by the Breach within ten rounds.', done: at('breachTen') },
+    // New flesh.
+    takenMantle: { family: 'mutation', id: 'takenMantle', deed: 'Slay the Restorer.', done: at('slay:restorer') },
+    mirroredFlesh: { family: 'mutation', id: 'mirroredFlesh', deed: 'Slay a master under the Looking-Glass or the Turning Glass.', done: at('masterGlass') },
+    glassSkin: { family: 'mutation', id: 'glassSkin', deed: 'Win a fight under Family Likeness.', done: at('familyWin') },
+    manyMouths: { family: 'mutation', id: 'manyMouths', deed: 'Fell two horrors at a stroke.', done: at('stroke') },
+    // The descent.
+    annotated_floorplan: { family: 'relic', id: 'annotated_floorplan', deed: 'Win four elite fights in one descent.', done: at('eliteWon', 4) },
+    quartermasters_chit: { family: 'relic', id: 'quartermasters_chit', deed: 'Visit the Quartermaster in a descent.', done: at('quartermaster') },
+    garrison_diary: { family: 'relic', id: 'garrison_diary', deed: 'Win an elite fight on four floors of one descent.', done: at('eliteFloors', 4) },
+    bell_rope: { family: 'relic', id: 'bell_rope', deed: 'Reach Floor IV carrying three Haunts.', done: at('hauntsDeep') },
+    gamblers_rosary: { family: 'relic', id: 'gamblers_rosary', deed: 'Make three ambushes in one fight.', done: at('ambushThree') },
+    burial_club_card: { family: 'relic', id: 'burial_club_card', deed: 'Win a fight in which five of your pieces fell.', done: at('fiveFellWon') },
+    // Sanity, pacts and lore.
+    hearth_stone: { family: 'relic', id: 'hearth_stone', deed: 'Win a fight in which the house took 8 sanity or more.', done: at('houseEight') },
+    plumb_line: { family: 'relic', id: 'plumb_line', deed: 'Begin ten fights of one descent Steady.', done: at('steadyStart', 10) },
+    grammarWaking: { family: 'lore', id: 'grammarWaking', deed: 'Slay three masters in one descent after they woke.', done: at('wokeSlain', 3) },
+    huntersCovenant: { family: 'pact', id: 'huntersCovenant', deed: 'Come back up at Terror 1 with any expedition.', done: sealed('any', 1) },
+    nightSexton: { family: 'pact', id: 'nightSexton', deed: 'Rest at six rest sites in one descent.', done: at('rested', 6) },
+    wanderersOath: { family: 'pact', id: 'wanderersOath', deed: 'Meet a rare room.', done: at('rareRoom') },
+    bookExchanges: { family: 'lore', id: 'bookExchanges', deed: 'Win a fight in which you made three tactical swaps.', done: at('swapsThree') },
+    marshalBelow: { family: 'pact', id: 'marshalBelow', deed: 'Win a fight in which you took three earned actions in one turn.', done: at('earnedTurn') },
+    hand_of_glory: { family: 'relic', id: 'hand_of_glory', deed: 'Strike four bargains in one descent.', done: at('bargains', 4) },
+  };
+  // The expeditions' accessions (docs/ACCESSIONS.md 4): a variant at each one's Terror 3 seal, an event of its own at
+  // its Terror 1 seal (the three that had none), and its badges in gilt with a page of its lore at its Terror 5 seal.
+  const SEAL_PARTIES = ['grandarmy', 'dig', 'burglars', 'order', 'kennel', 'asylum', 'works', 'watch'];
+  const PARTY_WORD = { grandarmy: 'the Grand Army', dig: 'the Dig', burglars: 'the Burglars', order: 'the Order', kennel: 'the Kennel', asylum: 'the Asylum', works: 'the Works', watch: 'the Watch' };
+  for (const id of SEAL_PARTIES) {
+    ACCESSIONS['variant:' + id] = { family: 'variant', id, party: id, deed: `Come back up at Terror 3 with ${PARTY_WORD[id]}.`, done: sealed(id, 3) };
+    ACCESSIONS['gilt:' + id] = { family: 'badge', id, party: id, deed: `Come back up at Terror 5 with ${PARTY_WORD[id]}.`, done: sealed(id, 5) };
+  }
+  for (const [id, ev] of [['grandarmy', 'regimentalReunion'], ['burglars', 'lockedCase'], ['works', 'seizedBoiler']])
+    ACCESSIONS['event:' + ev] = { family: 'event', id: ev, party: id, deed: `Come back up at Terror 1 with ${PARTY_WORD[id]}.`, done: sealed(id, 1) };
+  for (const [k, A] of Object.entries(ACCESSIONS)) A.key = k;
+  // The record an accession seals ({} where it is no record of a table: a badge).
+  function accessionRecord(A) {
+    if (!A) return null;
+    if (A.family === 'relic') return RELICS[A.id] || null;
+    if (A.family === 'rite') return RITES[A.id] || null;
+    if (A.family === 'mutation') return MUTATIONS[A.id] || null;
+    if (A.family === 'pact') return PACTS[A.id] || null;
+    if (A.family === 'lore') return LORE[A.id] || null;
+    if (A.family === 'event') return EVENTS.find(e => e.id === A.id) || null;
+    if (A.family === 'variant') return (STARTS[A.id] && STARTS[A.id].variant) || null;
+    return null;
+  }
+  const accessionName = A => { const r = accessionRecord(A); if (A.family === 'badge') return `${PARTY_WORD[A.id].replace(/^the /, 'The ')}’s gilt badges`; return r ? (r.name || r.title || A.id) : A.id; };
+  // Each record names its accession (rec.unlock), read by the draws (Run.unlockOpen).
+  for (const A of Object.values(ACCESSIONS)) { const r = accessionRecord(A); if (r && !r.unlock) r.unlock = A.key; }
+  /* Which accessions a descent's deeds open: d, the deeds (run.deeds and the seals); open, those already open. */
+  const accessionsDone = (d, open) => Object.values(ACCESSIONS).filter(A => !(open && open[A.key]) && A.done(d || {})).map(A => A.key);
+
   return {
+    ACCESSIONS, accessionRecord, accessionName, accessionsDone, SEAL_PARTIES, PARTY_WORD,
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,

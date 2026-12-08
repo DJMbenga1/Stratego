@@ -231,10 +231,11 @@ test('the Asylum’s case files: one more hidden horror known at the start of a 
   assert.equal(run.fight.startNotes.filter(n => n.kind === 'casefile').length, 0);
 });
 
-test('terrors: Lean Nights cuts the purse, and Light Sleepers (a reserve) brings the twists sooner', () => {
-  const r0 = Run.newRun({ seed: 3 }), r4 = Run.newRun({ seed: 3, terror: 4 });
+test('reserves: Lean Nights cuts the purse, and Light Sleepers brings the twists sooner', () => {
+  const r0 = Run.newRun({ seed: 3 }), r4 = Run.newRun({ seed: 3, bot: true, reserves: ['lean'] });
   assert.equal(r4.maxSanity, r0.maxSanity - C.TERROR.sanity);
-  assert.equal(Run.restAmount(Run.newRun({ seed: 3, terror: 2 })), C.SANITY.rest - C.TERROR.rest);
+  assert.equal(Run.newRun({ seed: 3, terror: 5 }).maxSanity, r0.maxSanity, 'no Terror cuts the purse since 8 Dec 2026');
+  assert.equal(Run.restAmount(Run.newRun({ seed: 3, bot: true, reserves: ['lean'] })), C.SANITY.rest - C.TERROR.rest);
   assert.equal(Run.restAmount(r0), C.SANITY.rest);
   assert.equal(Run.innRestore(r0), C.INN.restore);
   assert.equal(Run.innRestore(r4), C.INN.restore - C.TERROR.inn);

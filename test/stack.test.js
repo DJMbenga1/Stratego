@@ -420,7 +420,7 @@ test('abilities: a piece may learn one it holds; each copy on the same piece fad
   const N = 12000;
   const p = have => { let n = 0; for (let k = 0; k < N; k++) if (Run.rollAbility(run, 'major', have, 1, 1) === 'steady') n++; return n / N; };
   // The pool is the descent's own (C.earnableFor): the base rules add the flagged abilities to the earnable list.
-  const peers = C.earnableFor(run.flags, run.start).filter(id => id !== 'steady' && C.QUIRKS[id].tier === 1 && C.QUIRKS[id].fits('major')).length;
+  const peers = C.earnableFor(run.flags, run.startId).filter(id => id !== 'steady' && C.QUIRKS[id].tier === 1 && C.QUIRKS[id].fits('major')).length;
   const expected = held => C.STACK_FADE ** held / (peers + C.STACK_FADE ** held);
   near(p([]), expected(0), 0.02, 'none held');
   near(p(['steady']), expected(1), 0.02, 'one held');

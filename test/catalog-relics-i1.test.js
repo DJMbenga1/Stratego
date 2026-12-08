@@ -28,7 +28,7 @@ function ending(run, standing, down) {
 const movers = run => run.army.filter(u => INFO[u.type].mover);
 const summary = () => ({ quirks: [] });
 // Abilities a soldier of each of these roles can learn (the earnable ones, common first).
-const fitting = (run, ...types) => C.earnableFor(run.flags, run.start).filter(q => types.every(t => C.QUIRKS[q].fits(t)) && !C.QUIRKS[q].curse);
+const fitting = (run, ...types) => C.earnableFor(run.flags, run.startId).filter(q => types.every(t => C.QUIRKS[q].fits(t)) && !C.QUIRKS[q].curse);
 
 test('batch I1: every relic has its flag, icon, stack line and mod defaults, and is dealt only to its expedition with its flag', () => {
   for (const id of BATCH) {

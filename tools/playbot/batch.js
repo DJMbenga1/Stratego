@@ -8,6 +8,8 @@
  *   rules; by default every fight plays the game's combat rules, Run.combatOf)
  * node tools/playbot/batch.js ... --flags classic   (the rules' flags, Run.setFlags, a comma list: every flag is a base rule, so
  *   by default a descent plays them all; 'classic' plays none, '-rewardEconomy' names one off, 'classic,grants' only that one)
+ * node tools/playbot/batch.js ... --unlocks none   (deal only what a new player is dealt; by default every accession of the
+ *   register is dealt, as the owner plays: docs/ACCESSIONS.md)
  */
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const os = require('os');
@@ -31,6 +33,8 @@ if (isMainThread) {
   if (args.terror != null) cfg.terror = +args.terror;   // --terror n: the descent sets out at Terror n
   if (args['terror-only'] != null) cfg.terrorSet = [+args['terror-only']];   // --terror-only n: that rule alone
   if (args.combat === 'classic' || args.classic) cfg.combat = {};   // --combat classic (or --classic): the fights play the classic combat rules
+  // --unlocks none: only what a new player is dealt (docs/ACCESSIONS.md); the default deals every accession, as the owner plays.
+  if (cfg.unlocks == null) cfg.unlocks = args.unlocks === 'none' ? null : 'all';
   if (args.flags) cfg.flags = String(args.flags).split(',').filter(Boolean);   // --flags classic: the classic rules' flags (none)
   const jobs = Array.from({ length: runs }, (_, i) => seed0 + i);
   const results = [];

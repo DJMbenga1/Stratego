@@ -20,7 +20,7 @@ function descent(relics, start, seed) {
 }
 const summary = () => ({ quirks: [] });
 // An ordinary ability (earnable, common to rare, never a curse) that fits each of these roles.
-const fitting = (run, ...types) => C.earnableFor(run.flags, run.start)
+const fitting = (run, ...types) => C.earnableFor(run.flags, run.startId)
   .filter(q => types.every(t => C.QUIRKS[q].fits(t)) && !C.QUIRKS[q].curse && (C.QUIRKS[q].tier || 1) <= 3);
 // A fight's end as the run reads it: the pieces standing, the memo and mods the fight kept.
 function ending(run, pieces, memo, mods) {

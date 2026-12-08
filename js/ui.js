@@ -96,7 +96,7 @@
    * (owner, 1 Dec 2026: the coach that popped up in play is gone; whoever wants to learn more opens the page). */
   const TIPS = {
     visitReading: () => 'Buying a rite and reading it are two separate prices. Save enough to read it in the fight where it matters.',
-    terrorOpen: () => 'You came back up. This expedition can now set out at Terror 1: one more rule against you. Win at a Terror to open the next, up to 5. Each expedition keeps its own.',
+    terrorOpen: () => `You came back up. This expedition can now set out at Terror 1, ${C.TERRORS[0].name}: one more rule against you. Win at a Terror to open the next, up to 5. Each expedition keeps its own.`,
     terrorRun: () => 'A Terror’s rules are under Rules in force (T), and on the floor’s card.',
     haunted: () => 'Each Haunt drains sanity as soon as you enter a room. A night’s rest clears them all.',
     tideBook: () => 'The Tide-Book keeps its pages. Raise a piece that can live through the fight and Evensong pays one sanity back.',
@@ -347,7 +347,7 @@
     meta.terrors = meta.terrors || {};
     meta.terrors[startId] = { won: row.won, pick: n, carried: row.carried };
     delete meta.terrorNote;
-    run = Run.newRun({ start: startId, terror: n, first: !meta.runs });
+    run = Run.newRun({ start: startId, terror: n, first: !meta.runs, unlocks: ALL_ACCESSIONS_OPEN ? 'all' : Object.assign({}, meta.accessions) });
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
     meta.runs++; saveMeta();
     SND.play('sting-set-out');
@@ -543,7 +543,7 @@
   function arrangeUnit(uid, keyboard) {
     if (ui.lastFight || !Run.canEditLineup(run)) return;
     const f = run.fight, unit = run.army.find(u => u.uid === uid);
-    if (!unit || Run.relapses(run, unit)) return;
+    if (!unit || Run.benched(run, unit)) return;
     const was = f.lineup.slice(), bench = f.bench.slice(), fielded = was.includes(uid);
     const incoming = ui.luSel;
     if (!Run.editLineup(run)) return;
@@ -588,7 +588,7 @@
   }
   // The keyboard's cursor over the lineup's chips: two rows, the lineup and the bench.
   function lineupRows() {
-    return [lineupUnits(), benchUnits()].map(units => units.filter(u => !Run.relapses(run, u)).sort(byUnit).map(u => u.uid));
+    return [lineupUnits(), benchUnits()].map(units => units.filter(u => !Run.benched(run, u)).sort(byUnit).map(u => u.uid));
   }
   function lineupCursorAt(rows, uid) {
     const row = rows.findIndex(list => list.includes(uid));
@@ -3433,11 +3433,13 @@
     const before = Object.keys(C.STARTS).filter(id => id !== 'library' && partyOpen(id));
     meta.bestAct = Math.max(meta.bestAct || 1, o.act);
     if (o.act >= 3) meta.unlocked.deep = true;
-    const beforeMeta = JSON.parse(JSON.stringify(meta));
-    Object.assign(meta, Run.metaAfterEnd(meta, { startId: run.startId, terror: Run.terror(run), won: !!o.won, act: o.act }));
-    o.terrorLine = o.won ? (Run.terror(run) >= 5 ? `${run.startName.replace(/^The /, 'The ')} has come back up from every Terror.` : `Terror ${Math.min(5, Run.terror(run) + 1)} opens for ${run.startName.replace(/^The /, 'the ')}.`) : (run.migratedTerror ? `This descent began before the Terrors; it counts as Terror ${Run.terror(run)}.` : '');
-    if (!o.won) Object.assign(meta, beforeMeta);
+    // What the descent opens is written won or lost (a lost descent keeps what it accessioned); the end card names a
+    // Terror only when one opened.
+    const metaBefore = JSON.parse(JSON.stringify(meta));
+    Object.assign(meta, Run.metaAfterEnd(meta, { startId: run.startId, terror: Run.terror(run), won: !!o.won, act: o.act, deeds: Run.deedsOf ? Run.deedsOf(run) : null }));
+    o.terrorLine = Run.terrorEndLine(metaBefore, meta, run, !!o.won);
     run.newlyOpen = Object.keys(C.STARTS).filter(id => id !== 'library' && partyOpen(id) && before.indexOf(id) < 0);
+    run.accessioned = (meta.lastAccessioned || []).slice();
     saveMeta();
     store.del('facedown.run');
   }
@@ -4213,6 +4215,7 @@
       else if (run.screen === 'camp') html += renderCamp();
       else if (run.screen === 'stair') html += renderStair();
       else if (run.screen === 'pact-stair') html += renderPactStair();
+      else if (run.screen === 'tithe') html += renderTithe();
       else if (run.screen === 'event') html += renderEvent();
       else if (run.screen === 'over') html += renderOver();
     }
@@ -4284,7 +4287,7 @@
     return [floor, run.fight.kind === 'boss' ? 2 : 1];
   }
   // What the main tab is called on each screen.
-  const SCREEN_TAB = { stair: 'Stair', 'pact-stair': 'Stair', fight: 'Fight', map: 'Map', reward: 'Spoils', recruit: 'Recruit', shop: 'Trader', reading: 'Reading Room', camp: 'Rest', event: 'Event', over: 'Descent' };
+  const SCREEN_TAB = { stair: 'Stair', 'pact-stair': 'Stair', tithe: 'Stair', fight: 'Fight', map: 'Map', reward: 'Spoils', recruit: 'Recruit', shop: 'Trader', reading: 'Reading Room', camp: 'Rest', event: 'Event', over: 'Descent' };
   function tabsHtml() {
     const main = ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map';
     if (ui.lastFight || run.screen === 'fight') {
@@ -4350,6 +4353,7 @@
         <button type="button" class="btn ${canContinue ? 'ghost' : ''}" data-act="starts">Begin a new descent</button>
         <button type="button" class="btn ghost" data-act="quick" data-id="skirmish">Quick skirmish</button>
         <button type="button" class="btn ghost" data-act="howto">How to play</button>
+        <button type="button" class="btn ghost" data-act="register">The Register</button>
         <button type="button" class="btn ghost" data-act="menu">Settings</button>
       </div>
       ${oldSave ? `<p class="meta-line">${esc(Run.OLD_SAVE)}</p>` : ''}
@@ -4357,6 +4361,23 @@
     </section>`;
   }
 
+  /* The accessions register (docs/ACCESSIONS.md): every entry, open or sealed, with its deed. Off the title, never in
+   * play. */
+  const FAMILY_WORD = { relic: 'Relics', rite: 'Rites', mutation: 'Mutations', pact: 'Pacts', lore: 'Lore', event: 'Rooms', variant: 'Expeditions', badge: 'Gilt' };
+  function renderRegister() {
+    const open = meta.accessions || {}, all = Object.values(C.ACCESSIONS);
+    const n = all.filter(A => open[A.key]).length;
+    const groups = Object.keys(FAMILY_WORD).map(f => {
+      const list = all.filter(A => A.family === f);
+      if (!list.length) return '';
+      return `<h3>${FAMILY_WORD[f]}</h3><ul class="register">${list.map(A => {
+        const got = !!open[A.key], rec = C.accessionRecord(A);
+        const what = got || ALL_ACCESSIONS_OPEN ? `<b>${esc(C.accessionName(A))}.</b> ${esc((rec && (rec.text || rec.line)) || '')}` : '<b>Sealed.</b>';
+        return `<li class="${got ? 'open' : 'sealed'}">${what} <span class="small">${got ? 'Accessioned.' : esc(A.deed)}</span></li>`;
+      }).join('')}</ul>`;
+    }).join('');
+    return `<h2>The Register</h2><p>What the descents have recovered from under Wrenhaven. An entry is sealed until its deed is done once, in any descent, won or lost; from then on it may be dealt in every descent. ${n} of ${all.length} accessioned.${ALL_ACCESSIONS_OPEN ? ' For now every entry is dealt, sealed or not.' : ''}</p>${groups}`;
+  }
   function terrorBlurb() {
     const won = Object.keys(C.STARTS).filter(id => id !== 'library').map(id => {
       const t = Run.terrorRow(meta, id);
@@ -4376,6 +4397,9 @@
   }
   // Temporary playtesting switch: retain the normal unlock requirements and earned progress.
   const ALL_EXPEDITIONS_OPEN = true;
+  // The same for the accessions register (the owner, 8 Dec 2026: "I want everything unlocked for me right now"): every
+  // accession is dealt; the deeds are still kept and the register still opens entries, for when it is switched off.
+  const ALL_ACCESSIONS_OPEN = true;
   function partyOpen(id) {
     if (ALL_EXPEDITIONS_OPEN && C.STARTS[id]) return true;
     const u = C.STARTS[id] && C.STARTS[id].unlock;
@@ -4844,6 +4868,7 @@
       if (!lineup) return '';
       const p = pieces.get(u.uid);
       if (f?.stage === 'lineup' && Run.relapses(run, u)) return 'Relapsed to the horrors';
+      if (f?.stage === 'lineup' && Run.sitsOut(run, u)) return run.vault && run.vault.second && (run.vault.fallen || []).includes(u.uid) ? 'Fell to the first master' : 'Sits out this floor';
       if (!f || f.stage === 'lineup' || g?.phase === 'deploy') return lineup.has(u.uid) ? 'In the lineup' : 'In reserve';
       if (!lineup.has(u.uid) && !p) return 'In reserve';
       return p ? (p.alive ? 'On the board' : 'Fallen this fight') : 'Fielded this fight';
@@ -5075,8 +5100,8 @@
     const rk = INFO[u.type].mover ? `<span class="pc-rk">${INFO[u.type].rank}</span>` : '';
     // Under an ordeal that bends ranks, the rank it would fight at, in chalk.
     const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
-    const relapsed = Run.relapses(run, u);
-    const where = relapsed ? 'relapsed to the horrors' : row === 2 ? 'committed reinforcement: send to the bench' : row === 0 ? 'starting on the board: send to the bench' : 'on the bench: take the field';
+    const relapsed = Run.benched(run, u);
+    const where = Run.relapses(run, u) ? 'relapsed to the horrors' : relapsed ? 'sitting out' : row === 2 ? 'committed reinforcement: send to the bench' : row === 0 ? 'starting on the board: send to the bench' : 'on the bench: take the field';
     return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="${inLineup() ? 'lu' : 'arrange-unit'}" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}${isWitness(u.uid) ? ', witness pledged' : ''}`)}" ${relapsed ? 'disabled' : ''}>${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${rk}${fa}${badge}${witnessPin(u.uid)}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
   }
   function lineupActions() {
@@ -5114,7 +5139,7 @@
     const small = you ? `<span class="${rolled('lineup', run.fight.lineup.length)}">${run.fight.lineup.length}/${Run.fieldCap(run)}</span> fielded` : `${total} pieces`;
     const bench = you ? benchUnits().sort(byUnit) : [];
     const reserve = you && run.relics.some(id => ['reserve_battalion', 'second_line', 'emergency_commission', 'final_muster'].includes(id))
-      ? bench.filter(u => INFO[u.type].mover && !Run.relapses(run, u)) : [];
+      ? bench.filter(u => INFO[u.type].mover && !Run.benched(run, u)) : [];
     const priority = reserve.length ? `<label class="small">First reserve
       <select data-reserve-lead><option value="">Roster order</option>${reserve.map(u =>
         `<option value="${esc(u.uid)}" ${u.uid === run.reserveLead ? 'selected' : ''}>${esc(Run.roleName(u))}</option>`).join('')}</select></label>` : '';
@@ -5527,7 +5552,7 @@
    * The screens between fights (spoils, the trader, recruits, the stair, a find, a rest, an event) stand on the plain
    * enamel ground (owner, 8 Dec 2026: Enamel & Signal), with eyes that blink in the dark behind them. The damp, the
    * mould, the RESTRICTED stamp and the manuscript's burn of the restricted stacks (2 Dec 2026) went with the paper. */
-  const STACK_SCREENS = new Set(['reward', 'reading', 'pact-stair', 'shop', 'recruit', 'stair', 'find', 'camp', 'event']);
+  const STACK_SCREENS = new Set(['reward', 'reading', 'pact-stair', 'tithe', 'shop', 'recruit', 'stair', 'find', 'camp', 'event']);
   const stacksScreen = () => page === 'run' && !!run && run.mode === 'run' && tab === 'game' && !ui.lastFight && STACK_SCREENS.has(run.screen);
   function restrictedStacks() {
     const on = stacksScreen();
@@ -6590,6 +6615,24 @@
     return `<span class="art pact-emblem${broken ? ' broken' : ''}"><span class="pact-scene${motion}" style="--pact-scene:var(--sk-pact-${id})" aria-hidden="true"></span></span>`;
   }
 
+  /* The Tithe (Terror 2): the house takes one thing at the stair, your choice. */
+  function renderTithe() {
+    const opts = Run.titheOptions(run), T = C.TERROR.tithe;
+    const card = (head, art, title, text, buttons) => `<article class="box card paper offer reading-card tithe-card">
+        <div class="card-head rb-ash"><span>${esc(head)}</span></div><span class="art">${art}</span>
+        <h3>${esc(title)}</h3><p>${esc(text)}</p><div class="tithe-picks">${buttons}</div></article>`;
+    const btn = (key, label, tip) => `<button type="button" class="btn ghost" data-act="tithe" data-id="${esc(key)}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(label)}</button>`;
+    const cards = opts.map(o => {
+      if (o.kind === 'relic') return card('A relic', spr('i_find', '', ''), 'One of your relics', 'One copy of a relic you hold goes to the house.',
+        o.choices.map(id => btn('relic:' + id, C.RELICS[id].name, 'relic:' + id)).join(''));
+      if (o.kind === 'sanity') return card('Sanity', spr('i_sanity', '', ''), `${o.n} sanity`, `You hold ${run.sanity} of ${run.maxSanity}.`, btn('sanity:', `Pay ${o.n} sanity`));
+      if (o.kind === 'silver') return card('Silver', spr('i_silver', '', ''), `${o.n} silver`, `You hold ${run.silver}.`, btn('silver:', `Pay ${o.n} silver`));
+      return card('A soldier', spr('i_stair', '', ''), 'A soldier sits out', 'It stays with you, but cannot be fielded on this floor.',
+        o.choices.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean).map(u => btn('soldier:' + u.uid, Run.roleName(u), 'unit:' + u.uid)).join(''));
+    }).join('');
+    return `<section class="screen-head"><h1>The Tithe</h1><p>The house takes its tithe at the stair: one of these, your choice (Terror 2).</p></section>
+      <div class="cards">${cards}</div>`;
+  }
   function renderPactStair() {
     const p = run.pending;
     let left = run.sanity;
@@ -6765,6 +6808,7 @@
         ${firedOver()}
         ${o.terrorLine ? `<p class="amb">${esc(o.terrorLine)}</p>` : ''}
         ${unlocks.length ? `<p class="amb">Unlocked: ${unlocks.map(esc).join(', ')}.</p>` : ''}
+        ${(run.accessioned || []).length ? `<p class="amb">Accessioned: ${run.accessioned.map(k => esc(C.accessionName(C.ACCESSIONS[k] || { id: k }))).join(', ')}.</p>` : ''}
         <div class="center"><button type="button" class="btn" data-act="starts">Begin a new descent</button><button type="button" class="btn ghost" data-act="title">Title</button></div>
       </div>`;
   }
@@ -7000,6 +7044,8 @@
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
         <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
+    } else if (modal.kind === 'register') {
+      body = renderRegister();
     } else if (modal.kind === 'howto') {
       const marks = TYPES.map(t => `${C.MARKS.enemy[t]} ${E(t)}`).join(', ');
       const rankRows = TYPES.slice().sort(byRank).map(t => `<tr><td class="rk">${rankOf(t)}</td><td>${esc(P(t))}</td><td>${esc(E(t))}</td><td>${esc(C.rules('player', t, game() ? game().mods : undefined).slice(1).join(' '))}</td></tr>`).join('');
@@ -7094,8 +7140,9 @@
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
           <li>Come back up from the Vault and that expedition may set out at Terror 1.</li></ul>
         <h3>Going deeper</h3>
-        <ul><li>Each floor down, the horrors field more against the strength you bring.</li>
-          <li>Win a descent with an expedition to open its next Terror. Each Terror adds one rule against you and keeps the ones before it. There are five: Crowded Halls, Lean Nights, Sealed Ordeals, The Host Swells, Two Ordeals.</li>
+        <ul><li>Each floor down the horrors bring a larger, stronger host: each room's host is set for its floor, not for the army you bring.</li>
+          <li>Win a descent with an expedition to open its next Terror. Each Terror adds one rule against you and keeps the ones before it. There are five:
+            <ul>${C.TERRORS.map(t => `<li><b>${t.n}. ${esc(t.name)}.</b> ${esc(t.line)}</li>`).join('')}</ul></li>
           <li>Each expedition keeps its own Terrors. A wax seal marks each one you have won.</li></ul>
         <h3>Ordeals</h3>
         <ul><li>Every master brings an <b>ordeal</b>: one rule that bends its whole fight, as a boss bends a round. Each master has a deck of two or three, and one is dealt when the descent sets out; no ordeal comes twice in one descent. Most punish one shape of army (a stack of 7s, a trap wall, one piece that carries the fight, a heavy bench), and each has an answer.</li>
@@ -7955,6 +8002,7 @@
       case 'quick': return quick(id);
       case 'title': SND.play('ui-back'); return toTitle();
       case 'howto': modal = { kind: 'howto' }; SND.play('ui-open'); return render();
+      case 'register': modal = { kind: 'register' }; SND.play('ui-open'); return render();
       case 'menu': modal = { kind: 'menu' }; SND.play('ui-open'); return render();
       case 'roster': case 'tab': SND.play('ui-tab'); return switchTab(id === 'game' ? 'game' : 'army');
       case 'tab-back': SND.play('ui-tab'); return switchTab('game');
@@ -8007,6 +8055,13 @@
         SND.play('occ-pact-price');
         render();
         return;
+      }
+      case 'tithe': {
+        const i = String(id || '').indexOf(':'), kind = String(id).slice(0, i), sub = String(id).slice(i + 1) || undefined;
+        const text = Run.payTithe(run, kind, sub);
+        if (!text) return;
+        ui.outcome = text; SND.play('occ-pact-price');
+        return render();
       }
       case 'settle-pacts': { const before = run.sanity; Run.settlePacts(run); if (run.sanity < before) SND.play('occ-pact-price'); return render(); }
       case 'trade-ordeal': {
