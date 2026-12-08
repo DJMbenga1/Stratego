@@ -2353,6 +2353,8 @@
           for (const p of hiddenFoe(view, side)) out.push({ id: 'exchangedFaces', piece: p.id });
         }
         out.push(...TRADES.find(t => t.id === 'misplacedBook').targets(view, side));
+        // The occult overhaul's rites (js/rites.js, docs/OCCULT_OVERHAUL.md section 6): each lists its own targets.
+        for (const id in Engine.RITE_DEFS || {}) if (!only || only === id) out.push(...Engine.RITE_DEFS[id].targets(view, side));
         // The rites that buy an action (the flag riteActions): each names a soldier on the board.
         if (Engine.flagOn(view, side, 'riteActions') && Engine.EXPANSIONS && Engine.EXPANSIONS.actionRites) {
           for (const id of Object.keys(Engine.EXPANSIONS.actionRites)) {
@@ -2364,15 +2366,21 @@
       },
       apply(s, side, t, fx) {
         const data = {}, ids = [];
+        // The form the rite is read in (js/rites.js: 0 ordinary, 1 Inscribed, 2 Forbidden), as the run set it.
+        const form = (s.memo[side] && s.memo[side].riteForms && s.memo[side].riteForms[t.id]) || 0;
+        if (form) data.form = form;
         switch (t.id) {
           case 'lateHour':
             fx.memo(side, 'lateHour', true);
+            if (form) fx.memo(side, 'lateTier', form);
             break;
           case 'quietMind':
             fx.memo(side, 'quietMind', true);
+            if (form) fx.memo(side, 'quietTier', form);
             break;
           case 'trueName':
             fx.memo(side, 'trueName', t.rank);
+            if (form) fx.memo(side, 'trueNameTier', form);
             data.rank = t.rank;
             break;
           case 'misplacedBook': {
@@ -2381,15 +2389,25 @@
             if (!Engine.trade(s, side, t.a, t.b, candidates, t.id, trade)) return false;
             // All eligible squares could have received the Volume. The identities of the pair stay private.
             s.zones[opponent(side)].push({ ids: candidates, type: 'banner', n: 1, why: t.id });
+            if (form && Engine.RITE_FORM_HOOKS) Engine.RITE_FORM_HOOKS.misplacedBook(s, side, t, fx, form);
             break;
           }
           case 'exchangedFaces': {
             const id = Engine.callOne(s, side, 'rule', p => p.type !== 'banner' && !Engine.abilityHeld(s, p, 'lidless'));
             ids.push(id);
             if (fx.reveal(t.piece, 'rule')) ids.push(t.piece);
+            if (form && Engine.RITE_FORM_HOOKS) Engine.RITE_FORM_HOOKS.exchangedFaces(s, side, t, fx, form);
             break;
           }
           default: {
+            const R = Engine.RITE_DEFS && Engine.RITE_DEFS[t.id];
+            if (R) {
+              const got = R.apply(s, side, t, fx, form);
+              if (!got) return false;
+              ids.push(...(got.ids || []));
+              Object.assign(data, got.data || {});
+              break;
+            }
             const A = Engine.flagOn(s, side, 'riteActions') && Engine.EXPANSIONS && Engine.EXPANSIONS.actionRites && Engine.EXPANSIONS.actionRites[t.id];
             const p = A && Engine.byId(s, t.piece);
             if (!p || !p.alive || p.owner !== side || p.r < 0 || !INFO[p.type].mover) return false;

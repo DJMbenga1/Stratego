@@ -2722,7 +2722,91 @@
     hastenedStep: { name: 'The Hastened Step', buy: 3, read: 2, kind: 'free', icon: 'i_rite_hour', flag: 'riteActions', text: 'Name a soldier on the board: it keeps a free step for later in the fight.' },
     drawnBlade: { name: 'The Drawn Blade', buy: 4, read: 3, kind: 'free', icon: 'i_rite_name', flag: 'riteActions', text: 'Name a soldier on the board: it keeps an attack for later in the fight.' },
     openedEye: { name: 'The Opened Eye', buy: 3, read: 2, kind: 'free', icon: 'i_rite_faces', flag: 'riteActions', text: 'Name a soldier on the board: it keeps a Recon for later in the fight (it compares itself with a hidden horror beside it).' },
+    /* The occult overhaul, Milestone 4 (docs/OCCULT_OVERHAUL.md section 6; js/rites.js): rites of three grades. An
+     * ordinary rite is found from Floor I, a developed one from Floor II, a forbidden one from Floor III. */
+    emptyGrave: { name: 'The Empty Grave', buy: 5, read: 6, kind: 'free', icon: 'i_rite_grave', text: 'A fallen soldier of yours stands up again, face down, on your rows.' },
+    borrowedStep: { name: 'The Borrowed Step', buy: 3, read: 3, kind: 'free', icon: 'i_rite_step', text: 'Name a soldier on the board: it keeps a move for later in the fight, without attacking.' },
+    unwrittenRank: { name: 'The Unwritten Rank', buy: 3, read: 4, kind: 'free', icon: 'i_rite_rank', text: 'Name a soldier on the board: its next attack is fought two ranks higher.' },
+    borrowedFace: { name: 'The Borrowed Face', buy: 3, read: 4, kind: 'free', icon: 'i_rite_faces', text: 'A shown soldier of yours is hidden again, and the horrors forget what they knew of it.' },
+    severedThread: { name: 'The Severed Thread', buy: 2, read: 2, kind: 'free', icon: 'i_rite_thread', text: 'Two soldiers of yours side by side trade squares, free of the turn’s move. Both are seen to move.' },
+    witnessBelow: { name: 'The Witness Below', buy: 2, read: 3, kind: 'attack', icon: 'i_rite_name', text: 'Name a rank. Your next attack on a hidden horror (not the Volume) tells you if you were right: a right guess returns what you paid and 2 sanity more.' },
+    warpedAisle: { name: 'The Warped Aisle', buy: 2, read: 3, kind: 'free', icon: 'i_rite_aisle', text: 'Name a soldier on the board: once this fight, it may step across one square of water or wall to the empty square beyond.' },
+    teethBeneath: { name: 'The Teeth Beneath', buy: 3, read: 3, kind: 'free', icon: 'i_rite_teeth', text: 'Name a trap of yours: it keeps two free steps for later in the fight.' },
+    finalOffering: { name: 'The Final Offering', buy: 4, read: 3, kind: 'free', icon: 'i_rite_offering', grade: 'developed', text: 'Give up one soldier on the board: another soldier’s next attack is fought higher by the given soldier’s rank. The fall is paid as any fall.' },
+    summoning: { name: 'The Summoning', buy: 4, read: 5, kind: 'free', icon: 'i_rite_summon', grade: 'developed', text: 'A soldier of your roster who is not in this fight enters on your back row.' },
+    stolenSecond: { name: 'The Stolen Second', buy: 5, read: 5, kind: 'free', icon: 'i_rite_hour', grade: 'developed', text: 'Name a soldier on the board: it keeps a move that may attack, for later in the fight.' },
+    unfinishedGesture: { name: 'The Unfinished Gesture', buy: 4, read: 4, kind: 'free', icon: 'i_rite_gesture', grade: 'developed', text: 'Name a soldier on the board: when its next attack wins, it may attack again at once.' },
+    borrowedEye: { name: 'The Borrowed Eye', buy: 4, read: 4, kind: 'free', icon: 'i_rite_eye', grade: 'developed', text: 'Name a soldier on the board: it keeps two Recons for later in the fight, each at a different horror.' },
+    procession: { name: 'The Procession of the Dead', buy: 4, read: 4, kind: 'free', icon: 'i_rite_grave', grade: 'developed', text: 'For the rest of this turn, each soldier of yours that stands up again keeps a free step for this turn.' },
+    circleOfAsh: { name: 'The Circle of Ash', buy: 4, read: 5, kind: 'free', icon: 'i_rite_ash', grade: 'developed', text: 'Name a soldier on the board: it and your soldiers beside it are warded until your next turn ends. No 1 striking first destroys a warded soldier, and no martyr takes one with it.' },
+    unholyMuster: { name: 'The Unholy Muster', buy: 8, read: 10, kind: 'free', icon: 'i_rite_muster', grade: 'forbidden', text: 'Up to three fallen soldiers of yours with a mutation stand up again, face down, on your rows: the highest ranks first.' },
+    hourWithoutEnd: { name: 'The Hour Without End', buy: 7, read: 8, kind: 'free', icon: 'i_rite_hour', grade: 'forbidden', text: 'This turn, you keep a move without attacking and a move that may attack, each for any soldier of yours.' },
+    namelessPursuit: { name: 'The Nameless Pursuit', buy: 6, read: 6, kind: 'free', icon: 'i_rite_pursuit', grade: 'forbidden', text: 'Name a soldier on the board: it is shown, and keeps a move followed by an attack, for later in the fight.' },
+    unnaturalHost: { name: 'The Unnatural Host', buy: 6, read: 6, kind: 'free', icon: 'i_rite_host', grade: 'forbidden', text: 'Two shown 1s of the host stand up on your rows for this fight only. They are never soldiers of your roster.' },
   };
+  /* The developed forms of the six first rites (docs/OCCULT_OVERHAUL.md section 6): Inscribed (form 1) and Forbidden
+   * (form 2, from Floor III). Each form keeps the rite's whole effect and its risk, and adds its line. */
+  const RITE_FORMS = {
+    trueName: { 1: 'A right guess gives your surviving attacker a move at once, without attacking.', 2: 'A right guess also shows each hidden horror that moves beside your attacker.' },
+    clearedAisle: { 1: 'A sapper of yours keeps a free step for your first turn.', 2: 'That sapper also keeps an attack for later in the fight.' },
+    misplacedBook: { 1: 'The strongest soldier of yours beside the Volume’s new square keeps a free step for this turn.' },
+    quietMind: { 1: 'The rout and the Listeners charge 1 less, once this fight.', 2: 'One mutation’s grief is also forgiven this fight.' },
+    exchangedFaces: { 1: 'You keep a Recon for any soldier of yours, for later in the fight.', 2: 'You also learn whether each hidden horror beside the shown one outranks it.' },
+    lateHour: { 1: 'When the tide first turns, you keep a free step for any soldier of yours, for that turn.', 2: 'The tide waits for three additional losses instead of two.' },
+  };
+  const RITE_FORM_NAMES = { 1: 'Inscribed', 2: 'Forbidden' };
+  // A form's extra purchase price in the Reading Room, in sanity.
+  const RITE_FORM_PRICE = { 1: 3, 2: 6 };
+  /* Each rite's classification (the brief's section 13; docs/OCCULT_OVERHAUL.md section 6): when it is read (in battle,
+   * or at placement), whether it waits on an attack, what action it keeps (none, or an Act, a Move, a Step, a Strike,
+   * an Advance, a Recon), what it leaves in play, what it names and how long it lasts. Every rite is a free supernatural
+   * act: it spends none of the turn's moves, and each reading is one of the fight's readings (mods.rite), whatever it
+   * keeps: a kept action never reads another rite. */
+  const RITE_CLASS = {
+    lateHour: ['battle', false, null, 'the tide waits', 'nothing', 'the fight'],
+    misplacedBook: ['battle', false, null, null, 'the Volume and an unmoved hidden piece', 'at once'],
+    clearedAisle: ['deploy', false, null, null, 'nothing', 'at once'],
+    quietMind: ['battle', false, null, 'falls pay no toll', 'nothing', 'the fight'],
+    trueName: ['battle', true, null, 'a name waits', 'a rank or a trap', 'the next attack on a hidden horror'],
+    exchangedFaces: ['battle', false, null, null, 'a hidden horror outside their back row', 'at once'],
+    hastenedStep: ['battle', false, 'Step', null, 'a soldier on the board', 'the fight'],
+    drawnBlade: ['battle', false, 'Strike', null, 'a soldier on the board', 'the fight'],
+    openedEye: ['battle', false, 'Recon', null, 'a soldier on the board', 'the fight'],
+    emptyGrave: ['battle', false, null, null, 'a fallen soldier', 'at once'],
+    borrowedStep: ['battle', false, 'Move', null, 'a soldier on the board', 'the fight'],
+    unwrittenRank: ['battle', false, null, 'a rank waits', 'a soldier on the board', 'its next attack'],
+    borrowedFace: ['battle', false, null, null, 'a shown soldier', 'at once'],
+    severedThread: ['battle', false, null, null, 'two soldiers side by side', 'at once'],
+    witnessBelow: ['battle', true, null, 'a name waits', 'a rank', 'the next attack on a hidden horror'],
+    warpedAisle: ['battle', false, null, 'a crossing waits', 'a soldier on the board', 'the fight'],
+    teethBeneath: ['battle', false, 'Step', null, 'a trap on the board', 'the fight'],
+    finalOffering: ['battle', false, null, 'a rank waits', 'a soldier given, and one lifted', 'the lifted soldier’s next attack'],
+    summoning: ['battle', false, null, null, 'a soldier of the roster not fielded', 'at once'],
+    stolenSecond: ['battle', false, 'Act', null, 'a soldier on the board', 'the fight'],
+    unfinishedGesture: ['battle', false, 'Strike', 'a gesture waits', 'a soldier on the board', 'its next attack'],
+    borrowedEye: ['battle', false, 'Recon', null, 'a soldier on the board', 'the fight'],
+    procession: ['battle', false, 'Step', 'the dead walk', 'nothing', 'this turn'],
+    circleOfAsh: ['battle', false, null, 'a ward', 'a soldier on the board and those beside it', 'to the end of your next turn'],
+    unholyMuster: ['battle', false, null, null, 'nothing (the three highest fallen with a mutation)', 'at once'],
+    hourWithoutEnd: ['battle', false, 'Move and Act', null, 'nothing (any soldier)', 'this turn'],
+    namelessPursuit: ['battle', false, 'Advance', null, 'a soldier on the board', 'the fight'],
+    unnaturalHost: ['battle', false, null, 'two fresh 1s', 'nothing', 'the fight'],
+  };
+  const RITE_GRADE_FLOOR = { ordinary: 1, developed: 2, forbidden: 3 };
+  // The copperplate print each rite shows (js/skin.js draws the six first rites'): a later rite shows its kin's.
+  const PRINT_KIN = { hastenedStep: 'lateHour', drawnBlade: 'trueName', openedEye: 'exchangedFaces', emptyGrave: 'quietMind', borrowedStep: 'clearedAisle',
+    unwrittenRank: 'trueName', borrowedFace: 'exchangedFaces', severedThread: 'misplacedBook', witnessBelow: 'trueName', warpedAisle: 'clearedAisle',
+    teethBeneath: 'clearedAisle', finalOffering: 'trueName', summoning: 'misplacedBook', stolenSecond: 'lateHour', unfinishedGesture: 'trueName',
+    borrowedEye: 'exchangedFaces', procession: 'quietMind', circleOfAsh: 'quietMind', unholyMuster: 'quietMind', hourWithoutEnd: 'lateHour',
+    namelessPursuit: 'clearedAisle', unnaturalHost: 'exchangedFaces' };
+  for (const [id, [when, attack, grants, ongoing, targets, lasts]] of Object.entries(RITE_CLASS)) {
+    const rite = RITES[id];
+    rite.grade = rite.grade || 'ordinary';
+    rite.floorMin = RITE_GRADE_FLOOR[rite.grade];
+    rite.forms = RITE_FORMS[id] ? Object.keys(RITE_FORMS[id]).length : 0;
+    rite.print = PRINT_KIN[id] || id;
+    rite.cls = { when, attack, free: true, baseline: false, grants, ongoing, targets, lasts, limit: 'one of the fight’s readings' };
+  }
   // Whether a rite is offered in a run: every rite, and a flagged one only while its flag is on.
   const riteOffered = (flags, id) => !!RITES[id] && (!RITES[id].flag || !!(flags && flags[RITES[id].flag]));
   for (const rite of Object.values(RITES)) {
@@ -2735,6 +2819,17 @@
     rollNames: { name: 'The Roll of Names', icon: 'i_lore_names', limit: 5, roll: 2, text: 'Recover 2 more sanity whenever the roll call pays.' },
     // The occult overhaul (docs/OCCULT_OVERHAUL.md section 5): each copy one mutation more on the Changed, unpriced.
     unnaturalLineage: { name: 'An Unnatural Lineage', icon: 'i_lore_lineage', limit: 6, lineage: 1, text: 'The Changed come with one more mutation that fits them, at no price.' },
+    // The rites' lore (the occult overhaul, Milestone 4; docs/OCCULT_OVERHAUL.md section 6).
+    firstLanguage: { name: 'The First Language', icon: 'i_lore_language', limit: 5, text: 'Each rite costs 1 sanity less to read, never under 1.' },
+    endlessVerse: { name: 'The Endless Verse', icon: 'i_lore_verse', limit: 6, text: 'Every third rite you read in the descent, choose a rite, free. Once a floor.' },
+    boundTestament: { name: 'The Bound Testament', icon: 'i_lore_testament', limit: 4, text: 'Rites in the Reading Room come in their Inscribed form (from Floor II) and their Forbidden form (from Floor III) more often.' },
+    hollowScripture: { name: 'The Hollow Scripture', icon: 'i_lore_scripture', limit: 4, text: 'After you read a rite, the next of your soldiers with a mutation to fight does so one rank higher.' },
+    hereticsGospel: { name: 'The Heretic’s Gospel', icon: 'i_lore_gospel', limit: 5, text: 'Each master you defeat, choose a rite, free.' },
+    bookOfReturning: { name: 'The Book of Returning', icon: 'i_lore_returning', limit: 4, text: 'A soldier a rite stood up again costs 2 sanity less when it next falls. The rout and the Listeners still charge.' },
+    finalChapter: { name: 'The Final Chapter', icon: 'i_lore_chapter', limit: 7, text: 'Once a fight, the third rite you read is read one form higher. A rite with no higher form returns 2 sanity instead.' },
+    openVein: { name: 'The Doctrine of the Open Vein', icon: 'i_lore_vein', limit: 5, text: 'Once a fight, when you pay 5 sanity or more at once in battle, a soldier of yours with a mutation keeps a move without attacking or a Recon.' },
+    bookUnchanged: { name: 'The Book of the Unchanged', icon: 'i_lore_unchanged', limit: 4, text: 'Once a fight, when a soldier of yours with no mutation destroys a horror, recover 2 sanity.' },
+    geometryTeeth: { name: 'The Geometry of Teeth', icon: 'i_lore_teeth', limit: 4, needs: 'traps', text: 'Once a fight, when a trap of yours destroys a horror, that trap keeps a free step.' },
   };
   const BARGAINS = {
     tradeOrdeal: { name: 'Trade the ordeal', icon: 'i_bargain_trade', price: 8, text: 'Redeal the master’s ordeal from its own deck.' },
@@ -2757,6 +2852,16 @@
     grammarGrief: n => `The Grammar of Grief x${n}: the masters’ threshold remains 3 sanity.`,
     rollNames: n => `The Roll of Names x${n}: recover ${2 * n} more sanity on a roll call.`,
     unnaturalLineage: n => `An Unnatural Lineage x${n}: the Changed come with ${n === 1 ? 'one more mutation' : countWord(n) + ' more mutations'} that fit them, at no price.`,
+    firstLanguage: n => `The First Language x${n}: each rite costs ${n} sanity less to read, never under 1.`,
+    endlessVerse: n => `The Endless Verse x${n}: a free rite every third reading, up to ${n} a floor.`,
+    boundTestament: n => `The Bound Testament x${n}: a rite in a developed form ${20 + 20 * n} times in a hundred from Floor II, Forbidden ${6 + 10 * n} of them from Floor III.`,
+    hollowScripture: n => `The Hollow Scripture x${n}: ${n} ranks higher for the next mutated soldier to fight after a reading.`,
+    hereticsGospel: n => `The Heretic’s Gospel x${n}: ${n} free rites for each master defeated.`,
+    bookOfReturning: n => `The Book of Returning x${n}: ${2 * n} sanity less on a risen soldier's next fall.`,
+    finalChapter: n => `The Final Chapter x${n}: from the third rite read in a fight, ${n} readings a fight one form higher.`,
+    openVein: n => `The Doctrine of the Open Vein x${n}: up to ${n} kept actions a fight, one for each payment of 5 or more.`,
+    bookUnchanged: n => `The Book of the Unchanged x${n}: recover ${2 * n} sanity, once a fight.`,
+    geometryTeeth: n => `The Geometry of Teeth x${n}: up to ${n} traps' kills a fight each keep a free step.`,
     tradeOrdeal: n => `Trade the ordeal x${n}: redeal ${n} times, excluding past ordeals.`,
     buySleep: n => `Buy its sleep x${n}: suppress the master’s opening burst.`,
     sellFace: n => `Sell it a face x${n}: the master takes up to ${n} faces, or 10 sanity for each it cannot take.`,
@@ -4309,15 +4414,39 @@
     nameFaces: e => e.data.short ? 'The master takes sanity for a face it could not learn.' : 'The master learns a piece it was named.',
       paleHunger: e => e.data.feed ? 'Pale Hunger feeds. You recover 1 sanity.' : 'Pale Hunger starts face up.',
       lidless: () => 'Lidless passes unseen through the Eye’s sight.',
-      lateHour: () => 'The Late Hour makes the tide wait for two more losses.',
+      lateHour: e => `The Late Hour makes the tide wait for ${e.data.form >= 2 ? 'three' : 'two'} more losses.`,
       misplacedBook: () => 'The Misplaced Book trades the Volume unseen.',
-      clearedAisle: () => 'The Cleared Aisle keeps traps off the horrors’ front row.',
+      clearedAisle: e => 'The Cleared Aisle keeps traps off the horrors’ front row.' + (e.data.form && e.ids.length ? ' A sapper keeps a step.' : ''),
       quietMind: () => 'The Quiet Mind lifts the toll of falls.',
-      trueName: e => `The True Name: ${e.data.rank === 'mine' ? 'trap' : 'rank ' + e.data.rank}.`,
+      trueName: e => e.data.kind === 'form' ? 'The True Name was true: your attacker moves again.' : e.data.kind === 'shown' ? 'The True Name, Forbidden: the horrors beside your attacker are shown.' : `The True Name: ${e.data.rank === 'mine' ? 'trap' : 'rank ' + e.data.rank}.`,
       exchangedFaces: e => e.ids.length === 2 ? 'Exchanged Faces shows one piece to each side.' : 'Exchanged Faces shows your piece. The other face stays hidden.',
       hastenedStep: () => 'The Hastened Step: a soldier keeps a free step.',
       drawnBlade: () => 'The Drawn Blade: a soldier keeps an attack.',
       openedEye: () => 'The Opened Eye: a soldier keeps a Recon.',
+      emptyGrave: () => 'The Empty Grave: a fallen soldier stands up again.',
+      borrowedStep: () => 'The Borrowed Step: a soldier keeps a move.',
+      unwrittenRank: () => 'The Unwritten Rank: a soldier’s next attack is fought two ranks higher.',
+      borrowedFace: () => 'The Borrowed Face: a soldier is hidden again, and the horrors forget it.',
+      severedThread: () => 'The Severed Thread: two soldiers trade squares.',
+      witnessBelow: e => e.data.kind === 'witness' ? (e.data.right ? `The Witness Below was right.${e.data.back ? ` (+${e.data.back} sanity)` : ''}` : 'The Witness Below was wrong.') : 'The Witness Below names a rank.',
+      warpedAisle: () => 'The Warped Aisle: a soldier may cross one square of water or wall.',
+      teethBeneath: () => 'The Teeth Beneath: a trap keeps two free steps.',
+      finalOffering: e => `The Final Offering: a soldier is given, and another’s next attack is fought ${e.data.rank} higher.`,
+      summoning: () => 'The Summoning: a soldier of your roster enters on your back row.',
+      stolenSecond: () => 'The Stolen Second: a soldier keeps a move that may attack.',
+      unfinishedGesture: e => e.data.kind === 'again' ? 'The Unfinished Gesture: it attacks again.' : 'The Unfinished Gesture waits on a soldier’s next attack.',
+      borrowedEye: () => 'The Borrowed Eye: a soldier keeps two Recons.',
+      procession: () => 'The Procession of the Dead: this turn the dead walk.',
+      processionWalks: () => 'The Procession: a soldier that stood up keeps a free step.',
+      circleOfAsh: e => `The Circle of Ash wards ${e.ids.length === 1 ? 'a soldier' : e.ids.length + ' soldiers'}.`,
+      unholyMuster: e => `The Unholy Muster: ${e.ids.length === 1 ? 'a fallen soldier stands' : e.ids.length + ' fallen soldiers stand'} up again.`,
+      hourWithoutEnd: () => 'The Hour Without End: this turn, a move and an act more.',
+      namelessPursuit: () => 'The Nameless Pursuit: a shown soldier keeps a move, then an attack.',
+      unnaturalHost: () => 'The Unnatural Host: two 1s stand up for this fight.',
+      riteResolved: () => 'A rite resolves.',
+      geometryTeeth: () => 'The Geometry of Teeth: the trap keeps a free step.',
+      finalChapter: e => e.data.kind === 'form' ? 'The Final Chapter: the rite is read one form higher.' : 'The Final Chapter returns 2 sanity.',
+      bookUnchanged: e => `The Book of the Unchanged: +${e.data.back} sanity.`,
       stare: (e, o) => e.data.kind === 'cyclops' ? `The Cyclops stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`
         : `An Eye in the Wall stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`,
       fear: (e, o) => `${e.side === o ? 'Your' : 'Their'} fear shows: ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.type)}.`,
@@ -4435,6 +4564,10 @@
   FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
   Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
     xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', xWorks: 'The Works', emergencyValve: 'Emergency Valve', xWatch: 'The Watch', reinforcedSpring: 'Reinforced Spring', xMutations: 'A mutation', occultFlesh: 'A mutation', secondHeart: 'Second Heart', broodWithin: 'The Brood Within', hastenedStep: 'The Hastened Step', drawnBlade: 'The Drawn Blade', openedEye: 'The Opened Eye', seasoned: 'Seasoned' });
+  // The occult overhaul's rites and their lore (js/rites.js): each rite's own name, and the rules that resolve them.
+  for (const id of Object.keys(RITES)) if (!RULE_NAMES[id]) RULE_NAMES[id] = RITES[id].name;
+  Object.assign(RULE_NAMES, { riteResolved: 'A rite', processionWalks: 'The Procession of the Dead', geometryTeeth: 'The Geometry of Teeth',
+    finalChapter: 'The Final Chapter', bookUnchanged: 'The Book of the Unchanged', openVein: 'The Doctrine of the Open Vein' });
   FIRED.reinforcedSpring = (e, o) => `Reinforced Spring: ${e.side === o ? 'your' : 'their'} trap holds against the clearance.`;
   // The occult overhaul's Milestone 3 (js/occult.js): the rest of the mutation catalogue and its relics.
   const yo = (e, o) => (e.side === o ? 'your' : 'their');
@@ -5237,7 +5370,7 @@
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, READING_ROOMS, changedPrice, WITNESS_PAGE, RITES, riteOffered, MUTATION, MUTATIONS, mutationFits, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, listenerCharge, routedBy,
+    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, READING_ROOMS, changedPrice, WITNESS_PAGE, RITES, RITE_FORMS, RITE_FORM_NAMES, RITE_FORM_PRICE, riteOffered, MUTATION, MUTATIONS, mutationFits, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, listenerCharge, routedBy,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

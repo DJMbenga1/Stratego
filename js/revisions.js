@@ -92,7 +92,9 @@
       const p = Engine.byId(v, b.by);
       if (!p || !p.alive || p.r == null || p.r < 0 || (p.borrowed && !p.revealed)) return [];
       // A Recon the Unblinking kept (js/occult.js) is for a different horror than the one that earned it (b.not).
-      return Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(v, p.r + dr, p.c + dc)).filter(q => q && q.alive && q.owner !== p.owner && !q.revealed && q.id !== b.not);
+      // The Borrowed Eye's two (js/rites.js) bar each other's horror: b.not may be a list.
+      const not = [].concat(b.not == null ? [] : b.not);
+      return Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(v, p.r + dr, p.c + dc)).filter(q => q && q.alive && q.owner !== p.owner && !q.revealed && not.indexOf(q.id) < 0);
     };
     const swapTargets = (v, b) => {
       const p = Engine.byId(v, b.by);
@@ -125,8 +127,11 @@
           if (!q || !reconTargets(s, b).some(x => x.id === q.id)) return false;
           const fresh = Engine.firstLook ? Engine.firstLook(s, side, q) : false;
           const answer = Engine.compareWith(s, side, p, q, fx);
-          fx.memo(side, 'bank', drop(list, t.i));
-          const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx, drop(list, t.i), q, fresh && b.src !== 'unblinking') : null;
+          let rest = drop(list, t.i);
+          // A Recon of the Borrowed Eye's (b.eye) bars its horror to the other of its pair.
+          if (b.eye) rest = rest.map(x => x.eye === b.eye ? Object.assign({}, x, { not: [].concat(x.not == null ? [] : x.not, q.id) }) : x);
+          fx.memo(side, 'bank', rest);
+          const more = Engine.afterRecon ? Engine.afterRecon(s, side, p, fx, rest, q, fresh && b.src !== 'unblinking') : null;
           return [{ ids: [p.id, q.id], data: { kind: 'recon', src: b.src, answer }, seen: 'all' }].concat(more || []);
         }
         if (b.type === 'swap') {
