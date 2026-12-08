@@ -30,6 +30,29 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Controls:** full mouse and keyboard (every button shows its key; Fight rules is T; the expedition wheel turns on the arrow keys or A/D, Enter sets out; party action is Q; Steel is E; Trade is I, with Feint on V; Survey is Y; Fortify (Engineer’s Kit) is J; the Missing Courier’s Dispatch is U; Stand down (an extra move a stacked count gave) is X; Stay (the Storming Ladder’s step) is Z; Pass (a side that can only make pinned attacks) is B; Seize (the Asylum, under half sanity) is H; Buy (the Burglars) is S; at placement the Runner’s Field Notes’ picks are U and the Masonry Lens’ switch E; Burrow (the Dig) is L and Couple (the Works) is C; coach Got it is O).
 - **Layout and pieces (owner, 30 Nov 2026):** the map and the board are the biggest thing on screen (`body.fit`: the board is the largest square the window leaves; in a fight the board sits between your army column (left) and the horrors' (right), as tall as the board; on phones the armies become strips above and below the board). **(1 Dec 2026)** The owner had the fight screen's right-hand column removed (Inspect, the Ranks box, Field notes): above the board there is only one bar (the fight's name and turn, the latest event with the hint under it, the action buttons, and a master's twists and doctrine as its last row), then the coach and the deployment trays when they apply. Everything Inspect used to say is on the details cards, including what an attack by the selected piece would do (`attackTip`); on a touch screen a tap on a piece shows its card. Pieces are never shown by a personal name, only role and rank (`C.label`); `u.name` still exists in saves but no screen or message uses it. The party is its own **Army tab** (key P, Esc back). Pointing at or focusing a piece, a piece in an army column, a party piece or an offer shows a details card (`tipHtml` in `ui.js`); a hidden horror's card shows only what you have learned of it (facts and pencil marks), and a grey (not found) chip in their column stands for its kind only, never a square (`hiddenKindTip`). The UI iterates `Engine.TYPES`/`INFO` for ranks, never a fixed list.
 
+## The horrors defend their Volume (8 Dec 2026)
+The owner: "I think we should continue to generally improve the horror AI." Traces of the smart bot's fights showed the
+horrors' commonest loss: a piece of yours walking in on their Volume over two or three turns while its guards wandered
+off, and under two actions a turn a raid that took it on the very first turn. Both answers are combat rules of the
+`guard` layer (docs/AI.md section 0 and "The Volume's shield", "The Volume's defence"); classic play is as it was.
+- **The shield** (`SHIELD`, js/ai.js `volumeShield`, `mendShield`, `volumeRaids`): the horrors' own setup is tried
+  against a first-turn raid and mended or drawn again. A raid could take the Volume in 40 of 240 setups (Floors I-VI,
+  40 each, the true board, Forward! where held) before it, 4 after. Your default setup, drawn by the same planner, is
+  untouched.
+- **The defence** (`VGUARD`, from skill 1): three counts of the chance one of your pieces reaches the Volume (this turn,
+  next turn, or two or three turns off where no guard of theirs gets there in time), each a cost on the moves that
+  raise it; read from the board, the marks and your public rules alone. A move touching none of the squares they read
+  keeps the baseline, so the search is about as quick (Floor IV median 41 ms a decision before, 48 after).
+- **Measured** (the smart bot, fights, matched seeds): Floor II, the bot won 61 of 80 before and 57 after, the fights
+  14.3 turns long on average before and 18.6 after; Floor IV, 32 of 40 before and 27 after; Floor VI, 26 of 40 before and
+  after. Heavier weights left the horrors passive and were dropped. The balance moves a little toward the horrors: the
+  owner's playtest decides.
+- **Tests:** `test/ai-volume.test.js` (the shield on every floor board, the Cleared Aisle kept, a guard answering a
+  raider from skill 1 and never in classic play or at skill 0). Five older tests played fights the horrors now end
+  sooner or play differently, and now play more seeds where the first fall short (the every-rule fight, the clue
+  lockstep, the signatures, the combat rules' bot fights) or stop when the fight ends (the full-animation UI fight);
+  the Breach test adds a layout with the Volume guarded.
+
 ## The unlocks audit, built (8 Dec 2026)
 The owner: "Add and fix it all. We can add the unlock system for future use but I want everything unlocked for me
 right now. I would also ask you to think of creative alternative terrors." `docs/UNLOCKS_AUDIT.md` is the audit.

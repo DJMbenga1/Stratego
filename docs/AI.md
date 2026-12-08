@@ -119,6 +119,8 @@ The design below was written against an older commit; this section is the record
 | endgame (P5) | from / hunter / per square closed / a trade / a position made twice | ≤5 movers a side, or turn 40 / the cheapest mover that beats the likeliest candidate's kinds above 0.1, a 3 if p(trap) ≥ 0.25 / 0.4 / +10 × Δlead / −0.5 | design (the hunter's path is a walk round water and their pieces; the "or its path" trap test is not built) |
 | endgame, combat rules (`ENDGAME`) | the hunter alone from skill 1 / its walk / the hunter / the first guard / the escort / a quiet round / End turn | a candidate at p ≥ 0.9, pressure's group of two (stage 3) or turn 40 (the trade rule stays at skill 4) / passes a piece of theirs at +2, +4 × the chance it loses to it / the lowest walk cost + 3 × the chance it may fail / an attack worth 0.4 × 3 × the chance it stands there / under two actions, the free mover likeliest to beat that guard (or a second hunter) at 0.75 of the step / the step × (1 + 0.1 × pressure's quiet count), at most ×3 / not while a move of the hunter's or escort's closes in | docs/ENDGAME_AUDIT.md 9-11 (measured there); classic play keeps the row above |
 | objectives (`OBJ`, combat rules) | Breach: a piece of yours on their back row / their open back-row squares / an arrival / a row nearer / Rout: a stroke that breaks you / one that breaks them alone / below the line / the search's leaf | +40 × the chance it is removed / −12 × the arrival weight (steps 1, 2, 3: 1, 0.5, 0.2; a clear line a kind can run; a square one of theirs holds, × the chance the arriver beats it) × what no mover beside it could beat / +25 × the chance none of yours removes it / +0.15 in the last three rows / a win (sure: as the Volume, 1000; else +40 × the chance) / −40 × the chance, and a mover's exposure −40 × its removal chance / a mover ×(1 + 0.5 / (gap − 1)) / a piece standing unanswerable on the row ±30 (±10 the turn it arrives), ±3 × (1/gap) | first guess; tested in test/ai-endgame.test.js |
+| the Volume's shield (`SHIELD`, combat rules, the horrors' own setup) | a raid's moves / mends / redraws | 2 (3 with the Hobnailed Boots and a Forward!) / 6 / 6 | measured: a first-turn raid could take the Volume in 40 of 240 setups (Floors I-VI, 40 each) before it, 4 after |
+| the Volume's defence (`VGUARD`, combat rules, from skill 1) | the player model's floor / a raider's prep / the approach / the race / its depth / a turn further | 0.35 / 0.5 / ×0.4 / ×0.3 / 3 turns / ×0.5 | first guess, then measured (HANDOFF.md); heavier weights left the horrors passive |
 | twists (P5) | before its own shuffle / a mend within / a piece a twist named / a loss that wakes it / a kill that wakes the Mourner | cover 0 and +0.3 for a known piece / 2 moves: losses ×0.8 / +0.4 at EV ≥ 0 / ×0.7 / +0.5 × the chance of killing a mover | design for the first three; the wake terms are new |
 | signatures (P5) | the Jemmy spent / a strapped piece / the Kennel's waiting pieces | cover ×0.85 off the back row / guards nothing / count as movers left | answers public signatures |
 | temper (P8) | draw, Floors I-VI (ordinary fights and elites) | hungry 0.40, 0.30, 0.26, 0.24, 0.22, 0.20; patient 0.40, 0.30, 0.26, 0.24, 0.24, 0.24; searching 0.20, 0.26, 0.24, 0.24, 0.24, 0.24 (from skill 1); cunning 0, 0.14, 0.24, 0.28, 0.30, 0.32 (from skill 2) | first guess, shaped by the design ("Floor I is mostly Hungry and Patient"; the skill gates are the design's) |
@@ -445,6 +447,26 @@ Both lift if they would leave no legal move.
 - the Breach: a piece of yours standing on their back row wins as their turn ends, so removing it is worth nearly a fight (shared among those standing), and with nothing able to reach it the Volume's lottery gate is lifted; each square of their back row but their Volume's is guarded, by the weight of your movers that may arrive there next turn (by walking steps, or a clear line a kind can run; a square one of theirs holds, by the chance the arriver beats it) times what no mover of theirs beside it could beat, and a kill of such a mover takes its weight off; one of theirs on your back row is worth the chance none of yours can remove it, and each row nearer in the last three a little;
 - the Rout: a stroke that breaks you is a win (a sure one is valued as the Volume), one that breaks them alone a loss (an even trade they strike that breaks both wins: the striker wins), and one fall from their line every mover's exposure costs as a loss would; further from the lines a mover's worth in a fight grows as the gap narrows;
 - the search's leaf reads the same on its sampled worlds (a piece standing unanswerable on the row, the gaps to the lines).
+
+**The Volume's shield** (combat rules, `SHIELD`; js/ai.js `volumeShield`, `mendShield`): with two actions a turn
+(coord) a setup is tried against a raid on its own board: a raider of each kind you field, standing on any free square
+of your setup rows, making up to two moves (three with the Hobnailed Boots and a Forward!) and beating what it meets by
+the fight table and your public rules; a setup a raid takes is mended (up to six swaps that stand a mover or a trap in the raid's way, keeping the Cleared Aisle's
+traps off the front row and an officer off a square the setup avoids), else drawn again (up to six). Only the horrors'
+own setup: your default setup, drawn by the same planner, is left as it was.
+
+**The Volume's defence** (combat rules, `VGUARD`, the `guard` layer, skill 1 up; js/ai.js `lethal`, `approach`, `race`):
+three counts of the chance a piece of yours reaches the horrors' Volume, each from the board, the marks and your
+public rules (a Forward! left, the Hobnailed Boots), each weighed at the Volume's worth times the player model's chance
+you know it (never under 0.35), a move by how far it raises or lowers them:
+- lethal: a piece that can strike it this turn (beside it, down a clear line, or with two moves of one piece);
+- the approach: one that can arrive next turn on a square it strikes from (beside it, or a line it can run), where no
+  mover of theirs beside that square beats or trades it and none beside the line can block it;
+- the race: one two or three turns from such a square, where no mover of theirs that beats or trades it can stand
+  beside it in time (walks round water, through their own pieces); ×0.5 a turn further off.
+Under the Shifting Shelves the passages that open as their turn ends are open for these counts, and at setup the Lake
+shadow stands behind an Eye's water alone (shelving may open). A move that touches none of the squares the three counts
+read keeps the baseline, so the counts cost little; classic play (`classic`) keeps the old guard.
 
 **The intention's clue** (combat rules, `intent`): on a public schedule the report carries one line, read from their
 temperament and public facts alone, never a hidden kind (`AI.publicClue`; the words are js/content.js `INTENT_CLUES`,
