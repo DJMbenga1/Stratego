@@ -352,7 +352,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   box-shadow: 0 6px 0 #07060b; transition: transform 150ms ease-out, color 150ms ease-out;
 }
 .wheel-preview .wheel-figure { --figure: 64px; }
-.wheel-preview > span:last-child { font: 700 18px/1 var(--title); text-transform: uppercase; }
+.wheel-preview > span:last-child { font: 700 12px/1.2 var(--title); text-transform: uppercase; letter-spacing: .02em; overflow-wrap: anywhere; }
 .wheel-preview:hover, .wheel-preview:focus-visible { color: var(--brass-l); transform: translateY(-4px); }
 .wheel-preview:focus-visible, .wheel-stop:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
 .wheel-preview.locked::after { width: 32px; height: 32px; }
