@@ -4,8 +4,9 @@ The interface is the expedition's kit laid out under Wrenhaven's library, by lan
 brass fittings, catalogue cards, a stone floor for the board, and the horrors' things stained violet. Every
 screen is built from those few materials, so a screenshot reads as this game with the title cropped off.
 
-The overhaul in progress (8 Dec 2026) is prototyped in `tools/ui-directions/`: one kit of parts in four
-directions, and each floor's own map and battlefield. `docs/UI_DIRECTIONS.md` describes it.
+The overhaul in progress (8 Dec 2026) is prototyped in `tools/ui-directions/`: one kit of parts, the
+owner's chosen direction Enamel & Signal, and each floor's own map and battlefield. `docs/UI_DIRECTIONS.md`
+describes it; this page changes to it when it comes into the game.
 
 The Stratego game comes first. The board is the brightest, most detailed object on the fight screen; the
 frames round it are quiet, and supporting panels never outshine it.

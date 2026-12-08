@@ -194,12 +194,39 @@
 .dv .card.k-upgrade { --kind: var(--k-upgrade); --kind-ink: var(--k-upgrade-ink); }
 .dv .card.k-relic { --kind: var(--k-relic); --kind-ink: var(--k-relic-ink); }
 .dv .card.r-rare { box-shadow: 0 0 0 4px var(--rare-edge, #c89c48), var(--card-shadow, 6px 6px 0 rgba(3, 2, 6, .6)); }
+.dv .card.r-uncommon { border-image: var(--a-card-u, var(--a-card)); }
+.dv .card.r-rare { border-image: var(--a-card-r, var(--a-card)); }
+.dv .card.r-common { --rar-col: var(--rar-common, inherit); }
+.dv .card.r-uncommon { --rar-col: var(--rar-uncommon, inherit); }
+.dv .card.r-rare { --rar-col: var(--rar-rare, inherit); }
+.dv .card .cr { color: var(--rar-col, inherit); display: flex; align-items: center; }
+.dv .card .pips { display: inline-flex; gap: 3px; margin-right: 7px; }
+.dv .card .pips i { width: 6px; height: 6px; background: currentColor; box-shadow: 2px 2px 0 rgba(0, 0, 0, .55); }
+
+/* ---------- offers: what you choose from (spoils, the trader, recruits) ---------- */
+.dv .card.offer .oart { margin: 12px 14px 0; height: 132px; display: flex; align-items: flex-end; justify-content: center; position: relative;
+  border-style: solid; border-image: var(--a-art, none); border-width: var(--a-art-bw, 0); background: var(--i-art-bg, none) 0 0 / 100% 100%, var(--art-bg, #1b1624); background-clip: padding-box; image-rendering: pixelated; }
+.dv .card.offer .oart img { width: 96px; height: 96px; display: block; position: relative; }
+.dv .card.offer .ofig { padding-bottom: 8px; }
+.dv .card.offer .oobj { padding-bottom: 14px; }
+.dv .card.offer .cb { align-items: center; text-align: center; gap: 8px; padding: 14px 16px 8px; }
+.dv .card.offer .ct { font-size: var(--ct-big, 26px); }
+.dv .card.offer .crank { font: 400 12px/1 var(--f-lab); text-transform: uppercase; letter-spacing: .08em; padding: 4px 6px 3px; }
+.dv .card.offer .ctags { justify-content: center; }
+.dv .card.offer .cf { margin-top: auto; }
+.dv .card.offer.lit::after { content: ''; position: absolute; inset: -12px; border-style: solid; border-image: var(--a-sel); border-width: var(--a-sel-bw); pointer-events: none; z-index: 2; }
+.dv .card .picks { width: 100%; margin-top: 4px; display: flex; flex-direction: column; gap: 6px; }
+.dv .card .pick { width: 100%; display: flex; align-items: center; gap: 10px; padding: 3px 8px 3px 3px; border-style: solid; border-image: var(--a-inset); border-width: var(--a-inset-bw);
+  background: var(--pick-bg, transparent); background-clip: padding-box; color: var(--pink); text-align: left; cursor: pointer; font: inherit; }
+.dv .card .pick .pw { display: grid; gap: 3px; flex: 1 1 auto; min-width: 0; }
+.dv .card .pick small { font: 400 11px/1 var(--f-lab); text-transform: uppercase; letter-spacing: .08em; color: var(--pink2); }
+.dv .card .pick b { font-size: 17px; line-height: 1.1; color: var(--pink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- a room between fights ---------- */
-.dv .body.room .stage { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 8px; }
+.dv .body.room .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding-bottom: 24px; }
 .dv .shead { display: grid; justify-items: center; gap: 6px; text-align: center; }
 .dv .shead .sub { font-size: 20px; color: var(--ink2); }
-.dv .offers { display: grid; grid-template-columns: repeat(3, 316px); gap: 26px; align-items: stretch; }
+.dv .offers { display: grid; grid-template-columns: repeat(3, 300px); gap: 34px; align-items: stretch; margin-top: 6px; }
 .dv .offers .card .cart { width: 104px; height: 104px; }
 .dv .offers .card .cart img { width: 96px; height: 96px; }
 .dv .offers .card .ctop { flex-direction: column; align-items: flex-start; gap: 10px; }

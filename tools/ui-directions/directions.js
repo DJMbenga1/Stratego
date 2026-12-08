@@ -39,7 +39,7 @@
     return frame({ t: n, r: n, b: n, l: n, e: 4, sides: { top: Array(n).fill(null), bottom: Array(n).fill(null), left: Array(n).fill(null), right: Array(n).fill(null) },
       corner: (g, W, H) => {
         for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-          for (let i = 0; i < n; i++) for (let k = 0; k < t; k++) {
+          for (let i = 0; i < n - 1; i++) for (let k = 0; k < t; k++) {   // arms stop short so their outline stays in the corner tile
             const X = a => fx ? W - 1 - a : a, Y = b => fy ? H - 1 - b : b;
             put(g, X(i), Y(k), col); put(g, X(k), Y(i), col);
           }
@@ -207,16 +207,28 @@
         put(g, W - 2, H - 3, '#3a3844'); put(g, W - 3, H - 3, '#3a3844'); put(g, W - 2, H - 4, '#3a3844');
       } });
     const flat = f => frame({ t: 1, r: 1, b: 1, l: 1, e: 4, sides: { top: [f], left: [f], right: [f], bottom: [f] }, fill: f });
+    // A card is a dark enamel plate, lit along its top and left, with a pinstripe in its rarity's colour.
+    const plateC = '#24232b', lit = '#383641', shade = '#16151b';
+    const cardE = stripe => frame({ t: 5, r: 5, b: 6, l: 5, e: 8,
+      sides: { top: [iron, lit, plateC, stripe, plateC], left: [iron, lit, plateC, stripe, plateC],
+        right: [iron, shade, plateC, stripe, plateC], bottom: [iron, iron, shade, plateC, stripe, plateC] }, fill: null, corner: chamfer(1) });
+    // The art window: a recess, and a pool of lamplight on its floor (dithered, no gradient).
+    const artBg = img(144, 64, g => {
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 144; x++) put(g, x, y, y > 46 ? '#131217' : '#17161c');
+      ellipse(g, 72, 52, 52, 11, (x, y, d) => d < .62 ? '#25242c' : d < .86 ? ((x + y) % 2 ? '#25242c' : '#1d1c23') : ((x + y) % 2 ? null : '#1d1c23'));
+      for (let x = 0; x < 144; x++) if (x % 2) put(g, x, 46, '#1d1c23');
+    });
     return {
       vars: {
-        '--bg': '#101015', '--ink': cream, '--ink2': '#bdb49c', '--ink3': '#8a8372', '--pink': '#18171c', '--pink2': '#4a4652',
+        '--bg': '#101015', '--ink': cream, '--ink2': '#bdb49c', '--ink3': '#8a8372', '--pink': cream, '--pink2': '#8a8372',
         '--yours': yellow, '--theirs': '#c48ad4', '--bad': '#e0585e', '--good': '#7cc07a', '--hi': yellow,
         '--f-disp': "'Silkscreen'", '--f-body': "'Pixelify Sans'", '--f-lab': "'Pixelify Sans'",
         '--disp-col': cream, '--sec-col': yellow, '--rule': yellow,
       },
       frames: {
         frame: big(black, cream), inset: frame({ t: 1, r: 1, b: 1, l: 1, e: 4, sides: { top: ['#0b0a0e'], left: ['#0b0a0e'], right: ['#34323d'], bottom: ['#34323d'] }, fill: '#17161b' }),
-        card: plateE(cream, '#2a2830'),
+        card: cardE('#8e8775'), 'card-u': cardE('#6fa8b8'), 'card-r': cardE('#c89c48'),
+        art: frame({ t: 2, r: 2, b: 2, l: 2, e: 4, sides: { top: [iron, '#0f0e13'], left: [iron, '#0f0e13'], right: ['#3a3844', shade], bottom: ['#3a3844', shade] } }),
         btn: plateE(yellow, '#1f1e25'), 'btn-s': plateE(black, cream), 'btn-p': plateE(violet, cream),
         tab: plateE('#2c2b33', '#5a5664'), 'tab-on': plateE(yellow, '#1f1e25'),
         tag: flat('#3a3844'), 'tag-you': flat('#7a5c14'), 'tag-foe': flat('#4e2560'), 'tag-bad': flat('#7a1f25'),
@@ -228,10 +240,10 @@
         mount: big(black, cream),
       },
       tex: {
-        panel: tex(4, 4, () => black), card: tex(4, 4, () => cream),
+        panel: tex(4, 4, () => black), card: tex(4, 4, () => plateC),
         hud: tex(4, 4, () => black),
       },
-      imgs: { 'base-you': ring(yellow, '#3a2a06'), 'base-foe': ring('#a465b8', '#2a1232'), 'base-hid': ring('#6a6676', '#16151a') },
+      imgs: { 'base-you': ring(yellow, '#3a2a06'), 'base-foe': ring('#a465b8', '#2a1232'), 'base-hid': ring('#6a6676', '#16151a'), 'art-bg': artBg },
     };
   };
 
@@ -242,7 +254,7 @@
   DIRS.lantern.meta = { name: 'Lantern & Shadow', tag: 'C', material: 'Darkness and a brass edge',
     pitch: 'Almost no chrome. The floor fills the whole screen; the interface is dithered shadow held by brass corners, and only the cards and the board are lit. The floors carry the look.' };
   DIRS.enamel.meta = { name: 'Enamel & Signal', tag: 'D', material: 'Enamel plates',
-    pitch: 'Flat, graphic and fast to read, like the enamel signs of a mill or a railway: black plates with a cream pinstripe, signal yellow for yours, violet for theirs, square sign lettering.' };
+    pitch: 'The chosen direction (owner, 8 Dec 2026). Flat, graphic and fast to read, like the enamel signs of a mill or a railway: black plates with a cream pinstripe, signal yellow for yours, violet for theirs, square sign lettering. Cards are dark plates too; their pinstripe tells the rarity.' };
 
   // Build each direction once and return its CSS block.
   function css(id) {

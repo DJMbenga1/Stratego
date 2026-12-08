@@ -9,6 +9,11 @@ The prototype is `tools/ui-directions/` (open `index.html`, no build step; on Pa
 army, title, How to play, the kit sheet) in four art directions on six floors, all from one markup, the
 game's own sprites and its own words. Nothing in the game changes yet: the prototype is for choosing.
 
+**The owner's choices (8 Dec 2026):** direction **D, Enamel & Signal** ("the UI is fine with the enamel and
+signal"); the **Salt Catacombs' map on every floor** ("it looks so good"), each floor carved in its own
+matter; the battlefields as they are; and the **spoils cards redrawn**, without the bright cards (section 6).
+The gallery opens on Enamel; A to C stay for comparison.
+
 Views (buttons at the top, or the URL):
 - **One direction** (`?view=dir&d=lantern`): every screen in one direction, on the floor you pick.
 - **Compare directions** (`?view=compare&s=fight&f=3`): one screen in all four directions.
@@ -86,39 +91,60 @@ places you stand in.
 screen, the interface is dithered shadow held by brass corner brackets, and only the cards and the board are
 lit. Jacquard 24, Jersey 15 and 10. The floors carry the look; it is the closest to "little on the screen".
 
-**D. Enamel & Signal** (enamel plates). Flat, graphic and fast to read, like the enamel signs of a mill or a
-railway: black plates with a cream pinstripe, signal yellow for yours, violet for theirs, square sign
-lettering (Silkscreen, Pixelify Sans). The most modern; it loses some of Wrenhaven's period voice and needs
-the most care with long names.
+**D. Enamel & Signal** (enamel plates), **chosen**. Flat, graphic and fast to read, like the enamel signs of
+a mill or a railway: black plates with a cream pinstripe, signal yellow for yours, violet for theirs, square
+sign lettering (Silkscreen for display, buttons, tags and keys; Pixelify Sans for reading). Cards are dark
+plates too (section 6). It needs care with long names: labels are set tighter than in the other three.
 
 ## 4. Six floors
 
-Under any direction, each floor owns its place: the map's cartography, the board's housing, the backdrop,
-the light colour, the dust, and its ink for labels. The floor's tiles and blocks are the game's own
+Under any direction, each floor owns its place: the map, the board's housing, the backdrop, the light
+colour, the dust, and its ink for labels. The floor's tiles and blocks are the game's own
 (`t_f{n}_floor`, `t_f{n}_block`). Drawn in `tools/ui-directions/floors.js`; set with `--fl-*` variables.
 
-| Floor | The map | The battlefield |
-| --- | --- | --- |
-| I. The Marrow Collection | An architect's plan of the stacks on cartridge paper: shelf ranges hatched in sepia, the ways ruled in ink (red where you went), scale bar and north arrow. | Reading-room parquet boxed in a bookcase, book spines along its head. |
-| II. The Bindery | Tooled into a book's oxblood leather: blind-tooled ways, gilt where you went, rooms as brass bosses, brass corners. | The board bound in the same leather and gilt. |
-| III. The Drowned Chapel | Soundings of the nave: black water, two rows of pillars, stepping-stone ways, the apse at the foot where the master waits. | Wet stone with the tide at its rim, the Eye in the Wall, an arcade behind. |
-| IV. The Salt Catacombs | No paper: the map is the rock, the ways cut through it as salt-crusted tunnels, rooms as chambers lined with burial niches. | A salt floor in rough-cut stone with skulls at the corners. |
-| V. The Tide Engine | A machinist's schematic on riveted iron: pipes for ways (copper where you went, verdigris where you have not), gauges for rooms. | An iron deck in a girder frame with a steam line along its head. |
-| VI. The Sleeper's Vault | The floor is alive: a membrane with veins for ways, closed eyes for rooms, the master its heart. | Flesh-stone in a rim of the same membrane, eyes in its corners. |
+**One map on every floor: the passages as they were dug** (the Salt Catacombs' map, chosen by the owner for
+all six). The floor's own matter is the rock; the ways are cut through it as tunnels with a crust at their
+edge, lighter where you went, marked where you walked; the rooms are chambers; small niches sit in the
+walls. One renderer (`tunnels(MATTER.<floor>)`) draws all six; only the matter changes.
 
-Every map keeps the same reading order and the same three states (done, here, open; the rest locked), so a
+| Floor | The rock, the crust, the niches (the map) | The battlefield |
+| --- | --- | --- |
+| I. The Marrow Collection | Shelves of book spines; loose paper at the edges; your way in red ink; empty slots with a catalogue card. | Reading-room parquet boxed in a bookcase, book spines along its head. |
+| II. The Bindery | Oxblood leather; gilt at every edge; your way picked out in gold; gilt fleurons; a gilt fillet and brass corners round it all. | The board bound in the same leather and gilt. |
+| III. The Drowned Chapel | Black coursed stone; every way flooded, moss at the edges; stepping stones where you went; drowned grave slabs. | Wet stone with the tide at its rim, the Eye in the Wall, an arcade behind. |
+| IV. The Salt Catacombs | Dark rock; salt crust; burial niches with skulls. | A salt floor in rough-cut stone with skulls at the corners. |
+| V. The Tide Engine | Riveted plate; the ducts lined with copper; sparks where you went; vents in the iron. | An iron deck in a girder frame with a steam line along its head. |
+| VI. The Sleeper's Vault | Living flesh with capillaries; the ways hollow veins lined with membrane; closed eyes in the walls, a few open. | Flesh-stone in a rim of the same membrane, eyes in its corners. |
+
+Every map keeps the same reading order and the same states (done, here, open; the rest locked), so a
 floor's look never hides what you can do next.
 
-## 5. Recommendation
+## 5. The decision
 
-**C, Lantern & Shadow**, with the kit above. It is the Lamplit Archive's own idea (lantern light and brass)
-taken further, it puts the least on the screen, and it lets the six floors be the look, which is what the
-owner asked of them. Cards stay bone paper, so offers and pages are as legible as in B. If the owner wants
-the smallest step from today, A is the fallback; the kit and the floors are the same work under either.
+My recommendation was C, Lantern & Shadow; the owner chose **D, Enamel & Signal**. The rest of this plan
+is written for D (it holds for any direction: only the frames, textures and type would differ).
 
-The owner decides. The rest of this plan holds for any direction.
+## 6. Offers: the spoils cards, redrawn
 
-## 6. Bringing it into the game
+The first spoils screen was disliked ("the spoils screens look really bad... I don't like the bright colored
+cards"): bone-paper cards with yellow, green and black header bands and a yellow rare edge, crowded upgrade
+rows, and the offers stuck to the top of an empty stage. The redraw:
+- **Every card is a dark enamel plate**, lit along its top and left, with a pinstripe in its rarity's colour
+  (common dull cream, uncommon signal blue, rare brass). No coloured paper, no coloured bands. The same plate
+  serves the army's piece and relic cards and the How to play page, so cards stay one part.
+- **The head** says the kind (Piece, Upgrade, Relic) and the rarity, the rarity also as pips (one to three).
+- **The art window**: a recess with a dithered pool of lamplight on its floor; the piece, relic or upgrade
+  stands in it at three times its size.
+- **The body**, centred: the name; a piece's rank on its own yellow plate (and not again in the rules); what
+  it does; its tags. No lore on an offer.
+- **One way to take it**, at the foot of the card, with its key. An upgrade has no foot: one row for each
+  soldier it can teach, the soldier's portrait, its role small and the ability large, and the row's key.
+- **The card your keys are on** wears the board's own selection brackets and its button turns yellow; every
+  other card's button is a dark secondary plate. At most one bright thing on the screen.
+- **The screen**: your army on the left; the title, one line of state and the places filled; the three offers
+  side by side; Pass and Dismiss a piece under them; the whole set centred in the stage.
+
+## 7. Bringing it into the game
 
 1. **The kit first, in today's look.** Map the 167 skin assets onto the kit's parts: one panel, one inset,
    one card (kind and rarity on the header band; the tinted recruit and relic papers go), four buttons, a
@@ -128,11 +154,13 @@ The owner decides. The rest of this plan holds for any direction.
    stage as above: state over the board, actions under it, the board sized to what is left
    (`fitBoard` in `tools/ui-directions/screens.js` does it in whole pixels a cell); the army columns rank by
    rank in both rails.
-3. **The floors.** Move each floor's map, housing, backdrop and dust into the game (`js/skin.js` or a new
-   `js/floors-art.js`), keyed by `data-floor` on the page; the map screen draws the run's real map with
-   the floor's `drawMap` and node art (the prototype's `layout` and `edges` already take the run's rows).
-4. **The chosen direction.** Swap the kit's frames, textures and type for the direction's (one function each
-   in `directions.js` today). Update `docs/ART_DIRECTION.md` to it and `tools/skin-preview.html` to the kit.
+3. **The floors.** Move the tunnel map (`tunnels` and `MATTER`), each floor's housing, backdrop and dust
+   into the game (`js/skin.js` or a new `js/floors-art.js`), keyed by `data-floor` on the page; the map
+   screen draws the run's real map with them (the prototype's `layout` and `edges` already take the run's
+   rows).
+4. **Enamel & Signal.** Swap the kit's frames, textures and type for Enamel's (`DIRS.enamel` in
+   `directions.js`, with its inks in `directions.css`). Update `docs/ART_DIRECTION.md` to it and
+   `tools/skin-preview.html` to the kit.
 5. **Checks.** `npm test`, `tools/browser-check.js`, and the screenshots of every screen on every floor at
    1440×900 and a small window, compared with the prototype.
 

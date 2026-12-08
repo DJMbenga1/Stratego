@@ -138,13 +138,30 @@
     </article>`;
   }
 
+  // An offer: the kind and its rarity in the head, the thing itself in a lit window, what it does, then
+  // the one way to take it (or, for an upgrade, one row for each soldier it can teach). Every row shows its key.
+  const PIPS = { common: 1, uncommon: 2, rare: 3, legendary: 4 };
+  function offer(o, lit = false) {
+    const art = `<span class="${o.lane === 'piece' ? 'ofig' : 'oobj'}">${im(o.spr)}</span>`;
+    const rules = o.rank ? o.rules.replace(/^Rank \d+\.\s*/, '') : o.rules;   // the rank is on its own plate
+    const body = o.picks
+      ? `<ul class="picks">${o.picks.map(([who, what, k]) => { const u = D.yours.find(y => y.name === who); return `<li><button class="pick">${u ? `<span class="chip">${im(u.spr)}</span>` : ''}<span class="pw"><small>${who}</small><b>${what}</b></span>${kbd(k)}</button></li>`; }).join('')}</ul>`
+      : (o.tags ? `<div class="ctags">${o.tags.map(tag).join('')}</div>` : '');
+    return `<article class="card offer k-${o.lane} r-${o.rar}${lit ? ' lit' : ''}">
+      <header class="ch"><span class="ck">${o.kind}</span><span class="cr"><span class="pips">${'<i></i>'.repeat(PIPS[o.rar] || 1)}</span>${o.rar}</span></header>
+      <div class="oart">${art}</div>
+      <div class="cb"><h3 class="ct">${o.title}</h3>${o.rank ? `<span class="crank">Rank ${o.rank}</span>` : ''}<p class="crules">${rules}</p>${body}</div>
+      ${o.act ? `<footer class="cf">${btn(o.act, o.key, lit ? '' : 's')}</footer>` : ''}
+    </article>`;
+  }
+
   function spoils(n) {
     return `${hud(n, 'Spoils')}
     <div class="body room">
       <aside class="rail l">${armyPanel('you', true)}</aside>
       <main class="stage">
         <header class="shead"><h1 class="disp big">Spoils</h1><p class="sub">The Flooded Aisle is yours. Choose one.</p><span class="lab">11 in the expedition · 11 of 13 places filled</span></header>
-        <div class="offers">${D.offers.map(o => card(o)).join('')}</div>
+        <div class="offers">${D.offers.map((o, i) => offer(o, i === 0)).join('')}</div>
         <footer class="sfoot">${btn('Pass', 'X', 's')}${btn('Dismiss a piece', 'D', 's')}</footer>
       </main>
     </div>`;
@@ -221,7 +238,7 @@
           <h3 class="lab hd">Plaques</h3>
           <div class="row"><div class="plaque you"><span>Your turn</span></div><div class="plaque foe"><span>The horrors' turn</span></div></div>
         </section>
-        <section class="kcards">${card(D.offers[0])}${card(D.offers[2])}</section>
+        <section class="kcards">${offer(D.offers[0], true)}${offer(D.offers[2])}</section>
         <section class="panel kp"><header class="ph"><h2 class="sec">A list</h2><span class="lab">the army column</span></header><ol class="ranks inset">${armyPanel('foe').match(/<li[\s\S]*?<\/li>/g).slice(3, 6).join('')}</ol></section>
       </main>
     </div>`;
