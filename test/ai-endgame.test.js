@@ -261,20 +261,25 @@ test('whole fights under every rule: the horrors take End turn while hunting onl
 test('the Breach: a piece of yours on their back row is attacked when an attack exists, even at a loss, and the search sees the end', () => {
   const P = [['banner', 5, 0], ['warlord', 1, 3], ['captain', 4, 2], ['sapper', 4, 3], ['mine', 5, 1], ['assassin', 4, 5], ['runner', 5, 5]];
   const E = [['banner', 0, 0], ['mine', 1, 0], ['sapper', 0, 4], ['major', 2, 2], ['runner', 1, 5], ['captain', 2, 0]];
-  const made = combat => {
-    const s = setup(P, E, combat, { turn: 'player' });
+  // The same with the captain beside the Volume's open side: in E a hidden piece three squares from the Volume is a
+  // raider no guard of theirs reaches in time, worth a desperate strike Breach or no Breach (the race, docs/AI.md 0).
+  const E2 = E.map(x => (x[0] === 'captain' ? ['captain', 1, 1] : x));
+  const made = (combat, e) => {
+    const s = setup(P, e || E, combat, { turn: 'player' });
     Engine.byId(s, 'p1').moved = true;
     Engine.applyMove(s, { pieceId: 'p1', r: 0, c: 3 });
     if (s.turn === 'player') Engine.useAction(s, 'player', 'endTurn', null);
     assert.equal(s.turn, 'enemy');
     return s;
   };
-  for (const skill of [0, 1, 3]) {
-    const v = Engine.viewFor(made({ breach: 1, coord: 1 }), 'enemy');
+  for (const skill of [0, 1, 3]) for (const e of [E, E2]) {
+    const v = Engine.viewFor(made({ breach: 1, coord: 1 }, e), 'enemy');
     const mv = AI.chooseMove(v, { profile: prof(skill), rng: Engine.makeRng(1) });
     assert.equal(mv.attack, 'p1', 'skill ' + skill + ': the 3 strikes the hidden piece on its back row');
-    // Without the Breach the same 3 keeps away from it (a hidden piece that has moved is likely stronger).
-    const v0 = Engine.viewFor(made({ coord: 1 }), 'enemy');
+    // Without the Breach the same 3 keeps away from it (a hidden piece that has moved is likely stronger), where the
+    // Volume is guarded.
+    if (e !== E2) continue;
+    const v0 = Engine.viewFor(made({ coord: 1 }, e), 'enemy');
     assert.notEqual(AI.chooseMove(v0, { profile: prof(skill), rng: Engine.makeRng(1) }).attack, 'p1', 'skill ' + skill + ' without the Breach');
   }
   // Left standing, it wins as their turn ends: the engine says so, and the search's playouts reach it.
