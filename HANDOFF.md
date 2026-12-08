@@ -44,6 +44,12 @@ right now. I would also ask you to think of creative alternative terrors." `docs
   tests). Batch E: the eight variants (`C.VARIANTS`, `C.startOf`, `Run.startOf`, `run.variant`; V on the wheel), the
   Grand Army's, Burglars' and Works' rooms, and each expedition's gilt badges (`js/skin.js` `rkg-*`, on the cards off
   the fight) with its page of lore (`C.GILT_LORE`, shelved only for its expedition).
+- **The skins** (`docs/SKINS.md`, owner 8 Dec 2026): eighteen accessions, two for each expedition and two for the
+  horrors, each a painter over the figures' pixels (`js/skins.js` `FD.LOOKS`, drawn as `name~skin` by
+  `js/sprites.js`). Worn by choice: the wheel's Skin (K, `meta.skinPick`), the horrors' in Settings
+  (`settings.horrorSkin`); `spr()` paints by what is chosen and open. Their deeds are kept as `run.deeds` keys at the
+  fight's end and in `Run.silver`, the admission and the Walking Engine fitting; `Run.metaAfterEnd` adds the
+  expedition (`party:<id>`), `meta.slain` and the wins.
 - **Open:** the balance of the variants and the new Terrors is unmeasured (the owner playtests). When
   `ALL_ACCESSIONS_OPEN` is switched off, the deeds already kept in `meta.accessions` open what they earned.
 

@@ -18,15 +18,27 @@
   const E = t => C.name('enemy', t), P = t => C.name('player', t);   // themed names
 
   /* ---------- Sprites ---------- */
-  function spr(name, cls, fallback) {
+  // exact: the drawing itself, never the skin worn over it (the Register's previews name their own).
+  function spr(name, cls, fallback, exact) {
+    const base = name;
+    if (!exact && S) name = skinned(name);
     const u = S && S.url(name);
     if (!u) return `<span class="spr fb ${cls || ''}">${esc(fallback || '?')}</span>`;
     const u2 = !reduced && S.has(name + '@2') && S.url(name + '@2');
     if (u2) {
-      const k = name === 'e_hidden' ? ' blinker' : '';   // the face-down tile blinks rarely, not every frame
+      const k = base === 'e_hidden' ? ' blinker' : '';   // the face-down tile blinks rarely, not every frame
       return `<img class="spr f1${k} ${cls || ''}" src="${u}" alt="" draggable="false"><img class="spr f2${k} ${cls || ''}" src="${u2}" alt="" draggable="false">`;
     }
     return `<img class="spr ${cls || ''}" src="${u}" alt="" draggable="false">`;
+  }
+  /* The skins (docs/SKINS.md, js/skins.js): an expedition's figures in the skin chosen for it on the wheel, the horrors'
+   * in the one chosen in Settings, each only once its accession is open. Every figure of a side is painted alike (the
+   * face-down tile with the rest), so a skin shows nothing a plain figure would not. */
+  function skinned(name) {
+    let look = null;
+    if (name.indexOf('e_') === 0) look = horrorSkin();
+    else { const m = /^pp_([a-z]+)_/.exec(name); if (m) look = partySkin(m[1]); }
+    return look && S.has(name + '~' + look) ? name + '~' + look : name;
   }
   // Your pieces are drawn as your party's people; the party's own drawing if there is one, else the old one.
   const partySpr = (id, type) => { const n = `pp_${id}_${type}`; return S.has(n) ? n : 'p_' + type; };
@@ -4375,7 +4387,13 @@
 
   /* The accessions register (docs/ACCESSIONS.md): every entry, open or sealed, with its deed. Off the title, never in
    * play. */
-  const FAMILY_WORD = { relic: 'Relics', rite: 'Rites', mutation: 'Mutations', pact: 'Pacts', lore: 'Lore', event: 'Rooms', variant: 'Expeditions', badge: 'Gilt' };
+  const FAMILY_WORD = { relic: 'Relics', rite: 'Rites', mutation: 'Mutations', pact: 'Pacts', lore: 'Lore', event: 'Rooms', variant: 'Expeditions', badge: 'Gilt', skin: 'Skins' };
+  // A skin's entry shows it worn: two of its expedition's figures (the horrors' for theirs), as the wheel stands them.
+  const skinPreview = sk => {
+    const K = C.SKINS[sk], types = K.party === 'horrors' ? ['major', 'hidden'] : wheelPortraits(K.party).slice(0, 2);
+    const name = t => (K.party === 'horrors' ? 'e_' + t : partySpr(K.party, t)) + '~' + sk;
+    return `<span class="reg-skin" aria-hidden="true">${types.map(t => `<span class="wheel-figure">${STAND_FIG}${spr(name(t), '', '', true)}</span>`).join('')}</span>`;
+  };
   function renderRegister() {
     const open = meta.accessions || {}, all = Object.values(C.ACCESSIONS);
     const n = all.filter(A => open[A.key]).length;
@@ -4384,9 +4402,11 @@
       if (!list.length) return '';
       return `<h3>${FAMILY_WORD[f]}</h3><ul class="register">${list.map(A => {
         const got = !!open[A.key], rec = C.accessionRecord(A);
-        const say = A.family === 'badge' && rec ? `Its rank badges in gilt on every card, and a page of its own: ${rec.name}. ${rec.text}` : (rec && (rec.text || rec.line || rec.changes)) || '';
-        const what = got || ALL_ACCESSIONS_OPEN ? `<b>${esc(C.accessionName(A))}.</b> ${esc(say)}` : '<b>Sealed.</b>';
-        return `<li class="${got ? 'open' : 'sealed'}">${what} <span class="small">${got ? 'Accessioned.' : esc(A.deed)}</span></li>`;
+        const say = A.family === 'badge' && rec ? `Its rank badges in gilt on every card, and a page of its own: ${rec.name}. ${rec.text}` : A.family === 'skin' && rec ? `${rec.text} ${rec.party === 'horrors' ? 'Worn by the horrors, chosen in Settings.' : `Worn by ${C.PARTY_WORD[rec.party]}, chosen on the wheel.`}` : (rec && (rec.text || rec.line || rec.changes)) || '';
+        // A skin shows itself even sealed: it is a look, and the look is the reason to want it.
+        const what = got || ALL_ACCESSIONS_OPEN ? `<b>${esc(C.accessionName(A))}.</b> ${esc(say)}` : A.family === 'skin' ? `<b>${esc(C.accessionName(A))}.</b>` : '<b>Sealed.</b>';
+        const line = `${what} <span class="small">${got ? 'Accessioned.' : esc(A.deed)}</span>`;
+        return A.family === 'skin' ? `<li class="${got ? 'open' : 'sealed'} skin">${skinPreview(A.id)}<span>${line}</span></li>` : `<li class="${got ? 'open' : 'sealed'}">${line}</li>`;
       }).join('')}</ul>`;
     }).join('');
     return `<h2>The Register</h2><p>What the descents have recovered from under Wrenhaven. An entry is sealed until its deed is done once, in any descent, won or lost; from then on it may be dealt in every descent. ${n} of ${all.length} accessioned.${ALL_ACCESSIONS_OPEN ? ' For now every entry is dealt, sealed or not.' : ''}</p>${groups}`;
@@ -4418,6 +4438,18 @@
   const variantPicked = id => variantOpen(id) && !!(meta.variantPick && meta.variantPick[id]);
   // An expedition's gilt badges (its Terror 5 seal's accession).
   const giltOpen = id => !!(FD.Skin && FD.Skin.I['rkg-' + id]) && (ALL_ACCESSIONS_OPEN || !!(meta.accessions && meta.accessions['gilt:' + id]));
+  // The skins (docs/SKINS.md): each open with its own accession; an expedition's chosen on the wheel (K), the horrors' in
+  // Settings.
+  const skinOpen = sk => !!(C.SKINS[sk] && FD.LOOKS && FD.LOOKS[sk]) && (ALL_ACCESSIONS_OPEN || !!(meta.accessions && meta.accessions['skin:' + sk]));
+  const skinsOf = party => Object.keys(C.SKINS).filter(sk => C.SKINS[sk].party === party && skinOpen(sk));
+  function partySkin(party) {
+    const sk = meta.skinPick && meta.skinPick[party];
+    return sk && C.SKINS[sk] && C.SKINS[sk].party === party && skinOpen(sk) ? sk : null;
+  }
+  function horrorSkin() {
+    const sk = settings.horrorSkin;
+    return sk && C.SKINS[sk] && C.SKINS[sk].party === 'horrors' && skinOpen(sk) ? sk : null;
+  }
   function partyOpen(id) {
     if (ALL_EXPEDITIONS_OPEN && C.STARTS[id]) return true;
     const u = C.STARTS[id] && C.STARTS[id].unlock;
@@ -4616,6 +4648,9 @@
     const begin = measure ? '' : `data-act="begin" data-id="${id}"`;
     // The variant (docs/ACCESSIONS.md 4): the card's second face, turned with V; its one line of changes under the name.
     const face = alt ? `<button type="button" class="btn ghost" ${measure ? '' : `data-act="variant" data-id="${id}" data-k="V"`} aria-pressed="${picked}">${esc(picked ? C.STARTS[id].name : C.STARTS[id].variant.name)}${measure ? '<kbd class="hk">V</kbd>' : ''}</button>` : '';
+    // The skin (docs/SKINS.md): turned with K through the open ones and back to the figures as drawn.
+    const skins = open ? skinsOf(id) : [], worn = partySkin(id);
+    const skin = skins.length ? `<button type="button" class="btn ghost" ${measure ? '' : `data-act="skin" data-id="${id}" data-k="K"`} title="${esc(worn ? C.SKINS[worn].name : 'The figures as drawn')}">Skin: ${esc(worn ? C.SKINS[worn].short : 'Plain')}${measure ? '<kbd class="hk">K</kbd>' : ''}</button>` : '';
     return `<div class="wheel-copy">
         <h2 ${measure ? '' : 'id="expedition-name" tabindex="-1"'}>${esc(s.name)}</h2>
         <p>${esc(s.short)}</p>
@@ -4623,7 +4658,7 @@
         ${open ? sealRow(id) : ''}
       </div>
       <div class="wheel-actions">
-        ${face}
+        ${face}${skin}
         <button type="button" class="btn ghost" ${details}>Details${measure ? '<kbd class="hk">I</kbd>' : ''}</button>
         ${open ? `<button type="button" class="btn wheel-begin" ${begin}>Set out${measure ? '<kbd class="hk">↵</kbd>' : ''}</button>` : `<p ${measure ? '' : 'class="wheel-lock"'}>${unlockText(s.unlock)}</p>`}
       </div>`;
@@ -7085,6 +7120,8 @@
           <option value="quick" ${settings.anim === 'quick' ? 'selected' : ''}>Fast</option>
           <option value="full" ${settings.anim === 'full' ? 'selected' : ''}>Normal</option>
           <option value="cinema" ${settings.anim === 'cinema' ? 'selected' : ''}>Cinematic</option></select></label>
+        ${(() => { const hs = Object.keys(C.SKINS).filter(sk => C.SKINS[sk].party === 'horrors' && skinOpen(sk)); return hs.length ? `<label class="field" for="opt-horrorskin"><span>The horrors’ skin</span><select id="opt-horrorskin" data-set="horrorSkin">
+          <option value="" ${horrorSkin() ? '' : 'selected'}>As they are</option>${hs.map(sk => `<option value="${sk}" ${horrorSkin() === sk ? 'selected' : ''}>${esc(C.SKINS[sk].name)}</option>`).join('')}</select></label>` : ''; })()}
         <label class="check" for="opt-frames"><input type="checkbox" id="opt-frames" data-set="frames" ${settings.frames ? 'checked' : ''}><span>Pieces on framed tiles</span></label>
         <label class="check" for="opt-lamp"><input type="checkbox" id="opt-lamp" data-set="lamp" ${settings.lamp ? 'checked' : ''}><span>Lantern light on the board</span></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
@@ -7905,6 +7942,12 @@
       case 'terror-list': modal = { kind: 'terror-list' }; SND.play('ui-open'); return render();
       case 'wheel': return turnWheel(+id);
       case 'wheel-to': { const d = +id - wheelIndex(), n = startIds().length; return turnWheel(Math.abs(d) > n / 2 ? -Math.sign(d) : Math.sign(d), +id); }
+      case 'skin': {
+        const list = [null].concat(skinsOf(id)), i = list.indexOf(partySkin(id));
+        if (list.length < 2) return;
+        meta.skinPick = Object.assign({}, meta.skinPick, { [id]: list[(i + 1) % list.length] });
+        saveMeta(); SND.play('ui-wheel-step'); render(); return;
+      }
       case 'variant': if (variantOpen(id)) { meta.variantPick = Object.assign({}, meta.variantPick, { [id]: !variantPicked(id) }); saveMeta(); SND.play('ui-wheel-step'); render(); } return;
       case 'expedition-details':
         modal = { kind: act, id }; SND.play('ui-open'); render(); return $('#expedition-dialog-name').focus({ preventScroll: true });

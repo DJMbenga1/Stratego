@@ -332,6 +332,11 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   51%, 65% { translate: var(--lean) -2px; }
   57% { translate: var(--lean) -4px; }
 }
+/* The Register's skins (docs/SKINS.md): each entry shows two figures wearing it. */
+.register li.skin { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+.reg-skin { display: flex; flex: none; align-items: end; }
+.reg-skin .wheel-figure { --figure: 56px; }
+.reg-skin .wheel-figure + .wheel-figure { margin-left: -6px; }
 /* All expeditions contribute to the row sizes so the arrows stay under the pointer. */
 .wheel-info { display: grid; }
 .wheel-measure { display: contents; visibility: hidden; }

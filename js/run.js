@@ -542,6 +542,10 @@
   function endDeeds(run, f, g, won) {
     const d = fightDeedsOf(f);
     if (d.manuscript) deed(run, 'manuscript');
+    // The skins' deeds (docs/SKINS.md), won or lost: the fallen raised, the rites read.
+    const raised = g.pieces.filter(p => p.owner === 'player' && p.raisedBy).length;
+    if (raised) deed(run, 'raised', raised);
+    if ((f.ritesUsed || []).length) deed(run, 'ritesRead', f.ritesUsed.length);
     if (!won) return;
     const mine = g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && (!p.alive || p.r >= 0));
     if (g.reason === 'breach' || g.reason === 'rout') deed(run, 'winBy:' + g.reason);
@@ -565,8 +569,17 @@
       deed(run, 'eliteOn:' + run.act);
       deedMax(run, 'eliteFloors', Object.keys(run.deeds || {}).filter(k => k.indexOf('eliteOn:') === 0).length);
     }
+    // The skins' deeds of a won fight: the finds dug out, the horrors your traps took.
+    if (f.dug) deed(run, 'dug', f.dug);
+    const trapped = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner' && (k => k && k.owner === 'player' && k.type === 'mine')(Engine.byId(g, p.killerId))).length;
+    deedMax(run, 'trapKills', trapped);
     if (f.kind === 'boss') {
       deed(run, 'slay:' + f.boss);
+      const fell = mine.filter(p => !p.alive).length;
+      if (fell === 0) deed(run, 'cleanMaster');
+      if (fell >= 5) deed(run, 'fiveFellMaster');
+      if (mine.filter(p => p.alive && !p.revealed && !p.everRevealed).length >= 5) deed(run, 'unseenMaster');
+      if (g.mods && g.mods.player && g.mods.player.shaken) deed(run, 'shakenMaster');
       if (g.awake) deed(run, 'wokeSlain');
       if (ords.indexOf('lookingGlass') >= 0 || ords.indexOf('turningGlass') >= 0) deed(run, 'masterGlass');
       if (d.sig) deed(run, 'signatureMaster');
@@ -597,8 +610,13 @@
       next.wins = (next.wins || 0) + 1;
       next.unlocked.win = true;
     }
-    // The register (docs/ACCESSIONS.md), won or lost: what this descent's deeds and the meta's seals open.
-    const opened = C.accessionsDone ? C.accessionsDone(Object.assign({}, ev.deeds || {}, sealDeeds(next)), next.accessions) : [];
+    // The masters slain over every descent (the Pale Congregation's deed, docs/SKINS.md).
+    next.slain = next.slain || {};
+    for (const k of Object.keys(ev.deeds || {})) if (k.indexOf('slay:') === 0 && C.BOSSES[k.slice(5)]) next.slain[k.slice(5)] = 1;
+    // The register (docs/ACCESSIONS.md), won or lost: what this descent's deeds and the meta's seals open, with the
+    // expedition it was made with and what every descent has done (the skins' deeds).
+    const ever = { ['party:' + id]: 1, mastersEver: Object.keys(next.slain).length, winsEver: next.wins || 0 };
+    const opened = C.accessionsDone ? C.accessionsDone(Object.assign({}, ev.deeds || {}, sealDeeds(next), ever), next.accessions) : [];
     for (const k of opened) next.accessions[k] = 1;
     next.lastAccessioned = opened;
     return next;
@@ -921,6 +939,7 @@
     const before = run.silver;
     run.silver = Math.max(0, run.silver + d);
     trackFightResource(run, 'silver', run.silver - before);
+    deedMax(run, 'silverHeld', run.silver);
     const g = run.fight && run.fight.game;
     if (g) g.silver = run.silver;
     return run.silver;
@@ -5538,6 +5557,12 @@
     }
     run.result = summary;
     run.fight = null;
+    // The skins' deeds (docs/SKINS.md): what the descent holds once the fight has paid.
+    if (summary.parts) deed(run, 'partsEarned', summary.parts);
+    deedMax(run, 'killsOne', run.army.reduce((m, u) => Math.max(m, u.kills || 0), 0));
+    deedMax(run, 'killsDescent', run.stats.kills || 0);
+    deedMax(run, 'armyMax', run.army.length);
+    deedMax(run, 'salvageHeld', run.trapParts || 0);
 
     const movers = run.army.filter(u => INFO[u.type].mover).length;
     if (!won && !summary.secondChance) return endRun(run, false, 'defeat', summary);
@@ -6962,7 +6987,7 @@
     run.parts -= cost;
     if (waiting > 0) run.gear = { at: gearAt(run), n: waiting - 1 };
     else if (k) run.gear = { at: gearAt(run), n: k };
-    if (what === 'rank') { const from = u.type, p = becomes(run, u, C.PROMOTE[u.type]); u.trackSteps = (u.trackSteps || 0) + 1; return `Fitted: your ${C.label('player', from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
+    if (what === 'rank') { const from = u.type, p = becomes(run, u, C.PROMOTE[u.type]); u.trackSteps = (u.trackSteps || 0) + 1; if (INFO[u.type] && INFO[u.type].rank >= 7) deed(run, 'walkingEngine'); return `Fitted: your ${C.label('player', from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
     if (what === 'possession') {
       const ids = possessions(run, u), q = ids[Math.floor(rand(run) * ids.length)];
       sanity(run, -POSSESSION_SANITY, 'spend', 'possession');
@@ -7087,6 +7112,7 @@
       catalogNote(run, 'admission_ledger', `The Admission Ledger: the ${C.label('player', type)}’s admission gives back its ${price} sanity, and ${run.sanity - before} more.`);
     }
     unit.admitted = type;
+    deed(run, 'admitted');
     unit.quirks.push('relapsing');
     if (q) unit.quirks.push(q);
     crowned(run, unit);

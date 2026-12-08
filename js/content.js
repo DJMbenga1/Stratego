@@ -6034,6 +6034,35 @@
   }
   for (const [id, ev] of [['grandarmy', 'regimentalReunion'], ['burglars', 'lockedCase'], ['works', 'seizedBoiler']])
     ACCESSIONS['event:' + ev] = { family: 'event', id: ev, party: id, deed: `Come back up at Terror 1 with ${PARTY_WORD[id]}.`, done: sealed(id, 1) };
+  /* The skins (docs/SKINS.md; js/skins.js paints them): an expedition's figures, or the horrors', in another matter.
+   * Each is an accession of its own, sealed until its deed; worn by choice (the wheel's Skin, the horrors' in Settings),
+   * it changes how the pieces look and nothing else. party: whose figures it paints ('horrors': theirs). An
+   * expedition's deed is done with that expedition (d['party:<id>'], Run.metaAfterEnd); the horrors' over every descent. */
+  const SKINS = {
+    bronze: { short: 'Bronze', name: 'The Bronze Memorial', party: 'grandarmy', text: 'The regiment as the town cast it for the square outside the Post: bronze, green in the folds, bright where the mourners touch it.', deed: 'With the Grand Army, one soldier destroys 12 horrors in one descent.', done: d => at('killsOne', 12)(d) },
+    ghost: { short: 'Ghost', name: 'The Ghost Regiment', party: 'grandarmy', text: 'The muster that went down and did not come up, still answering the roll: pale blue, thin as breath, never quite still.', deed: 'With the Grand Army, slay a master in a fight in which five of yours fell.', done: at('fiveFellMaster') },
+    terracotta: { short: 'Terracotta', name: 'The Terracotta Host', party: 'dig', text: 'The Society’s finest find: an army of fired clay, every face different, a little of the old paint still in the cracks.', deed: 'With the Dig, dig out 10 finds in one descent.', done: at('dug', 10) },
+    amber: { short: 'Amber', name: 'Sealed in Amber', party: 'dig', text: 'Each of them kept whole in a drop of amber, as the best specimens are, a light travelling over the glaze.', deed: 'With the Dig, slay a master without one of yours falling.', done: at('cleanMaster') },
+    shadow: { short: 'Shadow', name: 'The Shadow Play', party: 'burglars', text: 'Cut-paper silhouettes on a lamplit wall, only a rim of gold to show where one ends. Nobody saw a thing.', deed: 'With the Burglars, slay a master with five of yours never seen.', done: at('unseenMaster') },
+    engraving: { short: 'Engraving', name: 'The Engraver’s Plate', party: 'burglars', text: 'The crew as the plate for a banknote: green ink, cut line by line, good enough to spend.', deed: 'With the Burglars, hold 500 silver at once.', done: at('silverHeld', 500) },
+    drowned: { short: 'Drowned', name: 'The Drowned', party: 'order', text: 'The faithful as the tide gave them back: sea-green, barnacled, the water still running off them.', deed: 'With the Order, raise 10 of the fallen in one descent.', done: at('raised', 10) },
+    glass: { short: 'Glass', name: 'The Chapel Window', party: 'order', text: 'The Order in the east window of the drowned chapel: jewel glass in lead, lit from behind by something that is not the sun.', deed: 'With the Order, read 12 rites in one descent.', done: at('ritesRead', 12) },
+    plague: { short: 'Plague', name: 'The Plague Year', party: 'kennel', text: 'The Kennel in the year the rats won: sallow, swollen, and never without its flies.', deed: 'With the Kennel, own 30 pieces at once.', done: at('armyMax', 30) },
+    stuffed: { short: 'Taxidermy', name: 'The Taxidermist’s Case', party: 'kennel', text: 'Every dog and catcher stuffed and mounted for the Society’s hall, sewn up the middle with pale thread.', deed: 'With the Kennel, destroy 40 horrors in one descent.', done: at('killsDescent', 40) },
+    inkblot: { short: 'Inkblot', name: 'The Inkblot Test', party: 'asylum', text: 'Dr. Fenwick’s cards: each of them folded in black ink, and a different fold each time you look. What do you see?', deed: 'With the Asylum, slay a master while Shaken.', done: at('shakenMaster') },
+    porcelain: { short: 'Porcelain', name: 'The Porcelain Ward', party: 'asylum', text: 'The ward as the Asylum’s doll-maker glazed them: white and delft blue, cracked straight across.', deed: 'With the Asylum, admit four horrors to your army in one descent.', done: at('admitted', 4) },
+    blueprint: { short: 'Blueprint', name: 'The Blueprint', party: 'works', text: 'The Works as the Machinist drew it before a rivet was cast: white line on blue, ruled and right.', deed: 'With the Works, earn 30 parts in one descent.', done: at('partsEarned', 30) },
+    molten: { short: 'Pour', name: 'The Pour', party: 'works', text: 'Straight from the foundry: a black crust over metal still bright in every seam, breathing sparks.', deed: 'With the Works, fit a Walking Engine.', done: at('walkingEngine') },
+    gaslight: { short: 'Gaslight', name: 'Gaslight', party: 'watch', text: 'The night patrol under the one lamp on the corner: lit from the left, the rest of them lost in the dark.', deed: 'With the Watch, let your traps destroy 5 horrors in one fight you win.', done: at('trapKills', 5) },
+    silver: { short: 'Silver print', name: 'The Silver Print', party: 'watch', text: 'The Watch’s photograph from the station wall: grey, grained, scratched, flickering like a film.', deed: 'With the Watch, hold 12 salvage at once.', done: at('salvageHeld', 12) },
+    pale: { short: 'Pale', name: 'The Pale Congregation', party: 'horrors', text: 'Every horror as it was laid out in the crypt: bone and ash, all of them alike.', deed: 'Slay all twelve masters, over any number of descents.', done: d => (d.mastersEver || 0) >= Object.keys(BOSSES).length },
+    ink: { short: 'Ink', name: 'The Ink Below', party: 'horrors', text: 'What is under the Vault, written out: living ink with a red sheen, dripping where it stands.', deed: 'Come back up 25 times.', done: at('winsEver', 25) },
+  };
+  for (const [id, K] of Object.entries(SKINS)) {
+    K.id = id;
+    const done = K.done, party = K.party;
+    ACCESSIONS['skin:' + id] = { family: 'skin', id, party: party === 'horrors' ? undefined : party, deed: K.deed, done: party === 'horrors' ? done : d => !!d['party:' + party] && done(d) };
+  }
   for (const [k, A] of Object.entries(ACCESSIONS)) A.key = k;
   // The record an accession seals ({} where it is no record of a table: a badge).
   function accessionRecord(A) {
@@ -6047,6 +6076,7 @@
     if (A.family === 'variant') return (STARTS[A.id] && STARTS[A.id].variant) || null;
     // the gilt badges come with a page of the expedition's own lore
     if (A.family === 'badge') return LORE[GILT_LORE[A.id]] || null;
+    if (A.family === 'skin') return SKINS[A.id] || null;
     return null;
   }
   const accessionName = A => { const r = accessionRecord(A); if (A.family === 'badge') { const w = PARTY_WORD[A.id].replace(/^the /, 'The '); return `${w}${/s$/.test(w) ? '’' : '’s'} gilt badges`; } return r ? (r.name || r.title || A.id) : A.id; };
@@ -6056,7 +6086,7 @@
   const accessionsDone = (d, open) => Object.values(ACCESSIONS).filter(A => !(open && open[A.key]) && A.done(d || {})).map(A => A.key);
 
   return {
-    ACCESSIONS, accessionRecord, accessionName, accessionsDone, SEAL_PARTIES, PARTY_WORD, VARIANTS, startOf, GILT_LORE,
+    ACCESSIONS, accessionRecord, accessionName, accessionsDone, SKINS, SEAL_PARTIES, PARTY_WORD, VARIANTS, startOf, GILT_LORE,
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,

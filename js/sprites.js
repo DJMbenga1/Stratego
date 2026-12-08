@@ -110,10 +110,22 @@
       }
       for (const [y, x] of o) px[y][x] = def.outline;
     }
-    return { w, h, px };
+    return { w, h, px, outline: def.outline || null };
   }
 
+  /* A look (docs/SKINS.md): 'name~look' is the sprite 'name' painted by the look's painter (FD.LOOKS, js/skins.js), and
+   * 'name~look@2' its second frame (the sprite's own second frame where it has one, else the first, painted as frame
+   * 1: a look may move where its sprite stands still). */
+  const LOOK = /^(.+?)~([A-Za-z0-9]+)(@2)?$/;
+  function looked(name) {
+    const m = LOOK.exec(name), L = m && FD.LOOKS && FD.LOOKS[m[2]];
+    if (!m || !L) return null;
+    const frame = m[3] ? 1 : 0, own = frame && DATA[m[1] + '@2'] ? m[1] + '@2' : m[1];
+    const base = DATA[own] ? toPixels(DATA[own]) : null;
+    return base ? L.paint(base, frame, m[1]) : null;
+  }
   function resolve(name) {
+    if (name.indexOf('~') > 0) return looked(name);
     if (/^t_floor_\d+$/.test(name)) return floorTile(+name.split('_')[2] * 7919 + 11);
     if (name === 't_water') return waterTile(0);
     if (name === 't_water@2') return waterTile(1);
@@ -147,7 +159,11 @@
     return e.url;
   }
 
-  function has(name) { return /^t_/.test(name) || !!DATA[name]; }
+  function has(name) {
+    const m = name.indexOf('~') > 0 && LOOK.exec(name);
+    if (m) { const L = FD.LOOKS && FD.LOOKS[m[2]]; return !!(L && DATA[m[1]] && (!m[3] || DATA[m[1] + '@2'] || L.moves)); }
+    return /^t_/.test(name) || !!DATA[name];
+  }
   function size(name) { const d = DATA[name]; return d ? [d.w, d.h] : [16, 16]; }
   function names() { return Object.keys(DATA); }
 

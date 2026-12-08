@@ -7,7 +7,7 @@ const C = require('../js/content.js');
 const Engine = require('../js/engine.js');
 const Run = require('../js/run.js');
 
-const FAMILIES = ['relic', 'rite', 'mutation', 'pact', 'lore', 'event', 'variant', 'badge'];
+const FAMILIES = ['relic', 'rite', 'mutation', 'pact', 'lore', 'event', 'variant', 'badge', 'skin'];
 
 test('the register: every accession names its family, its deed and how it is done', () => {
   const keys = Object.keys(C.ACCESSIONS);

@@ -62,6 +62,10 @@ A deed is a key in `run.deeds`, counted (`n` times in one descent) or kept as a 
 | `quartermaster`, `rested`, `rareRoom` | the Quartermaster visited; a rest site; a rare room met |
 | `hauntsDeep` | Floor IV reached carrying three Haunts |
 | `bargains` | a Reading Room bargain struck |
+| `killsOne`, `killsDescent`, `armyMax`, `silverHeld`, `salvageHeld`, `trapKills` | the skins' bests (docs/SKINS.md): one piece's kills, the descent's, the army owned, silver and salvage held, horrors your traps took in one won fight |
+| `raised`, `ritesRead`, `dug`, `partsEarned`, `admitted`, `walkingEngine` | the skins' counts: the fallen raised, rites read, finds dug out in won fights, parts earned, horrors admitted, a Walking Engine fitted |
+| `cleanMaster`, `fiveFellMaster`, `unseenMaster`, `shakenMaster` | a master slain with none of yours fallen, with five fallen, with five never seen, while Shaken |
+| `party:<id>`, `mastersEver`, `winsEver` | set by `Run.metaAfterEnd`: the descent's expedition, the masters slain over every descent (`meta.slain`), the descents won |
 
 The seals: `seal:<expedition>` is that expedition's best won Terror (−1 for none), `seal:any` the best of all. An
 expedition's variant opens at its Terror 3 seal, its own event (the three that had none) at Terror 1, its gilt badges and
@@ -73,7 +77,8 @@ a page of its lore at Terror 5; the Hunter's Covenant at any Terror 1 seal.
 feature it uses. In short: twelve masters' trophies (one for each master slain), three ways to win, two for the
 battlefield conditions, four on events and actions, four feats, four new mutations, six for the descent, nine for
 sanity, pacts and lore, then each expedition's variant, its event (the Grand Army, the Burglars, the Works) and its gilt
-badges.
+badges, and eighteen skins (`docs/SKINS.md`): two for each expedition, each opened with that expedition, and two for the
+horrors, over every descent.
 
 ## 5. Rules for a new accession
 
@@ -91,6 +96,7 @@ badges.
 | B | The Curator's Shelf-Mark, the Watchman's Lamp, the Restorer's Thread, the Follower's Glass, the Moth-Mother's Wick, the Mourning Ring; the Trespass Warrant, the Broken Colours; the Stack Key, the Copyist's Gloves; the Sealed Muster-Roll, the Sounding Cane, the Warded Tome; the Medal for Gallantry, the Reaper's Ledger, the Parley Flag; the Quartermaster's Chit, the Bell-Rope, the Gambler's Rosary, the Burial Club Card; the Hearth-Stone, the Plumb-Line; the Grammar of Waking and the Book of Exchanges (lore); the Hunter's Covenant, the Night-Sexton's Bargain, the Wanderer's Oath and the Marshal Below (pacts); the Hand of Glory and its bargain, Take the bound thing | `js/accessions.js` (the fight), `js/run.js` (the descent), `test/accessions-b.test.js` |
 | C | The Thinned Veil, the Vigil's Frost, the Climber's Rope, the Spent Dream, the Headless Host (rites); the Lodger's Rent-Book, the Unpicker's Needle, the Mare's Bridle, the Twice-Told Tale, the Annotated Floor-Plan, the Garrison Diary | `js/rites.js` and `js/accessions.js` (the fight), `js/run.js` (placement, the descent), `test/accessions-c.test.js` |
 | D | The Taken Mantle, the Mirrored Flesh, the Glass Skin, the Many Mouths (mutations) | `js/occult.js` (the fight), the engine's growth (`js/engine.js`), `test/accessions-d.test.js` |
+| Skins | Two skins for each expedition (the Bronze Memorial, the Ghost Regiment; the Terracotta Host, Sealed in Amber; the Shadow Play, the Engraver's Plate; the Drowned, the Chapel Window; the Plague Year, the Taxidermist's Case; the Inkblot Test, the Porcelain Ward; the Blueprint, the Pour; Gaslight, the Silver Print) and two for the horrors (the Pale Congregation, the Ink Below) | `C.SKINS` (`js/content.js`), `js/skins.js` (the painters), `js/sprites.js` (`name~skin`), `js/ui.js` (the wheel's Skin, Settings, the Register), `test/skins.test.js`; `docs/SKINS.md` |
 | E | The eight variants (the Colour Party, the Excavation, the Long Firm, the Hollow Choir, the Rat Pit, Bedlam, the Foundry, the Lamplighters); the Regimental Reunion, the Locked Reading Case, the Seized Boiler (rooms); each expedition's gilt badges and its page of lore (the Regimental History, the Site Notebook, the Fence's Daybook, the Tide Tables, the Stud Book, Dr. Fenwick's Casebook, the Pattern Book, the Night Roster) | `C.VARIANTS` and `C.startOf` (`js/content.js`), `js/accessions.js` (the Hollow Choir, Bedlam), `js/run.js` (the descent), `js/skin.js` (`rkg-*`), `test/variants.test.js`, `test/accessions-e.test.js` |
 
 Notes on batch B:
