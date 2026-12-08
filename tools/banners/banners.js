@@ -14,24 +14,23 @@
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
-  /* The formats: size in screen px, s screen px to a logical pixel, q logical px to a pixel of the title. */
-  /* Each format's layout, in fractions of the logical grid: vp the hallway's vanishing point, camX where the eye stands
-   * across the hallway, f its lens, q the title's pixel, tag the tagline's lines, title its top left (ty 'mid' to
-   * centre the block), m the horror's size, x and feet. */
-  const TAG2 = ['HIDDEN PIECES. HIDDEN HORRORS.', 'SIX FLOORS DOWN.'], TAG3 = ['HIDDEN PIECES.', 'HIDDEN HORRORS.', 'SIX FLOORS DOWN.'];
+  /* The formats: size in screen px, s screen px to a logical pixel. Each one's layout, in fractions of the logical grid:
+   * vp the hallway's vanishing point, camX where the eye stands across the hallway, f its lens, q logical px to a pixel
+   * of the title, title its top left ('mid' to centre it), m the horror's size, mx and feet where it stands. The banners
+   * carry the title alone, no tagline (owner, 8 Dec 2026). */
   const FORMATS = [
     { id: 'header-1500x500', w: 1500, h: 500, s: 4, use: 'X (Twitter) header, itch.io page banner',
-      vp: [0.66, 0.44], camX: -0.35, f: 0.62, q: 3, tag: TAG2, title: [0.06, 'mid'], m: 72, mx: 0.73, feet: 0.93 },
+      vp: [0.66, 0.44], camX: -0.35, f: 0.62, q: 3, title: [0.06, 'mid'], m: 72, mx: 0.73, feet: 0.93 },
     { id: 'social-1200x630', w: 1200, h: 630, s: 4, use: 'link preview (Open Graph), Facebook, Bluesky, Reddit',
-      vp: [0.66, 0.45], camX: -0.35, f: 0.6, q: 2, tag: TAG2, title: [0.06, 'mid'], m: 96, mx: 0.74, feet: 0.94 },
+      vp: [0.66, 0.45], camX: -0.35, f: 0.6, q: 2, title: [0.06, 'mid'], m: 96, mx: 0.74, feet: 0.94 },
     { id: 'capsule-920x430', w: 920, h: 430, s: 4, use: 'store header capsule',
-      vp: [0.72, 0.44], camX: -0.4, f: 0.62, q: 2, tag: TAG3, title: [0.045, 'mid'], m: 72, mx: 0.8, feet: 0.94 },
+      vp: [0.72, 0.44], camX: -0.4, f: 0.62, q: 2, title: [0.045, 'mid'], m: 72, mx: 0.8, feet: 0.94 },
     { id: 'wide-1920x1080', w: 1920, h: 1080, s: 6, use: 'video thumbnail, trailer card, desktop wallpaper',
-      vp: [0.66, 0.45], camX: -0.35, f: 0.6, q: 3, tag: TAG2, title: [0.06, 'mid'], m: 96, mx: 0.76, feet: 0.94 },
+      vp: [0.66, 0.45], camX: -0.35, f: 0.6, q: 3, title: [0.06, 'mid'], m: 96, mx: 0.76, feet: 0.94 },
     { id: 'cover-630x500', w: 630, h: 500, s: 4, use: 'itch.io cover',
-      vp: [0.58, 0.55], camX: -0.2, f: 0.6, q: 2, tag: [], title: [0.06, 0.07], m: 72, mx: 0.7, feet: 0.96 },
+      vp: [0.58, 0.55], camX: -0.2, f: 0.6, q: 2, title: [0.06, 0.07], m: 72, mx: 0.7, feet: 0.96 },
     { id: 'square-1080x1080', w: 1080, h: 1080, s: 6, use: 'Instagram, Discord, Mastodon',
-      vp: [0.58, 0.56], camX: -0.2, f: 0.6, q: 2, tag: TAG3, title: [0.08, 0.07], m: 96, mx: 0.66, feet: 0.95 },
+      vp: [0.58, 0.56], camX: -0.2, f: 0.6, q: 2, title: [0.08, 0.07], m: 96, mx: 0.66, feet: 0.95 },
   ];
 
   /* The world: eye at y 0, the floor below, the vault above, the hallway's walls at x = ±HW. */
@@ -245,21 +244,16 @@
     }
 
     // The title: cream lettering with a pixel of black round it and its shadow under, as on the title screen.
-    const ink = hex('#ece3c8'), black = hex('#000000'), outline = hex('#07060b'), muted = hex('#bdb49c'), signal = hex('#e3b236');
+    const ink = hex('#ece3c8'), black = hex('#000000'), outline = hex('#07060b');
     const lines = [textMask('NONE OF US', 700, q), textMask('MAY WAKE', 700, q)];
     const lead = 8 * q;
-    const tagQ = Math.max(1, Math.round(q / 3));
-    const tags = f.tag.map(t => textMask(t, 400, tagQ));
-    const tagLead = 9 * tagQ;
-    const blockH = lead + lines[1].h + (tags.length ? 6 * tagQ + tagLead * (tags.length - 1) + tags[0].h : 0);
+    const blockH = lead + lines[1].h;
     const tx0 = Math.round(Lw * f.title[0]);
     const ty0 = f.title[1] === 'mid' ? Math.round((Lh - blockH) * 0.42) : Math.round(Lh * f.title[1]);
     const mask = new Uint8Array(Lw * Lh);
     const stamp = (m, x0, y0, val) => { for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.at(y, x)) { const X = x0 + x, Y = y0 + y; if (X >= 0 && Y >= 0 && X < Lw && Y < Lh) mask[Y * Lw + X] = val; } };
     stamp(lines[0], tx0, ty0, 1);
     stamp(lines[1], tx0, ty0 + lead, 1);
-    const tagY = ty0 + lead + lines[1].h + 6 * tagQ;
-    tags.forEach((t, k) => stamp(t, tx0, tagY + k * tagLead, k === tags.length - 1 ? 3 : 2));
     // The lettering's box: no torch is drawn under it (its light still falls there).
     let bx0 = Lw, by0 = Lh, bx1 = -1, by1 = -1;
     for (let y = 0; y < Lh; y++) for (let x = 0; x < Lw; x++) if (mask[y * Lw + x]) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
@@ -357,7 +351,7 @@
     }
     for (let y = 0; y < Lh; y++) for (let x = 0; x < Lw; x++) {
       const m = mask[y * Lw + x];
-      if (m === 1) put(x, y, ink); else if (m === 2) put(x, y, muted); else if (m === 3) put(x, y, signal);
+      if (m) put(x, y, ink);
     }
 
     // Up to full size, a logical pixel to s screen px, cropped to the format.
