@@ -221,6 +221,33 @@ reduced motion leave only the end states (a plate showing its new rank, a carved
 word shown is one the game already prints. A scene measures the screen only after its images and fonts have
 loaded (a font only one screen uses loads at that screen's first layout and moves what is under it).
 
+### In the game
+
+The owner asked for all of them in the game (8 Dec 2026), with two changes: the rank numbers on the pieces and
+the clash looked cheap next to the art, and the effects were hard to see. So the numbers became badges in each
+expedition's own metal (`docs/ART_DIRECTION.md`, Rank badges), the clash became the badges flying together and
+the loser's cracking, and every effect is drawn bigger and bolder than the prototype (lines and sparks two skin
+pixels thick, larger splashes, a wider rim). They live in `js/fx.js` (the raster, the clock, the stains and every
+effect, `FD.FX`), called from `js/ui.js` where the game already tells the event:
+
+| Effect | Where `js/ui.js` calls it |
+|---|---|
+| Blood, a shattering, a crumble, a trap's burst, the blow's star, a master's white flash | `playClash` and `clashFalls` (a skipped clash leaves its stains) |
+| Stains kept for the fight, dried after two turns | `fxStains`, after every full render |
+| Finds dealt by rarity | `fxDeal`, when a reward, find, stair or recruitment screen opens |
+| Sanity and silver | `fxMeters`, from the HUD's numbers; a new state of mind is named under the tube |
+| A power's reveal (violet), pencil marks written in | `gratParticles` (`G.shown`) and `patchBoard` (`.marks.writing`) |
+| A relic's light, an ability's brackets | `sigBeats` (`fxRelics`, `sigFloat`) |
+| A run's trail | `landDust`, for a slide of two squares or more |
+| Extra actions dropping onto the turn plate, a slot stamped when taken | `fxSlots`, from `updateFightStatus` |
+| A master waking, a lost fight | `fxBoardTurns` (the master rises in the board's middle before its banner; the window darkens round the Defeat card) |
+| The map's walk | `travelTo` (matter at the head of the inked way, rings closing on the room) |
+| The wheel | `turnWheel` (a twinkle on the stop) |
+| The descent, a promotion, a mutation, a rite read, a pact sealed | `fxRunMarks`, from what changed in the run since the last screen |
+
+`skipPresentation` ends them all. A figure of two frames has one hidden at any moment, so an effect reads the one
+that shows (`shownImg`).
+
 ## 8. Bringing it into the game
 
 1. **The kit first, in today's look.** Map the 167 skin assets onto the kit's parts: one panel, one inset,
@@ -238,7 +265,7 @@ loaded (a font only one screen uses loads at that screen's first layout and move
 4. **Enamel & Signal.** Swap the kit's frames, textures and type for Enamel's (`DIRS.enamel` in
    `directions.js`, with its inks in `directions.css`). Update `docs/ART_DIRECTION.md` to it and
    `tools/skin-preview.html` to the kit.
-5. **Effects.** Move `fx.js`'s raster, blood and rarity reveals into the game's gratification layer
+5. **Effects** (done, 8 Dec 2026: section 7, In the game). Move `fx.js`'s raster, blood and rarity reveals into the game's gratification layer
    (`js/ui.js`, which already plays a feat's title card, burst and shake on `.housing > canvas.fx-parts`): the
    stains on a canvas between the board's tiles and its pieces, cleared when a fight starts. Then the rest,
    each where the game already reports it: clashes, traps and moves from the fight's events, a relic's or

@@ -231,6 +231,14 @@
   // A sealed ordeal (a Terrors hook) bends nothing on the screen until the battle begins.
   const fightsAs = (g, p, type) => (g && p && Engine.rankBent(g, p.owner) && ordealsOn(g).length === (g.ordeals || []).length && INFO[type || p.type] && INFO[type || p.type].mover
     ? (r => (r !== INFO[type || p.type].rank ? r : null))(Engine.rankOf(g, p, type || p.type)) : null);
+  // A piece's rank: a drawn badge (css .rk, js/skin.js rk-*), each expedition's own (a horror's is the violet seal), the
+  // numeral kept as text for reading aloud.
+  // Your expedition's badge (js/skin.js rk-*), the Grand Army's where it has none of its own.
+  const badgeId = () => (FD.RANK_BADGES || []).includes(C.partyOf()) ? C.partyOf() : 'grandarmy';
+  const rkMark = r => {
+    const pid = badgeId();
+    return `<span class="rk" style="--n:${r};--rk:var(--sk-rk-${pid});--rks:var(--sk-rks-${pid})">${r}</span>`;
+  };
   const chalk = (r, cls) => (r != null ? `<span class="${cls || 'chalk'}" title="Fights as ${r}">${r}</span>` : '');
   // The Frost's marks on your own pieces (your view only): rime on this turn's frozen ranks, a crystal on the next.
   function frostMark(g, t) {
@@ -415,6 +423,8 @@
     travelling = true; SND.play('tick');
     to.classList.add('going');
     const dur = 300 * k, t0 = performance.now(), ctx = cv.getContext('2d');
+    // The floor's matter kicked up at the head of the way, rings round the room reached (js/fx.js walk).
+    if (FD.FX) FD.FX.walk({ pts: pts.map(([x, y]) => [cr.left + x * U, cr.top + y * U]), dur: dur / 1000, to, floor: run.act });
     let inked = 0, revision = pathsRevision;
     const step = now => {
       if (!stillHere() || !cv.isConnected) { travelling = false; return; }
@@ -2130,6 +2140,7 @@
     return !!(el && !el.disabled && (!look || LOOK_ACTS.indexOf(el.dataset.act) >= 0));
   };
   function skipPresentation() {
+    if (FD.FX && FD.FX.busy()) FD.FX.skip();   // the effects (js/fx.js) to their end, in a fight or out of one
     // The end card after a master's fall: shown at once.
     const late = $('.endcard.late');
     if (late) { late.classList.remove('late'); ui.endLate = 0; }
@@ -2140,6 +2151,7 @@
     document.querySelectorAll('.board .piece.slide').forEach(el => el.getAnimations().forEach(a => { try { a.finish(); } catch (e) { /* gone */ } }));
     clearLights();
     document.querySelectorAll('#fx > *').forEach(el => el.remove());
+    if (FD.FX) FD.FX.skip();   // the effects to their end: what they leave on the stone stays
     clearBanner();
     if (paceWait) paceWait();
     return true;
@@ -2435,7 +2447,14 @@
     const n = base => Math.max(1, Math.round(base * T[0] * (few ? .5 : 1))), life = T[1] * (few ? .75 : 1);
     for (const x of G.falls) if (x.at) { burst('scrap', x.at[0], x.at[1], n(6), { life, up: true }); burst('ink', x.at[0], x.at[1], n(5), { life }); }
     if (G.upset === 'player' && ev.to) burst('brass', ev.to[0], ev.to[1], n(10), { life });
-    for (const id of G.shown) { const q = byId(id); if (q && q.r >= 0) burst('mote', q.r, q.c, n(5), { life, up: true, spread: 1 }); }
+    for (const id of G.shown) {
+      const q = byId(id);
+      if (!q || q.r < 0) continue;
+      burst('mote', q.r, q.c, n(5), { life, up: true, spread: 1 });
+      // Shown by a power, not an attack: it develops out of violet (js/fx.js develop).
+      const img = FD.FX && shownImg(document.querySelector(`.board .cell[data-r="${q.r}"][data-c="${q.c}"] .piece`));
+      if (img) FD.FX.develop({ img, k: pres.k || animK(), seed: q.id.length + q.r * 7 + q.c });
+    }
     if (G.took && ev.to) burst('page', ev.to[0], ev.to[1], n(6), { life, up: true });
     if (G.master && g) {
       // A master's fall: torn pages over the whole board in two waves, and brass at its square; they fall over the end
@@ -2768,6 +2787,15 @@
     sigTimers.clear();
     document.querySelectorAll('.housing .ab-float, .housing .feat, .housing .extra-notice, .hud .relic-btn.glint').forEach(el => el.classList.contains('relic-btn') ? el.classList.remove('glint') : el.remove());
   }
+  // Effects (js/fx.js): a relic's light runs from its button down to the soldier it acted for.
+  const cellAt = at => at && document.querySelector(`.board .cell[data-r="${at[0]}"][data-c="${at[1]}"]`);
+  // A piece's figure as it shows now: a figure of two frames has one of them hidden at any moment.
+  const shownImg = el => el ? [...el.querySelectorAll('img.spr:not(.veil)')].find(e => e.offsetWidth > 0) || null : null;
+  function fxRelics(ids, at, k) {
+    if (!FD.FX || !k || !ids || !ids.length) return;
+    const cell = cellAt(at), img = shownImg(cell && cell.querySelector('.piece'));
+    for (const id of ids) { const b = document.querySelector(`.hud .relic-btn[data-id="${CSS.escape(id)}"]`); if (b) FD.FX.beam({ from: b, img, k }); }
+  }
   // A relic of yours lights on the bar above as its rule acts.
   function sigGlint(ids, k) {
     for (const id of ids || []) {
@@ -2958,9 +2986,11 @@
       sigLater(at, () => {
         if (card) {
           sigFloat(card, k);
+          if (FD.FX) FD.FX.brackets({ el: cellAt(card.at), side: card.side, k });
           cheer(card.weight === 'rare' ? 'ability-rare' : card.weight === 'major' ? 'ability-major' : 'ability', { again: true });
         }
         sigGlint(x.relics, k);
+        fxRelics(x.relics, x.at, k);
         if (step >= 2) { sigChain(step, S.turn, k); cheer('combo', { n: step, again: true }); }
       });
       t += sigGap(x) * k;
@@ -3133,7 +3163,7 @@
     // An ambush, the tide and a shift are told in the event's beats, after its names and its feat (sigBeats: omens).
     // A master wakes: the fight stops on its banner until it is read (Enter, or the button).
     if (ev.woke && run.fight && run.fight.boss) {
-      ui.woke = { boss: run.fight.boss, burst: ev.woke.burst, lines: burst.map(it => it.text).slice(0, 3) };
+      ui.woke = { boss: run.fight.boss, burst: ev.woke.burst, lines: burst.map(it => it.text).slice(0, 3), fx: true };
       setTimeout(() => SND.play('reveal'), 150);
       if (ev.shuffled) SND.play('shuffle');
     }
@@ -3244,6 +3274,7 @@
       prof, memo: memo ? memo.slice() : null, fired: Object.assign({}, f.fired) };
     ui.summary = summary;
     ui.showEnd = true;
+    ui.lostFx = !summary.won;   // the board goes dark from its edges (js/fx.js defeat), once it is drawn
     // Gratification: the end card's accolades, from the fight's record; the fight's end (a book shut), the fanfare as
     // before (a master's fall has had its own, longer one, as it was told), and a flawless win's shimmer. A fanfare
     // leads (js/audio.js): it takes a voice when all three are ringing, so a win or a loss is never left without one.
@@ -3446,9 +3477,11 @@
   function fxWord(x, y, text, cls) {
     const e = document.createElement('span'); e.className = 'fx-word ' + cls; e.textContent = text;
     e.style.left = Math.round(x) + 'px'; e.style.top = Math.round(y) + 'px'; fxLayer().append(e);
-    e.animate([{ transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.92)', opacity: 1, offset: .2 },
-      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-75%)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-95%)', opacity: 0 }],
-      { duration: 690 * animK(), fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
+    // It drops onto the square in three frames, rises a little as it is read, and blinks out.
+    const at = (y, sc) => ({ transform: `translate(-50%,${y}%) scale(${sc})` });
+    e.animate([{ ...at(-50, 1.5), opacity: 1 }, { ...at(-50, 1.5), offset: .04 }, { ...at(-50, 1.22), offset: .045 }, { ...at(-50, 1.22), offset: .09 }, { ...at(-50, 1), offset: .095 },
+      { ...at(-90, 1), opacity: 1, offset: .8 }, { opacity: 0, offset: .801 }, { opacity: 0, offset: .85 }, { opacity: 1, offset: .851 }, { opacity: 1, offset: .9 }, { opacity: 0, offset: .901 }, { ...at(-100, 1), opacity: 0 }],
+      { duration: 900 * animK(), fill: 'forwards' }).finished.then(() => e.remove(), () => e.remove());
   }
   function fxShake(el, mag) {
     el.animate([
@@ -3459,14 +3492,27 @@
     ], { duration: 150 * animK(), easing: 'ease-out' });
   }
   const rankWord = t => INFO[t].mover ? String(INFO[t].rank) : t === 'mine' ? 'Trap' : 'Book';
+  /* The clash's badges (owner, 8 Dec 2026: the numbers "look really cheap and out of place"): each side's own badge from
+   * its piece (js/skin.js rkl-*: your expedition's, the horrors' violet seal), large, its numeral drawn. Face 10 is a
+   * trap's, 11 the book's, 12 bare (a rank past 9 is written over it). The text stays for reading aloud. */
+  const badgeFace = t => INFO[t].mover ? INFO[t].rank : t === 'mine' ? 10 : 11;
+  function clashBadge(who, t) {
+    const pid = who === 'you' ? badgeId() : 'foe';
+    return `<b class="${who}" data-base="${INFO[t].mover ? INFO[t].rank : 0}" style="--n:${badgeFace(t)};--rkl:var(--sk-rkl-${pid})">${rankWord(t)}</b>`;
+  }
+  function badgeShows(b, rank) {
+    b.textContent = String(rank);
+    b.style.setProperty('--n', rank > 9 || rank < 0 ? 12 : rank);
+    if (rank > 9 || rank < 0) b.dataset.wide = ''; else delete b.dataset.wide;
+  }
   // A rank's step in the clash: the number turns to the new rank (a pop), and the step's name hangs under it, the last
   // one replacing the one before.
   function clashStep(vs, b, st, rank, who) {
     if (!b) return;
-    b.textContent = String(rank);
+    badgeShows(b, rank);
     b.classList.toggle('up', rank > (+b.dataset.base || 0));
     b.classList.toggle('down', rank < (+b.dataset.base || 0));
-    b.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(.92)', offset: .5 }, { transform: 'scale(1)' }], { duration: 150 * SCENE.k, easing: 'steps(3)' });
+    b.animate([{ transform: 'translateY(-6px) scale(1.25)' }, { transform: 'translateY(2px) scale(.94)', offset: .5 }, { transform: 'none' }], { duration: 150 * SCENE.k, easing: 'steps(3)' });
     vs.querySelector(`.fx-step.${who}`)?.remove();
     const tag = document.createElement('span');
     tag.className = `fx-step ${who} ${st.n > 0 ? 'plus' : 'minus'}`;
@@ -3486,6 +3532,139 @@
     tag.style.setProperty('--n', n);
     vs.append(tag);
     tag.animate([{ scale: '1.6', opacity: 0 }, { scale: '.94', opacity: 1, offset: .6 }, { scale: '1' }], { duration: 120 * SCENE.k, easing: 'steps(3)', fill: 'backwards' });
+  }
+
+  /* The falls of a clash (js/fx.js). Who lost falls on its square: a soldier or a horror bleeds (tier 1 an ordinary
+   * fall, 2 an upset or a run of rules, 3 a master's fall, which also whitens the window), a trap that goes off bursts
+   * in its floor's matter and the one it caught falls, a trap defused and the book taken crumble without blood. The
+   * blood is thrown the way the blow went (back the way it came for an attacker that loses). still: the scene was
+   * skipped; only what stays on the stone is left there. */
+  const PAPER = ['#efe6cc', '#cfc19b', '#9c8a64'];
+  function clashFalls(ev, pres, A, D, ang, still) {
+    const FX = FD.FX, g = game();
+    if (!FX || !ev.attack || !ev.from || !ev.to) return;
+    const res = ev.attack.result, tier = pres && pres.tier === 'master' ? 3 : pres && (pres.tier === 'upset' || pres.tier === 'combo') ? 2 : 1;
+    const floor = (run && run.act) || 1, k = SCENE.k || 1, turn = g ? g.turnCount : 0;
+    const img = el => el && [...el.querySelectorAll('img.spr, img')].find(e => e.offsetWidth > 0);
+    const fall = (el, type, at, a) => {
+      const o = { el, img: img(el), r: at[0], c: at[1], ang: a, tier, k, turn, floor, mir: !!el && el.classList.contains('mir') };
+      if (still) {
+        if (type !== 'mine' && type !== 'banner') FX.addStain({ kind: 'blood', r: o.r, c: o.c, ang: a, tier, seed: 1 + Math.floor(Math.random() * 1e6), turn });
+        return;
+      }
+      if (type === 'mine') FX.crumble(o);
+      else if (type === 'banner') FX.crumble({ ...o, cols: PAPER });
+      else FX.kill(o);
+    };
+    const attLost = res === 'defender' || res === 'both', defLost = res === 'attacker' || res === 'capture' || res === 'both';
+    if (ev.attack.defType === 'mine' && attLost && !still) FX.trap({ r: ev.to[0], c: ev.to[1], floor, k });
+    if (defLost) fall(D, ev.attack.defType, ev.to, ang);
+    if (attLost) fall(A, ev.type, ev.from, ang + Math.PI);
+    if (tier === 3 && !still) FX.flash(k);
+    if (still) FX.drawStains();
+  }
+  /* The meters (js/fx.js meter): sanity lost chips glass off its tube, sanity gained rises into it, silver gained rolls
+   * into the purse and silver spent drops out of it; a new state of mind is named on a tag over the tube. Only a change
+   * seen on the HUD of the same descent (never the first sight of it). */
+  let fxSeen = null;
+  const GLASS = { lucid: '#e8e0c8', steady: '#a04fae', shaken: '#c23a40', broken: '#5a4a6a' };
+  function fxMeters() {
+    const bar = $('#sanbar');
+    if (!run || run.mode !== 'run' || !bar) return;
+    const now = { run, s: run.sanity, v: run.silver, mind: Run.mindOf(run) }, was = fxSeen;
+    fxSeen = now;
+    if (!was || was.run !== run || !FD.FX || !animK()) return;
+    if (now.s !== was.s) FD.FX.meter({ kind: 'sanity', d: now.s - was.s, at: bar.querySelector('.fill') || bar, glass: GLASS[now.mind], k: animK(), seed: now.s });
+    const purse = document.querySelector('.hud [data-tip="say:silver"] .spr, .hud [data-tip="say:silver"]');
+    if (now.v !== was.v && purse) FD.FX.meter({ kind: 'silver', d: now.v - was.v, at: purse, k: animK(), seed: now.v });
+    if (now.mind !== was.mind) {
+      const r = bar.getBoundingClientRect(), tag = document.createElement('span');
+      tag.className = 'fx-mind ' + now.mind; tag.textContent = MIND_WORD[now.mind];
+      tag.style.left = Math.round(r.left + r.width / 2) + 'px'; tag.style.top = Math.round(r.bottom + 6) + 'px';
+      fxLayer().append(tag);
+      tag.animate([{ transform: 'translateX(-50%) scale(1.5)' }, { transform: 'translateX(-50%) scale(1.2)', offset: .04 }, { transform: 'translateX(-50%) scale(1)', offset: .08 },
+        { transform: 'translateX(-50%)', opacity: 1, offset: .85 }, { opacity: 0, offset: .851 }, { opacity: 1, offset: .9 }, { transform: 'translateX(-50%)', opacity: 0, offset: .901 }],
+      { duration: 1600 * animK(), fill: 'forwards' }).finished.then(() => tag.remove(), () => tag.remove());
+    }
+  }
+  // Finds (js/fx.js deal): the cards of a reward, a find, a stair or a recruitment dealt as the screen opens, each rarity
+  // louder than the last. Any press or key skips to the end (and still does what it does).
+  const DEAL_SCREENS = ['reward', 'find', 'stair', 'recruit'];
+  function fxDeal() {
+    if (!FD.FX || !animK() || page !== 'run' || tab !== 'game' || !run || ui.lastFight || DEAL_SCREENS.indexOf(run.screen) < 0) return;
+    const cards = [...document.querySelectorAll('#screen .card.offer:not(.sold)')];
+    if (!cards.length) return;
+    const words = [...document.querySelectorAll('#screen :is(h1, h2, .lede, button, .btn)')].filter(e => !e.closest('.card'));
+    FD.FX.deal(cards, { k: animK(), words, shake: cards[0].parentElement, seed: cards.length * 7 + (run.seed | 0) });
+  }
+  // A master's waking (js/fx.js wake): the board dims, violet rings spread, the master rises from the floor in the
+  // board's middle and its banner comes after. A lost fight: the board goes dark from its edges in, your soldiers fall
+  // over one by one.
+  function fxBoardTurns() {
+    const board = $('.board'), k = animK();
+    if (ui.woke && ui.woke.fx) {
+      ui.woke.fx = false;
+      const box = $('.wakecard .wakebox'), img = $('.wakecard .wake-head img.spr');
+      if (FD.FX && board && k && FD.FX.wake({ board, img, floor: run && run.act, k, dur: 1.5 }) && box)
+        box.animate([{ opacity: 0 }, { opacity: 0, offset: .99 }, { opacity: 1 }], { duration: 1150 * k });
+    }
+    if (ui.lostFx) {
+      ui.lostFx = false;
+      if (!FD.FX || !board || !k) return;
+      FD.FX.defeat({ board, keep: $('.endcard'), k });
+      const mine = [...board.querySelectorAll('.cell .piece.you > img.spr')];
+      const st = 'steps(1, end)';   // whole frames: it rocks, then lies on its side
+      mine.forEach((f, i) => f.animate([{ transform: 'none', easing: st }, { transform: 'translateX(4px)', offset: .2, easing: st }, { transform: 'translate(-30%, 4px) rotate(90deg)', offset: .4, easing: st }, { transform: 'translate(-30%, 4px) rotate(90deg)', filter: 'brightness(.6)' }],
+        { duration: 1200 * k, delay: (400 + i * 90) * k, fill: 'forwards' }));
+    }
+  }
+  /* Between fights (js/fx.js): a floor gone down (the old floor's matter falls over the window, the new floor's name,
+   * the matter falls away below), a promotion (chevrons rise over what the screen says), a mutation (veins), a rite
+   * read (its sigil drawn) and a pact sealed (a wax seal pressed). Only changes seen in the same descent. */
+  let fxRunSeen = null;
+  function fxRunMarks() {
+    if (!run || run.mode !== 'run' || page !== 'run' || !run.army) return;
+    const units = new Map(run.army.map(u => [u.uid, { type: u.type, muts: (u.quirks || []).filter(q => C.MUTATIONS && C.MUTATIONS[q]).length }]));
+    const now = { run, act: run.act, units, pacts: (run.pacts || []).length, rites: (run.ritebook || []).length }, was = fxRunSeen;
+    fxRunSeen = now;
+    const k = animK();
+    if (!was || was.run !== run || !FD.FX || !k || tab !== 'game') return;
+    if (now.act > was.act) return fxDescent(was.act, now.act, k);
+    const spot = $('#screen .screen-head .good, #screen .outcome') || $('#screen .screen-head h1');
+    const rank = t => (INFO[t] && INFO[t].rank) || 0;
+    let promoted = false, mutated = false;
+    for (const [uid, u] of units) {
+      const w = was.units.get(uid);
+      if (!w) continue;
+      if (w.type !== u.type && rank(u.type) > rank(w.type)) promoted = true;
+      if (u.muts > w.muts) mutated = true;
+    }
+    if (promoted) FD.FX.promote({ el: spot, k });
+    if (mutated) FD.FX.mutate({ el: spot, k, seed: now.units.size });
+    if (now.rites > was.rites) FD.FX.sigil({ el: spot, k, seed: now.rites * 7 + 3 });
+    if (now.pacts > was.pacts) {
+      const item = C.PACTS[run.pacts[run.pacts.length - 1]], url = item && S && S.url(item.icon);
+      const icon = url && Object.assign(new Image(), { src: url });
+      const go = () => FD.FX.seal({ el: spot, icon, k });
+      if (icon && !icon.complete) icon.decode().then(go, go); else go();
+    }
+  }
+  function fxDescent(from, to, k) {
+    const act = C.ACTS[to - 1], t = document.createElement('div');
+    t.className = 'fx-title'; t.setAttribute('aria-hidden', 'true');
+    t.innerHTML = `<b>Floor ${ROMAN[to - 1] || to}</b>${act ? `<span>${esc(act.name)}</span>` : ''}`;
+    document.body.append(t);   // over the falling matter (#fxo), as #fx is under it
+    FD.FX.descent({ from, to, k, hold: .9 });
+    // The title: wiped open from its middle once the window is covered, held, wiped shut as the matter falls away.
+    const ins = v => `inset(0 ${v}% 0 ${v}%)`, at = [[0, 50], [.26, 50], [.29, 30], [.32, 16], [.35, 0], [.58, 0], [.61, 22], [.64, 40], [.67, 50], [1, 50]];
+    t.animate(at.map(([offset, v]) => ({ offset, clipPath: ins(v), easing: 'steps(1, end)' })), { duration: 2000 * k, fill: 'forwards' })
+      .finished.then(() => t.remove(), () => t.remove());
+  }
+  // The fight's stains: kept for the fight and drawn again with the board; a new fight's stone is clean, and blood two
+  // turns old is drawn dry.
+  function fxStains() {
+    const g = game();
+    if (FD.FX && g && run && run.fight && $('.board')) FD.FX.stains(g, g.turnCount);
   }
 
   // The scene's own steps at full speed (lunge, contact, a hidden piece turning, the ranks, the hold, the landing).
@@ -3515,7 +3694,7 @@
       SCENE.skip = false; SCENE.k = k * scale;
       SCENE.deadline = want ? t0 + (want + told) * k : Infinity;
       const done = { ids: [att.id, def.id] };
-      const skipped = () => { clashSound(ev); return done; };
+      const skipped = () => { clashSound(ev); clashFalls(ev, pres, A, D, Math.atan2(dy, dx), true); return done; };
       const res = ev.attack.result, s = cd.offsetWidth;
       const dx = (ev.to[1] - ev.from[1]) * s, dy = (ev.to[0] - ev.from[0]) * s, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
       const housing = board.closest('.housing') || board;
@@ -3541,27 +3720,43 @@
       // A feat lands harder (a little); an ordinary contact only nudges the board.
       const feat = S && S.feats.length ? S.feats[0].kind : null;
       fxShake(housing, feat ? 4 : 3);
-      fxPixels(mx, my, ['#ece3c8', '#ffd27a', '#c8741f'], feat ? 10 : 7, s * .5);
+      FD.FX && FD.FX.blow(mx, my, feat ? 3 : 2, SCENE.k);
       // A hidden piece turns over.
       const turn = async (el, p, type) => {
         await sAnim(el, [{ scale: '1 1' }, { scale: '0 1' }], 36, 'ease-in');
         if (SCENE.skip) return;
         el.className = el.className.replace(/\b(hidden|deduced|unveiled)\b/g, '');
-        el.innerHTML = stand() + pieceSpr(p.owner, type === p.type ? p : { type }) + (INFO[type].mover ? `<span class="rk">${INFO[type].rank}</span>` : '');
+        el.innerHTML = stand() + pieceSpr(p.owner, type === p.type ? p : { type }) + (INFO[type].mover ? rkMark(INFO[type].rank) : '');
         await sAnim(el, [{ scale: '0 1' }, { scale: '1.15 1', offset: .7 }, { scale: '1 1' }], 52, 'ease-out');
       };
       const unseen = ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed;
       if (ev.side === 'player' && unseen) await turn(D, def, ev.attack.defType);
       else if (ev.side === 'enemy' && unseen) await turn(A, att, ev.type);
       if (SCENE.skip) return skipped();
-      // Both ranks, large: yours on the left, theirs on the right.
+      // Both ranks as their badges, large: each lifts off its piece's corner and flies above the two squares, yours on
+      // the left and theirs on the right, where they meet with a knock.
       const mine = ev.side === 'player', yT = mine ? ev.type : ev.attack.defType, tT = mine ? ev.attack.defType : ev.type;
       const vs = document.createElement('div'); vs.className = 'fx-vs';
-      vs.innerHTML = `<b class="you" data-base="${INFO[yT].mover ? INFO[yT].rank : 0}">${rankWord(yT)}</b><i>vs</i><b class="foe" data-base="${INFO[tT].mover ? INFO[tT].rank : 0}">${rankWord(tT)}</b>`;
+      vs.innerHTML = clashBadge('you', yT) + clashBadge('foe', tT);
       const top = Math.min(ra.top, ra.top - uy * s);
-      vs.style.left = Math.round(Math.min(innerWidth - 110, Math.max(110, mx))) + 'px'; vs.style.top = Math.round(Math.max(40, top - 6)) + 'px';
+      vs.style.left = Math.round(Math.min(innerWidth - 110, Math.max(110, mx))) + 'px'; vs.style.top = Math.round(Math.max(60, top - 10)) + 'px';
       fxLayer().append(vs);
-      await sAnim(vs, [{ transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], 65, 'ease-out');
+      const bs0 = vs.querySelectorAll(':scope > b');
+      [[bs0[0], mine ? A : D], [bs0[1], mine ? D : A]].forEach(([b, el]) => {
+        const from = el.querySelector('.rk') || el, f = from.getBoundingClientRect(), t = b.getBoundingClientRect();
+        if (from.classList.contains('rk')) from.style.visibility = 'hidden';
+        const k = from === el ? .5 : Math.min(1, f.width / t.width);
+        const fx = f.left + f.width / 2, fy = from === el ? f.top + f.height * .7 : f.top + f.height / 2;
+        b.animate([{ transform: `translate(${Math.round(fx - t.left - t.width / 2)}px,${Math.round(fy - t.top - t.height / 2)}px) scale(${k})` },
+          { transform: 'translateY(-10px) scale(1.08)', offset: .75 }, { transform: 'none' }], { duration: 65 * SCENE.k, easing: 'steps(5, end)', fill: 'backwards' });
+      });
+      await sAnim(vs, [{ opacity: .99 }, { opacity: 1 }], 65);
+      if (!SCENE.skip) {
+        bs0[0].animate([{ translate: '0 0' }, { translate: '6px 0' }, { translate: '0 0' }], { duration: 70 * SCENE.k, easing: 'steps(3)' });
+        bs0[1].animate([{ translate: '0 0' }, { translate: '-6px 0' }, { translate: '0 0' }], { duration: 70 * SCENE.k, easing: 'steps(3)' });
+        const v = vs.getBoundingClientRect();
+        FD.FX && FD.FX.blow(v.left + v.width / 2, v.top + v.height / 2, 1, SCENE.k);
+      }
       await sWait(unseen ? 110 : 72);
       if (SCENE.skip) { vs.remove(); return skipped(); }
       // The ranks it was fought at: each named step ticks its side's number, its name under it, quicker as they come;
@@ -3597,14 +3792,21 @@
       if (SCENE.skip) { vs.remove(); return skipped(); }
       const yLost = mine ? (res === 'defender' || res === 'both') : (res === 'attacker' || res === 'capture' || res === 'both');
       const tLost = mine ? (res === 'attacker' || res === 'capture' || res === 'both') : (res === 'defender' || res === 'both');
-      if (yLost) bs[0].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 150 * SCENE.k, fill: 'forwards' });
-      if (tLost) bs[1].animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: .2 }], { duration: 150 * SCENE.k, fill: 'forwards' });
-      vs.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 145 * SCENE.k, duration: 120 * SCENE.k, fill: 'forwards' })
+      for (const [b, lost] of [[bs[0], yLost], [bs[1], tLost]]) {
+        if (!b) continue;
+        if (lost) {
+          const k = document.createElement('i'); k.className = 'crack'; b.append(k);
+          b.animate([{ transform: 'none', opacity: 1, filter: 'brightness(1.7)' }, { transform: 'none', opacity: 1, filter: 'none', offset: .1 },
+            { transform: 'translateY(6px) rotate(-4deg)', opacity: 1, offset: .4 }, { transform: 'translateY(14px) rotate(-8deg)', opacity: 0, offset: .55 },
+            { transform: 'translateY(20px) rotate(-10deg)', opacity: 1, offset: .7 }, { transform: 'translateY(28px) rotate(-12deg)', opacity: 0 }],
+          { duration: 300 * SCENE.k, easing: 'steps(8, end)', fill: 'forwards' });
+        } else b.animate([{ transform: 'none' }, { transform: 'translateY(-8px) scale(1.12)', offset: .4 }, { transform: 'translateY(-4px) scale(1.06)' }], { duration: 160 * SCENE.k, easing: 'steps(4, end)', fill: 'forwards' });
+      }
+      vs.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 240 * SCENE.k, duration: 100 * SCENE.k, easing: 'steps(3, end)', fill: 'forwards' })
         .finished.then(() => vs.remove(), () => vs.remove());
-      // The loser breaks; the word says how it went.
-      if (res === 'attacker' || res === 'capture') fxShatter(D);
-      else if (res === 'defender') fxShatter(A);
-      else if (res === 'both') { fxShatter(A); fxShatter(D); }
+      // The loser falls: it flashes and sinks, or (a good kill, a master's fall) breaks apart; blood stays on the stone
+      // for the fight (js/fx.js). A trap bursts in its floor's matter; a trap defused and the book taken crumble.
+      clashFalls(ev, pres, A, D, Math.atan2(dy, dx));
       clashSound(ev);
       const { word, cls } = clashWord(ev);
       fxWord(mx, my, word, cls);
@@ -3623,8 +3825,16 @@
     })();
   }
 
-  /* A slide kicks up dust near the landing. Look up the cell again if the board redrew mid-flight. */
+  /* A slide kicks up dust near the landing. Look up the cell again if the board redrew mid-flight. A run of two
+   * squares or more leaves its ghost on each square it crossed (js/fx.js trail). */
   function landDust(slide) {
+    const n = Math.max(Math.abs(slide.dr), Math.abs(slide.dc));
+    if (FD.FX && n >= 2 && animK()) requestAnimationFrame(() => {
+      const el = $(`.board .cell[data-r="${slide.r}"][data-c="${slide.c}"]`), img = shownImg(el && el.querySelector('.piece'));
+      if (!img) return;
+      const sr = Math.sign(slide.dr), sc = Math.sign(slide.dc), w = el.getBoundingClientRect().width;
+      FD.FX.trail({ img, c2: w, dur: slide.duration, path: Array.from({ length: n }, (_, i) => [sc * (i + 1), sr * (i + 1)]) });
+    });
     setTimeout(() => {
       if (ui.slide !== slide || ui.scene || !animK()) return;
       const el = $(`.board .cell[data-r="${slide.r}"][data-c="${slide.c}"]`);
@@ -3747,7 +3957,11 @@
         if (prev.classes !== classes) cell.className = classes;
         if (scened || prev.style !== style) cell.style.cssText = style;
         if (prev.label !== label) cell.setAttribute('aria-label', label);
-        if (scened || (prev.key !== key && !keepsSlideSprite(cell, inner))) cell.innerHTML = inner;
+        if (scened || (prev.key !== key && !keepsSlideSprite(cell, inner))) {
+          cell.innerHTML = inner;
+          // A hidden horror's pencil marks, changed: written in, left to right (docs/UI_DIRECTIONS.md section 7).
+          if (animK() && marksOf(inner) && marksOf(inner) !== marksOf(prev.inner)) cell.querySelector('.marks')?.classList.add('writing');
+        }
         if (scened) cell.removeAttribute('data-clash-scene');
       });
     }
@@ -3764,6 +3978,7 @@
       board.querySelector('.coords').insertAdjacentHTML('beforebegin', rims);
     }
   }
+  const marksOf = html => { const i = html ? html.indexOf('<span class="marks">') : -1; return i < 0 ? '' : html.slice(i, html.indexOf('</span></span>', i)); };
   let landedSprite = null;   // a long slide's sprite that landed before the full redraw came (the animationend handler)
   function keepsSlideSprite(cell, html) {
     const sprite = ui.slide?.sprite || landedSprite;
@@ -3871,6 +4086,11 @@
     } else root.classList.remove('enter');
     floatCards();
     drawLamp();
+    fxStains();
+    if (changed) fxDeal();
+    fxMeters();
+    fxBoardTurns();
+    fxRunMarks();
     document.body.classList.toggle('anim-quick', settings.anim === 'quick');
     document.body.classList.toggle('anim-off', settings.anim === 'off');
     document.body.classList.toggle('anim-cinema', settings.anim === 'cinema');
@@ -4062,6 +4282,7 @@
 
     $('.wheel-stop[aria-current]').removeAttribute('aria-current');
     $(`.wheel-stop[data-id="${wheelAt}"]`).setAttribute('aria-current', 'true');
+    if (FD.FX && animK()) FD.FX.twinkle({ el: $(`.wheel-stop[data-id="${wheelAt}"]`), k: animK() });
     assignKeysIn(center);
     if (!focus.isConnected) $('#expedition-name').focus({ preventScroll: true });
     announceExpedition(`${start.name}. ${locked ? unlockText(start.unlock) : start.short}`);
@@ -4555,6 +4776,23 @@
     const live = $('#fight-status');
     if (live.textContent !== status) live.textContent = status;
   }
+  /* The turn's slots in motion: an extra action drops onto the plate as it is given, flaring as it lands; a slot
+   * taken is stamped down in brass. */
+  let slotSeen = null;
+  function fxSlots() {
+    const g = game(), k = animK();
+    const T = g && page === 'run' && !ui.lastFight && g.phase === 'battle' && !inLineup() ? turnSlots(g) : null;
+    const now = T && T.slots ? { g, side: T.side, s: Object.assign({}, T.slots) } : null, was = slotSeen;
+    slotSeen = now;
+    if (!now || !was || was.g !== g || was.side !== now.side || !k) return;
+    for (const key of ['maneuver', 'tactical', 'extra']) {
+      const a = was.s[key], b = now.s[key], el = a !== b && b && document.querySelector(`.fight-id .turn-plate .tp-slot.${key}`);
+      if (!el) continue;
+      if (!a) el.animate([{ transform: 'translateY(-24px)' }, { transform: 'translateY(-14px)' }, { transform: 'translateY(-6px)' }, { transform: 'none', filter: 'brightness(1.8)' }, { transform: 'translateY(-2px)', filter: 'brightness(1.8)' }, { transform: 'none' }],
+        { duration: 300 * k, easing: 'steps(6, end)' });
+      else if (b === 'done') el.animate([{ transform: 'scale(1.35)', filter: 'brightness(1.6)' }, { transform: 'scale(1.15)' }, { transform: 'none' }], { duration: 150 * k, easing: 'steps(3, end)' });
+    }
+  }
   function updateFightStatus() {
     const plate = $('.fight-id .turn-plate');
     if (!plate) return;
@@ -4567,6 +4805,7 @@
       el.__plate = html;
       plate.replaceWith(el);
     }
+    fxSlots();
     announceFightStatus(status);
     paceNoteReady();
   }
@@ -5239,7 +5478,7 @@
     if (dk > 0.02) st += `;filter:brightness(${(1 - dk * 0.55).toFixed(2)})`;
     const sl = ` style="${st}"`;
     if ((sel && sel.id === p.id) || (ui.deploySel && ui.deploySel.r === p.r && ui.deploySel.c === p.c) || ui.maskFor === p.id) extra.push('selected');
-    const rk = INFO[p.type].mover ? `<span class="rk">${INFO[p.type].rank}</span>` : '';
+    const rk = INFO[p.type].mover ? rkMark(INFO[p.type].rank) : '';
     if (p.owner === 'player' && p.borrowed && !p.revealed) {
       return `<div class="piece you hidden ${extra.join(' ')}"${sl}>${stand()}${spr('e_hidden', 'veil', '?')}<span class="ppile" title="You do not know what it is">?</span></div>`;
     }
