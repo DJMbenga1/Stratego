@@ -500,6 +500,46 @@
     return win;
   }
 
+  /* The read of the other side's habits (combat rules; docs/AI.md "The read of your habits"): which of its pieces do
+   * the work, from the public record alone: each piece's moves (steps), the horrors its shown pieces took (the killers
+   * of the viewer's fallen, by kind, shared among its pieces shown as that kind) and the marks (belief, the viewer's).
+   * Returns { act: id -> activity, low: id -> the chance a piece is a 1 to 3 given it moves, menace: { q, m } or null,
+   * lean: the activity's mean rank less the army's (0 below HABIT.swarmMin of activity), swarm: 0 to 1 }. */
+  function habitsOf(view, belief) {
+    const me = view.side, opp = Engine.opponent(me);
+    belief = belief || beliefs(view);
+    const killsBy = {}, shown = {};
+    for (const p of view.pieces) {
+      if (p.owner === me && !p.alive && p.killedBy) killsBy[p.killedBy] = (killsBy[p.killedBy] || 0) + 1;
+      if (p.owner === opp && p.revealed && p.type) shown[p.type] = (shown[p.type] || 0) + 1;
+    }
+    const act = new Map(), low = new Map();
+    let menace = null, sumA = 0, sumAR = 0, sumR = 0, sumM = 0;
+    for (const q of view.pieces) {
+      if (q.owner !== opp || !q.alive || q.r < 0) continue;
+      const dq = Deduce.distOf(belief, q);
+      let mv = 0, rk = 0, lo = 0, big = 0;
+      for (const t in dq) {
+        if (!INFO[t] || !INFO[t].mover) continue;
+        mv += dq[t]; rk += dq[t] * INFO[t].rank;
+        if (INFO[t].rank <= HABIT.lowRank) lo += dq[t];
+        if (INFO[t].rank >= HABIT.big) big += dq[t];
+      }
+      if (mv <= 0) continue;
+      const kills = q.revealed && q.type && killsBy[q.type] ? killsBy[q.type] / Math.max(1, shown[q.type] || 1) : 0;
+      const a = (q.steps || 0) + HABIT.kill * kills;
+      act.set(q.id, a);
+      low.set(q.id, lo / mv);
+      sumA += a; sumAR += a * rk / mv; sumR += rk; sumM += mv;
+      const m = big * Math.min(1, a / HABIT.active);
+      if (m >= HABIT.menace && (!menace || m > menace.m + 1e-9)) menace = { q, m };
+    }
+    const read = sumA >= HABIT.swarmMin && sumM > 0;
+    const lean = read ? sumAR / sumA - sumR / sumM : 0;
+    const swarm = read ? Math.max(0, Math.min(1, (HABIT.lean0 - lean) / HABIT.leanSpan)) : 0;
+    return { act, low, menace, lean, swarm };
+  }
+
   /* ---------- Move choice ---------- */
 
   /* The AI pass's numbers (docs/AI.md, the table "As built"): each layer's constants, one block each. */
@@ -515,7 +555,16 @@
   // Combat rules: the Volume's lethal danger (scoreMoves, VG): the least chance the player is taken to strike it, and
   // the share of a raider's danger a step that sets a piece able to beat it beside it earns.
   const VGUARD = { kMin: 0.35, prep: 0.5, approach: 0.4, race: 0.3, depth: 3, decay: 0.5 };
-  const HUNT = { dangerHidden: 0.45, dangerKnown: 0.40, sure: 1.5, safe: 0.3 };
+  // Combat rules: the read of the other side's habits (habitsOf; scoreMoves, HB). A piece's activity is its moves plus
+  // `kill` for each horror it took; at `active` it counts in full. A menace is a piece likely `big` (a 6 or 7) times its
+  // activity, at `menace` or more. Its counter (the piece likeliest to take it striking, at the least cost) walks to it at
+  // `step` a square, to `wait` squares off where the menace beats it striking first; a hidden piece the menace loses or
+  // trades to striking (a martyr) walks up to it at `wall`; the rest fear it `fear` more.
+  // The lean is the activity's mean rank less the army's: from `lean0` below it the 1s to 3s do the work (a swarm, full
+  // `leanSpan` further), and the officers press forward `push` more and are drawn to the small prey `prey` more.
+  const HABIT = { kill: 2, active: 4, big: 6, menace: 0.5, step: 0.35, wait: 2, wall: 0.25, fear: 0.6, lowRank: 3, swarmMin: 8,
+    lean0: -0.5, leanSpan: 1, push: 0.6, prey: 1.0, skill0: 0.5 };
+  const HUNT ={ dangerHidden: 0.45, dangerKnown: 0.40, sure: 1.5, safe: 0.3 };
   // Sound play (P5; docs/AI.md 3.7-3.8 and "As built"). seven: a quiet step of the 7 beside a hidden piece that may beat
   // it costs that chance times its worth; once the 1s are in the falls the 7 presses twice as hard.
   const SEVEN = { danger: 0.10, k: 11, revealed: 1.0, aggr: 2 };
@@ -1134,10 +1183,51 @@
       if (!D) { D = walkInt(view, grid, q.r * view.cols + q.c, opp, shelfBlock, ENDGAME.guard); walkC.set(q.id, D); }
       return D;
     };
+    /* Combat rules (the read of your habits, HABIT; docs/AI.md): which of your pieces do the work (habitsOf, the public
+     * record alone) and the answer. A menace (a 6 or 7 of yours that does the work) is walked to by its counter, the
+     * mover of mine likeliest to take it striking at the least cost (a 1 for a 7), and by each hidden mover it loses or
+     * trades to striking (a martyr: the wall), and every other piece of mine keeps clearer of it. Against a swarm (your
+     * 1s to 3s do the work) my officers press forward and are drawn to the small prey. Skill 0 reads at half weight. */
+    const HB = CR ? habitsOf(view, belief) : null;
+    const hbK = HB ? ((P.skill || 0) < 1 ? HABIT.skill0 : 1) : 0;
+    let hbM = null, hbMid = null, hbCounter = null, hbWalls = null, hbD = null, hbWait = 1;
+    if (HB && HB.menace) {
+      const M = HB.menace.q, dM = dist(M);
+      let vM = 0;
+      for (const t in dM) if (INFO[t].mover) vM += dM[t] * val(t, opp);
+      let best = null;
+      hbWalls = new Set();
+      for (const p of view.pieces) {
+        if (p.owner !== me || !p.alive || p.r < 0 || !INFO[p.type].mover) continue;
+        const vp = val(p.type, me);
+        let take = 0, trade = 0, wall = 0;
+        for (const t in dM) {
+          const a = code(p, M, p.type, t);
+          if (a === 0 || a === 3) take += dM[t]; else if (a === 2) trade += dM[t];
+          const d = code(M, p, t, p.type);
+          if (d === 1 || d === 2) wall += dM[t];
+        }
+        const gain = take * vM + (vM > vp ? trade * (vM - vp) : 0) - (1 - take - trade) * vp;
+        if (gain > 0 && (!best || gain > best.gain + 1e-9)) best = { p, gain };
+        if (!p.revealed && wall >= 0.5 && vp < vM) hbWalls.add(p.id);
+      }
+      hbM = HB.menace.m * hbK; hbMid = M.id;
+      if (best) {
+        hbCounter = best.p; hbWalls.delete(best.p.id);
+        let beaten = 0;
+        for (const t in dM) if (code(M, best.p, t, best.p.type) === 0) beaten += dM[t];
+        if (beaten >= 0.5) hbWait = HABIT.wait;
+      }
+      if (hbCounter || hbWalls.size) hbD = walkTo(M);
+    }
+    // A swarm's push: my officers (the 4s to 6s; the 7 at half while a 1 of yours may stand) forward and to small prey.
+    const hbS = HB ? HB.swarm * hbK : 0;
+    const hbOfficer = t => (INFO[t].rank >= 4 && INFO[t].rank <= 6 ? 1 : t === 'warlord' ? (oneGone ? 1 : 0.5) : 0);
     function positional(r, c, p, goneId) {
       if (!INFO[p.type].mover) return 0;
       const prog = me === 'enemy' ? r : view.rows - 1 - r;
-      let v = aggrOf(p.type) * prog - dispatchRisk(r, c, p);
+      const hbO = hbS > 0 ? hbOfficer(p.type) : 0;
+      let v = aggrOf(p.type) * prog * (1 + HABIT.push * hbS * hbO) - dispatchRisk(r, c, p);
       if (seaRows && seaRows.indexOf(r) >= 0) v -= SEA.k * val(p.type, me);
       if (laneOn && c === PL.lane) { v += aggrOf(p.type) * prog * (TEMPER.hungry.lane - 1); if (officer(p.type)) v += TEMPER.hungry.officer * prog; }
       if (keepHome && Math.abs(r - myHome) > TEMPER.patient.rows) v -= TEMPER.patient.far;
@@ -1161,8 +1251,12 @@
           else if (res === 1) lose += pr;
           if (Q.mv[i] && code(q, p, ty, p.type, null, at, goneId) === 0) danger += pr;
         }
-        v += prey * 0.25 * w;
-        v -= danger * myVal * 0.12 * w;
+        // The read of your habits: a swarm's small prey draws my officers more; a menace is feared more by all but its
+        // counter and walls (each 1 with no read).
+        const preyK = hbO > 0 ? 1 + HABIT.prey * hbS * hbO * (HB.low.get(q.id) || 0) : 1;
+        const fearK = q.id === hbMid && p.id !== (hbCounter && hbCounter.id) && !hbWalls.has(p.id) ? 1 + HABIT.fear * hbM : 1;
+        v += prey * 0.25 * w * preyK;
+        v -= danger * myVal * 0.12 * w * fearK;
         if (myBanner) {
           const db = Math.abs(q.r - myBanner.r) + Math.abs(q.c - myBanner.c);
           if (db <= 3) v += (win - lose) * 1.2 * w * (4 - db) / 3;
@@ -1853,6 +1947,20 @@
       if (a === Infinity) return w;
       return (a - b) * w;
     };
+    // The read of your habits: the menace's counter, and each hidden wall, closes in on it along the walk (walkTo).
+    // A counter the menace beats striking first waits HABIT.wait squares off on the walk (the menace comes to it, or a
+    // rule of mine gives it the step and the strike in one turn); a wall walks up to it.
+    const habitStep = (p, m) => {
+      if (!hbD) return 0;
+      if (hbCounter && p.id === hbCounter.id) {
+        if (hbWait <= 1) return stepOn(hbD, p, m, HABIT.step * hbM);
+        const a = hbD[p.r * view.cols + p.c], b = hbD[m.r * view.cols + m.c];
+        if (a === Infinity || b === Infinity) return stepOn(hbD, p, m, HABIT.step * hbM);
+        return (Math.max(a, hbWait) - Math.max(b, hbWait)) * HABIT.step * hbM;
+      }
+      if (hbWalls.has(p.id)) return stepOn(hbD, p, m, HABIT.wall * hbM);
+      return 0;
+    };
     const huntStep = (p, m) => {
       if (hunter && p.id === hunter.id) return CR ? stepOn(huntD, p, m, pathW) : stepOn(huntD, p, m, ENDGAME.path);
       if (escort && p.id === escort.id) return stepOn(escortD, p, m, pathW * ENDGAME.escort);
@@ -2112,8 +2220,10 @@
         if (XQ) q0 += XQ(p, m, there);
         if (!P) return q0;
         const st = stayCost(p);
-        const sound = sevenCost(p, m) + holdHome(p, m) + bold(p, m) + huntStep(p, m) + repeats(p, m) + knownUse(p) + baitStep(p, m);
+        const hs = habitStep(p, m);
+        const sound = sevenCost(p, m) + holdHome(p, m) + bold(p, m) + huntStep(p, m) + repeats(p, m) + knownUse(p) + baitStep(p, m) + hs;
         const info = { why: 'quiet' };
+        if (hs) info.counter = hs;
         if (st) info.stay = st;
         if (hunter && p.id === hunter.id) info.hunter = true;
         if (escort && p.id === escort.id) info.escort = true;   // Combat rules (the pursuit)
@@ -3974,7 +4084,7 @@
   return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
-    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, volumeRaids,
+    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, volumeRaids, HABIT, habitsOf,
     // Combat rules: the pursuit, the objectives, the intention's clue
     OBJ, walkCost, walkInt, walkWalls, firstOnWalk, combatHeld, intentClue, publicClue, pressTarget, clueDue, clueKept, intentRefill, intentPool, turnTargets, chooseProd };
 });

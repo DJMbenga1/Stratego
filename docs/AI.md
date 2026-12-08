@@ -121,6 +121,7 @@ The design below was written against an older commit; this section is the record
 | objectives (`OBJ`, combat rules) | Breach: a piece of yours on their back row / their open back-row squares / an arrival / a row nearer / Rout: a stroke that breaks you / one that breaks them alone / below the line / the search's leaf | +40 × the chance it is removed / −12 × the arrival weight (steps 1, 2, 3: 1, 0.5, 0.2; a clear line a kind can run; a square one of theirs holds, × the chance the arriver beats it) × what no mover beside it could beat / +25 × the chance none of yours removes it / +0.15 in the last three rows / a win (sure: as the Volume, 1000; else +40 × the chance) / −40 × the chance, and a mover's exposure −40 × its removal chance / a mover ×(1 + 0.5 / (gap − 1)) / a piece standing unanswerable on the row ±30 (±10 the turn it arrives), ±3 × (1/gap) | first guess; tested in test/ai-endgame.test.js |
 | the Volume's shield (`SHIELD`, combat rules, the horrors' own setup) | a raid's moves / mends / redraws | 2 (3 with the Hobnailed Boots and a Forward!) / 6 / 6 | measured: a first-turn raid could take the Volume in 40 of 240 setups (Floors I-VI, 40 each) before it, 4 after |
 | the Volume's defence (`VGUARD`, combat rules, from skill 1) | the player model's floor / a raider's prep / the approach / the race / its depth / a turn further | 0.35 / 0.5 / ×0.4 / ×0.3 / 3 turns / ×0.5 | first guess, then measured (HANDOFF.md); heavier weights left the horrors passive |
+| the read of your habits (`HABIT`, combat rules, every skill; skill 0 at half) | a kill / full activity / a menace / the counter's step / its wait / a wall's step / the rest's fear / a swarm from / to full over / the officers' push / their pull to small prey | as 2 moves / 4 / p(6 or 7) × activity ≥ 0.5 / 0.35 a square × the menace / 2 squares off where your piece beats it striking / 0.25 / danger ×(1 + 0.6 × the menace) / a lean of −0.5 rank / 1 rank more / forward ×(1 + 0.6 σ) / prey ×(1 + σ × p(1 to 3)) | first guess; the read measured on the bot's play styles (HANDOFF.md) |
 | twists (P5) | before its own shuffle / a mend within / a piece a twist named / a loss that wakes it / a kill that wakes the Mourner | cover 0 and +0.3 for a known piece / 2 moves: losses ×0.8 / +0.4 at EV ≥ 0 / ×0.7 / +0.5 × the chance of killing a mover | design for the first three; the wake terms are new |
 | signatures (P5) | the Jemmy spent / a strapped piece / the Kennel's waiting pieces | cover ×0.85 off the back row / guards nothing / count as movers left | answers public signatures |
 | temper (P8) | draw, Floors I-VI (ordinary fights and elites) | hungry 0.40, 0.30, 0.26, 0.24, 0.22, 0.20; patient 0.40, 0.30, 0.26, 0.24, 0.24, 0.24; searching 0.20, 0.26, 0.24, 0.24, 0.24, 0.24 (from skill 1); cunning 0, 0.14, 0.24, 0.28, 0.30, 0.32 (from skill 2) | first guess, shaped by the design ("Floor I is mostly Hungry and Patient"; the skill gates are the design's) |
@@ -467,6 +468,24 @@ you know it (never under 0.35), a move by how far it raises or lowers them:
 Under the Shifting Shelves the passages that open as their turn ends are open for these counts, and at setup the Lake
 shadow stands behind an Eye's water alone (shelving may open). A move that touches none of the squares the three counts
 read keeps the baseline, so the counts cost little; classic play (`classic`) keeps the old guard.
+
+**The read of your habits** (combat rules, `HABIT`, every skill, skill 0 at half; js/ai.js `habitsOf`; the owner,
+8 Dec 2026: "If I'm moving a big rank 7 frequently the AI should send a counter, if I'm running a bunch of small low
+ranks, the ai should send its larger units"). Which of your pieces do the work, from the public record alone: each
+piece's moves (`steps`), the horrors your shown pieces took (their fallen's killers, by kind, shared among your pieces
+shown as that kind; a kill counts as two moves) and the marks.
+- A menace is one of yours likely a 6 or 7 (by the marks: in practice a shown one) times its activity (full at 4), at
+  0.5 or more; the likeliest is read. Its counter is the mover of theirs likeliest to take it striking at the least
+  cost (`code`: a 1 for your 7, their 7 for your 6), and it walks to it along the walk round water (0.35 a square times
+  the menace); where your piece beats it striking first it stops two squares off, so your piece must come to it. Each
+  hidden mover of theirs your piece loses or trades to striking (a martyr: it takes its killer down) walks up to it
+  (0.25 a square), and every other piece of theirs fears it more (its danger ×1.6 at a full menace).
+- The lean is the activity's mean rank less your army's (each piece's rank by the marks, given it moves; read from 8
+  moves of activity): from −0.5 down your 1s to 3s do the work (σ full at −1.5), and their officers press forward (the
+  4s to 6s, their 7 at half while a 1 of yours may stand: the advance ×(1 + 0.6σ)) and are drawn to your small pieces
+  (the pull to prey ×(1 + σ × the chance it is a 1 to 3)). Early scouting reads a little: a typical opening's lean is
+  about −0.8.
+- Never under the classic rules; the clue reads none of it (`AI.publicClue`). test/ai-habits.test.js.
 
 **The intention's clue** (combat rules, `intent`): on a public schedule the report carries one line, read from their
 temperament and public facts alone, never a hidden kind (`AI.publicClue`; the words are js/content.js `INTENT_CLUES`,
