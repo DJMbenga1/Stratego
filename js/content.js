@@ -2773,6 +2773,44 @@
       stack: { kind: 'custom', max: 1, line: n => `The Hand of Glory x${n}: your pieces are shown only by a clash. Further copies add nothing.` },
       works: 'An army that hides and strikes.', against: 'A mind that rests often.',
       links: { with: [], against: [] } },
+    // The accessions, batch C (js/accessions.js; the map's in js/run.js): three more masters' twists turned to your side,
+    // the signature told twice, and the elites on the map.
+    lodgers_rentbook: { name: 'The Lodger’s Rent-Book', lore: 'A rent-book with every room let twice over. The tenants were never told.', icon: 'r_lodgers_rentbook', rarity: 'rare', price: 120,
+      tags: ['deceive'], mods: { rentBook: 1 },
+      text: 'For every 2 horrors their host loses, you may swap two of their pieces that stand side by side, as a free action. Kept until used.',
+      stack: { kind: 'add', line: n => `The Lodger’s Rent-Book x${n}: ${n} swaps of their pieces for every 2 they lose.` },
+      works: 'Pulling a known horror out of a lane, or a guard off a square you want.', against: 'A short fight.',
+      links: { with: [], against: [] } },
+    unpickers_needle: { name: 'The Unpicker’s Needle', lore: 'A seam-ripper with a bone handle. It has unpicked more than seams.', icon: 'r_unpickers_needle', rarity: 'rare', price: 120,
+      tags: ['trap'], mods: { unpickersNeedle: 1 },
+      text: 'While a horror that has moved stands beside a trap of yours they have seen, their move must be an attack, by any horror. With no attack, they move freely.',
+      stack: { kind: 'custom', max: 2, line: n => `The Unpicker’s Needle x${n}: beside any piece of yours they have seen, their move must be an attack. Further copies add nothing.` },
+      works: 'Traps that have already struck once.', against: 'Traps never found.',
+      links: { with: [], against: [] } },
+    mares_bridle: { name: 'The Mare’s Bridle', lore: 'A bridle of plaited hair, the bit worn smooth. Whatever wore it was ridden hard.', icon: 'r_mares_bridle', rarity: 'legendary', price: 190,
+      tags: ['tempo'], mods: { maresBridle: 1 },
+      text: 'For every 2 horrors their host loses, you may name, as a free action, a horror that has moved with an open square or one of yours beside it: their next move must be its move. If it cannot move, it is shown and their turn is free. One a turn.',
+      stack: { kind: 'add', line: n => `The Mare’s Bridle x${n}: ${n} horrors named for every 2 they lose, one a turn.` },
+      works: 'Dragging a known horror onto your trap or your strongest piece.', against: 'Horrors that never move.',
+      links: { with: [], against: [] } },
+    twice_told_tale: { name: 'The Twice-Told Tale', lore: 'A chapbook whose last page is its first. Children are told not to finish it.', icon: 'r_twice_told_tale', rarity: 'legendary', price: 190,
+      tags: ['tempo'], mods: { twiceTold: 1 },
+      text: 'Once your signature is spent in a fight, it may be used once more, for 4 sanity.',
+      stack: { kind: 'add', line: n => `The Twice-Told Tale x${n}: your signature ${n} times more a fight, 4 sanity each.` },
+      works: 'An expedition built on its signature.', against: 'A thin purse of sanity.',
+      links: { with: [], against: [] } },
+    annotated_floorplan: { name: 'The Annotated Floor-Plan', lore: 'A surveyor’s plan with rooms pencilled in that the house does not have. Yet.', icon: 'r_annotated_floorplan', rarity: 'rare', price: 120,
+      tags: ['tempo'], run: { floorPlan: 1 },
+      text: 'On each new floor, you may turn one fight of its first two rows into an elite, or an elite into a fight.',
+      stack: { kind: 'add', line: n => `The Annotated Floor-Plan x${n}: ${n} rooms of the first two rows changed on each new floor.` },
+      works: 'Seeking elites for their spoils, or avoiding one.', against: 'A floor you are leaving.',
+      links: { with: [], against: [] } },
+    garrison_diary: { name: 'The Garrison Diary', lore: 'A diary kept by every officer of a garrison in turn. The entries agree on everything but the date.', icon: 'r_garrison_diary', rarity: 'uncommon', price: 85,
+      tags: ['elite'], run: { garrisonDiary: 1 },
+      text: 'Each elite fight you win leaves a lesson on the map: a soldier may learn one of two abilities.',
+      stack: { kind: 'add', line: n => `The Garrison Diary x${n}: ${n} lessons for each elite fight won.` },
+      works: 'Elite fights.', against: 'A descent that avoids elites.',
+      links: { with: [], against: [] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -2956,6 +2994,12 @@
     hourWithoutEnd: { name: 'The Hour Without End', buy: 7, read: 8, kind: 'free', icon: 'i_rite_hour', grade: 'forbidden', text: 'This turn, you keep a move without attacking and a move that may attack, each for any soldier of yours.' },
     namelessPursuit: { name: 'The Nameless Pursuit', buy: 6, read: 6, kind: 'free', icon: 'i_rite_pursuit', grade: 'forbidden', text: 'Name a soldier on the board: it is shown, and keeps a move followed by an attack, for later in the fight.' },
     unnaturalHost: { name: 'The Unnatural Host', buy: 6, read: 6, kind: 'free', icon: 'i_rite_host', grade: 'forbidden', text: 'Two shown 1s of the host stand up on your rows for this fight only. They are never soldiers of your roster.' },
+    // The accessions (docs/ACCESSIONS.md; js/rites.js): each sealed until its deed is done.
+    thinnedVeil: { name: 'The Thinned Veil', buy: 3, read: 3, kind: 'deploy', icon: 'i_rite_veil', text: 'Read at placement. As the fight begins, the two soldiers of your front row nearest its centre step out onto the row ahead where it is open: never a runner, a trap or the Volume. Each reading again: one soldier more.' },
+    vigilsFrost: { name: 'The Vigil’s Frost', buy: 4, read: 5, kind: 'free', icon: 'i_rite_frost', grade: 'developed', text: 'A rank of theirs is drawn at random and named: its horrors cannot move or attack until two more horrors have fallen. They still defend. Read again: another rank, never all of them.' },
+    climbersRope: { name: 'The Climber’s Rope', buy: 6, read: 8, kind: 'free', icon: 'i_rite_rope', grade: 'forbidden', text: 'When half the horrors of their host that move have fallen, their Volume is shown. Read again: a quarter sooner.' },
+    spentDream: { name: 'The Spent Dream', buy: 7, read: 9, kind: 'free', icon: 'i_rite_dream', grade: 'forbidden', text: 'After every 3 falls of yours from now, their highest shown horror of rank 5 or more falls (among equals, the one nearest your back row, then the leftmost). Read again: one fall sooner, never under 1.' },
+    headlessHost: { name: 'The Headless Host', buy: 6, read: 7, kind: 'free', icon: 'i_rite_headless', grade: 'forbidden', text: 'From now, when every horror of their host’s highest rank has fallen, you win as their turn ends.' },
   };
   /* The developed forms of the six first rites (docs/OCCULT_OVERHAUL.md section 6): Inscribed (form 1) and Forbidden
    * (form 2, from Floor III). Each form keeps the rite's whole effect and its risk, and adds its line. */
@@ -3004,6 +3048,11 @@
     hourWithoutEnd: ['battle', false, 'Move and Act', null, 'nothing (any soldier)', 'this turn'],
     namelessPursuit: ['battle', false, 'Advance', null, 'a soldier on the board', 'the fight'],
     unnaturalHost: ['battle', false, null, 'two fresh 1s', 'nothing', 'the fight'],
+    thinnedVeil: ['deploy', false, null, null, 'nothing (your front row nearest its centre)', 'at once'],
+    vigilsFrost: ['battle', false, null, 'a rank frozen', 'nothing (a rank drawn at random)', 'until two more horrors fall'],
+    climbersRope: ['battle', false, null, 'the rope waits', 'nothing', 'the fight'],
+    spentDream: ['battle', false, null, 'the dream counts', 'nothing', 'the fight'],
+    headlessHost: ['battle', false, null, 'a way to win', 'nothing', 'the fight'],
   };
   const RITE_GRADE_FLOOR = { ordinary: 1, developed: 2, forbidden: 3 };
   // The copperplate print each rite shows (js/skin.js draws the six first rites'): a later rite shows its kin's.
@@ -3011,7 +3060,8 @@
     unwrittenRank: 'trueName', borrowedFace: 'exchangedFaces', severedThread: 'misplacedBook', witnessBelow: 'trueName', warpedAisle: 'clearedAisle',
     teethBeneath: 'clearedAisle', finalOffering: 'trueName', summoning: 'misplacedBook', stolenSecond: 'lateHour', unfinishedGesture: 'trueName',
     borrowedEye: 'exchangedFaces', procession: 'quietMind', circleOfAsh: 'quietMind', unholyMuster: 'quietMind', hourWithoutEnd: 'lateHour',
-    namelessPursuit: 'clearedAisle', unnaturalHost: 'exchangedFaces' };
+    namelessPursuit: 'clearedAisle', unnaturalHost: 'exchangedFaces', thinnedVeil: 'clearedAisle', vigilsFrost: 'lateHour', climbersRope: 'misplacedBook',
+    spentDream: 'quietMind', headlessHost: 'trueName' };
   for (const [id, [when, attack, grants, ongoing, targets, lasts]] of Object.entries(RITE_CLASS)) {
     const rite = RITES[id];
     rite.grade = rite.grade || 'ordinary';
@@ -4753,6 +4803,15 @@
       unnaturalHost: () => 'The Unnatural Host: two 1s stand up for this fight.',
       riteResolved: () => 'A rite resolves.',
       geometryTeeth: () => 'The Geometry of Teeth: the trap keeps a free step.',
+      // The accessions' rites (js/rites.js; the Thinned Veil's step in js/run.js).
+      thinnedVeil: e => e.data.kind === 'stepped' ? (e.ids.length ? `The Thinned Veil: ${e.ids.length === 1 ? 'a soldier steps' : e.ids.length + ' soldiers step'} out of your front row.` : 'The Thinned Veil: no soldier of your front row could step out.')
+        : `The Thinned Veil: as the fight begins, ${e.data.n} soldiers of your front row step out.`,
+      vigilsFrost: (e, o) => `The Vigil’s Frost: ${e.side === o ? 'their' : 'your'} ${e.data.rank}s cannot move or attack until two more ${e.side === o ? 'horrors' : 'of yours'} fall.`,
+      vigilsFrostGate: (e, o) => e.data.kind === 'lapse' ? `The Vigil’s Frost gives way: nothing else of ${e.side === o ? 'yours' : 'theirs'} could move.` : 'The Vigil’s Frost holds.',
+      climbersRope: e => e.data.kind === 'climbed' ? 'The Climber’s Rope: half their host has fallen, and their Volume is shown.' : 'The Climber’s Rope waits on their falls.',
+      spentDream: (e, o) => e.data.kind === 'spent' ? `The Spent Dream: ${e.side === o ? 'their' : 'your'} ${short(e.side === 'player' ? 'enemy' : 'player', e.data.type)} falls.`
+        : e.data.kind === 'none' ? 'The Spent Dream finds no shown horror of rank 5 or more.' : `The Spent Dream: after every ${e.data.every === 1 ? 'fall' : e.data.every + ' falls'} of yours, their highest shown horror falls.`,
+      headlessHost: e => e.data.kind === 'headlessWin' ? 'The Headless Host: every horror of their highest rank has fallen.' : 'The Headless Host: when every horror of their highest rank has fallen, you win as their turn ends.',
       finalChapter: e => e.data.kind === 'form' ? 'The Final Chapter: the rite is read one form higher.' : 'The Final Chapter returns 2 sanity.',
       bookUnchanged: e => `The Book of the Unchanged: +${e.data.back} sanity.`,
       orderedMind: () => 'The Ordered Mind: a soldier beside the officer keeps an act.',
@@ -5669,26 +5728,38 @@
     shelfMark: 'The Curator’s Shelf-Mark', watchLamp: 'The Watchman’s Lamp', restorersThread: 'The Restorer’s Thread', followersGlass: 'The Follower’s Glass',
     mothWick: 'The Moth-Mother’s Wick', soundingCane: 'The Sounding Cane', gallantryMedal: 'The Medal for Gallantry', reapersLedger: 'The Reaper’s Ledger',
     marshalBelow: 'The Marshal Below', parleyFlag: 'The Parley Flag', stackKey: 'The Stack Key', bookExchanges: 'The Book of Exchanges', mourningRing: 'The Mourning Ring',
+    vigilsFrostGate: 'The Vigil’s Frost', climbersRopeWatch: 'The Climber’s Rope', spentDreamWatch: 'The Spent Dream',
+    rentBook: 'The Lodger’s Rent-Book', rentBookEarned: 'The Lodger’s Rent-Book', bridle: 'The Mare’s Bridle', bridleEarned: 'The Mare’s Bridle',
+    bridleGate: 'The Mare’s Bridle', needleGate: 'The Unpicker’s Needle', twiceTold: 'The Twice-Told Tale',
   });
   Object.assign(RULE_ICON, {
     shelfMark: 'r_curators_shelfmark', watchLamp: 'r_watchmans_lamp', restorersThread: 'r_restorers_thread', followersGlass: 'r_followers_glass',
     mothWick: 'r_mothmothers_wick', soundingCane: 'r_sounding_cane', gallantryMedal: 'r_gallantry_medal', reapersLedger: 'r_reapers_ledger',
     marshalBelow: 'i_pact_marshal', parleyFlag: 'r_parley_flag', stackKey: 'r_stack_key', bookExchanges: 'i_lore_exchanges', mourningRing: 'r_mourning_ring',
+    vigilsFrostGate: 'i_rite_frost', climbersRopeWatch: 'i_rite_rope', spentDreamWatch: 'i_rite_dream',
+    rentBook: 'r_lodgers_rentbook', rentBookEarned: 'r_lodgers_rentbook', bridle: 'r_mares_bridle', bridleEarned: 'r_mares_bridle',
+    bridleGate: 'r_mares_bridle', needleGate: 'r_unpickers_needle', twiceTold: 'r_twice_told_tale',
   });
   Object.assign(RULE_TIPS, {
     shelfMark: RELICS.curators_shelfmark.text, watchLamp: RELICS.watchmans_lamp.text, restorersThread: RELICS.restorers_thread.text,
     followersGlass: RELICS.followers_glass.text, mothWick: RELICS.mothmothers_wick.text, soundingCane: RELICS.sounding_cane.text,
     gallantryMedal: RELICS.gallantry_medal.text, reapersLedger: RELICS.reapers_ledger.text, parleyFlag: RELICS.parley_flag.text,
     stackKey: RELICS.stack_key.text, mourningRing: RELICS.mourning_ring.text, marshalBelow: PACTS.marshalBelow.text, bookExchanges: LORE.bookExchanges.text,
+    rentBook: RELICS.lodgers_rentbook.text, bridle: RELICS.mares_bridle.text, bridleGate: RELICS.mares_bridle.text, needleGate: RELICS.unpickers_needle.text,
+    twiceTold: RELICS.twice_told_tale.text,
   });
   Object.assign(FIRED_KIND, {
     shelfMark: 'other', watchLamp: 'reveal', restorersThread: 'other', followersGlass: 'reveal', mothWick: 'reveal', soundingCane: 'other',
     gallantryMedal: 'other', reapersLedger: 'other', marshalBelow: 'other', parleyFlag: 'reveal', stackKey: 'other', bookExchanges: 'other', mourningRing: 'reveal',
+     climbersRope: 'reveal', spentDream: 'other', vigilsFrost: 'other', headlessHost: 'other', thinnedVeil: 'other',
+    rentBook: 'other', rentBookEarned: 'other', bridle: 'other', bridleEarned: 'other', bridleGate: 'reveal', needleGate: 'fact', twiceTold: 'other',
   });
   (() => {
     const CMP = { above: 'above', equal: 'level with', below: 'below' };
     const nm = (g, id) => { const p = g && id ? Engine.byId(g, id) : null; return p ? short(p.owner, p.type) : 'piece'; };
     const yours = (e, o) => (e.side === o ? 'your' : 'their');
+    // A piece as the observer knows it: its rank when it is the observer's or shown, else only that it is hidden.
+    const seen = (g, id, o) => { const p = g && id ? Engine.byId(g, id) : null; return !p ? 'piece' : p.owner === o || p.revealed ? short(p.owner, p.type) : 'hidden piece'; };
     Object.assign(FIRED, {
       shelfMark: (e, o) => e.side === o ? `The Curator’s Shelf-Mark: your ${e.data.n} unmoved hidden pieces trade places, and the horrors forget them.` : 'The Curator’s Shelf-Mark: their unmoved hidden pieces trade places.',
       watchLamp: (e, o) => `The Watchman’s Lamp: ${e.data.n === 1 ? 'one hidden piece' : countWord(e.data.n) + ' hidden pieces'} of ${e.side === o ? 'theirs' : 'yours'} shown.`,
@@ -5709,12 +5780,22 @@
       stackKey: (e, o) => `The Stack Key: ${e.side === o ? 'you turn' : 'they turn'} the key, and the Shifting Shelves change.`,
       bookExchanges: (e, o, g) => `The Book of Exchanges: ${yours(e, o)} ${nm(g, e.ids[0])} is shown, and keeps a Swap.`,
       mourningRing: (e, o, g) => `The Mourning Ring: grief shows a hidden ${nm(g, e.ids[0])}.`,
+      // Batch C (js/accessions.js).
+      rentBook: (e, o, g) => e.side === o ? `The Lodger’s Rent-Book: you swap their ${seen(g, e.ids[0], o)} and ${seen(g, e.ids[1], o)}.` : `The Lodger’s Rent-Book: they swap your ${seen(g, e.ids[0], o)} and ${seen(g, e.ids[1], o)}.`,
+      rentBookEarned: e => `The Lodger’s Rent-Book: ${e.data.n === 1 ? 'a swap' : e.data.n + ' swaps'} of their pieces kept.`,
+      bridle: (e, o, g) => e.side === o ? `The Mare’s Bridle: their next move must be their ${seen(g, e.ids[0], o)}’s.` : `The Mare’s Bridle: your next move must be your ${seen(g, e.ids[0], o)}’s.`,
+      bridleEarned: e => `The Mare’s Bridle: ${e.data.n === 1 ? 'a horror' : e.data.n + ' horrors'} to name kept.`,
+      bridleGate: (e, o, g) => e.data && e.data.kind === 'lapse' ? `The bridle gives way: the named piece could not move, and is shown. ${e.side === o ? 'Your' : 'Their'} turn is free of it.` : 'The Mare’s Bridle holds.',
+      needleGate: (e, o) => e.data && e.data.kind === 'lapse' ? `The Unpicker’s Needle gives way: ${e.side === o ? 'none of yours' : 'none of theirs'} could attack.` : 'The Unpicker’s Needle holds.',
+      twiceTold: () => 'The Twice-Told Tale: your signature may be used once more, for its sanity.',
     });
   })();
   /* A fight's end reason in words, for the reasons the objectives add (the end card): null for any other reason. */
   const END_REASONS = {
     breach: w => (w === 'player' ? 'One of your soldiers held their back row through a whole turn of theirs.' : 'One of theirs held your back row through a whole turn of yours.'),
     rout: w => (w === 'player' ? 'Their army fell to a third of its movers, and broke.' : w === 'enemy' ? 'Your army fell to a third of its movers, and broke.' : 'Both armies broke at once.'),
+    // The Headless Host (a rite; js/rites.js).
+    headless: w => (w === 'player' ? 'Every horror of their highest rank fell, and the host lost its head.' : 'Every soldier of your highest rank fell, and your army lost its head.'),
   };
   const endReason = (reason, winner) => (END_REASONS[reason] ? END_REASONS[reason](winner) : null);
 

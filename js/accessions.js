@@ -23,6 +23,13 @@
  * - The Stack Key (key '): the Shifting Shelves change now; their count of rounds goes on. Once a fight a copy.
  * - The Book of Exchanges (lore): once a fight a copy, after one of yours is shown, it keeps a Swap.
  * - The Marshal Below (a pact): your first kill in each fight grants a Command, a copy each.
+ * - The Lodger's Rent-Book (key /): after every 2 losses in their host, a copy each, you may swap two of their pieces
+ *   that stand side by side: a free action, kept until used.
+ * - The Unpicker's Needle: while a horror that has moved stands beside a trap of yours they have seen (any piece of
+ *   yours shown, from the second copy), their move must be an attack. A gate held on their side (needleGate).
+ * - The Mare's Bridle (key \): after every 2 losses in their host, a copy each, you may name a horror that has moved,
+ *   with an open square or one of yours beside it: their next move must be its move (a gate on their side, bridleGate).
+ * - The Twice-Told Tale: your signature may be used once more each fight a copy (its price is the run's).
  * The Broken Colours (the Rout's line) and the Copyist's Gloves (the Manuscript) are read in js/combat.js; the Warded
  * Tome is the engine's tomeWarded; the Hand of Glory is read by the engine's canReveal. */
 (function (root, factory) {
@@ -310,6 +317,127 @@
         return { ids: [p.id], data: { kind: 'exchange' } };
       } },
     });
+
+    /* ---------- The Lodger's Rent-Book and the Mare's Bridle: what their host's losses earn ---------- */
+    // The number of times `step` more of the other side's host has been lost since the count began (memo[key]).
+    function hostPulse(s, side, key, step, fx) {
+      const k = Math.floor(Engine.armyLoss(s, opponent(side)) / step), was = memoOf(s, side)[key] || 0;
+      if (k <= was) return 0;
+      fx.memo(side, key, k);
+      return k - was;
+    }
+    for (const [id, mod, key] of [['rentBook', 'rentBook', 'rentLoss'], ['bridle', 'maresBridle', 'bridleLoss']]) {
+      const earn = (s, side, fx) => {
+        if (s.phase !== 'battle') return;
+        const got = hostPulse(s, side, key, 2, fx);
+        if (!got) return;
+        // Kept uses saturate at Engine.MANY, as every count does (docs/STACKING.md).
+        const have = (s.uses && s.uses[side] && s.uses[side][id]) || 0;
+        const k = Math.min(got * n(s.mods[side], mod), Math.max(0, Engine.MANY - have));
+        if (!k) return;
+        fx.gain(side, id, k);
+        return { rule: id, ids: [], data: { kind: 'earned', n: k } };
+      };
+      defineRule({
+        id: id + 'Earned', mod, seen: 'owner', each: 'piece',
+        on: {
+          fightStart(s, ctx, side, fx) { if (memoOf(s, side)[key] == null) fx.memo(side, key, Math.floor(Engine.armyLoss(s, opponent(side)) / 2)); },
+          killed(s, ctx, side, fx) { return ctx.piece && ctx.piece.owner !== side ? earn(s, side, fx) : undefined; },
+          turnEnd(s, ctx, side, fx) { return earn(s, side, fx); },
+        },
+      });
+    }
+    // The Rent-Book: two of their pieces side by side swap squares (as Moving Day swaps yours). Not a move: neither is
+    // marked, and every note follows its piece.
+    const rentPairs = (v, side) => (Engine.swapPairs ? Engine.swapPairs(v, opponent(side)) : []).filter(([a, b]) => {
+      const x = byId(v, a), y = byId(v, b);
+      return x && y && x.r >= 0 && y.r >= 0 && !x.piled && !y.piled;
+    }).map(([a, b]) => ({ a, b }));
+    defineAction({
+      id: 'rentBook', key: '/', kind: 'free', mod: 'rentBook', held: m => !!m.rentBook,
+      canUse: (v, side) => battleTurn(v, side) && left(v, side, 'rentBook') && rentPairs(v, side).length > 0,
+      targets: rentPairs,
+      apply(s, side, t, fx) {
+        const x = byId(s, t && t.a), y = byId(s, t && t.b);
+        if (!x || !y || !rentPairs(s, side).some(q => (q.a === x.id && q.b === y.id) || (q.a === y.id && q.b === x.id))) return false;
+        fx.swap(x.id, y.id);
+        fx.spend(side, 'rentBook');
+        return { ids: [x.id, y.id], data: { kind: 'swap' } };
+      },
+    });
+    defineRule({ id: 'rentBook', seen: 'all' });
+
+    // The Bridle: one horror that has moved, with an open square or one of yours beside it, named for their next move.
+    const bridleNow = (s, side) => {
+      const B = memoOf(s, opponent(side)).bridle;
+      if (!B || B.turn !== s.turnCount || s.turn !== side || ((s.movedThisTurn && s.movedThisTurn[side]) || []).length) return null;
+      const q = byId(s, B.id);
+      return q && q.alive ? B : null;
+    };
+    Engine.bridleNow = bridleNow;
+    const bridleTargets = (v, side) => {
+      const B = memoOf(v, side).bridle;
+      if (B && B.turn === v.turnCount) return [];
+      return (Engine.puppets ? Engine.puppets(v, opponent(side)) : []).filter(q => q.r >= 0).map(q => q.id);
+    };
+    defineAction({
+      id: 'bridle', key: '\\', kind: 'free', mod: 'maresBridle', held: m => !!m.maresBridle,
+      canUse: (v, side) => battleTurn(v, side) && left(v, side, 'bridle') && bridleTargets(v, side).length > 0,
+      targets: bridleTargets,
+      apply(s, side, id, fx) {
+        if (bridleTargets(s, side).indexOf(id) < 0) return false;
+        fx.memo(side, 'bridle', { id, turn: s.turnCount });
+        fx.spend(side, 'bridle');
+        return { ids: [id], data: { kind: 'named' } };
+      },
+    });
+    defineRule({
+      id: 'bridleGate', mod: 'bridleGate', seen: 'all',
+      gate: (s, p) => { const B = bridleNow(s, p.owner); return !B || B.id === p.id; },
+      holdsTurn: (s, side) => !!bridleNow(s, side),
+      // If it cannot move, their turn is free of it and it is shown (the Rider's give-way).
+      lapse: (s, side) => { const B = bridleNow(s, side); return B ? { reveal: [B.id] } : {}; },
+      binds: (s, p) => { const B = bridleNow(s, p.owner); return !!(B && B.id === p.id); },
+    });
+    defineRule({ id: 'bridle', seen: 'all' });
+
+    /* ---------- The Unpicker's Needle ---------- */
+    // Public facts only: a horror marked moved beside a piece of yours they have seen (a trap; any, from the second copy).
+    function needled(s, side) {
+      const k = copies(s.mods[side], 'needleGate');
+      if (!k) return false;
+      for (const q of s.pieces) {
+        if (q.owner !== side || !q.alive || !q.moved || q.r == null || q.r < 0) continue;
+        for (const [dr, dc] of Engine.DIRS) {
+          const x = Engine.inBounds(s, q.r + dr, q.c + dc) && Engine.pieceAt(s, q.r + dr, q.c + dc);
+          if (x && x.owner !== side && x.alive && x.revealed && (k >= 2 || x.type === 'mine')) return true;
+        }
+      }
+      return false;
+    }
+    Engine.needled = needled;
+    defineRule({
+      id: 'needleGate', mod: 'needleGate', seen: 'all',
+      gate: (s, p, move) => !!move.attack || !needled(s, p.owner),
+      holdsTurn: (s, side) => needled(s, side),
+    });
+
+    /* ---------- The Twice-Told Tale ---------- */
+    // Once the side's signature (mods.twiceSig, the run's) has no use left, it is given one more, a copy each a fight.
+    defineRule({
+      id: 'twiceTold', mod: 'twiceTold', seen: 'owner',
+      on: { acted(s, ctx, side, fx) {
+        const m = s.mods[side], sig = m && m.twiceSig;
+        if (s.phase !== 'battle' || ctx.side !== side || !sig || ctx.action !== sig) return;
+        if (((s.uses[side] && s.uses[side][sig]) || 0) > 0) return;
+        const told = memoOf(s, side).told || 0;
+        if (told >= n(m, 'twiceTold')) return;
+        fx.memo(side, 'told', told + 1);
+        fx.gain(side, sig, 1);
+        return { ids: [], data: { kind: 'told', sig } };
+      } },
+    });
+    Engine.PRIVATE_MEMO.push('told', 'rentLoss', 'bridleLoss');
 
     Engine.ACCESSIONS = ACC;
     return Engine;

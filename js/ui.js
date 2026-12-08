@@ -1267,8 +1267,9 @@
     followersGlass: 'Show the horror that moved last.',
     stackKey: 'The Shifting Shelves change now.',
   };
-  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine', 'minersLamp', 'curseTablet'];
+  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine', 'minersLamp', 'curseTablet', 'bridle'];
   const SIG_HINT = {
+    bridle: ['The Mare’s Bridle: choose a lit horror. Their next move must be its move.'],
     minersLamp: ['Choose a soldier of yours to lift the lamp. It is shown.'],
     curseTablet: ['Choose a horror to curse.'],
     emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
@@ -1405,7 +1406,8 @@
    * beside it; or the horror first, probed at once when one soldier stands beside it. The swap: two of your soldiers
    * side by side, either one first. Escape, a right-click or a square outside the pair cancels. */
   // The Parley Flag (an accession) picks its pair as a Probe does: one of your hidden soldiers, then a hidden horror beside it.
-  const PAIR_ACTS = ['probe', 'swap', 'parleyFlag'];
+  // The Lodger's Rent-Book (an accession) picks two of their pieces side by side, either one first.
+  const PAIR_ACTS = ['probe', 'swap', 'parleyFlag', 'rentBook'];
   function pairTargets(id) {
     const g = game();
     if (!g || PAIR_ACTS.indexOf(id) < 0 || !Engine.canAction(g, 'player', id)) return [];
@@ -1462,6 +1464,7 @@
     const by = ui.pairBy && byId(ui.pairBy);
     if (id === 'probe') return !by ? 'Choose the soldier that probes, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that probes it.';
     if (id === 'parleyFlag') return !by ? 'Choose the hidden soldier that parleys, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that parleys with it.';
+    if (id === 'rentBook') return by ? 'Choose the lit piece of theirs beside it: the two swap squares.' : 'Choose one of two pieces of theirs side by side.';
     return by ? 'Choose the soldier beside it to trade squares with.' : 'Choose one of two soldiers side by side.';
   }
   /* Two actions a turn, from your own view (the turn's actions are public): what is left of your turn once its first
@@ -4820,7 +4823,7 @@
   /* The gifts that wait on the map until chosen or left (docs/OCCULT_OVERHAUL.md sections 5 and 7): a free mutation the
    * Anatomist's Notes or the Flesh Covenant offers, a recruit the Flesh Remembers lets take one, a rite, the Endless
    * Muster's recruits, the Unseen Patron's relics, the Last Covenant's mutation lent for the floor. */
-  const boonGiver = b => (b.src === 'digFind' && C.DIG_FIND) || C.PACTS[b.src] || C.LORE[b.src] || (b.kind === 'notes' ? C.RELICS.anatomists_notes : b.kind === 'rite' ? C.LORE.endlessVerse : C.RELICS.flesh_remembers);
+  const boonGiver = b => (b.src === 'digFind' && C.DIG_FIND) || C.PACTS[b.src] || C.LORE[b.src] || C.RELICS[b.src] || (b.kind === 'notes' ? C.RELICS.anatomists_notes : b.kind === 'rite' ? C.LORE.endlessVerse : C.RELICS.flesh_remembers);
   function boonBox() {
     const boons = Run.boonsOf(run);
     if (!boons.length) return '';
@@ -4831,6 +4834,8 @@
       if (b.kind === 'recruit') return head + 'a recruit, free';
       if (b.kind === 'relic') return head + 'a relic, free';
       if (b.kind === 'covenant') return head + 'a mutation for this floor';
+      if (b.kind === 'plan') return head + 'change a room of this floor';
+      if (b.kind === 'lesson') { const u = run.army.find(x => x.uid === b.uid); return head + `${u ? esc(Run.roleName(u)) : 'a soldier'} may learn an ability`; }
       const u = run.army.find(x => x.uid === b.uid);
       return head + `${u ? esc(Run.roleName(u)) : 'a recruit'} may take a mutation`;
     };
@@ -5914,7 +5919,8 @@
           const active = ui.pairMode === A.id, can = myTurn && Engine.canAction(g, 'player', A.id);
           acts.push(fightAction('pair', C.RULE_NAMES[A.id] || A.id, { id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: A.id === 'probe',
             active, pressed: active, disabled: !can && !active, uses: A.id === 'swap' ? null : uses[A.id] || 0, prompt: pairPrompt(A.id),
-            why: A.id === 'parleyFlag' ? 'Show one of your hidden soldiers; learn how a hidden horror beside it compares with it.' : undefined }));
+            why: A.id === 'parleyFlag' ? 'Show one of your hidden soldiers; learn how a hidden horror beside it compares with it.'
+              : A.id === 'rentBook' ? 'Swap two of their pieces that stand side by side. Earned for every 2 they lose.' : undefined }));
           continue;
         }
         if (A.id === 'forward') {
@@ -5996,7 +6002,7 @@
         } else if (A.id === 'steel') {
           // Steel (Nerve): once a fight, for sanity by floor; lit while it is armed for this turn's attack.
           const on = Engine.steeled(g, 'player'), why = run.mode === 'run' ? Run.steelWhy(run) : (Engine.canAction(g, 'player', 'steel') ? null : 'Not now.');
-          const can = myTurn && !why, cost = run.mode === 'run' ? Run.steelCost(run) : 0, spent = !on && !(Engine.usesLeft(g, 'player', 'steel') > 0);
+          const can = myTurn && !why, cost = run.mode === 'run' ? Run.steelCost(run) + (Run.taleDue(run, 'steel') ? Run.TWICE_TOLD : 0) : 0, spent = !on && !(Engine.usesLeft(g, 'player', 'steel') > 0);
           if (on) hint = 'This turn, a losing attack draws back.';
           acts.push(fightAction('steel', on ? 'Steeled' : 'Steel', {
             icon: C.RULE_ICON.steel, key, preferred: true, active: on, pressed: on, disabled: !(can || (on && myTurn)),
@@ -6008,13 +6014,15 @@
             id: A.id, icon: C.RULE_ICON[A.id], key, uses: left, disabled: !myTurn || !Engine.canAction(g, 'player', A.id),
           }));
         } else if (SIGS.indexOf(A.id) >= 0) {
-          const paid = A.id === 'overhaul' ? Run.overhaulWhy : A.id === 'authorise' ? Run.authoriseWhy : Run.ARTEFACT_PRICE[A.id] ? (r => Run.artefactWhy(r, A.id)) : null;
+          // The Twice-Told Tale (an accession): the signature's use it gave is paid as it is used.
+          const tale = run.mode === 'run' && Run.taleDue(run, A.id);
+          const paid = tale ? Run.taleWhy : A.id === 'overhaul' ? Run.overhaulWhy : A.id === 'authorise' ? Run.authoriseWhy : Run.ARTEFACT_PRICE[A.id] ? (r => Run.artefactWhy(r, A.id)) : null;
           const can = myTurn && Engine.canAction(g, 'player', A.id) && !(paid && run.mode === 'run' && paid(run));
           const why = paid && run.mode === 'run' ? paid(run) : null;
           const active = ui.sigMode === A.id, targets = active ? sigTargets(A.id) : [], prompts = sigHint(g, A.id);
           const prompt = active ? turnWords(g, prompts[sigHasBy(targets) && sigBy(targets) ? 1 : 0] || prompts[0] || '') : '';
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
-          const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : A.id === 'authorise' && run.mode === 'run' ? `${C.SANITY.committal} sanity`
+          const cost = tale ? `${Run.TWICE_TOLD} sanity` : A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : A.id === 'authorise' && run.mode === 'run' ? `${C.SANITY.committal} sanity`
             : Run.ARTEFACT_PRICE[A.id] && run.mode === 'run' ? `${Run.ARTEFACT_PRICE[A.id]} sanity` : '';
           acts.push(fightAction('sig', C.RULE_NAMES[A.id], {
             id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: true, active, pressed: active,
@@ -6978,6 +6986,20 @@
         const r = C.RITES[id], form = ch.form(id);
         return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${id}">${spr(r.icon, '', '')}<span><b>${esc(r.name)}</b>${form ? ' · ' + esc(C.RITE_FORM_NAMES[form]) : ''} · free<br>${esc(form ? riteFormText(id, form) : r.text)}</span></button>`;
       }).join('') || '<p class="muted">No rite is left to take.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+    } else if (modal.kind === 'boon-lesson') {
+      // The Garrison Diary's lesson: one of two abilities for its soldier.
+      const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { src: 'garrison_diary' }), u = ch && run.army.find(x => x.uid === ch.uid);
+      body = `<h2>${esc(G.name)}: ${u ? esc(Run.roleName(u)) : 'a soldier'} may learn</h2><div class="roster">${(ch ? ch.draft : []).map(q => {
+        const Q = C.QUIRKS[q];
+        return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${q}">${spr(Q.icon, '', '')}<span><b>${esc(Q.name)}</b><br>${esc(Q.text || '')}</span></button>`;
+      }).join('') || '<p class="muted">It has nothing left to learn of these.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+    } else if (modal.kind === 'boon-plan') {
+      // The Annotated Floor-Plan: a fight of the first two rows becomes an elite, or an elite a fight.
+      const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { src: 'annotated_floorplan' });
+      body = `<h2>${esc(G.name)}: change a room</h2><p>${esc(G.text)}</p><div class="roster">${(ch ? ch.draft : []).map(id => {
+        const n = Run.nodeById(run, id), to = n.kind === 'elite' ? 'fight' : 'elite';
+        return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${id}"><span><b>Row ${n.row + 1}: ${n.kind === 'elite' ? 'an elite fight' : 'a fight'}</b><br>Make it ${to === 'elite' ? 'an elite fight' : 'a fight'}.</span></button>`;
+      }).join('') || '<p class="muted">No room of the first two rows is left to change.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-inherit') {
       const ch = Run.boonChoices(run, modal.boon), u = ch && run.army.find(x => x.uid === ch.uid);
       body = `<h2>The Flesh Remembers</h2><p>${u ? `Your ${esc(Run.roleName(u))} may take a mutation one of your soldiers holds. That soldier keeps it.` : 'The recruit is gone.'}</p><div class="roster">${(ch && u ? ch.ids : []).map(id => {
@@ -8098,7 +8120,7 @@
       case 'boon': {
         const i = Number(id), b = Run.boonsOf(run)[i];
         if (!b) return;
-        modal = { kind: { notes: 'boon-notes', rite: 'boon-rite', recruit: 'boon-recruit', relic: 'boon-relic', covenant: 'boon-covenant' }[b.kind] || 'boon-inherit', boon: i, page: 0 };
+        modal = { kind: { notes: 'boon-notes', rite: 'boon-rite', recruit: 'boon-recruit', relic: 'boon-relic', covenant: 'boon-covenant', lesson: 'boon-lesson', plan: 'boon-plan' }[b.kind] || 'boon-inherit', boon: i, page: 0 };
         SND.play('ui-open');
         return render();
       }
@@ -8115,8 +8137,9 @@
         const got = Run.claimBoon(run, modal.boon, pick);
         modal = null;
         if (got) {
-          const u = run.army.find(x => x.uid === got.uid), what = C.MUTATIONS[got.id] || C.RITES[got.id] || C.RELICS[got.id];
-          ui.outcome = ch && ch.kind === 'recruit' ? `${u ? Run.roleName(u) : 'A recruit'} joins you.` : `${u ? Run.roleName(u) + ': ' : ''}${what ? what.name : ''}.`;
+          const u = run.army.find(x => x.uid === got.uid), what = C.MUTATIONS[got.id] || C.RITES[got.id] || C.RELICS[got.id] || C.QUIRKS[got.id];
+          ui.outcome = ch && ch.kind === 'recruit' ? `${u ? Run.roleName(u) : 'A recruit'} joins you.` : got.room ? `The room is ${got.room === 'elite' ? 'an elite fight' : 'a fight'} now.`
+            : `${u ? Run.roleName(u) + ': ' : ''}${what ? what.name : ''}.`;
           SND.play('occ-boon');
           saveRun();
         }

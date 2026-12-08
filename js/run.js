@@ -2557,6 +2557,8 @@
       if (pactCount(run, 'marshalBelow')) pmods.marshalBelow = pactCount(run, 'marshalBelow');
       if (loreCount(run, 'bookExchanges')) pmods.bookExchanges = loreCount(run, 'bookExchanges');
     }
+    // The Twice-Told Tale (an accession): the signature it tells again is the expedition's.
+    if (pmods.twiceTold) { const sig = C.STARTS[run.startId] && C.STARTS[run.startId].signature; if (sig) pmods.twiceSig = sig.id; else delete pmods.twiceTold; }
     const { initial, waiting } = deploymentUnits(run, units);
     if (waiting.length) pmods.kennel = waiting.map(u => ({ type: u.type, unit: u.uid, quirks: u.quirks.slice(), admitted: u.admitted, ...(u.kills ? { career: u.kills } : {}) }));
     units = initial;
@@ -2599,6 +2601,11 @@
     const board = Object.assign({ id: f.board }, Engine.BOARDS[f.board]);
     if (pmods.train && board.cols === 7) pmods.trainBends = true;
     const enemy = Object.assign({}, enemyArmy), emods = f.boss ? C.bossDoctrine(f.boss, run.startId) : {};
+    // The Vigil's Frost (a rite): its gate is held on the horrors' side, and holds only once the rite is read. The
+    // Unpicker's Needle and the Mare's Bridle (accessions, js/accessions.js) gate the horrors' moves the same way.
+    if ((run.ritebook || []).includes('vigilsFrost')) emods.frostGate = 1;
+    if (pmods.unpickersNeedle) emods.needleGate = pmods.unpickersNeedle;
+    if (pmods.maresBridle) emods.bridleGate = 1;
     const cap = capacity(board), waitingEnemy = [];
     const sendBack = type => {
       if (--enemy[type] === 0) delete enemy[type];
@@ -2947,10 +2954,11 @@
       const u = p.owner === 'player' && p.unit && p.unit !== 'tome' ? run.army.find(x => x.uid === p.unit) : null;
       if (u && u.kills) p.career = u.kills;
     }
+    veilSteps(run, g, sev);
     f.startNotes = Engine.startBattle(g, sev);
     if (run.mode === 'run') mindsAtStart(run, g, sev);
     if (run.startId === 'asylum') run.extraCaseFiles = 0;
-    if (f.ritePaidAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - 1);
+    if (f.ritesAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - f.ritesAtDeploy);
     // Old Habits' record: where each of your pieces stood as this fight left deployment (read by the next master's).
     recordSetup(run, g);
     const res = Engine.withEvent(g, sev, () => {
@@ -3350,6 +3358,13 @@
     (run.boons ||= []).push({ kind: 'inherit', uid: u.uid });
   }
   const boonsOf = run => (run && run.boons) || [];
+  /* The Annotated Floor-Plan: the fights and elites of this floor's first two rows still ahead (never the dig site,
+   * never a room already changed): their ids. */
+  function planRooms(run) {
+    const rows = run.map && run.map.rows, cur = run.pos ? nodeById(run, run.pos) : null;
+    if (!rows) return [];
+    return rows.slice(0, 2).flat().filter(n => (n.kind === 'fight' || n.kind === 'elite') && !n.visited && !n.digSite && !n.planned && (!cur || n.row > cur.row)).map(n => n.id);
+  }
   /* What a boon offers: a Notes draft, each mutation with the soldiers it fits; or, for a recruit, the mutations its
    * fellows hold that it could take. */
   function boonChoices(run, i) {
@@ -3363,6 +3378,10 @@
     if (b.kind === 'recruit') return { kind: 'recruit', src: b.src, offers: b.offers.slice() };
     if (b.kind === 'relic') return { kind: 'relic', src: b.src, draft: b.draft.filter(id => C.RELICS[id]) };
     if (b.kind === 'covenant') return { kind: 'covenant', src: b.src, floor: b.floor, draft: b.floor === run.act ? b.draft.filter(id => C.MUTATIONS[id] && mutationRecipients(run, id).length) : [] };
+    // The Garrison Diary's lesson: its soldier, and the two abilities it may learn (those it still can).
+    if (b.kind === 'lesson') { const u = run.army.find(x => x.uid === b.uid); return { kind: 'lesson', src: b.src, uid: b.uid, draft: u ? b.draft.filter(q => C.QUIRKS[q] && !gainWhy(u.type, u.quirks, q, abilityMultOf(run))) : [] }; }
+    // The Annotated Floor-Plan: the rooms of this floor's first two rows that may still change (only on its floor).
+    if (b.kind === 'plan') return { kind: 'plan', src: b.src, floor: b.floor, draft: b.floor === run.act ? planRooms(run) : [] };
     const u = run.army.find(x => x.uid === b.uid);
     const ids = [];
     if (u) for (const v of run.army) if (v !== u) for (const q of v.quirks || []) if (C.MUTATIONS[q] && !(v.lent && v.lent.includes(q)) && ids.indexOf(q) < 0 && C.mutationFits(q, u.type, run.startId, u.quirks)) ids.push(q);
@@ -3389,6 +3408,19 @@
       if (ch.draft.indexOf(id) < 0 || !giveRelic(run, id)) return null;
       run.boons.splice(i, 1);
       return { id };
+    }
+    if (ch.kind === 'lesson') {
+      if (ch.draft.indexOf(id) < 0 || !teach(run, ch.uid, id)) return null;
+      run.boons.splice(i, 1);
+      return { id, uid: ch.uid };
+    }
+    if (ch.kind === 'plan') {
+      const node = ch.draft.indexOf(id) >= 0 && nodeById(run, id);
+      if (!node) return null;
+      node.kind = node.kind === 'elite' ? 'fight' : 'elite';
+      node.planned = true;
+      run.boons.splice(i, 1);
+      return { id, room: node.kind };
     }
     if (ch.kind === 'covenant') {
       u = run.army.find(x => x.uid === pick.uid);
@@ -3981,7 +4013,9 @@
     if (Engine.steeled(g, 'player')) return 'Steeled: this turn’s attack draws back if it would lose.';
     if (g.mods.player.orderOfNoRetreat) return 'The Nailed General Order: nothing of yours draws back.';
     if (!(Engine.usesLeft(g, 'player', 'steel') > 0)) return 'Steel is spent this fight.';
-    if (run.mode === 'run' && run.sanity <= steelCost(run)) return `It takes more than ${steelCost(run)} sanity.`;
+    // The Twice-Told Tale's use of Steel (the Grand Army's signature) costs its own price as well.
+    const due = steelCost(run) + (taleDue(run, 'steel') ? TWICE_TOLD : 0);
+    if (run.mode === 'run' && run.sanity <= due) return `It takes more than ${due} sanity.`;
     if (!Engine.canAction(g, 'player', 'steel')) return 'Only on your turn.';
     return null;
   }
@@ -4080,6 +4114,15 @@
    * no sanity is refused. */
   // The accessions' priced actions (docs/ACCESSIONS.md) are paid the same way: the Shelf-Mark, the Lamp, the Glass.
   const ARTEFACT_PRICE = { smokedMirror: 6, curseTablet: 3, shelfMark: 5, watchLamp: 4, followersGlass: 3 };
+  /* The Twice-Told Tale (an accession): a use of the signature it gave (memo.told, the fight's) and not yet paid
+   * (f.taleUsed) is the next one used, for TWICE_TOLD sanity. */
+  const TWICE_TOLD = 4;
+  function taleDue(run, id) {
+    const f = run.fight, g = f && f.game, m = g && g.mods.player;
+    if (!m || !m.twiceTold || m.twiceSig !== id) return false;
+    return ((g.memo.player && g.memo.player.told) || 0) > (f.taleUsed || 0);
+  }
+  const taleWhy = run => (run.mode === 'run' && run.sanity <= TWICE_TOLD ? `It takes more than ${TWICE_TOLD} sanity.` : null);
   const ARTEFACT_NOT_NOW = { smokedMirror: 'Already looked this fight.', curseTablet: 'No horror to curse.', shelfMark: 'No unmoved hidden pieces to shuffle.',
     watchLamp: 'Nothing hidden to light.', followersGlass: 'No hidden horror moved last.' };
   function artefactWhy(run, id) {
@@ -4145,9 +4188,11 @@
     if (run.startId === 'order' && f && (f.ritesUsed || []).includes(id)) return [];
     if (!g || !rite || !run.ritebook || !run.ritebook.includes(id) || run.sanity <= riteCost(run, id)) return [];
     if (rite.kind === 'deploy') {
+      if (g.phase !== 'deploy' || !(g.mods.player.rite > (f.ritesRead || 0))) return [];
+      // The Thinned Veil: read again at placement, one soldier more each time.
+      if (id === 'thinnedVeil') return [{ id }];
       const room = Array.from({ length: g.cols }, (_, c) => c).filter(c => Engine.inZone(g, 'enemy', Engine.backRow(g, 'enemy'), c)).length;
-      return g.phase === 'deploy' && g.mods.player.rite > (f.ritesRead || 0) &&
-        !g.mods.player.clearedAisle && (g.armies.enemy.mine || 0) < room ? [{ id }] : [];
+      return !g.mods.player.clearedAisle && (g.armies.enemy.mine || 0) < room ? [{ id }] : [];
     }
     if (!Engine.canAction(g, 'player', 'rite')) return [];
     return Engine.ACTIONS.rite.targets(Engine.viewFor(g, 'player'), 'player', id);
@@ -4168,7 +4213,7 @@
     const f = run.fight, g = f.game, s0 = run.sanity, cost = riteCost(run, id), altar = altarDue(run) > 0;
     const form = riteForm(run, id), kept = storedForm(run, id), chapter = chapterDue(run);
     nextEvent(run);
-    const ev = id === 'clearedAisle' ? clearAisle(run, form) : Engine.useAction(g, 'player', 'rite', target);
+    const ev = id === 'clearedAisle' ? clearAisle(run, form) : id === 'thinnedVeil' ? thinVeil(run) : Engine.useAction(g, 'player', 'rite', target);
     if (!ev) return null;
     if (form) ev.riteForm = form;
     if (altar) {
@@ -4193,7 +4238,7 @@
     f.sanityLost += paid;
     ev.riteSanity = paid;
     riteAfter(run, ev, id, paid, chapter, form > kept);
-    if (g.phase === 'deploy') { f.ritePaidAtDeploy = paid; wellSpend(run, paid); }
+    if (g.phase === 'deploy') { f.ritePaidAtDeploy = (f.ritePaidAtDeploy || 0) + paid; f.ritesAtDeploy = (f.ritesAtDeploy || 0) + 1; wellSpend(run, paid); }
     else actionCosts(run, ev, s0);
     return ev;
   }
@@ -4384,6 +4429,23 @@
     return true;
   }
 
+  /* The Thinned Veil (an ordinary deploy rite; docs/ACCESSIONS.md): as the fight begins, the soldiers of your front row
+   * nearest its centre (two, and one more each reading again) step out onto the middle row ahead, where it is open: never
+   * a runner, a trap or the Volume (Engine.veilStep). The step is taken as the fight begins, on the placement you leave. */
+  function thinVeil(run) {
+    const f = run.fight;
+    f.veil = (f.veil || 0) + (f.veil ? 1 : 2);
+    return { side: 'player', action: 'rite', fired: [{ rule: 'thinnedVeil', side: 'player', ids: [], data: { kind: 'read', n: f.veil }, seen: 'owner' }], reveals: [], notes: [] };
+  }
+  function veilSteps(run, g, sev) {
+    const f = run.fight;
+    if (!f.veil) return;
+    const ids = Engine.veilStep(g, 'player', f.veil);
+    // Everyone sees them step out: each is a mover.
+    for (const id of ids) { const p = Engine.byId(g, id); if (p) p.moved = true; }
+    sev.fired.push({ rule: 'thinnedVeil', side: 'player', ids, data: { kind: 'stepped', n: ids.length }, seen: 'all' });
+  }
+
   function clearAisle(run, form) {
     const f = run.fight, g = f.game, pm = g.mods.player, plan = g.aiPlan;
     commitSetupMemory(run);   // this rite pays now and its effect belongs to this arranged host
@@ -4443,6 +4505,8 @@
     if (ARTEFACT_PRICE[id] && artefactWhy(run, id)) return null;
     if (id === 'otherVoice' && otherVoiceWhy(run)) return null;
     if (id === 'collectiveDelusion' && delusionWhy(run)) return null;
+    const tale = taleDue(run, id);
+    if (tale && taleWhy(run)) return null;
     // The prices are read before the action: credit the Thesis writes from what the action shows is for the next one.
     const seize0 = id === 'seize' ? [seizeBase(run), seizeCost(run)] : null;
     const delusion0 = id === 'collectiveDelusion' ? delusionPrice(run) : 0;
@@ -4500,6 +4564,11 @@
       }
     }
     if (id === 'otherVoice' && run.mode === 'run') { sanity(run, -OTHER_VOICE, 'spend', 'otherVoice'); ev.voiceSanity = OTHER_VOICE; run.fight.sanityLost = (run.fight.sanityLost || 0) + OTHER_VOICE; }
+    // The Twice-Told Tale: a use it gave is paid as it is used (counted with the action's other prices).
+    if (tale) {
+      run.fight.taleUsed = (run.fight.taleUsed || 0) + 1;
+      if (run.mode === 'run') { sanity(run, -TWICE_TOLD, 'spend', 'twiceTold'); wellSpend(run, TWICE_TOLD); ev.taleSanity = TWICE_TOLD; ev.occultSanity = (ev.occultSanity || 0) + TWICE_TOLD; run.fight.sanityLost = (run.fight.sanityLost || 0) + TWICE_TOLD; }
+    }
     actionCosts(run, ev, s0);
     noteDeeds(run, ev, aliveFoes, tk, id);
     return ev;
@@ -5282,6 +5351,13 @@
       // Rites (the Order): an elite teaches one, a master two (docs/EXPEDITIONS.md); one before them, a master one.
       const rites = !fx.run.rites ? 0 : f.kind === 'boss' ? (fx.run.riteMaster || 1) : f.kind === 'elite' ? (fx.run.riteElite || 0) : 0;
       if (rites) { run.rites = (run.rites || 0) + rites; summary.rite = rites; }
+      // The Garrison Diary (an accession): each elite won leaves a lesson on the map, a copy each.
+      if (f.kind === 'elite' && fx.run.garrisonDiary) for (let i = 0; i < Math.min(Engine.MANY, fx.run.garrisonDiary); i++) {
+        const o = teachOffer(run);
+        if (!o) break;
+        (run.boons ||= []).push({ kind: 'lesson', src: 'garrison_diary', uid: o.uid, draft: o.choices.map(x => x.q) });
+        summary.lessons = (summary.lessons || 0) + 1;
+      }
       // Parts (the Works): one a horror destroyed, two an officer of rank 5 or higher.
       if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner' && !turned[p.id]).reduce((a, p) => a + (INFO[p.type].rank >= 5 ? 2 : 1), 0); run.parts = (run.parts || 0) + n; summary.parts = n; }
       // The Salvage Arm (a flagged fitting, js/expansions.js): parts for each trap its engines cleared.
@@ -6230,6 +6306,8 @@
       if (run.haunts && effects(run).run.bellRope) run.haunts = Math.max(0, run.haunts - effects(run).run.bellRope);
       run.pos = null;
       run.map = generateMap(run);
+      // The Annotated Floor-Plan (an accession): one room of the new floor's first two rows to change, a copy each.
+      for (let i = 0; i < Math.min(Engine.MANY, effects(run).run.floorPlan || 0) && planRooms(run).length; i++) (run.boons ||= []).push({ kind: 'plan', src: 'annotated_floorplan', floor: run.act });
       // Nerve (docs/VARIETY.md item 3): a new floor raises the limit and restores nothing; rest sites, the inn, a
       // fallen master and some relics give sanity back.
       // The steady ceiling (docs/SANITY.md 5.2): the limit rises more after a floor with no rout. Nothing is restored.
@@ -7046,7 +7124,7 @@
     setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets, riteForm, storedForm, riteDraft, giveRite,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, planRooms, taleDue, taleWhy, TWICE_TOLD, thinVeil, afterReward, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, tollParts, readingRoom, readingDraw, mutationRecipients, mutationPrice, changedCost, boonsOf, boonChoices, claimBoon, declineBoon, anatomyScan, inLineup, canEditLineup, editLineup, previewGame,

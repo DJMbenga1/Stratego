@@ -89,6 +89,7 @@ badges.
 | Batch | Cards | Where |
 |---|---|---|
 | B | The Curator's Shelf-Mark, the Watchman's Lamp, the Restorer's Thread, the Follower's Glass, the Moth-Mother's Wick, the Mourning Ring; the Trespass Warrant, the Broken Colours; the Stack Key, the Copyist's Gloves; the Sealed Muster-Roll, the Sounding Cane, the Warded Tome; the Medal for Gallantry, the Reaper's Ledger, the Parley Flag; the Quartermaster's Chit, the Bell-Rope, the Gambler's Rosary, the Burial Club Card; the Hearth-Stone, the Plumb-Line; the Grammar of Waking and the Book of Exchanges (lore); the Hunter's Covenant, the Night-Sexton's Bargain, the Wanderer's Oath and the Marshal Below (pacts); the Hand of Glory and its bargain, Take the bound thing | `js/accessions.js` (the fight), `js/run.js` (the descent), `test/accessions-b.test.js` |
+| C | The Thinned Veil, the Vigil's Frost, the Climber's Rope, the Spent Dream, the Headless Host (rites); the Lodger's Rent-Book, the Unpicker's Needle, the Mare's Bridle, the Twice-Told Tale, the Annotated Floor-Plan, the Garrison Diary | `js/rites.js` and `js/accessions.js` (the fight), `js/run.js` (placement, the descent), `test/accessions-c.test.js` |
 
 Notes on batch B:
 
@@ -102,3 +103,26 @@ Notes on batch B:
   or eaten. Its rule is in the engine's `canReveal`: your pieces are shown by a clash or by your own act on your turn.
 - The new pacts' upkeep is paid at the stair, as every pact's is; their `when` says where they pay (`C.PACT_WHEN`:
   an elite, a rest site, an unknown room).
+
+Notes on batch C:
+
+- Three rules gate the horrors' moves, a first for the game: the Vigil's Frost (`frostGate`), the Unpicker's Needle
+  (`needleGate`) and the Mare's Bridle (`bridleGate`). Each is held on the horrors' side, set by the run from your
+  book or your relics, and reads public facts only (the reading's memo, pieces marked moved, pieces shown), so the
+  horrors' search sees the same legal moves on its view as the engine does on the state. Every gate gives way when
+  nothing it allows is left, as the ordeals' do.
+- The Needle compels beside a trap of yours they have seen (any piece of yours shown, from the second copy): a hidden
+  trap would make the rule read what they cannot know.
+- The Rent-Book and the Bridle are earned by their host's losses (every 2, `Engine.armyLoss`) and kept as uses of a
+  free action (`/` and `\`). The Rent-Book's swap is Moving Day's, turned: not a move, and every note follows its piece.
+  The Bridle is the Rider's, turned: one a turn; if the named horror cannot move, it is shown and their turn is free.
+- The Twice-Told Tale gives the expedition's signature (`mods.twiceSig`, the Grand Army's Steel included) one more use
+  once it is spent, a copy each; the run charges 4 sanity as that use is taken (`Run.taleDue`).
+- The Thinned Veil is the second deploy rite: read at placement (again for one soldier more), it steps the soldiers of
+  your front row nearest its centre onto the row ahead as the fight begins (`Engine.veilStep`), where it is open,
+  never a runner, a trap or the Volume. The horrors see them step: each is marked moved.
+- The Climber's Rope counts every mover their host fielded, fallen or standing; the Spent Dream chooses its horror as
+  Seen Is Spent does (`Engine.spentNext`), from their shown horrors of rank 5 or more; the Headless Host wins for you
+  at the end of their turn (`reason: 'headless'`), on their host's printed ranks and its fallen, which lie face up.
+- The Annotated Floor-Plan and the Garrison Diary leave their choices on the map (`run.boons`, kinds `plan` and
+  `lesson`); a plan is for its own floor only, and a room changes once.
