@@ -96,7 +96,7 @@ The owner wanted each expedition to change the fight, not a number on the same r
 | Order | high sanity | At or above half sanity, a piece of yours that falls on an empty square (not a lake, not an Eye) leaves flood there. You can walk it. The first horror to enter falls, and that flood dries. Raising the piece still puts it on the back row and dries its flood. While Lucid, each pool that was already standing spreads one empty square at the end of your turn. Both lines (half, Lucid) count the sanity the fight's rites cost as still held, less any of it given back (owner, 8 Dec 2026): reading the Tide-Book never costs the Order its flood, while losses, haunts and the rout still do. |
 | Burglars | silver | Once a fight (S), 40 silver buys one hidden horror onto your side for that fight. You are not told what it is, and the pencil marks do not learn it. At 100 silver as the fight starts, twice. Not the Volume. It is gone after the fight. |
 | Kennel | dogs | At 12 dogs in the roster, up to three share a square. An attack kills only the top; the next stays hidden where it stood, and the attacker does not step in. At 16, five. The Whistle can pile a dog onto another with room. |
-| Grand Army | veterans | A piece with 3 kills is a veteran. The tenth time veterans destroy a kind of horror, that kind starts the next fight face up, and every fight after (owner, 8 Dec 2026; the second time, before). Each mark says how near its kind is ("4 of 10"). |
+| Grand Army | veterans | A piece with 5 kills is a veteran (3 before; owner, 8 Dec 2026, with the rewards every 5th kill). The tenth time veterans destroy a kind of horror, that kind starts the next fight face up, and every fight after (owner, 8 Dec 2026; the second time, before). Each mark says how near its kind is ("4 of 10"). |
 | Dig | the ground | During the fight (L), a 3 opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed. The second mouth joins the two. A piece that steps into one comes out beside the other. Either side may. |
 | Works | engines | At four engines, before the fight (C), couple the longest line of four or more. On the 7×7 battlefield, one quiet step of the front pulls every car into the preceding engine’s square, including around corners. They still rest on even turns. If the front falls, the train does not follow. |
 
@@ -121,10 +121,10 @@ the classic rules.
 docs/EXPEDITION_AUDIT.md compared the eight and built what it found missing, each as a base rule (most of the fight's
 side in `js/fieldwork.js`):
 
-- **Grand Army** (needed the most: the base game had copied its +1s): **morale** (a veteran, 3 kills, that destroys a
+- **Grand Army** (needed the most: the base game had copied its +1s): **morale** (a veteran, 5 kills, that destroys a
   horror makes the horrors beside it falter: no attack on their next turn), **Formation's diagonals** (a friend on a
   diagonal of the horror supports the attack), **Volley** among the orders of the day (a lost attack is followed by a Strike at the same horror from a piece beside it), and **Mentioned in
-  dispatches** at rest sites (a piece with 5 kills teaches another piece one of its abilities).
+  dispatches** at rest sites (a piece with 10 kills teaches another piece one of its abilities).
 - **Dig** (its treasure): **artefacts**, three relics drawn only from its buried finds (one find in three): the Smoked
   Mirror (the row the Volume stands on, 6 sanity), the Miner's Lamp (a shown bearer lights every piece that ends a move
   near it) and the Lead Curse Tablet (a horror fights a rank lower, 3 sanity); a **dig site** each floor (a fight among

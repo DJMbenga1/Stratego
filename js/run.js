@@ -3213,7 +3213,7 @@
       const ranks = Engine.copies(pm, 'emptyBarracks') * Math.min(3, Math.floor(slots / 2));
       if (ranks) sev.fired.push({ rule: 'emptyBarracks', side: 'player', ids: [], data: { slots, ranks }, seen: 'all' });
     }
-    // Colours of the Old Regiment: a veteran (two kills or more, as it prints) is marked on its piece.
+    // Colours of the Old Regiment: a veteran (five kills or more, as it prints) is marked on its piece.
     if (pm.coloursOldRegiment) for (const p of g.pieces) {
       const u = p.owner === 'player' && p.unit ? run.army.find(x => x.uid === p.unit) : null;
       if (u && (u.kills || 0) >= VETERAN_MARK) p.combatMark = Object.assign({}, p.combatMark, { veteran: 1 });
@@ -3733,7 +3733,7 @@
         summary.quirks.push({ name: roleName(v), type: v.type, quirk: q, by: 'blackTestament' });
       }
     }
-    // The Broken Colour-Staff (the Grand Army, batch I1): the first veteran (two kills or more) down as a won fight ends,
+    // The Broken Colour-Staff (the Grand Army, batch I1): the first veteran (five kills or more) down as a won fight ends,
     // each floor a copy, leaves two of its abilities (two drawn of those a standing soldier could take), a card for each
     // offering up to three soldiers that fought and stand, yours to choose. The veteran keeps its own.
     if (fx.brokenStandard) for (const u of fallen) {
@@ -5260,9 +5260,10 @@
   const VETERAN_AT = [[5, 1], [15, 2], [25, 3]];
   // The Colonel's Epaulettes: each milestone this many kills earlier a copy.
   const EPAULETTE_KILLS = 2;
-  // A "veteran" to the batch I1 relics and Colours of the Old Regiment: two kills or more, as each prints it (the
-  // Grand Army's first milestone when they were made; the milestones have moved since, the relics' veterans have not).
-  const VETERAN_MARK = 2;
+  // A "veteran" to the batch I1 relics and Colours of the Old Regiment: five kills or more, as each prints it, the
+  // Grand Army's first milestone and Engine.VETERAN (owner, 8 Dec 2026: every veteran feature follows the new cadence;
+  // two kills before).
+  const VETERAN_MARK = 5;
   /* The Grand Army's Veterans: the 5th kill a common ability, the 15th an uncommon, the 25th a rare (u.kills, after the
    * fight's kills are counted; `before`, the kills it came in with). The Colonel's Epaulettes (batch I1) bring each two
    * kills earlier a copy, never before the 1st; once a soldier has fought under them its milestones passed are kept on it
@@ -6929,8 +6930,9 @@
    * it, a piece with MENTION_KILLS kills or more that has not been mentioned before is mentioned in dispatches
    * (u.mentioned, for good), and another piece of yours learns one of its abilities: a copy, so the veteran keeps it.
    * Never a curse, a mutation, a lent ability or one of a specialist's own, and never one the pupil's role cannot hold
-   * or would gain nothing from (gainWhy, addsNothing). */
-  const MENTION_KILLS = 5;
+   * or would gain nothing from (gainWhy, addsNothing). Ten kills (owner, 8 Dec 2026, with the veterans' new cadence:
+   * five before). */
+  const MENTION_KILLS = 10;
   function mentionAbilities(run, vet) {
     if (!vet) return [];
     const out = [];

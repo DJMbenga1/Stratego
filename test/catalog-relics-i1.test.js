@@ -136,7 +136,7 @@ test('The Broken Colour-Staff: the first veteran down each floor leaves two abil
   const qs = fitting(run, vet.type, a.type, b.type).slice(0, 3);
   assert.equal(qs.length, 3);
   vet.quirks = qs.slice();
-  vet.kills = 2;
+  vet.kills = 5;
   a.quirks = []; b.quirks = []; out.quirks = [];
   Run.catalogDevelop(run, ending(run, [a, b], [vet]), true, summary());
   const cards = (run.catalogQueue || []).filter(c => c.title === 'The Broken Colour-Staff');
@@ -156,14 +156,14 @@ test('The Broken Colour-Staff: the first veteran down each floor leaves two abil
   run.act = 4;
   Run.catalogDevelop(run, ending(run, [a, b], [vet]), true, summary());
   assert.equal(run.catalogQueue.length, 2);
-  // Not a veteran (one kill), a lost fight, or nothing it could leave: nothing, and the floor's turn is not spent.
+  // Not a veteran (four kills), a lost fight, or nothing it could leave: nothing, and the floor's turn is not spent.
   const r2 = descent(['broken_standard']);
   const [n1, h1] = movers(r2);
   n1.quirks = fitting(r2, n1.type, h1.type).slice(0, 2);
-  n1.kills = 1;
+  n1.kills = 4;
   Run.catalogDevelop(r2, ending(r2, [h1], [n1]), true, summary());
   assert.equal((r2.catalogQueue || []).length, 0, 'not a veteran');
-  n1.kills = 2;
+  n1.kills = 5;
   Run.catalogDevelop(r2, ending(r2, [h1], [n1]), false, summary());
   assert.equal((r2.catalogQueue || []).length, 0, 'a lost fight');
   Run.catalogDevelop(r2, ending(r2, [h1], [n1]), true, summary());
@@ -172,7 +172,7 @@ test('The Broken Colour-Staff: the first veteran down each floor leaves two abil
   const r3 = descent(['broken_standard', 'broken_standard']);
   const [x, y, z] = movers(r3);
   x.quirks = fitting(r3, x.type, z.type).slice(0, 2); y.quirks = fitting(r3, y.type, z.type).slice(2, 4); z.quirks = [];
-  x.kills = 3; y.kills = 2;
+  x.kills = 6; y.kills = 5;
   Run.catalogDevelop(r3, ending(r3, [z], [x, y]), true, summary());
   assert.equal(r3.catalogQueue.length, 4);
 });

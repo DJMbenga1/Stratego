@@ -1876,7 +1876,7 @@
       links: { with: ['p:grandarmy', 'martyrs_finger'], against: ['cowards_medal', 'q:wary'] } },
     colours_old_regiment: { name: 'Colours of the Old Regiment', lore: 'A silk flag in rags, carried at the front of every parade. The old men stand straighter beside it.', icon: 'r_colours_old_regiment', rarity: 'uncommon', price: 85, flag: 'coloursOldRegiment', party: 'grandarmy',
       tags: ['flank', 'elite'], mods: { coloursOldRegiment: 1 },
-      text: 'A soldier beside one of your veterans (a soldier with two or more kills) fights one rank higher.',
+      text: 'A soldier beside one of your veterans (a soldier with five or more kills) fights one rank higher.',
       stack: { kind: 'add', line: n => `Colours of the Old Regiment x${n}: ${n} rank${n === 1 ? '' : 's'} higher beside a veteran.` },
       works: 'Veterans in the line.', against: 'An army of recruits.',
       links: { with: ['p:grandarmy'], against: [] } },
@@ -2271,7 +2271,7 @@
       stack: { kind: 'add', line: n => `The Reliquary of Flesh x${n}: ${n} relic${n === 1 ? '' : 's'}, each on its own soldier.` },
       works: 'One soldier to carry the army.', against: 'An army of equals.',
       links: { with: ['bloodied_crown', 'inverted_crown'], against: [] } },
-    // Batch I1 (docs/RELIC_CATALOG.md): the Grand Army's veterans and the Kennel's pack. A "veteran" is a soldier of two
+    // Batch I1 (docs/RELIC_CATALOG.md): the Grand Army's veterans and the Kennel's pack. A "veteran" is a soldier of five
     // kills or more (as Colours of the Old Regiment prints it; Run.VETERAN_MARK); a "dog" is one of the pack (C.STARTS.kennel.animals).
     colonels_epaulettes: { name: 'The Colonel’s Epaulettes', lore: 'Gold bullion fringe, tarnished green at the knots. The colonel who wore them was never seen to sit down.', icon: 'r_colonels_epaulettes', rarity: 'uncommon', price: 85, flag: 'colonelsEpaulettes', party: 'grandarmy',
       tags: ['elite'], run: { colonelsEpaulettes: 1 },
@@ -2281,7 +2281,7 @@
       links: { with: ['p:grandarmy', 'colours_old_regiment'], against: [] } },
     broken_standard: { name: 'The Broken Colour-Staff', lore: 'Half a colour-staff, the finial still bright. The other half was left in a cellar with the man who carried it.', icon: 'r_broken_standard', rarity: 'rare', floorMin: 3, price: 120, flag: 'brokenStandard', party: 'grandarmy',
       tags: ['elite', 'attrition'], run: { brokenStandard: 1 },
-      text: 'The first veteran of yours (two kills or more) down as a won fight ends, each floor, leaves two of its abilities: for each, you choose a soldier that fought and stands to learn it. The veteran keeps its own.',
+      text: 'The first veteran of yours (five kills or more) down as a won fight ends, each floor, leaves two of its abilities: for each, you choose a soldier that fought and stands to learn it. The veteran keeps its own.',
       stack: { kind: 'add', line: n => `The Broken Colour-Staff x${n}: the first ${n} veterans down each floor.` },
       works: 'Veterans in the front line.', against: 'Fights won without a fall.',
       links: { with: ['p:grandarmy', 'black_testament'], against: [] } },
@@ -4066,9 +4066,9 @@
     grandarmy: { name: 'The Grand Army Post', unlock: null, short: "Veterans of the town's Grand Army recently returned from the war.", cap: 13,
       text: 'The Wrenhaven post has sent its veterans below, in the hope that what was found beneath Marrow’s library might restore what they lost in the war.',
       names: { warlord: 'Colonel', captain: 'War Eagle', colonel: 'Drum Major', major: 'Orderly Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Field Photographer', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
-      doctrine: { name: 'Formation', text: 'Ties won beside a friend. A friend on a diagonal of the horror supports your attack too. Forward! once a fight. Before each fight, a secret order of the day. When a veteran (3 kills) destroys a horror, the horrors beside it falter: no attack on their next turn.' },
+      doctrine: { name: 'Formation', text: 'Ties won beside a friend. A friend on a diagonal of the horror supports your attack too. Forward! once a fight. Before each fight, a secret order of the day. When a veteran (5 kills) destroys a horror, the horrors beside it falter: no attack on their next turn.' },
       signature: { id: 'steel', name: 'Steel', key: 'E', text: 'Once a fight, for sanity: a losing attack draws back.' },
-      track: { name: 'Veterans', text: 'Kills 5, 15, 25: an ability. Every 10th kill: a rank, up to 6. The tenth time your veterans (3 kills) destroy a kind of horror, that kind starts face up for the rest of the descent. Rest sites: a piece with 5 kills is mentioned in dispatches, and another piece learns one of its abilities.' },
+      track: { name: 'Veterans', text: 'Kills 5, 15, 25: an ability. Every 10th kill: a rank, up to 6. The tenth time your veterans (5 kills) destroy a kind of horror, that kind starts face up for the rest of the descent. Rest sites: a piece with 10 kills is mentioned in dispatches, and another piece learns one of its abilities.' },
       tags: ['tempo'],   // the doctrine's own tags add no reward affinity (docs/ROGUELIKE.md 6)
       mods: { formation: true, forward: 1, steel: 1 , orders: true, memory: true, diagSupport: true, morale: true }, run: { fieldPromote: 10, veterans: true, mentions: true },
       units: ['warlord', 'major', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
@@ -4145,7 +4145,7 @@
     grandarmy: { id: 'colourParty', name: 'The Colour Party', short: 'The post’s colour guard, sent down without its colonel.',
       changes: 'Two 5s and no 7. The order of the day is dealt before each fight, never chosen.',
       units: ['colonel', 'colonel', 'major', 'sapper', 'runner', 'assassin', 'mine'], mods: { ordersDealt: true },
-      doctrine: { name: 'Formation', text: 'Ties won beside a friend. A friend on a diagonal of the horror supports your attack too. Forward! once a fight. Before each fight, an order of the day is dealt you, secret from the horrors: you never choose it. When a veteran (3 kills) destroys a horror, the horrors beside it falter: no attack on their next turn.' } },
+      doctrine: { name: 'Formation', text: 'Ties won beside a friend. A friend on a diagonal of the horror supports your attack too. Forward! once a fight. Before each fight, an order of the day is dealt you, secret from the horrors: you never choose it. When a veteran (5 kills) destroys a horror, the horrors beside it falter: no attack on their next turn.' } },
     dig: { id: 'excavation', name: 'The Excavation', short: 'The Society’s full excavation: no shaft sunk, but the ground of every fight is chosen.',
       changes: 'No Shaft. Until each fight begins, choose its ground from the floor’s three (Ground, in Actions).',
       mods: { shaft: false, groundPick: true }, signature: null },

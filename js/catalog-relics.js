@@ -920,7 +920,7 @@
         return { ids: [c.foe.id], data: { lower: by } };
       } },
     });
-    // Colours of the Old Regiment (the Grand Army): a soldier beside a veteran (combatMark.veteran: a soldier of two kills or
+    // Colours of the Old Regiment (the Grand Army): a soldier beside a veteran (combatMark.veteran: a soldier of five kills or
     // more, marked by the run as the fight starts, js/run.js catalogStart) fights one rank higher a copy.
     defineRule({
       id: 'coloursOldRegiment', seen: 'all',

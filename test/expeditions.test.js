@@ -407,7 +407,7 @@ function playExpedition(id, seed) {
   // The second pass's placement choices and hidden abilities, at random.
   if (pm.orders) Engine.deployAction(s, 'player', 'orders', Engine.ORDERS[Math.floor(rng() * Engine.ORDERS.length)]);
   // Veterans (the Grand Army's morale and memory read the descent's kills): some pieces come in with kills.
-  if (pm.morale) for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && rng() < 0.4) p.career = 3;
+  if (pm.morale) for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && rng() < 0.4) p.career = Engine.VETERAN;
   for (let k = 0; k < (pm.layWalls || 0); k++) { const ts = Engine.ACTIONS.lay.targets(Engine.viewFor(s, 'player'), 'player'); if (ts.length) Engine.deployAction(s, 'player', 'lay', ts[Math.floor(rng() * ts.length)]); }
   const marks = id === 'order' ? ['drowned', 'barnacled', 'hollow'] : id === 'works' ? ['boiler'] : [];
   for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && marks.length && rng() < 0.3) p.quirks = [marks[Math.floor(rng() * marks.length)]];
@@ -834,7 +834,7 @@ test('At twelve dogs, three share a square and an attack kills only the top', ()
 
 test('A veteran’s kills of a kind are counted, and a remembered kind starts face up next fight', () => {
   const s = hand([['warlord', 5, 3], ['banner', 7, 7]], [['captain', 4, 3], ['captain', 4, 4], ['seer', 3, 6], ['banner', 0, 0]], { player: { memory: true } });
-  byId(s, 'p0').kills = 2;
+  byId(s, 'p0').kills = 4;   // its fifth kill makes it a veteran (Engine.VETERAN)
   show(s, 'p0'); show(s, 'e0');
   Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
   assert.equal(s.memo.player.memory.captain, 1);
@@ -845,7 +845,7 @@ test('A veteran’s kills of a kind are counted, and a remembered kind starts fa
   assert.equal(s.memo.player.memory.seer, undefined, 'a captain is not a seer');
   // The mark says how near its kind is, counting the descent's before this fight.
   const s1 = hand([['warlord', 5, 3], ['banner', 7, 7]], [['captain', 4, 3], ['banner', 0, 0]], { player: { memory: true, memoryCounts: { captain: 9 } } });
-  byId(s1, 'p0').kills = 3;
+  byId(s1, 'p0').kills = 4;
   show(s1, 'p0'); show(s1, 'e0');
   const ev = Engine.applyMove(s1, { pieceId: 'p0', r: 4, c: 3 });
   const mark = Engine.firedFor(ev, 'player').find(e => e.rule === 'memory');
