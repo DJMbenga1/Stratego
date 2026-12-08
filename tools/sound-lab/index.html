@@ -271,7 +271,7 @@
 
   /* ---------- Picks ---------- */
   function picksText() {
-    const lines = [NEW_COUNT ? 'Sound Lab picks, round ' + ROUND : 'Sound Lab picks', ''];
+    const lines = [NEW_COUNT ? 'Sound Lab picks, round ' + ROUND : 'Sound Lab picks'];
     const same = (a, b) => (a || '').replace(/^None: try again$/, 'again').replace(/^\(no pick\)$/, '') === (b || '').replace(/^None: try again$/, 'again');
     // A new sound or floor: whatever was picked or noted. A settled one: only a change from what was settled.
     const add = (key, label, settled) => {
@@ -283,9 +283,9 @@
       lines.push(`- ${label}: ${p.pick || '(no pick)'}${was}${p.note ? ' — ' + p.note : ''}`);
     };
     const music = lines.length;
-    lines.push('Floor music');
+    lines.push('', 'Floor music');
     Lab.tracks.forEach(t => add(musicKey(t), `${t.name}`, fresh(t) ? null : D['music:' + t.id]));
-    if (lines.length === music + 1) lines.splice(music);
+    if (lines.length === music + 2) lines.splice(music);
     for (const g of Lab.GROUPS) {
       const before = lines.length;
       lines.push('', g.name);
