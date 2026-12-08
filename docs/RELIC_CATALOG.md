@@ -1135,6 +1135,18 @@ Decisions:
   hidden piece is left standing for you to read. With no copy held, or the flag off, no rule fires, no action is offered and no fight plays differently;
   nothing here draws on the run's stream or the rules' dice.
 
+### The flesh relics (the occult overhaul, Milestone 3)
+
+Six relics for armies built on mutations, written in `docs/OCCULT_OVERHAUL.md` section 5 and built with no flag:
+the Flesh Catalogue (uncommon: each mutation 2 sanity less, never under 4), the Anatomist's Notes (rare: a free
+mutation draft for every three taken, one a floor a copy), the Black Anatomy (rare: a rank higher in attack for every
+two mutations a soldier holds), the Flesh Remembers (rare: the first recruit of a floor may take a mutation a fellow
+holds), the Mindless Host (uncommon: the standard grief of a mutated soldier's fall 1 less) and the Perfect Specimen
+(rare: a soldier with four mutations or more keeps a move each fight, without attacking). Each stacks by adding; all
+but the Catalogue and the Notes need an army with a mutation (`needs: 'mutations'`). They sit beside the Cracked
+Mirror, the Unfinished Breviary and the Spliced Portrait (batch G), which read every mutation through `gainMutation`;
+none does what one of those does.
+
 ### Tests and what they do not prove
 
 `test/catalog-relics.test.js` checks the clash record (and that no event, view or save holds it), the flags (dealt and

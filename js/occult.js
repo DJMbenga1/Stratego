@@ -118,6 +118,186 @@
     // Whether a Recon of `side` on q teaches it the first thing it knows (no pencil mark yet, never seen in the fight).
     Engine.firstLook = (s, side, q) => !!(q && !q.revealed && !((s.facts && s.facts[side] && s.facts[side][q.id]) || []).length);
 
+    /* ---------- Milestone 3: the rest of the catalogue (docs/OCCULT_OVERHAUL.md section 5) ---------- */
+    defineGrant('borrowedLimbs', { type: 'step', origin: 'mutation', what: 'the soldier with Borrowed Limbs' });
+    defineGrant('echoFlesh', { type: 'recon', origin: 'mutation', what: 'the soldier nearest a fallen Echo Flesh', banked: true });
+    defineGrant('emptyFlesh', { type: 'step', origin: 'mutation', what: 'the soldier with Empty Flesh', banked: true });
+    defineGrant('theDeathless', { type: 'move', origin: 'mutation', what: 'the risen Deathless soldier', banked: true, price: 3 });
+    defineGrant('perfectSpecimen', { type: 'move', origin: 'relic', what: 'a soldier of four mutations or more', banked: true });
+    const PRICE = { theDeathless: 3 };
+    const mover = q => !!(q && q.type && INFO[q.type] && INFO[q.type].mover);
+    const around = (s, r, c) => [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]]
+      .map(([dr, dc]) => Engine.pieceAt(s, r + dr, c + dc)).filter(Boolean);
+    // The distinct mutations a soldier holds (the Black Anatomy, the Perfect Specimen, the Joined Flesh read it).
+    const mutationsOf = p => {
+      const ids = Engine.MUTATION_IDS || [], out = [];
+      for (const q of (p && p.quirks) || []) if (ids.indexOf(q) >= 0 && out.indexOf(q) < 0) out.push(q);
+      return out.length;
+    };
+    const memoOf = (s, side) => (s.memo && s.memo[side]) || {};
+
+    /* Borrowed Limbs: once a fight, after its first move that is not an attack (the turn's own move), one square more,
+     * no attack; taking it shows the soldier (an act that spends its face: a Lidless one too). */
+    defineRule({
+      id: 'borrowedLimbs', always: true, seen: 'all',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !p || !p.alive || p.r < 0 || s.phase !== 'battle' || !held(s, p, 'borrowedLimbs')) return;
+          if (ctx.extra && ctx.extra.src === 'borrowedLimbs') {
+            if (!p.revealed) fx.reveal(p.id, 'act');
+            return { ids: [p.id], data: { kind: 'limbsShown' } };
+          }
+          if (ctx.attack || ctx.extra || count(s, side, pid('borrowedLimbs', p)).fight >= 1 || blocked(s, side, 'borrowedLimbs', ctx)) return;
+          fx.arm(side, { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'borrowedLimbs', type: 'step', standDown: true, optional: true });
+          counted(s, side, pid('borrowedLimbs', p), fx);
+          return { ids: [p.id], data: { kind: 'borrowedLimbs' } };
+        },
+      },
+    });
+
+    /* Borrowed Skin: once a fight, after its attack destroys a horror that moves, it slips out of sight wearing that
+     * horror's rank (fx.skin: hidden, and a disguise of the horror's kind; what the horrors learned of it before stays
+     * learned, so a pencil mark that the rank contradicts tears the skin at once). The run charges the price when the
+     * skin comes off (memo skin, private: the horrors never learn which soldier wears it). */
+    defineRule({
+      id: 'borrowedSkin', always: true, seen: 'owner',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover, foe = ctx.defenderId && Engine.byId(s, ctx.defenderId);
+          if (ctx.side !== side || !p || !p.alive || p.r < 0 || s.phase !== 'battle' || !ctx.attack || ctx.attackResult !== 'attacker') return;
+          if (!held(s, p, 'borrowedSkin') || !foe || foe.alive || !mover(foe) || !Engine.hideable(p) || Engine.unmaskable(s, p)) return;
+          if (count(s, side, pid('borrowedSkin', p)).fight >= 1) return;
+          fx.skin(p.id, foe.type);
+          fx.memo(side, 'wornSkin', Object.assign({}, memoOf(s, side).wornSkin, { [p.id]: foe.type }));
+          counted(s, side, pid('borrowedSkin', p), fx);
+          return { ids: [p.id], data: { kind: 'skin', face: foe.type } };
+        },
+      },
+    });
+    Engine.PRIVATE_MEMO.push('wornSkin');   // never 'skin': the Skin for Skin ordeal's ranks are public
+
+    /* Echo Flesh: the first time it falls in a fight, it compares itself, as a probe does, with each hidden horror around
+     * it (the eight squares about where it fell), and the nearest soldier of yours within two squares keeps a Recon. */
+    defineRule({
+      id: 'echoFlesh', always: true, seen: 'all', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || s.phase !== 'battle' || p.temp || !held(s, p, 'echoFlesh') || ctx.cause === 'hymn') return;
+          const done = memoOf(s, side).echo || {};
+          if (done[soul(p)]) return;
+          fx.memo(side, 'echo', Object.assign({}, done, { [soul(p)]: 1 }));
+          const r0 = ctx.r != null ? ctx.r : p.r, c0 = ctx.c != null ? ctx.c : p.c;
+          const ids = [];
+          for (const q of around(s, r0, c0)) {
+            if (!q.alive || q.owner === side || q.revealed) continue;
+            Engine.compareWith(s, side, p, q, fx);
+            ids.push(q.id);
+          }
+          const near = s.pieces.filter(q => q.alive && q.owner === side && q.id !== p.id && q.r >= 0 && mover(q) && Math.abs(q.r - r0) + Math.abs(q.c - c0) <= 2)
+            .sort((a, b) => (Math.abs(a.r - r0) + Math.abs(a.c - c0)) - (Math.abs(b.r - r0) + Math.abs(b.c - c0)) || (a.id < b.id ? -1 : 1))[0];
+          if (near) fx.memo(side, 'bank', bankOf(s, side).concat([{ src: 'echoFlesh', type: 'recon', by: near.id }]));
+          return { ids: ids.concat(near ? [near.id] : []), data: { kind: 'echo', heard: ids.length, kept: near ? near.id : null } };
+        },
+      },
+    });
+
+    /* The Unseen Mouth: it starts face up (as Pale Hunger does: Lidless never hides it), and once a fight, when its
+     * attack destroys a horror of rank 5 or higher that its side had identified, the run returns its sanity. */
+    defineRule({
+      id: 'unseenMouth', always: true, seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const who = s.pieces.filter(p => p.alive && p.owner === side && p.r >= 0 && !p.revealed && held(s, p, 'unseenMouth'));
+          if (!who.length) return;
+          for (const p of who) fx.reveal(p.id, 'paleHunger');
+          return { ids: who.map(p => p.id), data: { kind: 'mouthShown' } };
+        },
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker, foe = ctx.defender;
+          if (ctx.side !== side || !p || p.owner !== side || ctx.result !== 'attacker' || !foe || !mover(foe) || INFO[foe.type].rank < 5) return;
+          if (!held(s, p, 'unseenMouth') || count(s, side, pid('unseenMouth', p)).fight >= 1) return;
+          // Known before the blow: shown, or narrowed to one kind by its side's marks (the attack itself shows it after).
+          const marks = (s.facts && s.facts[side] && s.facts[side][foe.id]) || [];
+          const known = ctx.defWasRevealed || Engine.TYPES.filter(t => marks.indexOf(t) < 0).length === 1;
+          if (!known) return;
+          counted(s, side, pid('unseenMouth', p), fx);
+          return { ids: [p.id, foe.id], data: { kind: 'mouth' } };
+        },
+      },
+    });
+
+    /* Empty Flesh: never a disguise (noMask); once a fight, when the horrors (on their turn) or the house (an Eye, a
+     * twist, the tide) show it, it keeps a free step for this turn of yours or the next (b.until: the last of its side's
+     * turns it lasts, read by bankOf). */
+    defineRule({
+      id: 'emptyFlesh', always: true, seen: 'all', each: 'piece',
+      noMask: (s, p) => held(s, p, 'emptyFlesh'),
+      on: {
+        revealed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || !p.alive || p.r < 0 || s.phase !== 'battle' || !held(s, p, 'emptyFlesh')) return;
+          if (!(s.turn !== side || ['eye', 'twist', 'tide'].indexOf(ctx.cause) >= 0) || ['start', 'paleHunger'].indexOf(ctx.cause) >= 0) return;
+          if (count(s, side, pid('emptyFlesh', p)).fight >= 1) return;
+          const until = ((s.moves && s.moves[side]) || 0) + (s.turn === side ? 1 : 0);
+          fx.memo(side, 'bank', bankOf(s, side).concat([{ src: 'emptyFlesh', type: 'step', by: p.id, free: true, until }]));
+          counted(s, side, pid('emptyFlesh', p), fx);
+          return { ids: [p.id], data: { kind: 'emptyFlesh' } };
+        },
+      },
+    });
+
+    /* The Deathless: once a fight, when a rule of its side stands it up again (Second Heart, Hollow Return, the Drowned,
+     * a raising rite, Conscription: the engine's 'entered', a piece returning by its id), it keeps a move that may attack,
+     * for 3 sanity when it is drawn (only while the run can pay it: Engine.occultPurse). It never rises by itself. */
+    defineRule({
+      id: 'theDeathless', always: true, seen: 'all', each: 'piece',
+      on: {
+        entered(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (s.phase !== 'battle' || !p || p.owner !== side || !p.alive || !held(s, p, 'theDeathless')) return;
+          if (count(s, side, pid('theDeathless', p)).fight >= 1 || (Engine.occultPurse && !Engine.occultPurse(s, side, 'theDeathless'))) return;
+          fx.memo(side, 'bank', bankOf(s, side).concat([{ src: 'theDeathless', type: 'move', by: p.id, price: PRICE.theDeathless }]));
+          counted(s, side, pid('theDeathless', p), fx);
+          return { ids: [p.id], data: { kind: 'theDeathless' } };
+        },
+      },
+    });
+
+    /* The Hollow Carapace: the engine's attack (js/engine.js) asks Engine.carapaceHolds before a trap destroys the
+     * attacker; it survives where it stood, once a fight, both shown and the trap standing. Not a draw-back: Gills and
+     * Predatory Limbs, which never draw back, still survive by it. Its lower attack is the engine's growth. */
+    defineRule({ id: 'hollowCarapace', quirk: 'hollowCarapace', seen: 'all' });
+    Engine.GRANT_HOOKS.carapaceHolds = (s, p) => !!(p && held(s, p, 'hollowCarapace') && !((memoOf(s, p.owner).carapace || {})[soul(p)]));
+    Engine.GRANT_HOOKS.carapaceSpent = (s, p) => {
+      if (!s.memo[p.owner]) s.memo[p.owner] = {};
+      s.memo[p.owner].carapace = Object.assign({}, s.memo[p.owner].carapace, { [soul(p)]: 1 });
+    };
+
+    /* The Black Anatomy (a relic): a soldier attacks one rank higher a copy for every two distinct mutations it holds. */
+    defineRule({
+      id: 'blackAnatomy', seen: 'all',
+      growth(s, p, foe, offense, mods) { return offense ? Math.floor(mutationsOf(p) / 2) * Engine.copies(mods, 'blackAnatomy') : 0; },
+    });
+    /* The Perfect Specimen (a relic): as a fight starts, each soldier of four distinct mutations or more keeps a move,
+     * no attack, a copy (a Rooted soldier never takes it; a resting Stone Bones waits). */
+    defineRule({
+      id: 'perfectSpecimen', seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const k = Engine.copies(s.mods[side], 'perfectSpecimen');
+          const who = s.pieces.filter(p => p.alive && p.owner === side && p.r >= 0 && mover(p) && mutationsOf(p) >= 4);
+          if (!k || !who.length) return;
+          const add = [];
+          for (const p of who) for (let i = 0; i < k; i++) add.push({ src: 'perfectSpecimen', type: 'move', by: p.id, noAttack: true });
+          fx.memo(side, 'bank', bankOf(s, side).concat(add));
+          return { ids: who.map(p => p.id), data: { kind: 'specimen', n: add.length } };
+        },
+      },
+    });
+    Engine.mutationsOf = Engine.GRANT_HOOKS.mutationsOf = mutationsOf;
+
     Engine.OCCULT = { held, hiddenFoes };
     return Engine;
   };

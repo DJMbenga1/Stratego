@@ -133,6 +133,8 @@
         run.fight.witnessAttacks = run.fight.witnessAttacks.filter(uid => run.witnesses.includes(uid));
       }
       run.pacts = Array.isArray(run.pacts) ? run.pacts.filter(id => Object.hasOwn(C.PACTS, id)) : [];
+      anatomyOf(run);
+      run.boons = Array.isArray(run.boons) ? run.boons.filter(b => b && (b.kind === 'notes' ? Array.isArray(b.draft) : b.kind === 'inherit' && typeof b.uid === 'string')) : [];
       run.lore = Object.fromEntries(Object.entries(C.LORE).flatMap(([id, item]) =>
         run.lore?.[id] > 0 ? [[id, Math.min(item.max || Engine.MANY, Engine.copies(run.lore, id))]] : []));
       run.bargains = Object.fromEntries(Object.keys(C.BOSS_POOL).flatMap(act => Array.isArray(run.bargains?.[act])
@@ -376,6 +378,7 @@
     };
     for (const t of start.units) addUnit(run, t);
     run.startingArmySize = run.army.length;
+    anatomyOf(run);
     run.map = generateMap(run);
     // Dealt once for the descent: which master keeps each floor.
     run.bosses = {};
@@ -761,6 +764,7 @@
       u.quirks.push(C.WATCH_TRAPS[n % C.WATCH_TRAPS.length]);
     }
     run.army.push(u);
+    if (run.anatomy) fleshRemembers(run, u);
     if (run.mode === 'run' && run.screen !== 'fight' && Array.isArray(run.lineup)) {
       const current = unitsOf(run, run.lineup), cap = fieldCap(run), wave = waveOf(run);
       if (current.length < cap && (!wave || waveOk(u, wave) || current.filter(v => !waveOk(v, wave)).length < cap - wave.places)) {
@@ -864,6 +868,7 @@
     if (!R) return [];
     const had = relicCount(run, id) > 0;
     giveRelic(run, id);
+    if (id === 'anatomists_notes') anatomistsNotes(run);   // what the descent has taken already counts
     const fx = effects(run).run, notes = [];
     if (R.rarity === 'rare') {
       // The Cracked Alembic: a common relic with each rare taken (a copy each), itself never taken.
@@ -959,6 +964,8 @@
     if (need === 'rankRelic') return (Engine.RELIQUARY_KEYS || []).some(k => m[k]);
     // low: a rank 1 or 2 mover in the roster.
     if (need === 'low') return army.some(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank <= 2);
+    // mutations: a soldier who carries a mutation (the flesh relics of the occult overhaul, docs/OCCULT_OVERHAUL.md section 5).
+    if (need === 'mutations') return army.some(u => (u.quirks || []).some(q => C.MUTATIONS[q]));
     return true;
   }
   // Copies of a relic held for the offer fade: those in run.relics, and one for a doctrine that gives it already.
@@ -1416,7 +1423,11 @@
    * learned abilities, more of both as the descent deepens, priced by what it is (C.changedPrice). Every draft is drawn
    * from the room's own seed and kept on the shelf: opening the room again redraws nothing. */
   const mutationRecipients = (run, id) => run.army.filter(u => C.mutationFits(id, u.type, run.startId, u.quirks));
-  const mutationPrice = (run, id) => C.MUTATIONS[id].price + (run.act >= 4 ? C.MUTATION.deep : 0);
+  // The Flesh Catalogue takes 2 a copy off a mutation's price, never under C.MUTATION.least (nor raising a cheaper one).
+  const mutationPrice = (run, id) => {
+    const base = C.MUTATIONS[id].price + (run.act >= 4 ? C.MUTATION.deep : 0), off = run.mode === 'run' ? effects(run).run.mutationDiscount || 0 : 0;
+    return off ? Math.max(Math.min(base, C.MUTATION.least), base - off) : base;
+  };
   const changedCost = (run, rec) => C.changedPrice(rec) + (run.act >= 4 ? C.MUTATION.deep : 0);
   // The roles the Changed come from, by how often: never a trap or the Volume, never one of the Works' machines.
   const CHANGED_ROLES = { assassin: 3, runner: 3, seer: 3, martyr: 2, sapper: 3, major: 3, colonel: 2, captain: 1.5, warlord: 0.5 };
@@ -1439,11 +1450,16 @@
       }
       if (Object.keys(w).length) quirks.push(pickW(w));
     }
-    for (let i = 0; i < muts; i++) {
+    // An Unnatural Lineage (lore): one mutation more a copy, unpriced (rec.lineage, read by C.changedPrice).
+    const lineage = run.mode === 'run' ? loreCount(run, 'unnaturalLineage') * (C.LORE.unnaturalLineage.lineage || 1) : 0;
+    let more = 0;
+    for (let i = 0; i < muts + lineage; i++) {
       const ids = Object.keys(C.MUTATIONS).filter(id => C.mutationFits(id, type, run.startId, quirks));
-      if (ids.length) quirks.push(ids[Math.floor(rng() * ids.length)]);
+      if (!ids.length) break;
+      quirks.push(ids[Math.floor(rng() * ids.length)]);
+      if (i >= muts) more++;
     }
-    return { type, quirks };
+    return more ? { type, quirks, lineage: more } : { type, quirks };
   }
 
   function readingDraw(run, shelf, nonce, previous, avoid) {
@@ -1638,6 +1654,7 @@
       const rec = drafted ? card.draft[slot] : card, u = recruitUnit(run, rec.type, 0);
       if (u) u.quirks.push(...rec.quirks.filter(q => !(C.MUTATIONS[q] && u.quirks.includes(q))));
       if (drafted) card.bought = slot;
+      anatomyScan(run);
     }
     else if (card.kind === 'lore') (run.lore ||= {})[card.id] = loreCount(run, card.id) + 1;
     else if (card.kind === 'pact') (run.pacts ||= []).push(card.id);
@@ -2919,9 +2936,13 @@
     return q;
   }
   // A mutation taken (a Reading Room card, a mutation card): the Spliced Portrait and the Unfinished Breviary read it.
-  function gainMutation(run, u, id, summary) {
+  function gainMutation(run, u, id, summary, free) {
     if (!u || !C.mutationFits(id, u.type, run.startId, u.quirks)) return false;
+    anatomyOf(run);
     u.quirks.push(id);
+    // A mutation given free by the Anatomist's Notes never counts toward the Notes' next one.
+    if (free && run.anatomy) run.anatomy.skip.push(u.uid + ':' + id);
+    anatomyScan(run);
     const fx = effects(run).run;
     for (let i = 0; i < (fx.shatteredSelf || 0); i++) learnRandom(run, u, 'shattered_self', summary);
     if (fx.unfinishedPrayer) {
@@ -2931,6 +2952,85 @@
     }
     return true;
   }
+  /* ---------- The flesh given (docs/OCCULT_OVERHAUL.md section 5) ----------
+   * run.anatomy: the soldier-and-mutation pairs the descent has taken (taken: each counted once, however often it is
+   * lost and taken again), the pairs that never count (skip: the army it set out with, the Notes' own gifts), the Notes'
+   * gifts given (given, and by floor), and the Flesh Remembers' recruits by floor. run.boons: what waits to be chosen
+   * on the map (a Notes draft, a recruit that may take a mutation). */
+  function anatomyOf(run) {
+    if (!run || run.mode !== 'run') return null;
+    if (!run.anatomy || typeof run.anatomy !== 'object') {
+      run.anatomy = { taken: [], skip: [], given: 0, floor: {}, remembered: {} };
+      for (const u of run.army || []) for (const q of u.quirks || []) if (C.MUTATIONS[q]) run.anatomy.skip.push(u.uid + ':' + q);
+    }
+    return run.anatomy;
+  }
+  function anatomyScan(run) {
+    const A = anatomyOf(run);
+    if (!A) return;
+    for (const u of run.army) for (const q of u.quirks || []) {
+      const key = u.uid + ':' + q;
+      if (C.MUTATIONS[q] && A.taken.indexOf(key) < 0 && A.skip.indexOf(key) < 0) A.taken.push(key);
+    }
+    anatomistsNotes(run);
+  }
+  // The Anatomist's Notes: a draft for every three taken, up to one a floor a copy (the rest wait for the next floor).
+  function anatomistsNotes(run) {
+    const A = anatomyOf(run), k = A ? effects(run).run.anatomistsNotes || 0 : 0;
+    if (!k) return;
+    let owed = Math.floor(A.taken.length / 3) - A.given;
+    while (owed > 0 && (A.floor[run.act] || 0) < k) {
+      const draft = notesDraft(run, A.given);
+      if (!draft.length) break;
+      A.given++; owed--;
+      A.floor[run.act] = (A.floor[run.act] || 0) + 1;
+      (run.boons ||= []).push({ kind: 'notes', draft });
+    }
+  }
+  function notesDraft(run, n) {
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'notes', run.act, n));
+    const ids = Object.keys(C.MUTATIONS).filter(id => mutationRecipients(run, id).length), out = [];
+    while (ids.length && out.length < 3) out.push(ids.splice(Math.floor(rng() * ids.length), 1)[0]);
+    return out;
+  }
+  // The Flesh Remembers: the first soldier recruited each floor (a copy each) may take a mutation another holds.
+  function fleshRemembers(run, u) {
+    const A = run.anatomy, k = A && run.mode === 'run' ? effects(run).run.fleshRemembers || 0 : 0;
+    if (!k || !u || (A.remembered[run.act] || 0) >= k) return;
+    A.remembered[run.act] = (A.remembered[run.act] || 0) + 1;
+    (run.boons ||= []).push({ kind: 'inherit', uid: u.uid });
+  }
+  const boonsOf = run => (run && run.boons) || [];
+  /* What a boon offers: a Notes draft, each mutation with the soldiers it fits; or, for a recruit, the mutations its
+   * fellows hold that it could take. */
+  function boonChoices(run, i) {
+    const b = boonsOf(run)[i];
+    if (!b) return null;
+    if (b.kind === 'notes') return { kind: 'notes', draft: b.draft.filter(id => C.MUTATIONS[id] && mutationRecipients(run, id).length) };
+    const u = run.army.find(x => x.uid === b.uid);
+    const ids = [];
+    if (u) for (const v of run.army) if (v !== u) for (const q of v.quirks || []) if (C.MUTATIONS[q] && ids.indexOf(q) < 0 && C.mutationFits(q, u.type, run.startId, u.quirks)) ids.push(q);
+    return { kind: 'inherit', uid: b.uid, ids };
+  }
+  // Take a boon: pick { id, uid } for a Notes draft, { id } for a recruit's inheritance. The boon goes once taken.
+  function claimBoon(run, i, pick) {
+    const ch = boonChoices(run, i);
+    if (!ch || !pick) return null;
+    let u, id = pick.id;
+    if (ch.kind === 'notes') {
+      if (ch.draft.indexOf(id) < 0) return null;
+      u = run.army.find(x => x.uid === pick.uid);
+      if (!gainMutation(run, u, id, null, true)) return null;
+    } else {
+      if (ch.ids.indexOf(id) < 0) return null;
+      u = run.army.find(x => x.uid === ch.uid);
+      if (!gainMutation(run, u, id)) return null;
+    }
+    run.boons.splice(i, 1);
+    return { id, uid: u.uid };
+  }
+  function declineBoon(run, i) { if (boonsOf(run)[i]) run.boons.splice(i, 1); }
+
   // Sanity spent of your own will (an action's price, a rite, the Reading Room): the Hathorne Hill Well counts it.
   function wellSpend(run, n) {
     if (n > 0 && run.mode === 'run' && effects(run).run.wellOfMadness) run.wellSpent = (run.wellSpent || 0) + n;
@@ -3255,7 +3355,8 @@
   function occultPrices(run, ev) {
     if (run.mode !== 'run' || !ev || ev.side !== 'player') return 0;
     const srcs = (ev.extraMove === 'secondArm' ? ['secondArm'] : [])
-      .concat((ev.fired || []).filter(e => e.side === 'player' && e.data && e.data.kind === 'recon' && e.data.src === 'unblinking').map(() => 'unblinking'));
+      .concat((ev.fired || []).filter(e => e.side === 'player' && e.data && e.data.kind === 'recon' && e.data.src === 'unblinking').map(() => 'unblinking'))
+      .concat((ev.fired || []).filter(e => e.side === 'player' && e.data && e.data.kind === 'draw' && e.data.src === 'theDeathless').map(() => 'theDeathless'));
     let paid = 0;
     for (const src of srcs) {
       const cost = Math.min(occultPrice(src), Math.max(0, run.sanity - 1));
@@ -3303,9 +3404,13 @@
       const cost = lamp * C.LANTERN_SANITY;
       sanity(run, -cost, 'loss', 'lantern'); res.sanityLoss += cost; run.fight.sanityLost += cost; ev.lanternSanity = cost;
     }
+    fleshLedger(run, ev, res);
     ev.sanityLoss = res.sanityLoss;
-    if (run.mode === 'run' && ev.side === 'player' && ev.attack && !ev.attack.defWasRevealed &&
+    // Pale Hunger feeds once on each horror, however often it is hidden and found again (fed).
+    const fed = (run.fight.fed ||= []);
+    if (run.mode === 'run' && ev.side === 'player' && ev.attack && !ev.attack.defWasRevealed && fed.indexOf(ev.attack.defenderId) < 0 &&
         (ev.attack.result === 'attacker' || ev.attack.result === 'both') && Engine.abilityHeld(g, Engine.byId(g, ev.pieceId), 'paleHunger')) {
+      fed.push(ev.attack.defenderId);
       sanity(run, C.MUTATION.hunger, 'recovery', 'paleHunger');
       ev.fired.push({ rule: 'paleHunger', side: 'player', data: { feed: true }, ids: [ev.pieceId], seen: 'all' });
     }
@@ -3748,6 +3853,7 @@
     const res = { reveals: [], sanityLoss: (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + (ev.voiceSanity || 0) + (ev.delusionSanity || 0) + (ev.occultSanity || 0) + seize };
     wellSpend(run, (ev.steelSanity || 0) + (ev.dispatchSanity || 0) + (ev.riteSanity || 0) + (ev.omniscientSanity || 0) + (ev.voiceSanity || 0) + (ev.delusionSanity || 0) + (ev.seizeSanity || 0));
     applyRevealCosts(run, ev.reveals, res, ev.freeSights);
+    fleshLedger(run, ev, res);
     ev.sanityLoss = res.sanityLoss;
     catalogPay(run, ev);
     treat(run, ev);
@@ -3795,6 +3901,31 @@
   const FOLLY_PRICE = 3;
   /* Committal's price (the Asylum): C.SANITY.committal for each horror that turns: at once, or (the committalConsent
    * flag) when you authorise it. An offer, a lapse or a refusal costs nothing. */
+  /* The mutations' sanity in a fight, after each move or action (js/occult.js): the Unseen Mouth's meal returns its 3;
+   * a Borrowed Skin that has come off (the soldier shown, its face gone or changed, or fallen) costs its 2. */
+  function fleshLedger(run, ev, res) {
+    if (run.mode !== 'run' || !run.fight || !run.fight.game) return;
+    const g = run.fight.game;
+    for (const e of ev.fired || []) if (e.rule === 'unseenMouth' && e.side === 'player' && e.data && e.data.kind === 'mouth') {
+      const before = run.sanity;
+      sanity(run, C.MUTATIONS.unseenMouth.mouth, 'recovery', 'unseenMouth');
+      e.data.amount = run.sanity - before;
+    }
+    const skin = g.memo && g.memo.player && g.memo.player.wornSkin;
+    if (!skin) return;
+    for (const id of Object.keys(skin)) {
+      const p = Engine.byId(g, id);
+      if (p && p.alive && !p.revealed && p.mask === skin[id]) continue;
+      const rest = Object.assign({}, g.memo.player.wornSkin);
+      delete rest[id];
+      g.memo.player.wornSkin = rest;
+      const cost = Math.min(C.MUTATIONS.borrowedSkin.skin, Math.max(0, run.sanity));
+      if (!cost) continue;
+      sanity(run, -cost, 'mutation', 'borrowedSkin');
+      res.sanityLoss = (res.sanityLoss || 0) + cost; run.fight.sanityLost += cost;
+      (ev.fired ||= []).push({ rule: 'borrowedSkin', side: 'player', ids: [id], data: { kind: 'torn', cost }, seen: 'owner' });
+    }
+  }
   function commit(run, ev) {
     if (run.mode !== 'run') return;
     const n = (ev.fired || []).filter(e => (e.rule === 'committal' || e.rule === 'authorise') && e.side === 'player' && (!e.data || !e.data.kind || e.data.kind === 'committal')).length;
@@ -3840,7 +3971,9 @@
     // A mutation's grief: one for any mutated soldier, however many it carries, and each mutation's own on top (Second
     // Heart's only on the fall it returns from: its first in the fight, repeat false).
     const own = quirks.reduce((n, q) => n + (C.MUTATIONS[q] && C.MUTATIONS[q].grief && !(C.MUTATIONS[q].griefOnce && repeat) ? C.MUTATIONS[q].grief : 0), 0);
-    return { base: Math.max(0, base - relief), mutation: returned + own + (quirks.some(q => C.MUTATIONS[q]) ? C.MUTATION.grief : 0) };
+    // The Mindless Host takes 1 a copy off the standard grief (never a mutation's own, nor the ordinary toll).
+    const host = run && run.mode === 'run' ? effects(run).run.mindlessHost || 0 : 0;
+    return { base: Math.max(0, base - relief), mutation: returned + own + (quirks.some(q => C.MUTATIONS[q]) ? Math.max(0, C.MUTATION.grief - host) : 0) };
   }
   function unitToll(run, type, quirks, admitted) { const t = tollParts(run, type, quirks, admitted); return t.base + t.mutation; }
   function tollNow(run, type, quirks = [], admitted) {
@@ -5074,6 +5207,7 @@
       // The Recruiting Sergeant’s Handbill: every soldier recruited costs 3 sanity (spent of your own will).
       if (fx.devilsCommission) { sanity(run, -DEVILS_PRICE, 'spend', 'devilsCommission'); wellSpend(run, DEVILS_PRICE); }
       bookOfNames(run, u);
+      anatomyScan(run);
       const name = u.specialist || C.watchTrap(u) ? roleName(u) : C.label('player', u.type);
       const upgrades = u.quirks.filter(q => !C.WATCH_TRAPS.includes(q));
       return `${articleCap(name)}${upgrades.length && !u.specialist ? ` (${upgrades.map(quirkName).join(', ')})` : ''} joins the expedition${down ? `, one rank lower than offered` : ''}.${fx.devilsCommission ? ` The Recruiting Sergeant’s Handbill takes ${DEVILS_PRICE} sanity.` : ''}`;
@@ -5261,6 +5395,7 @@
       run.floorRouted = false;
       run.newFloor = true;
       run.reinforced = [];
+      anatomistsNotes(run);   // a Notes draft owed and held back by last floor's limit
       // The pack follows (the Kennel): a litter comes down after every master, a Terrier for every three dogs.
       const every = effects(run).run.follows;
       if (every) {
@@ -5983,7 +6118,7 @@
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
-    setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, tollParts, readingRoom, readingDraw, mutationRecipients, mutationPrice, changedCost, inLineup, canEditLineup, editLineup, previewGame,
+    setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, tollParts, readingRoom, readingDraw, mutationRecipients, mutationPrice, changedCost, boonsOf, boonChoices, claimBoon, declineBoon, anatomyScan, inLineup, canEditLineup, editLineup, previewGame,
     bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseChoices, raiseCost, admissionAbility, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, servicePrice, mindOf, tollNow, tideDue, houseDrains, sanityParts, sanitySpent, casualtiesOf, SANITY_KINDS, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,

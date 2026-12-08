@@ -4395,9 +4395,23 @@
             ${Run.terrorsHeld(run).length ? '<div class="map-rule-heading">Terrors</div><ul class="map-rule-chips">' + Run.terrorsHeld(run).map(t => mapRuleChip(t.name, t.line)).join('') + '</ul>' : ''}
           </details>
         </section>
+        ${boonBox()}
         ${came.length ? `<section class="box"><p class="amb" style="margin:0">Came down the stair: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${esc(pl('player', u.type))}</span>`).join(', ')}.</p></section>` : ''}
         ${r ? `<p class="${r.won ? 'good' : 'bad'} party-line">${r.won ? 'Won' : 'Lost'}: ${esc(r.name)}${r.retreat ? '. The Witch Bottle broke.' : ''}</p>` : ''}
       </aside></div>`;
+  }
+
+  /* The flesh given (docs/OCCULT_OVERHAUL.md section 5): a free mutation the Anatomist's Notes offers, or a recruit the
+   * Flesh Remembers lets take one, waiting on the map until chosen or left. */
+  function boonBox() {
+    const boons = Run.boonsOf(run);
+    if (!boons.length) return '';
+    const line = b => {
+      if (b.kind === 'notes') return `${spr(C.RELICS.anatomists_notes.icon, '', '')} The Anatomist’s Notes: a mutation, free`;
+      const u = run.army.find(x => x.uid === b.uid);
+      return `${spr(C.RELICS.flesh_remembers.icon, '', '')} The Flesh Remembers: ${u ? esc(Run.roleName(u)) : 'a recruit'} may take a mutation`;
+    };
+    return `<section class="box boons"><h3>The flesh waits</h3>${boons.map((b, i) => `<button type="button" class="btn eld" data-act="boon" data-id="${i}">${line(b)}</button>`).join('')}</section>`;
   }
 
   /* ---------- The Army tab: the party, rank by rank, and its relics ---------- */
@@ -6497,6 +6511,21 @@
     } else if (modal.kind === 'read-mutation-who') {
       const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
       body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="read-mut-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
+    } else if (modal.kind === 'boon-notes') {
+      const ch = Run.boonChoices(run, modal.boon);
+      body = `<h2>The Anatomist’s Notes: choose a mutation</h2><p>${esc(C.RELICS.anatomists_notes.text)}</p><div class="roster">${(ch ? ch.draft : []).map(id => {
+        const m = C.MUTATIONS[id];
+        return `<button type="button" class="unit-chip" data-act="boon-mut" data-id="${id}">${spr(m.icon, '', '')}<span><b>${esc(m.name)}</b> · free<br>${esc(m.text)}</span></button>`;
+      }).join('')}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+    } else if (modal.kind === 'boon-notes-who') {
+      const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
+      body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="boon-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
+    } else if (modal.kind === 'boon-inherit') {
+      const ch = Run.boonChoices(run, modal.boon), u = ch && run.army.find(x => x.uid === ch.uid);
+      body = `<h2>The Flesh Remembers</h2><p>${u ? `Your ${esc(Run.roleName(u))} may take a mutation one of your soldiers holds. That soldier keeps it.` : 'The recruit is gone.'}</p><div class="roster">${(ch && u ? ch.ids : []).map(id => {
+        const m = C.MUTATIONS[id];
+        return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${id}">${spr(m.icon, '', '')}<span><b>${esc(m.name)}</b><br>${esc(m.text)}</span></button>`;
+      }).join('') || '<p class="muted">No mutation of your soldiers fits it.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'read-changed') {
       const card = run.pending.shelves[modal.shelf];
       body = `<h2>The Changed: choose a recruit</h2><div class="cards">${card.draft.map((r, k) => {
@@ -7572,6 +7601,32 @@
         modal = { kind: card.kind === 'mutation' ? 'read-mutation' : 'read-changed', shelf, page: 0 };
         return render();
       }
+      case 'boon': {
+        const i = Number(id), b = Run.boonsOf(run)[i];
+        if (!b) return;
+        modal = { kind: b.kind === 'notes' ? 'boon-notes' : 'boon-inherit', boon: i, page: 0 };
+        return render();
+      }
+      case 'boon-mut':
+        if (!modal || modal.kind !== 'boon-notes') return;
+        modal = { kind: 'boon-notes-who', boon: modal.boon, id, page: 0 };
+        return render();
+      case 'boon-who':
+      case 'boon-take': {
+        if (!modal) return;
+        const got = Run.claimBoon(run, modal.boon, act === 'boon-who' ? { id: modal.id, uid: id } : { id });
+        modal = null;
+        if (got) {
+          const u = run.army.find(x => x.uid === got.uid);
+          ui.outcome = `${u ? Run.roleName(u) + ': ' : ''}${C.MUTATIONS[got.id].name}.`;
+          saveRun();
+        }
+        return render();
+      }
+      case 'boon-leave':
+        if (modal && modal.boon != null) { Run.declineBoon(run, modal.boon); saveRun(); }
+        modal = null;
+        return render();
       case 'read-mut':
         if (Run.readingWhy(run, modal.shelf, { id })) return;
         modal = { kind: 'read-mutation-who', shelf: modal.shelf, id, page: 0 };
@@ -7891,7 +7946,7 @@
     'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['setup-use', 'admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'read-draft', 'read-mut', 'read-mut-who', 'read-recruit', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['setup-use', 'admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'read-draft', 'read-mut', 'read-mut-who', 'read-recruit', 'boon', 'boon-mut', 'boon-who', 'boon-take', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→' };

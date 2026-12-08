@@ -534,6 +534,17 @@ function playDescent(seed, kind, cfg) {
       out.floorStarts.push({ floor: run.act, sanity: run.sanity, max: run.maxSanity, mind: Run.mindOf(run), army: run.army.length, movers: run.army.filter(u => INFO[u.type].mover).length, silver: run.silver, relics: run.relics.slice() });
     }
     if (run.screen === 'map') {
+      // The flesh waits (docs/OCCULT_OVERHAUL.md section 5): a Notes draft goes to the strongest soldier it fits (never
+      // Many-jointed or the Long Arm, which fix the lineup), a recruit takes the first mutation its fellows hold.
+      for (let guard = 0; Run.boonsOf(run).length && guard < 20; guard++) {
+        const ch = Run.boonChoices(run, 0), best = id => Run.mutationRecipients(run, id).filter(u => INFO[u.type].mover).sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a))[0];
+        let pick = null;
+        if (ch.kind === 'notes') { const id = ch.draft.find(m => m !== 'manyJointed' && m !== 'longArm' && best(m)); if (id) pick = { id, uid: best(id).uid }; }
+        else { const id = ch.ids.find(m => m !== 'manyJointed' && m !== 'longArm'); if (id) pick = { id }; }
+        const got = pick && Run.claimBoon(run, 0, pick);
+        if (got) (out.boons ||= []).push({ floor: run.act, kind: ch.kind, id: got.id });
+        else Run.declineBoon(run, 0);
+      }
       const id = player.choices.node(run, rng);
       out.nodes.push({ floor: run.act, kind: Run.nodeById(run, id).kind });
       Run.enterNode(run, id);

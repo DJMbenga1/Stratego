@@ -412,7 +412,8 @@
   const factorWord = n => countWord(2 ** Math.min(20, Math.max(0, n)));
   // "a 6, a 5 or a 4": the ranks from `hi` down to `lo`.
   const rankList = (hi, lo) => { const r = []; for (let k = hi; k >= lo; k--) r.push('a ' + k); return r.length > 1 ? r.slice(0, -1).join(', ') + ' or ' + r[r.length - 1] : r.join(''); };
-  const MUTATION = { price: 10, deep: 2, grief: 2, cut: 4, lidless: 1, hunger: 1 };
+  // least: the Flesh Catalogue never takes a mutation's price under this.
+  const MUTATION = { price: 10, deep: 2, grief: 2, cut: 4, lidless: 1, hunger: 1, least: 4 };
   /* The Changed (docs/OCCULT_OVERHAUL.md, Milestone 2): a draft of recruits who came back up the stair altered, each a
    * printed role with mutations and rare abilities, priced in sanity by what it is (changedPrice). price is the old
    * card's, kept for an older save's shelf. */
@@ -445,7 +446,27 @@
     unblinking: { name: 'The Unblinking', icon: 'i_unblinking', price: 10, flesh: true, cost: 1,
       text: 'Once a turn, when its Recon teaches you the first thing of a hidden horror, it keeps a Recon for another, which costs 1 sanity to draw.' },
     broodWithin: { name: 'The Brood Within', icon: 'i_brood', price: 10, flesh: true, grief: 2,
-      text: 'The first time it falls in a fight, a 2 of the brood crawls out beside it, shown, for that fight only. Its fall costs 2 sanity more.' },
+      text: 'The first time it falls in a fight, a 2 of the brood crawls out beside it, shown, for that fight only. Its fall costs 2 sanity more.' },    // Milestone 3 (docs/OCCULT_OVERHAUL.md section 5): the rest of the brief's catalogue.
+    borrowedSkin: { name: 'Borrowed Skin', icon: 'i_borrowed_skin', price: 10, flesh: true, excludes: ['emptyFlesh'], skin: 2,
+      text: 'Once a fight, after its attack destroys a horror that moves, it slips out of sight wearing that horror’s rank as a disguise. When the disguise comes off, you lose 2 sanity.' },
+    echoFlesh: { name: 'Echo Flesh', icon: 'i_echo_flesh', price: 10, flesh: true, grief: 1,
+      text: 'The first time it falls in a fight, you learn whether each hidden horror around it outranks it, and the nearest soldier of yours keeps a Recon. Its fall costs 1 sanity more.' },
+    rootedFlesh: { name: 'Rooted Flesh', icon: 'i_rooted', price: 10, flesh: true, excludes: ['borrowedLimbs', 'predatoryLimbs'],
+      text: 'After a turn of yours in which it did not move, it defends one rank higher until it moves again. Nothing but its own move shifts it. It never takes an extra move, except to attack.' },
+    unseenMouth: { name: 'The Unseen Mouth', icon: 'i_unseen_mouth', price: 10, flesh: true, mouth: 3,
+      text: 'Once a fight, when its attack destroys a horror of rank 5 or higher that you had identified, you recover 3 sanity. It starts face up.' },
+    impossibleAnatomy: { name: 'Impossible Anatomy', icon: 'i_impossible', price: 12, flesh: true, grief: 3, minRank: 4,
+      text: 'No 1 striking first, Giant-killer or Dynamite can destroy it: only a higher rank. Its fall costs 3 sanity more.' },
+    borrowedLimbs: { name: 'Borrowed Limbs', icon: 'i_borrowed_limbs', price: 10, flesh: true, excludes: ['rootedFlesh'],
+      text: 'After its first move of a fight that is not an attack, it may step one square more, without attacking. Taking that step shows it.' },
+    emptyFlesh: { name: 'Empty Flesh', icon: 'i_empty_flesh', price: 10, flesh: true, excludes: ['borrowedSkin'],
+      text: 'Once a fight, when the horrors or the house show it, it keeps a free step for this turn or your next. It never wears a disguise.' },
+    theDeathless: { name: 'The Deathless', icon: 'i_deathless', price: 12, flesh: true, grief: 1, cost: 3,
+      text: 'Once a fight, when something of yours stands it up again after it falls, it keeps a move that may attack, which costs 3 sanity to draw. It does not rise by itself. Its fall costs 1 sanity more.' },
+    hollowCarapace: { name: 'The Hollow Carapace', icon: 'i_carapace', price: 10, flesh: true,
+      text: 'The first time in a fight a trap would destroy it, it survives where it stood, and the trap stands. It attacks one rank lower.' },
+    joinedFlesh: { name: 'The Joined Flesh', icon: 'i_joined', price: 10, flesh: true,
+      text: 'Fights one rank higher beside another mutated soldier of yours, and one rank lower with none beside it.' },
   };
   // Whether a mutation may join a soldier of this kind in this expedition, holding these: a mover; flesh, not one of the
   // Works' machines, for a flesh mutation; nothing it excludes; not one it holds already (a mutation never stacks).
@@ -454,7 +475,7 @@
     if (!m || !m.fits(type)) return false;
     if (m.flesh && startId && STARTS[startId] && (STARTS[startId].machines || []).includes(type)) return false;
     const q = quirks || [];
-    return !q.includes(id) && !(m.excludes || []).some(x => q.includes(x));
+    return !q.includes(id) && !(m.excludes || []).some(x => q.includes(x)) && !q.some(x => MUTATIONS[x] && (MUTATIONS[x].excludes || []).includes(id));
   };
   // The engine's rules that ask whether a soldier is mutated (the Black Glass Chalice, js/catalog-relics.js) read these.
   if (Engine) Engine.MUTATION_IDS = Object.keys(MUTATIONS);
@@ -462,7 +483,7 @@
   // abilities mid-fight (the Many-Named Anatomy Chart, js/catalog-relics.js) read it. QUIRKS is read when it is called.
   if (Engine) Engine.quirkFits = (q, type) => !!(QUIRKS[q] && !QUIRKS[q].curse && QUIRKS[q].fits(type));
   for (const mutation of Object.values(MUTATIONS)) {
-    Object.assign(mutation, { only: 'mutation', fits: t => I_(t).mover, stack: {
+    Object.assign(mutation, { only: 'mutation', fits: t => I_(t).mover && (I_(t).rank || 0) >= (mutation.minRank || 0), stack: {
       kind: 'custom', max: 1, line: n => `${mutation.name} x${n}: ${mutation.text} Further copies add nothing.`,
     } });
   }
@@ -2502,7 +2523,43 @@
       text: 'When a trap of yours destroys a horror, a Bell Snare is set, shown, on the empty square nearest it within two squares, for that fight only. A snare it set rings no further bell.',
       stack: { kind: 'add', line: n => `The Fever Ward Bell x${n}: ${n === 1 ? 'a Bell Snare' : n + ' Bell Snares'} for each horror a trap destroys.` },
       works: 'Traps the horrors will strike.', against: 'Traps the horrors walk around.',
-      links: { with: ['p:watch'], against: [] } },
+      links: { with: ['p:watch'], against: [] } },    // The occult overhaul's mutation relics (docs/OCCULT_OVERHAUL.md section 5): rules of the game, no flag.
+    flesh_catalogue: { name: 'The Flesh Catalogue', lore: 'A trade catalogue of the body, each part priced and numbered. Someone has been ordering from it.', icon: 'r_flesh_catalogue', rarity: 'uncommon', price: 85,
+      tags: ['elite'], run: { mutationDiscount: 2 },
+      text: 'Each mutation costs 2 sanity less in the Reading Room, never under 4.',
+      stack: { kind: 'add', line: n => `The Flesh Catalogue x${n}: each mutation costs ${2 * n} sanity less, never under 4.` },
+      works: 'Buying mutations in the Reading Room.', against: 'A descent that keeps its sanity.',
+      links: { with: ['anatomists_notes', 'black_anatomy'], against: [] } },
+    anatomists_notes: { name: 'The Anatomist’s Notes', lore: 'Three pages of notes on three different alterations, and a fourth page headed with a question.', icon: 'r_anatomists_notes', rarity: 'rare', floorMin: 2, price: 120,
+      tags: ['elite'], run: { anatomistsNotes: 1 },
+      text: 'For every three mutations your soldiers take, choose a mutation for a soldier, free. Once a floor.',
+      stack: { kind: 'add', line: n => `The Anatomist’s Notes x${n}: a free mutation for every three taken, up to ${n} a floor.` },
+      works: 'Many mutations, on many soldiers.', against: 'An army that stays as it was.',
+      links: { with: ['flesh_catalogue', 'perfect_specimen'], against: [] } },
+    black_anatomy: { name: 'The Black Anatomy', lore: 'An anatomy plate printed in black ink on black paper. It can be read only by touch.', icon: 'r_black_anatomy', rarity: 'rare', floorMin: 2, price: 120, needs: 'mutations',
+      tags: ['elite'], mods: { blackAnatomy: 1 },
+      text: 'A soldier attacks one rank higher for every two mutations it holds.',
+      stack: { kind: 'add', line: n => `The Black Anatomy x${n}: ${n} rank${n === 1 ? '' : 's'} higher in attack for every two mutations.` },
+      works: 'One soldier altered many times.', against: 'Mutations spread one to a soldier.',
+      links: { with: ['perfect_specimen', 'flesh_catalogue'], against: [] } },
+    flesh_remembers: { name: 'The Flesh Remembers', lore: 'A jar of spirits labelled with the name of every soldier whose part is in it.', icon: 'r_flesh_remembers', rarity: 'rare', floorMin: 2, price: 120, needs: 'mutations',
+      tags: ['elite', 'swarm'], run: { fleshRemembers: 1 },
+      text: 'The first soldier you recruit each floor may take a mutation one of your soldiers holds. That soldier keeps it.',
+      stack: { kind: 'add', line: n => `The Flesh Remembers x${n}: the first ${n} soldiers you recruit each floor may take a mutation.` },
+      works: 'Recruiting, with a mutated army.', against: 'A small army that never grows.',
+      links: { with: ['mindless_host', 'anatomists_notes'], against: [] } },
+    mindless_host: { name: 'The Mindless Host', lore: 'A regimental roll in which every name has been scratched out and written again in the same hand.', icon: 'r_mindless_host', rarity: 'uncommon', price: 85, needs: 'mutations',
+      tags: ['attrition'], run: { mindlessHost: 1 },
+      text: 'A mutated soldier’s fall costs 1 sanity less. Never a mutation’s own price, nor the ordinary toll.',
+      stack: { kind: 'add', line: n => `The Mindless Host x${n}: a mutated soldier’s fall costs ${n} sanity less, never its mutations’ own prices nor the ordinary toll.` },
+      works: 'Many mutated soldiers who fall.', against: 'Soldiers that never fall.',
+      links: { with: ['flesh_remembers'], against: [] } },
+    perfect_specimen: { name: 'The Perfect Specimen', lore: 'A specimen jar with nothing in it, labelled in a careful hand: “Not yet.”', icon: 'r_perfect_specimen', rarity: 'rare', floorMin: 3, price: 120, needs: 'mutations',
+      tags: ['elite', 'tempo'], mods: { perfectSpecimen: 1 },
+      text: 'Each soldier of yours with four mutations or more keeps a move each fight, without attacking.',
+      stack: { kind: 'add', line: n => `The Perfect Specimen x${n}: a soldier of four mutations keeps ${n} move${n === 1 ? '' : 's'} each fight, without attacking.` },
+      works: 'One soldier altered many times.', against: 'Mutations spread one to a soldier.',
+      links: { with: ['black_anatomy', 'anatomists_notes'], against: [] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -2647,7 +2704,7 @@
   };
   // A Changed recruit's price: its printed rank, and each mutation and ability past the first one of each.
   const changedPrice = rec => Math.round(CHANGED.base + CHANGED.perRank * (I_(rec.type).rank || 0) +
-    CHANGED.perMutation * Math.max(0, rec.quirks.filter(q => MUTATIONS[q]).length - 1) +
+    CHANGED.perMutation * Math.max(0, rec.quirks.filter(q => MUTATIONS[q]).length - 1 - (rec.lineage || 0)) +
     CHANGED.perAbility * Math.max(0, rec.quirks.filter(q => !MUTATIONS[q]).length - 1));
   const WITNESS_PAGE = {
     name: 'The Witness Page', stake: 6,
@@ -2676,6 +2733,8 @@
     secondCatalogue: { name: 'The Second Catalogue', icon: 'i_lore_catalogue', limit: 6, max: 2, text: 'When your attack destroys a hidden horror, learn whether the square behind it holds a trap.' },
     grammarGrief: { name: 'The Grammar of Grief', icon: 'i_lore_grammar', limit: 5, max: 1, threshold: 3, text: 'The Mourner and the Mare learn only from a loss of 3 sanity or more.' },
     rollNames: { name: 'The Roll of Names', icon: 'i_lore_names', limit: 5, roll: 2, text: 'Recover 2 more sanity whenever the roll call pays.' },
+    // The occult overhaul (docs/OCCULT_OVERHAUL.md section 5): each copy one mutation more on the Changed, unpriced.
+    unnaturalLineage: { name: 'An Unnatural Lineage', icon: 'i_lore_lineage', limit: 6, lineage: 1, text: 'The Changed come with one more mutation that fits them, at no price.' },
   };
   const BARGAINS = {
     tradeOrdeal: { name: 'Trade the ordeal', icon: 'i_bargain_trade', price: 8, text: 'Redeal the master’s ordeal from its own deck.' },
@@ -2697,6 +2756,7 @@
     secondCatalogue: n => `The Second Catalogue x${n}: read ${n} squares behind a hidden horror your attack destroys.`,
     grammarGrief: n => `The Grammar of Grief x${n}: the masters’ threshold remains 3 sanity.`,
     rollNames: n => `The Roll of Names x${n}: recover ${2 * n} more sanity on a roll call.`,
+    unnaturalLineage: n => `An Unnatural Lineage x${n}: the Changed come with ${n === 1 ? 'one more mutation' : countWord(n) + ' more mutations'} that fit them, at no price.`,
     tradeOrdeal: n => `Trade the ordeal x${n}: redeal ${n} times, excluding past ordeals.`,
     buySleep: n => `Buy its sleep x${n}: suppress the master’s opening burst.`,
     sellFace: n => `Sell it a face x${n}: the master takes up to ${n} faces, or 10 sanity for each it cannot take.`,
@@ -4376,6 +4436,20 @@
   Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
     xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', xWorks: 'The Works', emergencyValve: 'Emergency Valve', xWatch: 'The Watch', reinforcedSpring: 'Reinforced Spring', xMutations: 'A mutation', occultFlesh: 'A mutation', secondHeart: 'Second Heart', broodWithin: 'The Brood Within', hastenedStep: 'The Hastened Step', drawnBlade: 'The Drawn Blade', openedEye: 'The Opened Eye', seasoned: 'Seasoned' });
   FIRED.reinforcedSpring = (e, o) => `Reinforced Spring: ${e.side === o ? 'your' : 'their'} trap holds against the clearance.`;
+  // The occult overhaul's Milestone 3 (js/occult.js): the rest of the mutation catalogue and its relics.
+  const yo = (e, o) => (e.side === o ? 'your' : 'their');
+  Object.assign(FIRED, {
+    borrowedLimbs: (e, o) => e.data.kind === 'limbsShown' ? `Borrowed Limbs: ${yo(e, o)} soldier is shown by the step it took.` : `Borrowed Limbs: ${yo(e, o)} soldier may step once more, and be shown.`,
+    borrowedSkin: (e, o) => e.data.kind === 'torn' ? `Borrowed Skin: the borrowed face comes off ${yo(e, o)} soldier${e.data.cost ? `: ${e.data.cost} sanity` : ''}.` : `Borrowed Skin: ${yo(e, o)} soldier slips out of sight wearing the rank it killed.`,
+    echoFlesh: (e, o) => `Echo Flesh: ${yo(e, o)} fallen soldier tells whether ${e.data.heard === 1 ? 'the horror around it outranks' : (e.data.heard || 'no') + ' horrors around it outrank'} it${e.data.kept ? ', and a soldier beside keeps a Recon' : ''}.`,
+    unseenMouth: (e, o) => e.data.kind === 'mouthShown' ? `The Unseen Mouth: ${yo(e, o)} soldier starts face up.` : `The Unseen Mouth: ${yo(e, o)} soldier feeds on a horror it knew.`,
+    emptyFlesh: (e, o) => `Empty Flesh: ${yo(e, o)} shown soldier keeps a free step.`,
+    theDeathless: (e, o) => `The Deathless: ${yo(e, o)} risen soldier keeps a move that may attack, for ${MUTATIONS.theDeathless.cost} sanity.`,
+    hollowCarapace: (e, o) => `The Hollow Carapace: ${yo(e, o)} soldier survives the trap.`,
+    perfectSpecimen: (e, o) => `The Perfect Specimen: ${yo(e, o)} altered soldiers keep a move.`,
+  });
+  Object.assign(RULE_NAMES, { borrowedLimbs: 'Borrowed Limbs', borrowedSkin: 'Borrowed Skin', echoFlesh: 'Echo Flesh', unseenMouth: 'The Unseen Mouth', emptyFlesh: 'Empty Flesh',
+    theDeathless: 'The Deathless', hollowCarapace: 'The Hollow Carapace', blackAnatomy: 'The Black Anatomy', perfectSpecimen: 'The Perfect Specimen' });
   FIRED.emergencyValve = (e, o) => `Emergency Valve: ${e.side === o ? 'your' : 'their'} engine vents its steam and draws back.`;
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'The Gatling Crank: a horror is held between two of your pieces.' : 'The Gatling Crank: one of your pieces is held between two of theirs.';

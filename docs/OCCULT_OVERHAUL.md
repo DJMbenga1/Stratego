@@ -7,7 +7,7 @@ approval. This file is the audit of the game against the brief, the plan and the
 rules themselves are written in `docs/SANITY.md` (Milestone 1: section 23).
 
 **Status.** Milestone 0 verified (no code needed). Milestone 1 built, measured with every flag on, approved and folded
-into the game with no flag. Milestone 2 built into the game (section 4). The owner approved the rest (7 Dec 2026: "I trust you. Go with your gut on decisions, we
+into the game with no flag. Milestones 2 and 3 built into the game (sections 4 and 5). The owner approved the rest (7 Dec 2026: "I trust you. Go with your gut on decisions, we
 just want the game to be fun, and want these new systems to be interesting decisions for players. With those decisions,
 push as you finish and implement everything in the original message"), each built straight into the game ("I don't
 want flags, I want every change to just go straight into the main game without a way to turn it off"; the existing
@@ -139,11 +139,85 @@ their cards).
 **Tests.** `test/occult-mutations.test.js` (20 tests); `test/reading.test.js` (the Broken shop now keeps a progression
 shelf).
 
-## 5. The milestones after
+## 5. Milestone 3: mutation builds (built; in the game)
 
-3. Mutation builds: synergy relics and lore, more mutations (Borrowed Skin, Echo Flesh, Rooted Flesh, the Unseen
-   Mouth, Impossible Anatomy, Borrowed Limbs, Empty Flesh, the Deathless, the Hollow Carapace, the Joined Flesh),
-   inheritance, the old mutations revised (Pale Hunger's attack), mutation-earned actions.
+**Ten more mutations** (`C.MUTATIONS`, the brief's second group; `js/occult.js`, the engine's hooks and the run's
+ledger). Flesh only, one copy each, power and drawback printed together, a 12x12 icon each.
+
+| Mutation | Power | Drawback | Price |
+| --- | --- | --- | --- |
+| Borrowed Skin | once a fight, after its attack destroys a horror that moves, it is hidden again wearing that horror's rank | the disguise torn off (any reveal, a fight) costs 2 sanity | 10 |
+| Echo Flesh | its first fall in a fight tells whether each hidden horror around it outranks it, and the nearest soldier within 2 keeps a Recon | its fall costs 1 sanity more | 10 |
+| Rooted Flesh | after a turn of yours in which it did not move, it defends one rank higher until it moves | nothing but its own move shifts it; it takes no extra move but an attack | 10 |
+| The Unseen Mouth | once a fight, its attack destroying an identified horror of rank 5 or higher recovers 3 sanity | starts every fight face up | 10 |
+| Impossible Anatomy | only a higher rank destroys it: a 1 striking first, the Giant-killer and the Dynamite fail (a tie is a tie) | its fall costs 3 sanity more; rank 4 or higher only | 12 |
+| Borrowed Limbs | after its first move of a fight that is not an attack, one step more, no attack | that step shows it | 10 |
+| Empty Flesh | once a fight, shown by the horrors or the house, it keeps a free step for this turn or your next | it never wears a disguise | 10 |
+| The Deathless | once a fight, stood up again by anything of yours, it keeps a move that may attack (3 sanity to draw) | it never rises by itself; its fall costs 1 sanity more | 12 |
+| The Hollow Carapace | the first trap in a fight that would destroy it leaves it standing where it stood (the trap stands) | attacks one rank lower | 10 |
+| The Joined Flesh | fights one rank higher beside another mutated soldier of yours | one rank lower with none beside it | 10 |
+
+**Exclusions** (`C.mutationFits`, read both ways): Borrowed Skin and Empty Flesh; Rooted Flesh with Borrowed Limbs
+and with Predatory Limbs; Phase Flesh and Stone Bones (Milestone 2).
+
+**Precedence** (the brief's section 10, each one tested in `test/occult-builds.test.js`):
+
+- *Gills and the draw-backs; Predatory Limbs and Wary.* The drawback wins: neither draws back, from Wary, a lantern
+  or any relic. The Hollow Carapace is not a draw-back (the piece stays where it stood), so Gills does not stop it.
+- *Many-jointed and Fleet.* Fleet's runs stay straight; the diagonal is one square, the Many-jointed piece's own.
+- *Lidless and Pale Hunger.* Pale Hunger shows the piece at the start (a cause Lidless lets through), and it feeds
+  once a fight on each horror (`run.fight.fed`): hiding a horror and showing it again feeds nothing more.
+- *Empty Flesh and disguises.* It never wears one: a mask, the Borrowed Skin or a relic's disguise passes it by.
+  Shown at the start, or by its own Pale Hunger, it keeps no step.
+- *Stone Bones and extra moves.* The rest holds against an extra move. An extra locked to the resting piece no
+  longer waives the rest for the others (a bug found and fixed here).
+- *Rooted Flesh and forced moves.* Swaps and shifts pass it by, and so does a kept step; the Perfect Specimen's move
+  and any non-attacking extra cannot stir it. A master's Moving Day ordeal still swaps it: the ordeal is the floor's rule
+  over every piece.
+- *Second Heart and the Twice-Signed Certificate; the Deathless and risings.* Each stands it up once a fight; the
+  Deathless keeps its move once a fight, whichever rising came, and never rises by itself.
+- *Impossible Anatomy and the exceptions.* The assassin, the Giant-killer and the Dynamite all fail against it; a
+  higher rank, a tie and a trap (but the Hollow Carapace) are what they were.
+- *The Long Arm and traps.* Its reach is no way past a trap's rules: an attack on a trap two squares away is an
+  attack on a trap.
+- *The Brood Within and the reserve.* The brood is a reinforcement: where the Barracks Door is shut none crawls out.
+  It is a piece of the fight, never of the roster, and leaves with the fight.
+
+**The four old mutations** (the brief's section 8) were revised in pass 2 of the action economy, and those versions
+are the game's (`js/expansions.js`, docs/ACTION_ECONOMY.md section 12): Gills steps on from the water once a fight,
+Many-jointed strikes diagonally once a fight, Lidless keeps a Recon once a fight beside a hidden horror, and Pale Hunger
+steps and attacks once a fight after destroying a hidden horror. Their printed drawbacks stand.
+
+**Stacking** (the brief's section 10). Every mutation is binary: one copy, the Copying Press and the Twin Glass never
+double one, and no drawback is lifted by a relic. A soldier may hold as many different mutations as fit (no cap). The
+standard grief is one surcharge for a mutated soldier, whatever it holds; a mutation's own grief (Echo Flesh 1,
+Impossible Anatomy 3, the Deathless 1, Second Heart 2, the Brood 2) is added on top.
+
+**The flesh relics** (`C.RELICS`, no flag; each stacks by adding):
+
+| Relic | Rarity | What it does |
+| --- | --- | --- |
+| The Flesh Catalogue | uncommon, 85 | each mutation 2 sanity less in the Reading Room, never under 4 (never one already under 4) |
+| The Anatomist's Notes | rare, 120, Floor II | every three mutations the descent's soldiers take: a draft of three, one free for a soldier; one a floor a copy, the rest wait |
+| The Black Anatomy | rare, 120, Floor II | a soldier attacks one rank higher for every two mutations it holds (no cap) |
+| The Flesh Remembers | rare, 120, Floor II | the first soldier recruited each floor may take a mutation another soldier holds (who keeps it) |
+| The Mindless Host | uncommon, 85 | a mutated soldier's fall: the standard grief 1 less (never a mutation's own, nor the toll, the Listeners or a rout) |
+| The Perfect Specimen | rare, 120, Floor III | each soldier with four mutations or more keeps a move each fight, without attacking |
+
+The Notes count a soldier-and-mutation pair once (`run.anatomy.taken`), so cutting a mutation and taking it again
+counts nothing; the army a descent starts with and the Notes' own gifts never count. The Flesh Remembers counts the
+first recruit of a floor when it comes, so dismissing and recruiting again gives nothing more. Both wait on the map
+("The flesh waits", `run.boons`): choose the mutation, then the soldier, or leave it. The Black Anatomy, the Flesh
+Remembers, the Mindless Host and the Perfect Specimen are offered only to an army with a mutation (`needs: mutations`).
+
+**An Unnatural Lineage** (lore, 6 most sanity): the Changed come with one more mutation that fits them, at no price
+(it adds nothing to their recruiting price; its drawback stands).
+
+**Tests.** `test/occult-builds.test.js` (27 tests): every new mutation, the relics, the lore, and the brief's twelve
+interactions. The playtest bot takes the boons (`tools/playbot/sim.js`).
+
+## 6. The milestones after
+
 4. Ritual progression: new rites, developed and forbidden variants, rite lore, the Order's Tide-Book kept unique.
 5. Pacts and mental-state builds: more pacts, acquired high- and low-sanity benefits, sanity economics.
 6. Integration and the power payoff.

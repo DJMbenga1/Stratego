@@ -262,6 +262,8 @@
     marchOfDead: 0, dividedCurrent: 0, centralFurnace: 0, silentGraves: 0, openGraves: 0,
     // Batch I7: the Watch's faction relics.
     invisibleLabyrinth: 0, salvagersHook: 0, watchNeverEnds: 0, guillotine: 0, bellWithoutEnd: 0,
+    // The occult overhaul's mutation relics (js/occult.js, docs/OCCULT_OVERHAUL.md section 5).
+    blackAnatomy: 0, perfectSpecimen: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
@@ -1006,6 +1008,8 @@
       unmask: (id, why) => q('unmask', id, why),
       // A hidden piece puts on a face in the fight (the Boston Calling Card): what the other side's view shows of it from now.
       mask: (id, type) => q('mask', id, type),
+      // Borrowed Skin (js/occult.js): hidden again wearing a kind, what the other side learned of it kept (never forget()).
+      skin: (id, type) => q('skin', id, type),
       // A piece is carried to an empty square (the Drowning Vault's float): not a move, so it is not marked.
       place: (id, r, c) => q('place', id, r, c),
       // The sea takes whole rows (the Drowning Vault): see floodRows.
@@ -1130,7 +1134,8 @@
       else if (k === 'shift') shiftPiece(s, a, b, c, d, depth, ev);
       else if (k === 'swap') { const x = byId(s, a), y = byId(s, b); if (x && y && x !== y && x.alive && y.alive) { const r0 = x.r, c0 = x.c; x.r = y.r; x.c = y.c; y.r = r0; y.c = c0; } }
       else if (k === 'unmask') { const p = byId(s, a); if (p && p.alive && p.mask) { p.mask = null; ev.notes.push({ kind: 'maskBroken', id: p.id, why: b || 'rule' }); } }
-      else if (k === 'mask') { const p = byId(s, a); if (p && p.alive && !p.revealed && !p.mask && b && INFO[b]) p.mask = b; }
+      else if (k === 'mask') { const p = byId(s, a); if (p && p.alive && !p.revealed && !p.mask && b && INFO[b] && !unmaskable(s, p)) p.mask = b; }
+      else if (k === 'skin') { const p = byId(s, a); if (p && p.alive && hideable(p) && b && INFO[b] && !unmaskable(s, p)) { p.revealed = false; p.seen = null; p.mask = b; ev.shaded = p.id; } }
       else if (k === 'flood') floodRows(s, a, depth, ev);
       else if (k === 'place') { const x = byId(s, a); if (x && x.alive && inBounds(s, b, c) && !isLake(s, b, c) && !pieceAt(s, b, c)) { x.r = b; x.c = c; } }
       else if (k === 'fuse') fusePieces(s, a, b, c, depth, ev);
@@ -1246,6 +1251,7 @@
   function shiftPiece(s, id, r, c, how, depth, ev) {
     const p = byId(s, id);
     if (!p || !p.alive || !inBounds(s, r, c) || isLake(s, r, c) || pieceAt(s, r, c)) return false;
+    if (s.phase === 'battle' && rootedHolds(s, p)) return false;   // Rooted Flesh: nothing but its own move shifts it
     const me = p.owner, from = [p.r, p.c], m = s.mods[me] || MOD_DEFAULTS;
     const hit = wireHit(p, { r, c }, wireCells(s, opponent(me)), true);
     p.lastFrom = from; p.r = r; p.c = c;
@@ -1344,7 +1350,7 @@
    * rewritten exactly as for a trade, so it cannot tell the two apart.
    * The partner rules (3.6): a trap or the Volume is never traded unless opts.trap or opts.volume (the Coal-Hole Cover’s
    * trap, the False-Bottomed Valise’s Volume) says so. Returns false (nothing done) for a trade the rules refuse. */
-  const IDENTITY_FIELDS = ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps', 'seatThefts', 'marshalOrders', 'combatMark', 'everRevealed', 'boneTurn'];
+  const IDENTITY_FIELDS = ['type', 'unit', 'quirks', 'admitted', 'committed', 'raisedBy', 'kills', 'turnKills', 'withdraws', 'withdrawFrom', 'moveOnce', 'barbs', 'fleetRuns', 'locksteps', 'seatThefts', 'marshalOrders', 'combatMark', 'everRevealed', 'boneTurn', 'rootTurn'];
 
   function trade(s, side, aId, bId, eligible, why, opts) {
     ensureRuleState(s);
@@ -2313,6 +2319,7 @@
    * side's pieces), and the gates are read on the position as it stands (or give way, as for a move). */
   function swapStep(s, p, q) {
     if (!p || !q || !p.alive || !q.alive || p.owner !== q.owner || p.r < 0 || q.r < 0 || Math.abs(p.r - q.r) + Math.abs(p.c - q.c) !== 1) return false;
+    if (s.phase === 'battle' && (rootedHolds(s, p) || rootedHolds(s, q))) return false;
     const tr = trainOf(s, p.owner);
     if (tr && (tr.ids.indexOf(p.id) >= 0 || tr.ids.indexOf(q.id) >= 0)) return false;
     if (s.phase === 'battle') {
@@ -2339,6 +2346,11 @@
   // Stone Bones: the side's turn count when it last moved (p.boneTurn); it rests this turn and the next.
   const boneRests = (s, p) => hasQuirk(p, 'stoneBones') && p.boneTurn != null && abilityHeld(s, p, 'stoneBones') &&
     ((s.moves && s.moves[p.owner]) || 0) - p.boneTurn < 2;
+  /* Rooted Flesh (a mutation): nothing but its own move shifts it, and it takes no extra move but an attack (rootedHolds);
+   * after a whole turn of its side in which it did not move (p.rootTurn: the side's turn count when it last moved), it
+   * defends a rank higher (rootedNow). */
+  const rootedHolds = (s, p) => !!(p && hasQuirk(p, 'rootedFlesh') && abilityHeld(s, p, 'rootedFlesh'));
+  const rootedNow = (s, p) => rootedHolds(s, p) && s.phase === 'battle' && ((s.moves && s.moves[p.owner]) || 0) - (p.rootTurn != null ? p.rootTurn : -1) >= 2;
   /* The moves a piece could make with no gate. */
   function rawMoves(s, p) {
     const out = [];
@@ -2354,8 +2366,11 @@
     if (locked && (!lockAllows(s, p.owner, ex.lock, p.id) || (ex.noHidden && !p.revealed))) return out;
     // The Storming Ladder steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
     // A Strike (the action economy, js/grants.js) must attack.
-    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.knownTarget || ex.oneStep || ex.attackOnly || ex.diagonalOnly)) {
+    const rootX = locked && rootedHolds(s, p);
+    if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.knownTarget || ex.oneStep || ex.attackOnly || ex.diagonalOnly || rootX)) {
       return rawMoves(Object.assign({}, s, { extra: null }), p).filter(m => {
+        // Rooted Flesh takes an extra move only to attack.
+        if (rootX && !m.attack) return false;
         // A diagonal Strike (Many-jointed's flagged action form, js/expansions.js) strikes only on the diagonal.
         if (ex.diagonalOnly && !m.diagonal) return false;
         if (ex.oneStep && Math.abs(m.r - p.r) + Math.abs(m.c - p.c) !== 1) return false;
@@ -2381,8 +2396,9 @@
     }
     // Stone Bones (a mutation): after a turn it moved, it rests through the next of its side's turns (extra moves of the
     // turn it moved included), unless nothing else of its side could move.
+    // The others are read with no extra move armed: an extra locked to it shuts them out, and must not wake it.
     if (boneRests(s, p) && s.phase === 'battle' &&
-        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !boneRests(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && !heldNow(s, q) && rawMoves(s, q).length)) return out;
+        s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !boneRests(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && !heldNow(s, q) && rawMoves(locked ? Object.assign({}, s, { extra: null }) : s, q).length)) return out;
     // A held piece (the Restraint) waits, unless nothing else of its side could move: the holds lapse then.
     if (heldNow(s, p) && s.phase === 'battle' &&
         s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !heldNow(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && rawMoves(s, q).length)) return out;
@@ -2778,6 +2794,9 @@
     let slain = false;
     if (S > 0 && dMover && rd >= 8 - S && !isEngine(dm, def, dq)) { set('attacker', 'slayer'); strikeWon = true; if (ra <= rd) { strike = S; slain = ra === rd; } }
     stage('exception');
+    // Impossible Anatomy (a mutation, docs/OCCULT_OVERHAUL.md 6): no strike by a lower or equal rank (a 1's, the Dynamite's,
+    // a Giant-killer's) destroys it; the ranks decide as they stand. A trap, a martyr and a killer taken along are as ever.
+    if ((dN.impossibleAnatomy || 0) > 0 && strikeWon && r === 'attacker' && dMover && ra <= rd) { set(ra < rd ? 'defender' : 'both', 'impossibleAnatomy'); strikeWon = false; }
     // Ironclad (7.3): a lower rank's strike destroys it only at a level above its copies; a higher rank must outrank it
     // by its copies, and by fewer it ties. An Ironclad attacker that a piece outranks by fewer than its copies ties too.
     const Id = dN.iron || 0, Ia = aN.iron || 0;
@@ -2937,7 +2956,7 @@
    * reads those bonuses only for a piece that could have one. */
   const COUNTS_OF = new WeakMap(), XGROWTH = new WeakSet();
   const FLAGGED_GROWTH = new Set(['consecrated', 'saltbound', 'joinedInPrayer', 'reinforcedPiston', 'counterweight', 'packGuard', 'runt',
-    'scentOfBlood', 'observation', 'insideMan', 'subterraneanHunter', 'shoring', 'entrenched', 'stoneBones', 'phaseFlesh']);
+    'scentOfBlood', 'observation', 'insideMan', 'subterraneanHunter', 'shoring', 'entrenched', 'stoneBones', 'phaseFlesh', 'rootedFlesh', 'joinedFlesh', 'hollowCarapace']);
   function countsOf(s, p) {
     const l = p && p.quirks;
     if (!l || !l.length) return NO_COUNTS;
@@ -3062,6 +3081,20 @@
       if (XGROWTH.has(counts)) {
         // Stone Bones (a mutation): a rank higher in defence (one, however many copies: a binary change of the flesh).
         if (!offense && counts.stoneBones) n += add('stoneBones', 1);
+        // Rooted Flesh: a rank higher in defence after a whole turn of its side unmoved. The Hollow Carapace: a rank lower
+        // in attack. The Joined Flesh: a rank higher beside another mutated soldier of its side (none for a Phase Flesh,
+        // whom no friend lifts), a rank lower with none beside it. Each binary, however many copies (docs/OCCULT_OVERHAUL.md 6).
+        if (!offense && counts.rootedFlesh && rootedNow(s, p)) n += add('rootedFlesh', 1);
+        if (offense && counts.hollowCarapace) n += add('hollowCarapace', -1);
+        if (counts.joinedFlesh) {
+          const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c], M = GRANT_HOOKS.mutationsOf;
+          let joined = false;
+          for (const [dr, dc] of DIRS) {
+            const q = pieceAt(s, r + dr, c + dc);
+            if (q && q.owner === p.owner && q.id !== p.id && q.id !== hyp.gone && q.alive && INFO[q.type] && INFO[q.type].mover && M && M(q) > 0) { joined = true; break; }
+          }
+          n += add('joinedFlesh', joined ? (lone ? 0 : 1) : -1);
+        }
         // The Order's flagged tide-marks (js/expansions.js): Consecrated after a rite read; Saltbound beside your flood (in
         // defence); Joined in Prayer, beside another marked soldier (in defence), and a rank lower with no friend beside.
         if (counts.consecrated && s.memo?.[p.owner]?.ritesRead) n += add('consecrated', counts.consecrated);
@@ -3450,6 +3483,7 @@
       if (dist > 1) p.movedFar = true;
       p.steps = (p.steps || 0) + 1;
       if (hasQuirk(p, 'stoneBones')) p.boneTurn = (s.moves && s.moves[me]) || 0;
+      if (hasQuirk(p, 'rootedFlesh')) p.rootTurn = (s.moves && s.moves[me]) || 0;
       p.far = Math.max(p.far || 0, dist);
       // The Pedlar’s Barrow: a trap steps as often as it likes (no count); Creeping spends one of its steps.
       if (p.type === 'mine' && !trapsWalk(s.mods[me])) p.moveOnce = Math.max(0, (p.moveOnce || 0) - 1);
@@ -3524,6 +3558,14 @@
         // An attack that goes wrong: a piece that can withdraw draws back, and both stand revealed. The rules
         // with a rescue (the seer's own, Wary, the shared pool: js/rules.js) are asked in order; the first saves it.
         let rescuedBy = null;   // the rule whose draw-back saved the attacker (the Catalogue's and Planchette's third copy hide it)
+        // The Hollow Carapace (a mutation, js/occult.js): the first trap in a fight that would destroy it leaves it standing
+        // where it was, the trap standing and both shown. Not a draw-back: no rule that forbids one stops it.
+        if (!namedFight && result === 'defender' && defender.type === 'mine' && GRANT_HOOKS.carapaceHolds && GRANT_HOOKS.carapaceHolds(s, p)) {
+          GRANT_HOOKS.carapaceSpent(s, p);
+          if (RULES.hollowCarapace) ev.fired.push(entryOf(RULES.hollowCarapace, me, { ids: [p.id, defender.id], data: { kind: 'carapace' } }));
+          result = 'withdrew'; rescuedBy = 'hollowCarapace';
+          ev.attack.result = 'withdrew'; ev.attack.would = fx.result; p.moved = true;
+        }
         if (!namedFight && !s.mods[defender.owner].composure && !s.mods[me].orderOfNoRetreat && (result === 'defender' || result === 'both')) {
           for (const id of RULE_ORDER) {
             const ru = RULES[id];
@@ -4176,7 +4218,7 @@
    * is unreadable), far, steps, pinned, seen. An opponent piece's abilities show only once a fight has
    * revealed it; killedBy shows only while the killer stands known. The viewer's own pieces also carry what
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
-  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldLoss', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold', 'boneTurn'];
+  const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldLoss', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold', 'boneTurn', 'rootTurn'];
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed', 'seatThefts']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'awakeLoss', 'openingArmy', 'twistLoss', 'wokeTurn', 'falls', 'eyes', 'tide', 'tideDelay', 'tideTurned', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
@@ -4283,7 +4325,7 @@
             mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, seatThefts: p.seatThefts || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
             lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.combatMark ? { combatMark: { ...p.combatMark } } : {}), ...(p.barbs != null ? { barbs: p.barbs } : {}),
             // Stone Bones' rest (js/occult.js): the turn it last moved, so its own legal moves see it resting.
-            ...(p.boneTurn != null ? { boneTurn: p.boneTurn } : {}) };
+            ...(p.boneTurn != null ? { boneTurn: p.boneTurn } : {}), ...(p.rootTurn != null ? { rootTurn: p.rootTurn } : {}) };
         }
         const sold = p.borrowed && p.wasOwner === side;
         const masked = !p.revealed && p.mask && p.alive;
@@ -4307,6 +4349,7 @@
           ...(ways && p.combatMark ? { combatMark: { ...p.combatMark } } : {}),
           ...(ways && p.barbs != null ? { barbs: p.barbs } : {}),
           ...(ways && p.boneTurn != null ? { boneTurn: p.boneTurn } : {}),
+          ...(ways && p.rootTurn != null ? { rootTurn: p.rootTurn } : {}),
         };
       });
         return rows;
@@ -4342,5 +4385,6 @@
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireLinks, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
     COMBAT_HOOKS, combatOn, supported, knownMover, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,
+    rootedHolds, rootedNow,
   };
 });

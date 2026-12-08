@@ -46,7 +46,8 @@
 
     const livingOf = (s, side) => s.pieces.filter(p => p.owner === side && p.alive).length;
     /* ---------- The bank ---------- */
-    const bankOf = (v, side) => ((v.memo && v.memo[side] && v.memo[side].bank) || []).filter(b => { const p = Engine.byId(v, b.by); return p && p.alive && p.owner === side; });
+    // A banked grant may last only to a turn of its side's (b.until: Empty Flesh's step, js/occult.js).
+    const bankOf = (v, side) => ((v.memo && v.memo[side] && v.memo[side].bank) || []).filter(b => { const p = Engine.byId(v, b.by); return p && p.alive && p.owner === side && (b.until == null || ((v.moves && v.moves[side]) || 0) <= b.until); });
     const banked = (s, side, g) => bankOf(s, side).concat([g]);
     // Drawing a kept grant removes it, and with it any other of its group (one choice kept for two soldiers). A counted
     // entry (n copies of one kept action, as an ability held many times keeps them at the fight's start) gives up one.
@@ -68,7 +69,7 @@
     // seen (optional, one listing's): the squares each soldier may step to, made once however many kept steps it holds.
     const stepsOf = (v, b, seen) => {
       const p = Engine.byId(v, b.by);
-      if (!p || !p.alive || Engine.bound(v, p)) return [];
+      if (!p || !p.alive || Engine.bound(v, p) || (Engine.rootedHolds && Engine.rootedHolds(v, p))) return [];
       if (b.to || b.toward) return stepsTo(v, p, seen).filter(t => (!b.to || (t.r === b.to[0] && t.c === b.to[1])) && (!b.toward || near(t, b.toward) < near(p, b.toward)));
       return stepsTo(v, p, seen);
     };

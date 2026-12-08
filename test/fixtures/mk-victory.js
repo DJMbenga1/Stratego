@@ -3,6 +3,9 @@
  * built to end each classic way (the Volume taken, no movers, the draw with no movers on either side, no legal move,
  * two passes in a row). Taken once with the engine as it stood before the victory conditions moved into a registry
  * (Engine.defineVictory), so test/victory.test.js can show every one ends exactly as it did.
+ * Taken again for the occult overhaul (Milestone 3, 8 Dec 2026): two mods were added to every side's defaults
+ * (blackAnatomy, perfectSpecimen), which the hashes read; with them taken out of the hashed state every fight and
+ * position matched the record before exactly.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-victory.js [path/to/js]  */
 'use strict';
 const fs = require('fs'), path = require('path');

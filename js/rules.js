@@ -187,6 +187,8 @@
      * ('defender': it would lose, the default; 'both': a trade): its own counted draw-backs (any result), or a rule
      * its side holds (the shared pool for any result; the Planchette, the Catalogue and the Lantern for a loss). */
     Engine.drawsBack = (s, p, result, against) => {
+      // The Hollow Carapace (js/occult.js): a trap known to be one does not destroy it the first time.
+      if (against && against.revealed && against.type === 'mine' && (result || 'defender') === 'defender' && Engine.GRANT_HOOKS.carapaceHolds && Engine.GRANT_HOOKS.carapaceHolds(s, p)) return true;
       if ((against && s.mods[against.owner].composure) || Engine.abilityHeld(s, p, 'gills') || Engine.abilityHeld(s, p, 'predatoryLimbs')) return false;
       if (!p || !p.type || !INFO[p.type]) return false;
       result = result || 'defender';

@@ -6,6 +6,8 @@
  * the one it was: the same cards, the same stock and the same run stream after them.
  * Taken again when the Spare Spool became a standard rule (7 Dec 2026): the Watch's pool holds it, so 18 of the Watch's
  * cases draw differently; with the standard rules switched off every case matched the first record exactly.
+ * Taken again for the occult overhaul's flesh relics (Milestone 3, 8 Dec 2026): six relics with no flag joined every
+ * pool; with them taken out every case matched the record before exactly.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-rewards.js  */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
