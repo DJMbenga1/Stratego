@@ -83,6 +83,8 @@ Keep sanity for the fight or spend it in the Reading Room. Falls, open Eyes, wak
 
 Rites come in three grades: ordinary from Floor I, developed from Floor II and forbidden from Floor III. The six first rites also come Inscribed or Forbidden, a stronger form of the same rite. The Witness Page lets any expedition stake 6 sanity on a Reading Room rite. Recover the stake by winning the next fight with the named witness still standing after making an attack.
 
+Pacts are long commitments, signed from Floor II: each charges its upkeep at every stair, and breaking one marks your strongest soldier. Some pay in every fight (a rank for mutated officers, a reading more, a raising more at a price, one of the Changed for the fight), some after each master you defeat (a recruit, a mutation or a relic, chosen on the map), some on each new floor (a rite, or a mutation lent for that floor). Your state of mind can be built on: some relics and lore reward a Lucid mind, others a Shaken one.
+
 The Asylum denies the horrors’ draw-backs while Lucid. It can admit a committed horror or pass madness to a patient through Transference. The Order keeps its rites in the Tide-Book, inscribes them in higher forms, and earns Evensong for raised pieces that survive a win. The Unburnt Margin gives any expedition an additional reading per copy.
 
 ## The descent
@@ -239,7 +241,7 @@ The [7×7 battlefield notes](docs/BATTLEFIELD_7X7.md) cover the layouts, save co
 **New abilities.** Groundreader counts traps among adjacent hidden horrors after a step. Scavenger pays a sapper for clearing a trap and surviving. Unshaken reduces a piece’s base sanity toll when it falls.
 
 
-280 relics in Wrenhaven's world: the Plaster Mask you start with (disguises), 274 rules dealt as cards (50 common, 60 uncommon, 129 rare and 35 legendary) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Cannon-Bronze Star (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card explains its rule and how repeated copies stack. One hundred and sixty-eight of the cards come from the revised catalog (docs/RELIC_CATALOG.md) and are part of the base game, dealt in every descent. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Fourteen events drawn from the house.
+287 relics in Wrenhaven's world: the Plaster Mask you start with (disguises), 281 rules dealt as cards (50 common, 63 uncommon, 133 rare and 35 legendary) such as the Bull's-eye Lantern (every attack that would lose draws back; each after the first costs 2 sanity), the Hand Mirror (shuts the Eyes) and the Cannon-Bronze Star (wins ties), and 5 provisions on the trader's shelf, such as the Witch Bottle (survive a lost fight; it breaks). Any relic may be held more than once. Each card explains its rule and how repeated copies stack. One hundred and sixty-eight of the cards come from the revised catalog (docs/RELIC_CATALOG.md) and are part of the base game, dealt in every descent. The Service Revolver and the Salt Line are retired (a save that held one is paid its price in silver); their rules live on in the masters' doctrines. Fourteen events drawn from the house.
 
 The first of the roguelike modifiers (`docs/ROGUELIKE.md`, pass 2) teach without naming a piece:
 | Relic | Rarity | Rule |

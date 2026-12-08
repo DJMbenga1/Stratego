@@ -7,7 +7,7 @@ approval. This file is the audit of the game against the brief, the plan and the
 rules themselves are written in `docs/SANITY.md` (Milestone 1: section 23).
 
 **Status.** Milestone 0 verified (no code needed). Milestone 1 built, measured with every flag on, approved and folded
-into the game with no flag. Milestones 2, 3 and 4 built into the game (sections 4 to 6). The owner approved the rest (7 Dec 2026: "I trust you. Go with your gut on decisions, we
+into the game with no flag. Milestones 2 to 5 built into the game (sections 4 to 7). The owner approved the rest (7 Dec 2026: "I trust you. Go with your gut on decisions, we
 just want the game to be fun, and want these new systems to be interesting decisions for players. With those decisions,
 push as you finish and implement everything in the original message"), each built straight into the game ("I don't
 want flags, I want every change to just go straight into the main game without a way to turn it off"; the existing
@@ -309,7 +309,73 @@ reading limit against kept actions, the True Name never inherited by an extra at
 Circle of Ash, the Summoning and the Barracks Door, the Reading Room's forms and prices, the Order's inscription, and
 the drafts.
 
-## 7. The milestones after
+## 7. Milestone 5: pacts and mental-state builds (built; in the game)
 
-5. Pacts and mental-state builds: more pacts, acquired high- and low-sanity benefits, sanity economics.
+Pacts become long commitments, and a state of mind becomes something to build on. The pacts and lore are printed in
+`js/content.js` (`PACTS`, `PACT_WHEN`, `LORE`), the seven relics in `RELICS`; what happens in the fight is in
+`js/minds.js` (ranks and the Ordered Mind), what happens around it in `js/run.js`.
+
+**When a pact pays** (`C.PACTS[id].when`, printed on its card and its seal): from the next fight, after each master
+you defeat, from the next floor down, or in every Reading Room. Nothing is paid as a pact is signed, so signing,
+renouncing and signing again gives nothing. The upkeep is paid at every stair (the pact stair, as before); a pact
+broken or unpaid marks your strongest soldier, as before, and pays nothing more. A floor's gifts go only to the pacts
+kept at its stair. No gift comes after the last master (the descent is over). Copies stack by adding. A pact is
+offered only where it could pay (`needs`: the Hollow Throne mutations, the Borrowed Hourglass rites, the Circle Below
+traps). Pacts open from Floor II, as before.
+
+| Pact | Upkeep | When | What it does |
+| --- | --- | --- | --- |
+| The Endless Muster | 4 | after a master | a recruit draft of three (one free), waiting on the map |
+| The Choir Below | 3 | a new floor | a rite draft (one of three, free), waiting on the map |
+| The Flesh Covenant | 5 | after a master | a mutation draft (choose the mutation, then the soldier); it counts as acquired (the Anatomist's Notes read it) |
+| The Nameless Legion | 4 | Reading Rooms | the Changed more often: the core shelf is a mutation draft half as often a copy, the wild shelf the Changed as often more, and a draft of the Changed one recruit larger a copy |
+| The Borrowed Regiment | 3 | each fight | one of the Changed for the fight: a 1, 2 or 3 of the Changed roles with one mutation, face down on your rows where there is room (never the roster, no toll, no reward; the Barracks Door shuts it out) |
+| The Hollow Throne | 5 | each fight | your officers (printed rank 4 and up) with a mutation fight a rank higher, attack and defence |
+| The Debt of Blood | 4 | each fight | a raising more, after the expedition's own, for 3 sanity (the Raise's own price is 6) |
+| The Unseen Patron | 6 | after a master | a relic draft of three (one free), waiting on the map |
+| The Borrowed Hourglass | 4 | each fight | a rite reading more (the reading's price, the book and the Order's rules unchanged) |
+| The Circle Below | 3 | each fight | your trap nearest the horrors keeps a free step as the fight begins |
+| The Last Covenant | 5 | a new floor | a mutation lent to a soldier of yours for the floor (`u.lent`): its flaw too, never an acquisition, never inherited, taken back at the next floor; unclaimed, it lapses with its floor |
+
+The three first pacts keep their rules. The Long Table's place is a real place against the horrors' preset hosts
+(their composition never reads your field), a reinforcement where the board is full. Borrowed Hours delays only the
+tide (`tideDelay`): the stalemate's own pressure is untouched.
+
+**The minds.** Each effect says when it reads the mind: as the fight is set up, as an attack is fought (live, from the
+purse the fight sees, `s.sanity`), as a move ends, as sanity is paid, or as the fight ends. Each once-a-fight benefit
+is counted, so healing and spending again never refreshes it. The thresholds are the game's: Lucid at three quarters
+and at least 24, Shaken under a quarter, Broken at 0; "under half" is its own line. Broken keeps its consequences.
+
+| For | Item | Kind | When it reads | What it does |
+| --- | --- | --- | --- | --- |
+| Lucid | The Clear Flame | lore (limit 4) | the fight's setup | each of your 2s keeps a Recon (one choice) |
+| Lucid | The Ordered Mind | rare relic, Floor II | after the move | an officer's first won attack each fight keeps an Act for a friend beside it (one choice) |
+| Lucid | The Physician's Lantern | uncommon relic | the fight's end | when the roll call pays, 2 more |
+| Shaken | The Whispering Dark | uncommon relic (mutations) | any change, in battle | the first time a fight is under half, your mutated soldiers keep a move without attacking (one choice) |
+| Shaken | The Broken Seal | rare relic, Floor II (mutations) | as the attack is fought | Shaken or Broken: a mutated soldier attacks a rank higher |
+| Shaken | The Last Thought | lore (limit 4) | as it is paid | while Shaken, the first payment of your own will each fight returns 2 of it; it still costs at least 1 |
+| Shaken | The Edge of Madness | uncommon relic | the fight's end | a win ended under a quarter: 8 more silver |
+| Shaken | The Dark Assembly | rare relic, Floor II | the fight's setup | under half: one of the Changed for the fight (as the Borrowed Regiment) |
+| Shaken | The Unquiet Champion | rare relic, Floor II (mutations) | as the attack is fought | Shaken or Broken: a soldier of three mutations or more defends two ranks higher |
+
+**The gifts on the map** (`run.boons`) grow: recruits (the Muster), relics (the Patron), a mutation lent for the floor
+(the Last Covenant), beside the Notes, the Flesh Remembers and the rite drafts. The box says "Gifts wait" when they are
+mixed. The playtest bot takes a recruit of the highest rank and the first of a draft.
+
+**Decisions made here** (the owner's "go with your gut"): the Last Thought returns 2 after the payment rather than
+lowering a price beforehand, so it reads every payment of your own will alike (a Raise, Steel, a seizing, a reading)
+and the Open Vein reads what was paid after it; the Circle Below's trap is the one nearest the horrors, the first to
+matter; the Debt of Blood gives any expedition a raising, so the Raise is no longer the Order's and the Works' alone,
+at a price; the Hollow Throne reads the printed rank, so a promoted 3 is an officer and a disguised 4 is not less one.
+
+**Tests.** `test/occult-minds.test.js` (21 tests): the catalogue (upkeep, when, seals, stacking), each mind rule in a
+built position (in and out of its state, in attack and defence), the fight's start (the Changed of a fight, the Clear
+Flame, the Circle Below, the Whispering Dark never refreshed), the Last Thought, the Debt's price (each Raise charged
+the price it showed as it was asked), the Hourglass,
+the Lantern and the Edge, the master's and the floor's gifts, nothing after the last master, the lent mutation never
+an acquisition and taken back, a broken pact still marking, the Nameless Legion's shelves, and every gift on the map
+kept through a save (a save had dropped the rite, recruit, relic and covenant gifts and the lent list: fixed).
+
+## 8. The milestone after
+
 6. Integration and the power payoff.

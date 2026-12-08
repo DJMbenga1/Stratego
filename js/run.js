@@ -69,6 +69,8 @@
     const kits = new Map();
     for (const u of run.army || []) {
       u.quirks = quirks(u.quirks);
+      // The Last Covenant's lent mutations: only those the soldier still holds.
+      if (u.lent != null) { u.lent = Array.isArray(u.lent) ? u.lent.filter(q => u.quirks.includes(q)) : []; if (!u.lent.length) delete u.lent; }
       if (run.startId === 'watch' && u.type === 'mine' && !u.admitted) {
         const base = C.watchTrap(u);
         const kit = base || C.WATCH_TRAPS[trapIndex % C.WATCH_TRAPS.length];
@@ -134,7 +136,15 @@
       }
       run.pacts = Array.isArray(run.pacts) ? run.pacts.filter(id => Object.hasOwn(C.PACTS, id)) : [];
       anatomyOf(run);
-      run.boons = Array.isArray(run.boons) ? run.boons.filter(b => b && (b.kind === 'notes' ? Array.isArray(b.draft) : b.kind === 'inherit' && typeof b.uid === 'string')) : [];
+      // The gifts waiting on the map, each kind by its shape (docs/OCCULT_OVERHAUL.md sections 5 to 7).
+      const boonOk = b => {
+        if (!b || typeof b !== 'object') return false;
+        if (b.kind === 'inherit') return typeof b.uid === 'string';
+        if (b.kind === 'recruit') return Array.isArray(b.offers);
+        if (b.kind === 'covenant') return Array.isArray(b.draft) && typeof b.floor === 'number';
+        return ['notes', 'rite', 'relic'].includes(b.kind) && Array.isArray(b.draft);
+      };
+      run.boons = Array.isArray(run.boons) ? run.boons.filter(boonOk) : [];
       run.lore = Object.fromEntries(Object.entries(C.LORE).flatMap(([id, item]) =>
         run.lore?.[id] > 0 ? [[id, Math.min(item.max || Engine.MANY, Engine.copies(run.lore, id))]] : []));
       run.bargains = Object.fromEntries(Object.keys(C.BOSS_POOL).flatMap(act => Array.isArray(run.bargains?.[act])
@@ -729,7 +739,7 @@
     // The Hathorne Hill Well (the revised catalog, batch G): every recovery is halved, rounded down.
     if (d > 0 && run.mode === 'run' && Array.isArray(run.relics) && effects(run).run.wellOfMadness) d = Math.floor(d / 2);
     run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d));
-    const got = run.sanity - before;
+    const got = run.sanity - before, after = run.sanity;
     // What was paid of one's own will (VOLUNTARY: a spend, a rite read): the Doctrine of the Open Vein reads it.
     let willed = 0;
     if (parts.length === 1) { account(run, parts[0].kind, parts[0].src || SANITY_SRC, parts[0].n || 0, got); if (got < 0 && VOLUNTARY.includes(parts[0].kind)) willed = -got; }
@@ -742,10 +752,22 @@
         if (got < 0 && VOLUNTARY.includes(p.kind)) willed += share;
       }
     }
-    if (willed >= 5 && run.mode === 'run') openVein(run, willed);
+    if (run.mode === 'run' && run.fight && run.fight.game && run.fight.game.phase === 'battle') {
+      // The Last Thought (lore): while Shaken as it is paid, the first payment of your own will each fight (a copy each)
+      // returns 2 of it, never the last 1.
+      const f = run.fight, thought = willed > 1 && before > 0 && before < run.maxSanity * C.SANITY.shaken ? loreCount(run, 'lastThought') : 0;
+      if (thought && (f.lastThought || 0) < thought) {
+        const back = Math.min(2, willed - 1);
+        f.lastThought = (f.lastThought || 0) + 1;
+        willed -= back;
+        sanity(run, back, 'refund', 'lastThought');
+      }
+      if (willed >= 5) openVein(run, willed);
+      whisper(run);
+    }
     if (d < 0 && before > 0 && run.sanity === 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) laughingSaint(run);
     if (d < 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) madmansTestament(run, before);
-    trackFightResource(run, 'sanity', run.sanity - before);
+    trackFightResource(run, 'sanity', after - before);   // the Last Thought's refund tracks itself
     const g = run.fight && run.fight.game;
     if (g) g.sanity = { n: run.sanity, max: run.maxSanity };
     return run.sanity;
@@ -1469,11 +1491,12 @@
   function readingDraw(run, shelf, nonce, previous, avoid) {
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'reading', run.act, run.pos, shelf, nonce));
     const lucid = mindOf(run) === 'lucid';
-    if (shelf === 'extra') shelf = rng() < 0.5 ? 'changed' : 'mutation';
+    const legion = pactCount(run, 'namelessLegion');
+    if (shelf === 'extra') shelf = rng() < 1 - 0.5 / (1 + legion) ? 'changed' : 'mutation';
     if (shelf === 'changed') {
       if (recruitBlocked(run)) return null;
       const draft = [];
-      for (let i = 0; i < (lucid ? 3 : 2); i++) draft.push(changedRecruit(run, rng, lucid, draft.map(r => r.type)));
+      for (let i = 0; i < (lucid ? 3 : 2) + legion; i++) draft.push(changedRecruit(run, rng, lucid, draft.map(r => r.type)));
       return { kind: 'changed', draft };
     }
     if (shelf === 'mutation') {
@@ -1492,6 +1515,8 @@
       if (shelf === 'rite' && (!C.riteOffered(run.flags, id) || (C.RITES[id].floorMin || 1) > run.act)) return false;
       if (shelf === 'lore') return run.maxSanity - C.LORE[id].limit >= C.SANITY.limitFloor && loreCount(run, id) < (C.LORE[id].max || Infinity) && (!C.LORE[id].needs || needsMet(run, C.LORE[id].needs));
       if (shelf === 'bargain' || shelf === 'sell') return (shelf !== 'sell' || C.BARGAINS[id].price < 0) && bargainAvailable(run, id);
+      // A pact offered only where it could pay (the Hollow Throne: mutations; the Hourglass: rites; the Circle: traps).
+      if (shelf === 'pact') return !C.PACTS[id].needs || needsMet(run, C.PACTS[id].needs);
       return true;
     });
     if (avoid) entries = entries.filter(id => id !== avoid.id);
@@ -1540,7 +1565,9 @@
     if (run.mode !== 'run') return;
     const mind = mindOf(run), room = readingRoom(run, nodeById(run, run.pos));
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'reading shelves', run.act, run.pos));
-    const core = room ? C.READING_ROOMS[room].shelves.slice() : ['rite', rng() < 0.5 ? 'mutation' : 'changed'];
+    // The Nameless Legion (a pact): the Changed more often, a copy each.
+    const legion = pactCount(run, 'namelessLegion');
+    const core = room ? C.READING_ROOMS[room].shelves.slice() : ['rite', rng() < 0.5 / (1 + legion) ? 'mutation' : 'changed'];
     const order = mind === 'broken' ? ['sell', core[0]] : mind === 'shaken' ? ['sell', core[0], 'bargain'] : core.concat('wild');
     const chosen = [], shelves = [];
     for (const [i, type] of order.entries()) {
@@ -1677,6 +1704,7 @@
     else if (card.kind === 'changed') {
       const rec = drafted ? card.draft[slot] : card, u = recruitUnit(run, rec.type, 0);
       if (u) u.quirks.push(...rec.quirks.filter(q => !(C.MUTATIONS[q] && u.quirks.includes(q))));
+      if (u) run.stats.changed = (run.stats.changed || 0) + 1;
       if (drafted) card.bought = slot;
       anatomyScan(run);
     }
@@ -1698,6 +1726,7 @@
     const unit = run.army.find(u => u.uid === uid);
     if (run.screen !== 'camp' || run.sanity <= C.MUTATION.cut || !C.MUTATIONS[id] || !unit || !unit.quirks.includes(id)) return false;
     unit.quirks = unit.quirks.filter(q => q !== id);
+    if (unit.lent) unit.lent = unit.lent.filter(q => q !== id);
     sanity(run, -C.MUTATION.cut, 'spend', 'cut:' + id);
     return true;
   }
@@ -2257,8 +2286,10 @@
     const pa = Engine.copies(pmods, 'professionalArmy');
     delete pmods.professionalArmy;
     if (pa && units.length <= 10) pmods.armyWithdraw = 3 * pa;
-    const raises = (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0);
-    if (raises) pmods.raise = raises;
+    const raises = ownRaises(run, fx);
+    // The Debt of Blood (a pact): one raising more a copy, after the expedition's own (raiseCost: its own price).
+    const debt = run.mode === 'run' ? pactCount(run, 'debtOfBlood') : 0;
+    if (raises + debt) pmods.raise = raises + debt;
     if (fx.run.caseFiles) {
       pmods.caseFiles = Math.min(3, run.mastersSlain || 0);
       if (run.extraCaseFiles) pmods.extraCaseFiles = run.extraCaseFiles;
@@ -2293,7 +2324,10 @@
       if (f.kind === 'boss' && bargainCount(run, 'sellFace')) pmods.sellFace = bargainCount(run, 'sellFace');
       if (f.kind === 'boss' && bargainCount(run, 'nameFaces')) pmods.nameFaces = bargainCount(run, 'nameFaces');
       // The Unfinished Breviary (batch G): each prayer kept is one more reading, which leaves the rite in the book.
-      if (run.ritebook && run.ritebook.length) { pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite') + (run.prayers || 0); f.prayers = run.prayers || 0; }
+      // The Borrowed Hourglass (a pact): one reading more a copy.
+      if (run.ritebook && run.ritebook.length) { pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite') + (run.prayers || 0) + pactCount(run, 'borrowedHourglass'); f.prayers = run.prayers || 0; }
+      // The Hollow Throne (a pact; js/minds.js): mutated officers a rank higher a copy.
+      if (pactCount(run, 'hollowThrone')) pmods.hollowThrone = pactCount(run, 'hollowThrone');
     }
     const { initial, waiting } = deploymentUnits(run, units);
     if (waiting.length) pmods.kennel = waiting.map(u => ({ type: u.type, unit: u.uid, quirks: u.quirks.slice(), admitted: u.admitted }));
@@ -2660,8 +2694,12 @@
     }
     // The horrors' earned actions (the flag horrorGrants, js/expansions.js): an elite's or master's strongest horrors.
     if (run.flags && run.flags.horrorGrants && Engine.horrorGrants) Engine.horrorGrants(g, f.kind);
+    // The Borrowed Regiment (a pact) and the Dark Assembly (a relic, under half your sanity as the fight begins): the
+    // Changed for this fight only, on your rows where there is room (never past the Barracks Door).
+    if (run.mode === 'run') hostOfTheFight(run, g, sev);
     lendAbilities(run, g, sev);
     f.startNotes = Engine.startBattle(g, sev);
+    if (run.mode === 'run') mindsAtStart(run, g, sev);
     if (run.startId === 'asylum') run.extraCaseFiles = 0;
     if (f.ritePaidAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - 1);
     // Old Habits' record: where each of your pieces stood as this fight left deployment (read by the next master's).
@@ -2705,7 +2743,37 @@
       if (e.data && (e.data.tooDeep || e.data.refused)) continue;
       const k = e.rule + '|' + e.side;
       f.fired[k] = (f.fired[k] || 0) + 1;
+      // The occult's kept actions drawn over the descent (a mutation's, a rite's, a lore page's, a pact's, an occult relic's).
+      if (e.rule === 'drawBanked' && e.side === 'player' && e.data && occultGrant(e.data.src) && run.stats) run.stats.occultDraws = (run.stats.occultDraws || 0) + 1;
     }
+  }
+  const OCCULT_RELIC_GRANTS = ['orderedMind', 'whisperingDark', 'perfectSpecimen', 'blackCommunion'];
+  const occultGrant = src => !!src && (OCCULT_RELIC_GRANTS.includes(src) || ['mutation', 'rite', 'lore', 'pact'].includes((Engine.GRANT_SOURCES[src] || {}).origin));
+  /* The occult over the descent (docs/OCCULT_OVERHAUL.md section 8), for the Army tab: only what the run counts exactly,
+   * each line left out at zero. No score. */
+  function occultStats(run) {
+    if (!run || run.mode !== 'run') return [];
+    const army = run.army || [], st = run.stats || {}, a = run.sanityAccounts || { srcs: {} }, srcs = a.srcs || {};
+    const muts = u => (u.quirks || []).filter(q => C.MUTATIONS[q]);
+    const held = army.reduce((n, u) => n + muts(u).length, 0), kinds = new Set(army.flatMap(muts));
+    const sum = (test, sign) => Object.keys(srcs).filter(test).reduce((n, k) => n + (sign * srcs[k] > 0 ? sign * srcs[k] : 0), 0);
+    const A = anatomyOf(run);
+    const pacts = C.relicCounts(run.pacts || []);
+    const upkeep = Object.entries(pacts).reduce((n, [id, k]) => n + (C.PACTS[id] ? C.PACTS[id].upkeep * k : 0), 0);
+    const out = [
+      ['Soldiers with a mutation', army.filter(u => muts(u).length).length],
+      ['Mutations held', held ? `${held} (${kinds.size} different)` : 0],
+      ['Mutations taken this descent', A ? A.taken.length : 0],
+      ['The Changed recruited', st.changed || 0],
+      [run.startId === 'order' ? 'Rites in the Tide-Book' : 'Rites held', (run.ritebook || []).length],
+      ['Rites read', st.readings || 0],
+      ['Limit given to lore', sum(k => k.indexOf('max:lore:') === 0, -1)],
+      ['Pacts kept', Object.values(pacts).reduce((n, k) => n + k, 0) ? `${(run.pacts || []).length} (${upkeep} sanity at each stair)` : 0],
+      ['Sanity paid in Reading Rooms', sum(k => k.indexOf('reading:') === 0, -1)],
+      ['Sanity paid in upkeep', sum(k => k.indexOf('pact:') === 0, -1)],
+      ['Kept actions of the occult drawn', st.occultDraws || 0],
+    ];
+    return out.filter(([, v]) => v);
   }
   /* Sanity for every horror seen for what it is: ids are the event's reveals (Engine.reveal reports every piece
    * newly found out), of which the horrors' count. */
@@ -2999,6 +3067,7 @@
     const A = anatomyOf(run);
     if (!A) return;
     for (const u of run.army) for (const q of u.quirks || []) {
+      if (u.lent && u.lent.includes(q)) continue;   // the Last Covenant's, lent for a floor: never an acquisition
       const key = u.uid + ':' + q;
       if (C.MUTATIONS[q] && A.taken.indexOf(key) < 0 && A.skip.indexOf(key) < 0) A.taken.push(key);
     }
@@ -3017,8 +3086,8 @@
       (run.boons ||= []).push({ kind: 'notes', draft });
     }
   }
-  function notesDraft(run, n) {
-    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'notes', run.act, n));
+  function notesDraft(run, n, key) {
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, key || 'notes', run.act, n));
     const ids = Object.keys(C.MUTATIONS).filter(id => mutationRecipients(run, id).length), out = [];
     while (ids.length && out.length < 3) out.push(ids.splice(Math.floor(rng() * ids.length), 1)[0]);
     return out;
@@ -3036,13 +3105,17 @@
   function boonChoices(run, i) {
     const b = boonsOf(run)[i];
     if (!b) return null;
-    if (b.kind === 'notes') return { kind: 'notes', draft: b.draft.filter(id => C.MUTATIONS[id] && mutationRecipients(run, id).length) };
+    if (b.kind === 'notes') return { kind: 'notes', src: b.src || 'anatomistsNotes', draft: b.draft.filter(id => C.MUTATIONS[id] && mutationRecipients(run, id).length) };
     // A rite draft (the Endless Verse, the Heretic's Gospel): each rite, and the form it would be taken in.
     if (b.kind === 'rite') return { kind: 'rite', src: b.src, draft: b.draft.filter(id => C.RITES[id] && (run.startId !== 'order' || !run.ritebook.includes(id) || storedForm(run, id) < (C.RITES[id].forms || 0))),
       form: id => (run.startId === 'order' && run.ritebook.includes(id) ? storedForm(run, id) + 1 : 0) };
+    // The Endless Muster's recruits, the Unseen Patron's relics, the Last Covenant's mutations (lent for the floor).
+    if (b.kind === 'recruit') return { kind: 'recruit', src: b.src, offers: b.offers.slice() };
+    if (b.kind === 'relic') return { kind: 'relic', src: b.src, draft: b.draft.filter(id => C.RELICS[id]) };
+    if (b.kind === 'covenant') return { kind: 'covenant', src: b.src, floor: b.floor, draft: b.floor === run.act ? b.draft.filter(id => C.MUTATIONS[id] && mutationRecipients(run, id).length) : [] };
     const u = run.army.find(x => x.uid === b.uid);
     const ids = [];
-    if (u) for (const v of run.army) if (v !== u) for (const q of v.quirks || []) if (C.MUTATIONS[q] && ids.indexOf(q) < 0 && C.mutationFits(q, u.type, run.startId, u.quirks)) ids.push(q);
+    if (u) for (const v of run.army) if (v !== u) for (const q of v.quirks || []) if (C.MUTATIONS[q] && !(v.lent && v.lent.includes(q)) && ids.indexOf(q) < 0 && C.mutationFits(q, u.type, run.startId, u.quirks)) ids.push(q);
     return { kind: 'inherit', uid: b.uid, ids };
   }
   // Take a boon: pick { id, uid } for a Notes draft, { id } for a recruit's inheritance. The boon goes once taken.
@@ -3055,10 +3128,31 @@
       run.boons.splice(i, 1);
       return { id };
     }
+    if (ch.kind === 'recruit') {
+      const o = ch.offers[pick.i];
+      const before = run.army.length;
+      if (!o || !takeOffer(run, o) || run.army.length <= before) return null;
+      run.boons.splice(i, 1);
+      return { id: o.type, uid: run.army[run.army.length - 1].uid };
+    }
+    if (ch.kind === 'relic') {
+      if (ch.draft.indexOf(id) < 0 || !giveRelic(run, id)) return null;
+      run.boons.splice(i, 1);
+      return { id };
+    }
+    if (ch.kind === 'covenant') {
+      u = run.army.find(x => x.uid === pick.uid);
+      if (ch.draft.indexOf(id) < 0 || !u || !mutationRecipients(run, id).includes(u)) return null;
+      u.quirks.push(id);
+      (u.lent ||= []).push(id);
+      run.boons.splice(i, 1);
+      return { id, uid: u.uid };
+    }
     if (ch.kind === 'notes') {
       if (ch.draft.indexOf(id) < 0) return null;
       u = run.army.find(x => x.uid === pick.uid);
-      if (!gainMutation(run, u, id, null, true)) return null;
+      // The Notes' own gift never counts toward the next; the Flesh Covenant's and a Dig find's do.
+      if (!gainMutation(run, u, id, null, ch.src === 'anatomistsNotes')) return null;
     } else {
       if (ch.ids.indexOf(id) < 0) return null;
       u = run.army.find(x => x.uid === ch.uid);
@@ -3560,7 +3654,14 @@
   }
 
   /* The Order: spend sanity to raise your strongest fallen piece, face down, on your back row. Free of the turn. */
-  function raiseCost(run) { return effects(run).run.raiseCost || 6; }
+  // The expedition's own raisings a fight (the Order's, and one a step of its Rites track).
+  const ownRaises = (run, fx = effects(run)) => (fx.run.raise || 0) + (fx.run.rites ? run.rites || 0 : 0);
+  // The Debt of Blood's raisings (a pact) come after the expedition's own and cost C.PACTS.debtOfBlood.raise each.
+  function raiseCost(run) {
+    const g = run.fight && run.fight.game;
+    if (run.mode === 'run' && g && g.mods && pactCount(run, 'debtOfBlood') && (g.mods.player.raise || 0) - raisesLeft(run) >= ownRaises(run)) return C.PACTS.debtOfBlood.raise;
+    return effects(run).run.raiseCost || 6;
+  }
   /* The Bell Tower’s Fee Box (an evolution of the Funeral Bell's, docs/RELIC_CATALOG.md part E2): the first raising a copy
    * in each fight paid for (Raise's sanity, an Overhaul's parts) gives back half its price as now set, rounded down; the
    * caller pays only the rest. A price too small to halve spends no use. Counted on the fight (run.fight.tolls). */
@@ -3590,11 +3691,13 @@
   function raise(run, pick) {
     const p = raiseTarget(run, pick);
     if (!p) return null;
+    // Its price as it is asked (the Debt of Blood's raisings, after the expedition's own, are priced by how many are left).
+    const cost = raiseCost(run);
     nextEvent(run);
     const ev = Engine.useAction(run.fight.game, 'player', 'raise', p.id);
     planShuffled(run.fight.game, ev);
     if (!ev || !p.alive) return null;
-    const cost = raiseCost(run), back = tollBack(run, cost), paid = cost - back;
+    const back = tollBack(run, cost), paid = cost - back;
     const s0 = run.sanity;
     // Only what is paid is lost (the Bell Tower’s Fee Box’s half never counts as lost, so nothing reads it twice).
     sanity(run, -paid, 'spend', 'raise'); run.fight.sanityLost += paid;
@@ -3815,6 +3918,7 @@
    * Open Vein, and the Endless Verse's count. */
   function riteAfter(run, ev, id, paid, chapter, lifted) {
     const f = run.fight, g = f.game;
+    if (run.stats) run.stats.readings = (run.stats.readings || 0) + 1;
     if (chapter) {
       f.chapterRead = (f.chapterRead || 0) + 1;
       if (!lifted) { sanity(run, 2, 'recovery', 'finalChapter'); ev.chapterBack = 2; }
@@ -3849,6 +3953,106 @@
       (run.startId !== 'order' || !run.ritebook.includes(id) || storedForm(run, id) < (C.RITES[id].forms || 0))), out = [];
     while (ids.length && out.length < 3) out.push(ids.splice(Math.floor(rng() * ids.length), 1)[0]);
     return out;
+  }
+  /* The Dig's occult finds (docs/OCCULT_OVERHAUL.md section 8): each find kept as a fight is won holds, one time in four
+   * on its own seed, a rite draft or a mutation draft as well as its relic (a mutation only where a soldier could take
+   * one, else a rite), waiting on the map. The excavation's relics are unchanged. */
+  function digOccult(run, f) {
+    let n = 0;
+    for (let i = 0; i < (f.dug || 0); i++) {
+      const rng = Engine.makeRng(Engine.hashOf(f.seed, 'dig occult', i));
+      if (rng() >= C.DIG_FIND.odds) continue;
+      const k = run.digFound = (run.digFound || 0) + 1;
+      const order = rng() < 0.5 ? ['rite', 'notes'] : ['notes', 'rite'];
+      for (const kind of order) {
+        const draft = kind === 'rite' ? riteDraft(run, 'dig', k) : notesDraft(run, k, 'dig').filter(id => mutationRecipients(run, id).length);
+        if (!draft.length) continue;
+        (run.boons ||= []).push({ kind, draft, src: 'digFind' });
+        n++;
+        break;
+      }
+    }
+    return n;
+  }
+  /* ---------- The pacts and the minds (docs/OCCULT_OVERHAUL.md section 7) ---------- */
+  // The Changed of a fight only: a 1, 2 or 3 of the Changed roles with one mutation (never one charged as it is fielded).
+  function hostSoldier(run, rng) {
+    const machines = (C.STARTS[run.startId] && C.STARTS[run.startId].machines) || [];
+    const types = Object.keys(CHANGED_ROLES).filter(t => INFO[t] && INFO[t].mover && (INFO[t].rank || 0) <= 3 && !machines.includes(t));
+    const type = types[Math.floor(rng() * types.length)] || 'runner';
+    const ids = Object.keys(C.MUTATIONS).filter(id => id !== 'lidless' && C.mutationFits(id, type, run.startId, []));
+    return { type, quirks: ids.length ? [ids[Math.floor(rng() * ids.length)]] : [] };
+  }
+  function hostOfTheFight(run, g, sev) {
+    const f = run.fight, fx = effects(run).run;
+    const n = pactCount(run, 'borrowedRegiment') + (run.sanity * 2 < run.maxSanity ? fx.darkAssembly || 0 : 0);
+    if (!n || g.mods.player.doorThatCloses) return;
+    const rng = Engine.makeRng(Engine.hashOf(f.seed, 'host of the fight'));
+    const ids = [];
+    for (let i = 0; i < n; i++) {
+      const id = Engine.enterPiece(g, 'player', Object.assign({ temp: true, id: 'phost' + i }, hostSoldier(run, rng)), { rng });
+      if (!id) break;
+      ids.push(id);
+    }
+    if (ids.length) sev.fired.push({ rule: 'hostOfTheFight', side: 'player', ids, data: { n: ids.length }, seen: 'owner' });
+  }
+  // As the battle begins: the Clear Flame (Lucid: a Recon for your 2s, a copy each), the Circle Below (your trap
+  // nearest the horrors keeps a free step a copy), the Whispering Dark (under half already).
+  function mindsAtStart(run, g, sev) {
+    const mine = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0), bank = [];
+    const flame = mindOf(run) === 'lucid' ? loreCount(run, 'clearFlame') : 0;
+    const twos = mine.filter(p => INFO[p.type].mover && INFO[p.type].rank === 2);
+    if (flame && twos.length) {
+      for (let i = 0; i < flame; i++) bank.push(...twos.map(p => ({ src: 'clearFlame', type: 'recon', by: p.id, group: 'flame' + i })));
+      sev.fired.push({ rule: 'clearFlame', side: 'player', ids: twos.map(p => p.id), data: { n: flame }, seen: 'owner' });
+    }
+    const circle = pactCount(run, 'circleBelow');
+    const trap = circle ? mine.filter(p => p.type === 'mine').sort((a, b) => a.r - b.r || Math.abs(a.c - (g.cols - 1) / 2) - Math.abs(b.c - (g.cols - 1) / 2) || a.c - b.c)[0] : null;
+    if (trap) {
+      bank.push({ src: 'circleBelow', type: 'step', free: true, by: trap.id, n: circle });
+      sev.fired.push({ rule: 'circleBelow', side: 'player', ids: [trap.id], data: { n: circle }, seen: 'owner' });
+    }
+    if (bank.length) g.memo.player.bank = (g.memo.player.bank || []).concat(bank);
+    whisper(run, sev);
+  }
+  // The Whispering Dark (a relic): the first time in a fight your sanity is under half (as the battle begins or after any
+  // change), your mutated soldiers keep a move without attacking, a copy each (one choice for all). Once a fight.
+  function whisper(run, sev) {
+    const f = run.fight, g = f && f.game;
+    if (!g || g.phase !== 'battle' || f.whispered || !(run.sanity * 2 < run.maxSanity)) return;
+    const n = effects(run).run.whisperingDark || 0;
+    if (!n) return;
+    f.whispered = true;
+    const list = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0 && INFO[p.type].mover && Engine.mutationsOf(p) > 0);
+    if (!list.length) return;
+    for (let i = 0; i < n; i++) g.memo.player.bank = (g.memo.player.bank || []).concat(list.map(p => ({ src: 'whisperingDark', type: 'move', noAttack: true, by: p.id, group: 'whisper' + i })));
+    if (sev) sev.fired.push({ rule: 'whisperingDark', side: 'player', ids: list.map(p => p.id), data: { n }, seen: 'owner' });
+  }
+  // The gifts a master leaves, waiting on the map, a copy each: the Heretic's Gospel (a rite), the Endless Muster (a
+  // recruit), the Flesh Covenant (a mutation), the Unseen Patron (a relic). Never after the last master.
+  function masterBoons(run) {
+    if (run.mode !== 'run' || run.act >= C.ACTS.length) return;
+    const boons = run.boons ||= [];
+    for (let i = 0; i < loreCount(run, 'hereticsGospel'); i++) { const draft = riteDraft(run, 'gospel', i); if (draft.length) boons.push({ kind: 'rite', draft, src: 'hereticsGospel' }); }
+    for (let i = 0; i < pactCount(run, 'endlessMuster'); i++) { const offers = unitOffers(run, 3, ABILITY_CHANCE.reward); if (offers.length) boons.push({ kind: 'recruit', offers, src: 'endlessMuster' }); }
+    for (let i = 0; i < pactCount(run, 'fleshCovenant'); i++) { const draft = notesDraft(run, i, 'covenant'); if (draft.length) boons.push({ kind: 'notes', draft, src: 'fleshCovenant' }); }
+    for (let i = 0; i < pactCount(run, 'unseenPatron'); i++) {
+      const draft = [];
+      for (let k = 0; k < 3; k++) { const id = relicDraw(run, 'lane', { not: draft }); if (id) draft.push(id); }
+      if (draft.length) boons.push({ kind: 'relic', draft, src: 'unseenPatron' });
+    }
+  }
+  // The gifts of a new floor, for the pacts kept at the stair: the Choir Below (a rite), the Last Covenant (a mutation
+  // lent for the floor).
+  function floorBoons(run) {
+    const boons = run.boons ||= [];
+    for (let i = 0; i < pactCount(run, 'choirBelow'); i++) { const draft = riteDraft(run, 'choir', i); if (draft.length) boons.push({ kind: 'rite', draft, src: 'choirBelow' }); }
+    for (let i = 0; i < pactCount(run, 'lastCovenant'); i++) { const draft = notesDraft(run, i, 'lastCovenant'); if (draft.length) boons.push({ kind: 'covenant', draft, src: 'lastCovenant', floor: run.act }); }
+  }
+  // A new floor: what the Last Covenant lent is taken back, and its unclaimed drafts lapse.
+  function covenantEnds(run) {
+    for (const u of run.army || []) if (u.lent) { u.quirks = u.quirks.filter(q => !u.lent.includes(q)); delete u.lent; }
+    if (run.boons) run.boons = run.boons.filter(b => b.kind !== 'covenant' || b.floor >= run.act);
   }
   // The Endless Verse: every third reading of the descent, a draft; one a floor a copy (the rest wait).
   function verseDrafts(run) {
@@ -4587,6 +4791,8 @@
     // Your rules' firings over the descent, for the score screen.
     for (const x of summary.fired) if (x.side === 'player') { run.stats.fired = run.stats.fired || {}; run.stats.fired[x.rule] = (run.stats.fired[x.rule] || 0) + x.n; }
     const fx = effects(run);
+    // The state of mind as the fight ends, before anything it pays (the Physician's Lantern reads it).
+    const mindAtEnd = mindOf(run), lucidAtEnd = mindAtEnd === 'lucid';
     // Portable traps spend salvage even when a Witch Bottle lets the Watch retreat from a loss.
     if (fx.run.salvage && Number.isSafeInteger(g.memo.player?.trapBag)) {
       const spent = (run.trapParts || 0) - g.memo.player.trapBag;
@@ -4650,11 +4856,8 @@
         for (let i = 0; i < fx.run.namelessArmy && deception.length; i++) giveRelic(run, deception[Math.floor(rand(run) * deception.length)]);
       }
       if (f.kind === 'boss' && run.haunts) run.haunts--;
-      // The Heretic's Gospel: a master beaten gives a rite draft a copy, chosen on the map.
-      if (f.kind === 'boss') for (let i = 0; i < loreCount(run, 'hereticsGospel'); i++) {
-        const draft = riteDraft(run, 'gospel', i);
-        if (draft.length) (run.boons ||= []).push({ kind: 'rite', draft, src: 'hereticsGospel' });
-      }
+      // A master beaten: its gifts wait on the map (the Gospel, the Muster, the Covenant, the Patron).
+      if (f.kind === 'boss') masterBoons(run);
       if (run.startId === 'asylum') summary.admissions = g.pieces.filter(p =>
         p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => Object.assign({ id: p.id, type: p.type }, p.formerQuirks && p.formerQuirks.length ? { quirks: p.formerQuirks.slice() } : {}));
       const gain0 = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
@@ -4665,7 +4868,10 @@
       const flawless = Engine.perfectExpeditionPays(!!(run.flags && run.flags.perfectExpedition), falls) * (fx.run.perfectExpedition || 0);
       const hunt = Engine.grandHuntPays(!!(run.flags && run.flags.grandHunt), g.reason) ? 18 * (fx.run.grandHunt || 0) : 0;
       const credit = run.victoryCredit || 0;
-      summary.silver = total + flawless + hunt + credit + (g.memo.player?.catalogBattle?.silver || 0) + (g.memo.player?.cutpurse || 0);
+      // The Edge of Madness (a relic): a win ended under a quarter of your sanity, 8 more a copy.
+      const edge = mindAtEnd === 'shaken' || mindAtEnd === 'broken' ? 8 * (fx.run.edgeOfMadness || 0) : 0;
+      if (edge) summary.edge = edge;
+      summary.silver = total + flawless + hunt + credit + edge + (g.memo.player?.catalogBattle?.silver || 0) + (g.memo.player?.cutpurse || 0);
       silver(run, summary.silver);
       // A master's fall gives back C.SANITY.bossWin, or bossSleep when it is destroyed before its wake fired (docs/SANITY.md
       // 6.4); a master with no wake gives bossWin. The roll call (5.2) and Laudanum, which pays only on a roll call, below.
@@ -4687,6 +4893,8 @@
           }
           const id = giveRandomRelic(run, 'uncommon'); summary.dug.push(relicName(id));
         }
+        // The occult finds: never after the last master (the descent is over there).
+        if (!last) summary.dugOccult = digOccult(run, f);
       }
       // The Asylum's Specimen Notes (js/expansions.js): a won fight returns 1 sanity for each copy, for each of your
       // mutated soldiers still standing.
@@ -4731,6 +4939,8 @@
         const few = C.routLines(f.field).few, n = casualtiesOf(f);
         const call = n === 0 ? C.SANITY.rollCall.clean : n <= few ? C.SANITY.rollCall.few : 0;
         if (call) { summary.rollCall = call + (fx.run.sanityPerWin || 0) + loreCount(run, 'rollNames') * C.LORE.rollNames.roll; heal += summary.rollCall; heals.push({ kind: 'recovery', src: 'rollCall', n: summary.rollCall }); }
+        // The Physician's Lantern (a relic): Lucid as the fight ended and the roll call pays, 2 more a copy.
+        if (call && lucidAtEnd && fx.run.physiciansLantern) { summary.lantern = 2 * fx.run.physiciansLantern; heal += summary.lantern; heals.push({ kind: 'recovery', src: 'physiciansLantern', n: summary.lantern }); }
         // Every won fight returns C.SANITY.victory, apart from the roll call (no roll-call multiplier reads it: not
         // Laudanum, not the Roll of Names). Never after the last master; never on a loss the Witch Bottle survives.
         { summary.victory = C.SANITY.victory; heal += summary.victory; heals.push({ kind: 'recovery', src: 'victory', n: summary.victory }); }
@@ -5378,6 +5588,7 @@
       if (o.parts) run.parts = (run.parts || 0) - o.parts;
       // One of the Changed among the spoils, for its sanity (unitWhy has checked the purse).
       if (o.sanity) { sanity(run, -o.sanity, 'spend', 'changed'); wellSpend(run, o.sanity); }
+      if (o.changed && run.stats) run.stats.changed = (run.stats.changed || 0) + 1;
       const kit = C.watchTrap(u);
       u.quirks = (o.quirks || []).slice();
       if (kit && !C.watchTrap(u)) u.quirks.push(kit);
@@ -5567,6 +5778,7 @@
     if (wasBoss) {
       if (run.act >= C.ACTS.length) return endRun(run, true, 'victory');
       run.act++;
+      covenantEnds(run);
       run.pos = null;
       run.map = generateMap(run);
       // Nerve (docs/VARIETY.md item 3): a new floor raises the limit and restores nothing; rest sites, the inn, a
@@ -5653,6 +5865,7 @@
       }
     }
     run.pacts = kept;
+    floorBoons(run);
     stairDone(run);
     return true;
   }
@@ -6304,7 +6517,7 @@
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, tollParts, readingRoom, readingDraw, mutationRecipients, mutationPrice, changedCost, boonsOf, boonChoices, claimBoon, declineBoon, anatomyScan, inLineup, canEditLineup, editLineup, previewGame,
-    bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseChoices, raiseCost, admissionAbility, raisesLeft, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
+    bossOf, masterPlan, masterRules, turncoatsNow, dealOrdeals, ordealsFor, ordealsAtTerror, secondCands, ordealsShown, ordealEase, ordealPairOk, pricedRank, restAmount, raise, raiseTarget, raiseChoices, raiseCost, admissionAbility, raisesLeft, covenantEnds, masterBoons, floorBoons, digOccult, occultStats, canWhelp, campWhelp, priceOf, refitOffers, benchSwap, reshuffle, beginFight, playerMove, enemyMove, enemyThink, enemyInput, enemyDecision, enemyThought, enemyCommit, enemyBeliefs, endFight, aiProfile, aiSkill, aiTemper, aiRng, aiMemoLull,
     chooseReward, recruitPick, buy, SERVICES, servicePrice, mindOf, tollNow, tideDue, houseDrains, sanityParts, sanitySpent, casualtiesOf, SANITY_KINDS, leave, campRest, campTrain,
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,

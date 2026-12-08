@@ -8,6 +8,8 @@
  * cases draw differently; with the standard rules switched off every case matched the first record exactly.
  * Taken again for the occult overhaul's flesh relics (Milestone 3, 8 Dec 2026): six relics with no flag joined every
  * pool; with them taken out every case matched the record before exactly.
+ * Taken again for its Milestone 5 (8 Dec 2026): seven relics of the minds with no flag joined every pool; with them
+ * taken out every case matched the record before exactly.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-rewards.js  */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');

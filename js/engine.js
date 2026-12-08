@@ -12,7 +12,7 @@
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
   // The combat rules (js/combat.js: coordinated turns, Probe, supported attacks...) install the same way, after the
   // rules; each is held through its side mod, which every fight of a descent sets (docs/COMBAT.md).
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); require('./rites.js')(api); }
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); require('./rites.js')(api); require('./minds.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -264,6 +264,8 @@
     invisibleLabyrinth: 0, salvagersHook: 0, watchNeverEnds: 0, guillotine: 0, bellWithoutEnd: 0,
     // The occult overhaul's mutation relics (js/occult.js, docs/OCCULT_OVERHAUL.md section 5).
     blackAnatomy: 0, perfectSpecimen: 0,
+    // The minds' relics and the Hollow Throne (js/minds.js, docs/OCCULT_OVERHAUL.md section 7).
+    orderedMind: 0, brokenSeal: 0, unquietChampion: 0, hollowThrone: 0,
   };
 
   /* ---------- Counts (docs/STACKING.md 3) ----------
