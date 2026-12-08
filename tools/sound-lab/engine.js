@@ -405,11 +405,19 @@
    * each adds, in words), setup(L, rnd) → state, step(L, t, i, s) } where L = { map, fight, master } (sub-kits; each
    * level adds its layer to the ones below), t the step's time, i the step (a sixteenth note, counting from 0), s the
    * state; s.level is 0 (map), 1 (fight) or 2 (master) and s.beat the length of a beat in seconds. */
-  Lab.track = def => { Lab.tracks.push(def); return def; };
+  // A later definition with the same id replaces the earlier in its place (a second round of proposals, in its own
+  // file, replaces what the owner sent back); def.round says which round it is (1 when not given).
+  const put = (list, def) => {
+    def.round = def.round || 1;
+    const i = list.findIndex(x => x.id === def.id);
+    if (i >= 0) list[i] = def; else list.push(def);
+    return def;
+  };
+  Lab.track = def => put(Lab.tracks, def);
   /* An effect or a sting. def: { group, id, name, when (where it would play), now (the game's sound it replaces, or
    * null where the game is silent), variants: { A: (k, t, opt) => {}, B: ... }, len (s, how long the longest rings),
    * notes (the idea, in a line) }. */
-  Lab.sound = def => { Lab.sounds.push(def); return def; };
+  Lab.sound = def => put(Lab.sounds, def);
 
   /* ---------- Playing ---------- */
   const LAYERS = ['map', 'fight', 'master'];
@@ -484,36 +492,52 @@
       for (let i = 0; i < x.length; i++) { const v = b[0] * x[i] + b[1] * x1 + b[2] * x2 - a[1] * y1 - a[2] * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
       return y;
     };
-    const kw = chans.map(x => biquad(biquad(x, [1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585]),
-      [1, -2, 1], [1, -1.99004745483398, 0.99007225036621]));
-    const block = Math.floor(0.4 * sr), hop = Math.floor(0.1 * sr), blocks = [];
-    for (let s = 0; s + block <= buf.length; s += hop) {
-      let sum = 0;
-      for (const y of kw) { let m = 0; for (let i = s; i < s + block; i++) m += y[i] * y[i]; sum += m / block; }
-      blocks.push(sum);
-    }
+    // A second-order Butterworth high-pass (RBJ), run twice: 24 dB an octave below fc.
+    const hp = (x, fc) => {
+      const w = 2 * Math.PI * fc / sr, c = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2), a0 = 1 + al;
+      const b = [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0], a = [1, -2 * c / a0, (1 - al) / a0];
+      return biquad(biquad(x, b, a), b, a);
+    };
     const L = z => -0.691 + 10 * Math.log10(z);
-    let gated = blocks.filter(z => L(z) > -70);
-    let lufs = -Infinity;
-    if (gated.length) {
-      const rel = L(gated.reduce((a, b) => a + b, 0) / gated.length) - 10;
-      gated = gated.filter(z => L(z) > rel);
-      if (gated.length) lufs = L(gated.reduce((a, b) => a + b, 0) / gated.length);
-    }
+    // Integrated (gated) and momentary (loudest 100 ms) loudness of some channels.
+    const loud = src => {
+      const kw = src.map(x => biquad(biquad(x, [1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585]),
+        [1, -2, 1], [1, -1.99004745483398, 0.99007225036621]));
+      const block = Math.floor(0.4 * sr), hop = Math.floor(0.1 * sr), blocks = [];
+      for (let s = 0; s + block <= buf.length; s += hop) {
+        let sum = 0;
+        for (const y of kw) { let m = 0; for (let i = s; i < s + block; i++) m += y[i] * y[i]; sum += m / block; }
+        blocks.push(sum);
+      }
+      let gated = blocks.filter(z => L(z) > -70), lufs = -Infinity;
+      if (gated.length) {
+        const rel = L(gated.reduce((a, b) => a + b, 0) / gated.length) - 10;
+        gated = gated.filter(z => L(z) > rel);
+        if (gated.length) lufs = L(gated.reduce((a, b) => a + b, 0) / gated.length);
+      }
+      // Short sounds have too few blocks for the gate: their loudest 100 ms stands in (momentary peak).
+      let momentary = -Infinity;
+      const mb = Math.floor(0.1 * sr);
+      for (let s = 0; s + mb <= buf.length; s += Math.floor(mb / 2)) {
+        let sum = 0;
+        for (const y of kw) { let m = 0; for (let i = s; i < s + mb; i++) m += y[i] * y[i]; sum += m / mb; }
+        momentary = Math.max(momentary, L(sum));
+      }
+      return { lufs, momentary };
+    };
+    const { lufs, momentary } = loud(chans);
+    // What a phone or laptop speaker gives back (little below 250 Hz), and what lies above 2 kHz (whine and shrillness).
+    const phone = loud(chans.map(x => hp(x, 250)));
+    const bright = loud(chans.map(x => hp(x, 2000)));
     let peak = 0, bad = false, last = 0;
     for (const x of chans) for (let i = 0; i < x.length; i++) {
       const v = Math.abs(x[i]);
       if (!Number.isFinite(v)) bad = true;
       else { if (v > peak) peak = v; if (v > 0.001) last = Math.max(last, i); }
     }
-    // Short sounds have too few blocks for the gate: their loudest 100 ms stands in (momentary peak).
-    let momentary = -Infinity;
-    const mb = Math.floor(0.1 * sr);
-    for (let s = 0; s + mb <= buf.length; s += Math.floor(mb / 2)) {
-      let sum = 0;
-      for (const y of kw) { let m = 0; for (let i = s; i < s + mb; i++) m += y[i] * y[i]; sum += m / mb; }
-      momentary = Math.max(momentary, L(sum));
-    }
-    return { lufs, momentary, peakDb: 20 * Math.log10(peak || 1e-9), sounding: last / sr, bad };
+    return {
+      lufs, momentary, peakDb: 20 * Math.log10(peak || 1e-9), sounding: last / sr, bad,
+      phone: phone.lufs, phoneM: phone.momentary, bright: bright.lufs, brightM: bright.momentary,
+    };
   };
 })(typeof self !== 'undefined' ? self : this);
