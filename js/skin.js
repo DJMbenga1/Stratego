@@ -1706,6 +1706,154 @@
     return g;
   })();
 
+  /* ---------- Enamel & Signal (owner, 8 Dec 2026; docs/UI_DIRECTIONS.md section 3 D) ----------
+   * The interface is a set of enamel signs: black plates with a cream pinstripe and a screw at each corner, signal
+   * yellow for what is yours (and the one thing to do next), violet for theirs, a flat colour for a tag. Cards are dark
+   * plates too, their pinstripe in the rarity's colour. Only the interface changes: the board, its housing, the pieces,
+   * their rank badges and the effects keep their own art. The plates replace the oak, brass and paper assets of the
+   * same names, so every rule that places one of those places these. */
+  const EN = {
+    iron: '#0b0a0e', black: '#1f1e25', card: '#24232b', lit: '#383641', shade: '#16151b', cream: '#ece3c8',
+    yellow: '#e3b236', violet: '#6e3483', red: '#b8323a', green: '#3f7a4a', screw: ['#cfc6ad', '#8e8775', '#4a4652'],
+  };
+  const cut1 = g => notch(g, 1, [[0, 0], [1, 0], [0, 1], [1, 1]]);
+  // A sign plate: an iron edge, the enamel, a pinstripe one pixel in; it stands one pixel proud of the wall (the
+  // second iron row at its foot). For buttons, plaques and tabs.
+  function enPlate(fill, stripe, opts) {
+    opts = opts || {};
+    const f = fill;
+    return frame({
+      t: 4, r: 4, b: 5, l: 4, e: 8, fill: f,
+      p: { top: [EN.iron, opts.lit || f, f, stripe], left: [EN.iron, opts.lit || f, f, stripe], right: [EN.iron, f, f, stripe], bottom: [EN.iron, EN.iron, f, f, stripe] },
+      post: cut1,
+    });
+  }
+  // A large sign (panels, the HUD): a wider margin, the pinstripe set in, a screw in each corner.
+  function enSign(fill, stripe) {
+    const f = fill;
+    return frame({
+      t: 6, r: 6, b: 7, l: 6, e: 16, fill: f,
+      p: {
+        top: [EN.iron, f, f, f, stripe, f], left: [EN.iron, f, f, f, stripe, f],
+        right: [EN.iron, f, f, f, stripe, f], bottom: [EN.iron, EN.iron, f, f, f, stripe, f],
+      },
+      post: (g, W, H) => {
+        cut1(g);
+        for (const [x, y] of [[2, 2], [W - 4, 2], [2, H - 5], [W - 4, H - 5]]) {
+          put(g, x, y, EN.screw[0]); put(g, x + 1, y, EN.screw[1]); put(g, x, y + 1, EN.screw[1]); put(g, x + 1, y + 1, EN.screw[2]);
+        }
+      },
+    });
+  }
+  // A card: a dark plate lit along its top and left, the pinstripe in the rarity's colour (no tinted paper).
+  function enCard(stripe, edge) {
+    const c = EN.card, lit = edge ? edge[0] : EN.lit, dk = edge ? edge[1] : EN.shade;
+    return frame({
+      t: 5, r: 5, b: 6, l: 5, e: 16, fill: c,
+      p: {
+        top: [EN.iron, lit, c, stripe, c], left: [EN.iron, lit, c, stripe, c],
+        right: [EN.iron, dk, c, stripe, c], bottom: [EN.iron, EN.iron, dk, c, stripe, c],
+      },
+      post: cut1,
+    });
+  }
+  // A flat enamel field with a one-pixel edge (tags, chips, keys).
+  const enFlat = (f, edge, foot) => frame({
+    t: 1, r: 1, b: foot ? 2 : 1, l: 1, e: 4, fill: f,
+    p: { top: [edge || f], left: [edge || f], right: [edge || f], bottom: foot ? [edge || f, foot] : [edge || f] },
+  });
+  // A recess (counters, the report line, the relics' niches): shadow on its top and left, a lit lip below.
+  const enWell = (f, deep) => frame({
+    t: 2, r: 2, b: 2, l: 2, e: 8, fill: f,
+    p: { top: [EN.iron, deep || '#0f0e13'], left: [EN.iron, deep || '#0f0e13'], bottom: ['#34323d', EN.shade], right: ['#34323d', EN.shade] },
+  });
+
+  // Panels and bars: the black sign, cream pinstripe, screws. Theirs is the same sign; its words carry the violet.
+  A.panel = enSign(EN.black, EN.cream);
+  A['panel-foe'] = enSign(EN.black, '#a465b8');
+  A.rail = enSign(EN.black, EN.cream);
+  A.plank = enPlate(EN.black, '#4a4652');
+  A.inset = enWell('#17161b');
+  A.slot = enWell('#17161b');
+  // Paper becomes the card plate: everything you read is cream on dark enamel.
+  A.paper = enCard('#8e8775');
+  A['paper-old'] = enCard('#5a5664');
+  A.slip = enCard('#8e8775');
+  A['ash-paper'] = enCard('#a465b8', ['#4e3a58', '#140c18']);
+  // Offer cards: the kind rides on the card's head (ui.js), the rarity in the pinstripe: dull cream, signal blue,
+  // brass; a legendary is edged in gilt with a vermilion pinstripe, and its lit frame is brighter still.
+  const RAR = { common: '#8e8775', uncommon: '#6fa8b8', rare: '#c89c48' };
+  for (const k of ['piece', 'relic', 'plain']) {
+    for (const [r, s] of Object.entries(RAR)) if (!(k === 'plain' && r === 'common')) A[`card-${k}-${r}`] = enCard(s);
+    A[`card-${k}-legendary`] = enCard('#e0603c', ['#e8c66a', '#9a6a24']);
+    A[`card-${k}-legendary-lit`] = enCard('#ff8a5c', ['#fff0b0', '#c89c48']);
+  }
+  // Buttons: signal yellow (the thing to do next), the black sign (secondary), violet (a power), red (danger).
+  // Hover lifts the enamel a step; pressed darkens it (the CSS also sinks the button).
+  const BTN = {
+    brass: [EN.yellow, '#f0c650', '#c8961e', EN.black, '#f6d670'],
+    iron: [EN.black, '#2c2b33', '#17161b', EN.cream, '#34323d'],
+    violet: [EN.violet, '#82409a', '#5a2a6c', EN.cream, '#8a4aa2'],
+    blood: [EN.red, '#cc3c44', '#962830', EN.cream, '#d4545a'],
+  };
+  for (const [k, [f, hov, down, stripe, lit]] of Object.entries(BTN)) {
+    A['btn-' + k] = enPlate(f, stripe, { lit });
+    A['btn-' + k + '-hover'] = enPlate(hov, stripe, { lit });
+    A['btn-' + k + '-down'] = enPlate(down, stripe);
+  }
+  A['btn-on'] = enPlate('#82409a', EN.yellow, { lit: '#a465b8' });
+  A['btn-off'] = enPlate('#1b1a20', '#2c2b33');
+  A.key = enFlat(EN.cream, null, '#a39a84');
+  A.tab = enPlate('#2c2b33', '#5a5664');
+  A['tab-on'] = enPlate(EN.yellow, EN.black, { lit: '#f6d670' });
+  // Tags: flat enamel in the rule's colour, cream words.
+  for (const [k, f] of [['good', '#2f5e3f'], ['warn', '#7a5c14'], ['bad', '#7a1f25'], ['eld', '#4e2560'], ['bone', '#3a3844'], ['iron', '#2c2b33'], ['brass', '#7a5c14']]) A['tag-' + k] = enFlat(f);
+  A['plq-you'] = enPlate(EN.yellow, EN.black);
+  A['plq-foe'] = enPlate(EN.violet, EN.cream);
+  A['plq-dim'] = enPlate('#2c2b33', '#5a5664');
+  // Whose turn: a yellow sign for yours, violet for theirs; an action still to take is a recess ringed in the side's colour.
+  A['turn-you'] = enPlate(EN.yellow, EN.black, { lit: '#f6d670' });
+  A['turn-foe'] = enPlate(EN.violet, EN.cream, { lit: '#8a4aa2' });
+  const enSlot = s => frame({
+    t: 2, r: 2, b: 2, l: 2, e: 8, fill: '#17161b',
+    p: { top: [s, EN.iron], left: [s, EN.iron], bottom: [s, EN.shade], right: [s, EN.shade] },
+  });
+  A['turn-slot-you'] = enSlot(EN.yellow);
+  A['turn-slot-foe'] = enSlot('#a465b8');
+  // The army columns' chips: a dark enamel square; a hidden one darker, a fallen one darkest.
+  A['chip-you'] = enFlat('#2a2930', '#3a3844');
+  A['chip-foe'] = enFlat('#2a2930', '#3a3844');
+  A['chip-hidden'] = enFlat('#1c1b21', '#2a2930');
+  A['chip-dead'] = enFlat('#16151b', '#1c1b21');
+  // A rank's shelf in the army columns: a ruled line under the row.
+  A.shelf = frame({ t: 0, r: 0, b: 1, l: 0, e: 16, fill: null, nofill: true, p: { top: [], left: [], right: [], bottom: ['#2c2b33'] } });
+  // Sanity's tube: an iron slot; the glass's colour comes from the stylesheet.
+  A.tube = frame({ t: 1, r: 1, b: 1, l: 1, e: 8, fill: '#2c2b33', p: { top: [EN.iron], left: [EN.iron], right: [EN.iron], bottom: [EN.iron] } });
+  // The grounds: flat enamel black behind everything, flat card inside the panels.
+  const flatTex = c => { const g = grid(4, 4); for (let i = 0; i < 16; i++) g.px[i] = c; return g; };
+  I['tex-stacks'] = flatTex('#101015');
+  I['tex-deep'] = flatTex('#101015');
+  I['tex-velvet'] = flatTex(EN.black);
+  I['tex-paper'] = flatTex(EN.card);
+  // The separator: a yellow rule; its middle a small diamond.
+  I.rule = (() => { const g = grid(8, 2); for (let x = 0; x < 8; x++) { put(g, x, 0, '#3a3844'); put(g, x, 1, '#3a3844'); } return g; })();
+  I.ornament = (() => { const g = grid(7, 7); for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (Math.abs(x - 3) + Math.abs(y - 3) <= 3) put(g, x, y, Math.abs(x - 3) + Math.abs(y - 3) === 3 ? EN.iron : EN.yellow); return g; })();
+  // An offer's art window: a sunken well, lit from the top left, and the floor the figure stands on: a dithered pool
+  // of light under it and the line where the wall meets the floor.
+  A['art-win'] = frame({ t: 2, r: 2, b: 2, l: 2, e: 4, fill: null, nofill: true, p: { top: [EN.iron, '#0f0e13'], left: [EN.iron, '#0f0e13'], right: ['#3a3844', EN.shade], bottom: ['#3a3844', EN.shade] } });
+  I['art-bg'] = (() => {
+    const W = 144, H = 64, g = grid(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) put(g, x, y, y > 46 ? '#131217' : '#17161c');
+    for (let y = 40; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = Math.hypot((x + 0.5 - 72) / 52, (y + 0.5 - 52) / 11);
+      if (d < 0.62) put(g, x, y, '#25242c');
+      else if (d < 0.86) put(g, x, y, (x + y) % 2 ? '#25242c' : '#1d1c23');
+      else if (d < 1 && !((x + y) % 2)) put(g, x, y, '#1d1c23');
+    }
+    for (let x = 1; x < W; x += 2) put(g, x, 46, '#1d1c23');
+    return g;
+  })();
+
   /* ---------- Icons (into the sprite registry) ---------- */
   const D = FD.SpriteData = FD.SpriteData || {};
   Object.assign(D, {

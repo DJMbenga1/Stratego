@@ -433,7 +433,8 @@
       if (revision !== pathsRevision) { inked = 0; revision = pathsRevision; }
       for (; inked < n; inked++) {
         const [x, y] = pts[inked];
-        inkPathPixel(ctx, x, y, 'done');
+        if (FD.FloorMaps) FD.FloorMaps.step(ctx, run.act, x, y, inked);
+        else inkPathPixel(ctx, x, y, 'done');
       }
       if (t < 1) return requestAnimationFrame(step);
       requestAnimationFrame(() => {
@@ -4498,6 +4499,8 @@
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, W, H);
     const list = JSON.parse(cv.dataset.paths || '[]');
+    // Enamel & Signal: the floor's map carved in its own matter (js/floor-maps.js); the chart's ink below where it is not loaded.
+    if (FD.FloorMaps && run && run.act) return FD.FloorMaps.draw(ctx, W, H, run.act, list, pathPhase);
     // Ways not taken first, then the way you came, then the open ways on top.
     for (const k of ['', 'done', 'open']) for (const [x1, y1, x2, y2, cls] of list) {
       if (cls !== k) continue;
@@ -5366,49 +5369,12 @@
     lampCanvas = { node: cv, key };
   }
 
-  /* ---------- The restricted stacks (owner, 2 Dec 2026) ----------
-   * The screens between fights (spoils, the trader, recruits, the stair, a find, a rest, an event) are things pulled
-   * from where the horrors keep them: the deep shelves behind (skin.js tex-deep, fog-floor) with eyes in the gaps,
-   * ink dripping from the heading, and every card and page gone damp at the edges with violet mould creeping in
-   * from a corner, more on rarer cards; rare and legendary cards carry the RESTRICTED stamp. How to play and the
-   * fight's rules are a forbidden manuscript. The wear stays at the edges: the text reads as before. */
+  /* ---------- The screens between fights ----------
+   * The screens between fights (spoils, the trader, recruits, the stair, a find, a rest, an event) stand on the plain
+   * enamel ground (owner, 8 Dec 2026: Enamel & Signal), with eyes that blink in the dark behind them. The damp, the
+   * mould, the RESTRICTED stamp and the manuscript's burn of the restricted stacks (2 Dec 2026) went with the paper. */
   const STACK_SCREENS = new Set(['reward', 'reading', 'pact-stair', 'shop', 'recruit', 'stair', 'find', 'camp', 'event']);
   const stacksScreen = () => page === 'run' && !!run && run.mode === 'run' && tab === 'game' && !ui.lastFight && STACK_SCREENS.has(run.screen);
-  const wearCache = new Map();
-  function wearArt(w, h, seed, mould) {
-    const key = `${w}x${h}:${seed}:${mould}`;
-    if (wearCache.has(key)) return wearCache.get(key);
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'), dot = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
-    let v = (seed * 2654435761 >>> 0) % 2147483647 || 7; const R = () => (v = v * 16807 % 2147483647) / 2147483647;
-    // Damp: the edges darkened and blotched in a dither.
-    const depth = 6 + mould * 1.5;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const e = Math.min(x, y, w - 1 - x, h - 1 - y) + Math.sin(x * .3 + y * .2) * 1.5 + Math.sin(y * .23) * 1.2;
-      if (e < depth && BAYER4[(y & 3) * 4 + (x & 3)] / 16 < (depth - e) / depth * .9) dot(x, y, e < depth / 3 ? 'rgba(40,20,40,.55)' : 'rgba(70,45,60,.32)');
-    }
-    // Mould from the lower right corner (where no text is): violet, a sickly green, black.
-    const n = 40 + mould * 70, reach = 18 + mould * 9;
-    for (let i = 0; i < n; i++) {
-      const d = Math.pow(R(), 1.7) * reach, a = R() * Math.PI / 2;
-      dot(Math.max(0, Math.round(w - 1 - Math.cos(a) * d)), Math.max(0, Math.round(h - 1 - Math.sin(a) * d)), R() < .6 ? 'rgba(107,47,120,.6)' : R() < .5 ? 'rgba(79,138,79,.45)' : 'rgba(30,14,36,.6)');
-    }
-    // A thread of ink run down from the top edge.
-    const ix = Math.round(w * (.2 + R() * .6)), len = 4 + Math.floor(R() * 10);
-    for (let y = 0; y < len; y++) dot(ix + (y > len * .6 ? 1 : 0), y, 'rgba(20,10,24,.55)');
-    const url = c.toDataURL();
-    if (wearCache.size > 60) wearCache.clear();
-    wearCache.set(key, url);
-    return url;
-  }
-  const textSeed = str => { let x = 7; for (const ch of String(str || '')) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x % 997 + 1; };
-  function ageEl(el, seed, mould) {
-    const w = Math.round(el.offsetWidth / 2), h = Math.round(el.offsetHeight / 2);
-    if (w < 8 || h < 8) return;
-    let a = el.querySelector(':scope > .damp');
-    if (!a) { a = document.createElement('i'); a.className = 'damp'; a.setAttribute('aria-hidden', 'true'); el.append(a); }
-    a.style.backgroundImage = `url(${wearArt(w, h, seed, mould)})`;
-  }
   function restrictedStacks() {
     const on = stacksScreen();
     document.body.classList.toggle('stacks', on);
@@ -5420,33 +5386,6 @@
       document.body.prepend(eyes);
     }
     if (eyes) eyes.hidden = !on;
-    if (on) {
-      document.querySelectorAll('#screen .card').forEach(card => {
-        const r = card.classList.contains('rc-legendary') ? 3 : card.classList.contains('rc-rare') ? 2 : card.classList.contains('rc-uncommon') ? 1 : 0;
-        ageEl(card, textSeed(card.querySelector('h3') && card.querySelector('h3').textContent), r);
-        if (r >= 2 && !card.querySelector(':scope > .stamp') && !card.classList.contains('sold')) {
-          const art = card.querySelector('.art'), st = document.createElement('span');
-          st.className = 'stamp'; st.textContent = 'Restricted'; st.setAttribute('aria-hidden', 'true');
-          st.style.top = Math.round((art ? art.offsetTop + art.offsetHeight / 2 : 60) - 10) + 'px';
-          card.append(st);
-        }
-      });
-      document.querySelectorAll('#screen .box.paper:not(.card)').forEach(box => ageEl(box, textSeed(box.textContent.slice(0, 40)), 1));
-    }
-    // How to play and the fight's rules: the forbidden manuscript. Its wear lies over the page and does not scroll.
-    const mbox = document.querySelector('#modal > .box');
-    const manu = modal && (modal.kind === 'howto' || modal.kind === 'rif') && mbox;
-    let over = document.querySelector('#modal > .manu');
-    if (!manu) { if (over) over.remove(); if (mbox) mbox.classList.remove('manuscript'); return; }
-    mbox.classList.add('manuscript');
-    if (!over) {
-      over = document.createElement('div'); over.className = 'manu'; over.setAttribute('aria-hidden', 'true');
-      over.innerHTML = '<i class="damp"></i><i class="burn"></i><span class="doodle" style="left:-6px;top:30%"></span><span class="doodle" style="right:-6px;top:52%"></span><span class="doodle" style="left:-6px;top:78%"></span><span class="stamp">Restricted</span>';
-      mbox.parentElement.append(over);
-    }
-    const r = mbox.getBoundingClientRect(), pr = mbox.parentElement.getBoundingClientRect();
-    over.style.cssText = `left:${r.left - pr.left}px;top:${r.top - pr.top}px;width:${r.width}px;height:${r.height}px`;
-    over.querySelector('.damp').style.backgroundImage = `url(${wearArt(Math.round(r.width / 2), Math.round(r.height / 2), 3, 2)})`;
   }
 
   /* Dust drifting in the light over the board (a few pixels, a slow climb). Each mote keeps its phase across
@@ -6287,10 +6226,10 @@
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
   // A piece's sprite with what is done to it (the slate of Teach, the coats of Retrain) in the corner.
   const badgeArt = (type, icon) => `${unitSpr('player', type)}<span class="art-badge">${spr(icon, '', '+')}</span>`;
-  /* What a card is, at a glance. Its paper says its kind (blue a new piece, rose a relic, bone the rest); a ribbon
-   * across its top, in its rarity's colour (a relic's, or the ability a new piece comes with; an upgrade's is iron),
-   * names both; the band round it is the rarity's colour too. Rare and legendary cards sparkle, and a legendary's
-   * band flickers and a bar of light crosses its ribbon. */
+  /* What a card is, at a glance (Enamel & Signal, owner 8 Dec 2026): every card is the same dark plate; its head
+   * names its kind and its rarity (a relic's, or the ability a new piece comes with), the rarity in its colour with a
+   * pip a step, and the plate's pinstripe is the rarity's colour too. Rare and legendary cards sparkle, and a
+   * legendary's frame flickers and a bar of light crosses its head. */
   const CARD_KIND = { piece: 'New piece', specialist: 'Specialist', upgrade: 'Upgrade', relic: 'Relic', provision: 'Provision' };
   const RARITY_WORD = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
   const TIER_RARITY = { 1: 'common', 2: 'uncommon', 3: 'rare' };
@@ -6304,8 +6243,8 @@
   const sparkles = rarity => rarity === 'rare' || rarity === 'legendary'
     ? SPARKS.slice(0, rarity === 'legendary' ? 6 : 3).map(([x, y], i) => `<span class="spark" aria-hidden="true" style="left:${x}%;top:${y}%;animation-delay:${-i * 0.37 - (x % 5) * 0.11}s"></span>`).join('') : '';
   // A role's rules on a card, without the "Rank 6." the art's corner and the title already show.
-  // A piece's art with its rank in the corner, as on the board.
-  const rankedArt = (type, p) => `${p ? pieceSpr('player', p) : unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank">${INFO[type].rank}</span>` : ''}`;
+  // A piece's art with its rank on its expedition's badge in the corner, as on the board.
+  const rankedArt = (type, p) => `${p ? pieceSpr('player', p) : unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank" style="--n:${INFO[type].rank};--rk:var(--sk-rk-${badgeId()})">${INFO[type].rank}</span>` : ''}`;
   /* One card. A card with choices (Teach's two abilities, a promotion's callings, the Works' refits) has a button
    * for each, data-id "index.choice"; the rest one button. `sold` marks a card already taken (the trader's sold,
    * the stair's taken). No details card opens over an offer: the card says all it needs. */
@@ -6348,10 +6287,12 @@
       choices = o.choices.map((c, i) => {
         const soldier = run.army.find(x => x.uid === c.uid);
         const place = (run.lineup || []).includes(c.uid) ? 'fielded' : 'reserve';
-        if (c.promote) return { i, label: soldier ? `${Run.roleName(soldier)} · Promote to ${pl('player', C.PROMOTE[soldier.type])}` : 'Gone', why: Run.offerWhy(run, o, i), ability: 'One rank higher.' };
-        if (c.school) return { i, label: soldier ? `${Run.roleName(soldier)} · Two abilities instead` : 'Gone', why: Run.offerWhy(run, o, i), ability: 'Keeps its rank and learns two abilities.' };
-        return { i, label: soldier ? `${Run.roleName(soldier)} (${place}, ${kills(soldier)}) · ${C.QUIRKS[c.q].name}` : 'Gone',
-          why: Run.offerWhy(run, o, i), ability: C.QUIRKS[c.q].text };
+        // A pick row (Enamel & Signal): the soldier's figure, who it is over what it gains.
+        const row = what => (soldier ? { type: soldier.type, who: `${Run.roleName(soldier)} · ${place}, ${kills(soldier)}`, what } : {});
+        if (c.promote) return Object.assign({ i, label: soldier ? `${Run.roleName(soldier)} · Promote to ${pl('player', C.PROMOTE[soldier.type])}` : 'Gone', why: Run.offerWhy(run, o, i), ability: 'One rank higher.' }, row(soldier && `Promote to ${pl('player', C.PROMOTE[soldier.type])}`));
+        if (c.school) return Object.assign({ i, label: soldier ? `${Run.roleName(soldier)} · Two abilities instead` : 'Gone', why: Run.offerWhy(run, o, i), ability: 'Keeps its rank and learns two abilities.' }, row('Two abilities instead'));
+        return Object.assign({ i, label: soldier ? `${Run.roleName(soldier)} (${place}, ${kills(soldier)}) · ${C.QUIRKS[c.q].name}` : 'Gone',
+          why: Run.offerWhy(run, o, i), ability: C.QUIRKS[c.q].text }, row(C.QUIRKS[c.q].name));
       });
     }
     else if (o.kind === 'refit' && o.choices) {
@@ -6404,7 +6345,7 @@
     const treasury = tp != null ? `<button type="button" class="btn eld offer-action" data-act="buy-sanity" data-id="${shelfOf}.${idx}" aria-label="${esc(`Pay ${tp} sanity for ${title}`)}" ${Run.offerWhy(run, o) || run.sanity <= tp ? 'disabled' : ''}>Pay ${tp} sanity</button>` : '';
     const buttonName = text => esc(`${text} ${title}${price != null && !sold ? ` for ${price} silver` : ''}`);
     const btns = choices && !sold
-      ? `<div class="choices">${choices.map(c => `<div class="keyword-choice"><button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.ability ? `data-ability="${esc(c.ability)}" data-ability-name="${esc(c.label)}"` : ''} ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${esc(c.label)}${payment}</button>${c.ability ? inspectKeyword(c.label, c.ability) : ''}</div>`).join('')}</div>`
+      ? `<div class="choices">${choices.map(c => `<div class="keyword-choice"><button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.ability ? `data-ability="${esc(c.ability)}" data-ability-name="${esc(c.label)}"` : ''} ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${c.what ? `<span class="pick-art">${unitSpr('player', c.type)}</span><span class="pick-txt"><small>${esc(c.who)}</small><b>${esc(c.what)}</b></span>` : esc(c.label)}${payment}</button>${c.ability ? inspectKeyword(c.label, c.ability) : ''}</div>`).join('')}</div>`
       : `<button type="button" class="btn offer-action" data-act="${action}" data-id="${idx}" aria-label="${buttonName(label)}" ${sold || why ? 'disabled' : ''}>${label}${payment}</button>`;
     // The paper's colour is the card's kind, its band the rarity (skin.js, card-<kind>-<rarity>).
     const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : 'plain';
@@ -6490,6 +6431,8 @@
   }
   function pactPortrait(id, broken = false) {
     const motion = settings.anim === 'off' ? ' still' : settings.anim === 'quick' ? ' quick' : '';
+    // A pact with no drawn scene shows its seal.
+    if (!(FD.Skin && FD.Skin.urls['pact-' + id]) && C.PACTS[id]) return `<span class="art pact-emblem pact-seal${broken ? ' broken' : ''}">${spr(C.PACTS[id].icon, '', '')}</span>`;
     return `<span class="art pact-emblem${broken ? ' broken' : ''}"><span class="pact-scene${motion}" style="--pact-scene:var(--sk-pact-${id})" aria-hidden="true"></span></span>`;
   }
 

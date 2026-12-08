@@ -1,12 +1,14 @@
-# Art direction: the Lamplit Archive
+# Art direction: Enamel & Signal
 
-The interface is the expedition's kit laid out under Wrenhaven's library, by lantern light: dark oak cases with
-brass fittings, catalogue cards, a stone floor for the board, and the horrors' things stained violet. Every
-screen is built from those few materials, so a screenshot reads as this game with the title cropped off.
+The interface is enamel signage on a dark ground (owner, 8 Dec 2026: "I just like the enamel's UI"): flat black
+plates with a cream pinstripe and screwed corners, flat colour fields, and one loud signal ink, yellow, for what is
+yours and what you can press now. Everything that belongs to the horrors is violet. Offers are dark enamel cards whose
+rarity is in the pinstripe. Every floor's map is the Salt Catacombs' carved in that floor's own matter. The prototype
+is `tools/ui-directions/` (`DIRS.enamel`); `docs/UI_DIRECTIONS.md` describes how it was chosen and brought in.
 
-The overhaul in progress (8 Dec 2026) is prototyped in `tools/ui-directions/`: one kit of parts, the
-owner's chosen direction Enamel & Signal, and each floor's own map and battlefield. `docs/UI_DIRECTIONS.md`
-describes it; this page changes to it when it comes into the game.
+What stayed as it was (owner, 8 Dec 2026): the battlefield (each floor's stone board in its housing, the figures on
+their bases), every expedition's rank badge and the horrors' violet seal, and every effect and animation
+(`js/fx.js`; Motion below).
 
 The Stratego game comes first. The board is the brightest, most detailed object on the fight screen; the
 frames round it are quiet, and supporting panels never outshine it.
@@ -14,19 +16,20 @@ frames round it are quiet, and supporting panels never outshine it.
 ## Materials (what each kind of thing is made of)
 | Material | Used for | Why |
 | --- | --- | --- |
-| **Oak and brass** | panels (`.box`), the HUD, army columns, dialogs' frames | the party's own equipment |
-| **Violet-stained metal** | anything that belongs to the horrors (their column, their tokens, a master's medallion) | the horrors' side is always recognisable by material, not only by colour |
-| **Catalogue card** (paper) | details cards, offers (rewards, recruits, trader), event pages, the rules and settings | information you read: dark ink on bone, the most legible surface |
-| **Carved stone** | the board's housing; coordinates are engraved in it | the board is a floor of the dungeon |
-| **Brass plate** | primary buttons | things you press or own |
-| **The expedition's badge** | the rank on each of your pieces and in the clash (below) | your rank is struck in your expedition's own metal |
-| **Iron plate** | secondary buttons | quieter than brass |
-| **Violet enamel** | party actions (Forward!, Sleight, Raise) and toggled modes | a power, not a routine action |
-| **Survey chart** (dark sepia) | the floor map, its paths drawn as pixel ink lines | the expedition's own map |
-| **Velvet** | the recessed interior of every oak panel | quiet ground for text |
+| **Enamel sign** (black plate, cream pinstripe, four screws; `panel`, `rail`) | panels (`.box`), the HUD, army columns, dialogs | one quiet frame everywhere |
+| **Violet pinstripe** (`panel-foe`) | anything that belongs to the horrors (their column, a master's medallion) | the horrors' side is recognisable by its stripe, not only by colour |
+| **Enamel card** (`paper`, `card-*`) | offers (rewards, recruits, trader, Reading Room), details cards, event pages, the rules | a dark card; its pinstripe is its rarity: bone common, blue uncommon, gold rare, orange legendary with a gilt edge, violet for what sanity buys |
+| **Art window** (`art-win`, `art-bg`) | an offer's figure or object | a sunken well with a pool of light on its floor; the card's name, rank badge and text sit under it |
+| **Signal plate** (yellow, `btn-brass`) | primary buttons, the tab you are on, your turn | the one loud colour: yours, press it now |
+| **Black plate** (`btn-iron`) | secondary buttons; a card's button until pointed at | quiet until wanted |
+| **Violet plate** (`btn-violet`) | party actions (Forward!, Sleight, Raise), what is paid in sanity | a power, not a routine action |
+| **Flat tags** (`tag-*`) | abilities, keywords, statuses | a colour field with cream ink |
+| **Carved stone** | the board's housing; coordinates are engraved in it | the board is a floor of the dungeon (kept) |
+| **The expedition's badge** | the rank on each of your pieces, in the clash and on an offer's art (below) | your rank is struck in your expedition's own metal (kept) |
+| **The floor's matter** (`js/floor-maps.js`) | the map: the ways carved through it, the rooms as chambers | each floor is its own place: shelves of spines, oxblood leather, drowned stone, salt rock, riveted iron, living flesh |
 
-Quiet surfaces (velvet, paper, stone faces) carry at most one restrained texture. Detail is spent on focal
-points: corner fittings, the board's corner stones, tokens, the selected piece.
+Surfaces are flat: no texture on a plate or a card. Detail is spent on focal points: the board, its figures and
+badges, the art windows, the map's matter.
 
 ### Rank badges
 A piece's rank is a numeral struck on a badge, never a font (owner, 8 Dec 2026: the plain numbers looked cheap and
@@ -60,29 +63,23 @@ a book. The text under it stays the rank (for screen readers and the tests); onl
 - No glows, bloom, vignettes, scanlines or CRT effects.
 
 ## Palette
-Drawn from the sprite palette (`js/sprites.js`) so the art and the interface sit together.
-
-| Ramp | Colours (dark → light) | Role |
+| Role | Colours | Use |
 | --- | --- | --- |
-| Void | `#07060b` `#0d0b12` `#14111b` `#1d1828` | backgrounds, outlines, velvet |
-| Slate | `#16141d` `#24212e` `#353042` `#4b4559` | stone, iron |
-| Oak | `#0b0709` `#1f1410` `#33211a` `#4a3124` `#664632` | frames |
-| Brass | `#140c06` `#4d3414` `#8a6326` `#c49a45` `#f0d98c` | fittings, primary buttons, your side |
-| Violet | `#0d0610` `#3a1a44` `#6b2f78` `#a04fae` `#e0a0e8` | the horrors, powers |
-| Bone (paper) | `#2a1f17` `#9c8a64` `#d5c8a4` `#e6dcbc` `#f4eed8` | cards, text |
-| Blood | `#5a1218` `#8f1f27` `#c23a40` `#ef7b72` | danger, loss, attacks |
-| Moss | `#2f5e3f` `#4f8a4f` `#8fc26a` | success |
-| Amber | `#c8741f` `#f2a93b` `#ffd27a` | lantern light, selection |
+| Ground | `#0b0a0e` iron, `#101015` ground, `#16151b` shade | the page, outlines, wells |
+| Plate | `#1f1e25` black, `#24232b` card, `#2c2b33` tab, `#383641` lit edge | panels, cards, quiet buttons |
+| Cream | `#ece3c8` ink, `#bdb49c` muted, `#8a8372` dim | text, the pinstripe |
+| Signal | `#e3b236` (`#f6d670` lit, `#c8961e` shade) | yours, primary, the tab you are on, selection |
+| Violet | `#6e3483` plate, `#a465b8` stripe, `#c48ad4` ink | the horrors, powers, sanity |
+| Red | `#b8323a` plate, `#e0585e` ink | danger, loss, attacks, an unaffordable price |
+| Green | `#3f7a4a` plate, `#7cc07a` ink | success |
+| Rarity | `#8e8775` common, `#6fa8b8` uncommon, `#c89c48` rare, `#e0603c` legendary (gilt `#e8c66a`/`#9a6a24`) | a card's pinstripe and its head's pips |
 
-Text: bone `#ece3c8` primary, `#c2b597` secondary, `#857b6c` tertiary on dark; ink `#2a2033` on paper,
-with darker status colours there (moss `#2f5e3f`, blood `#8f1f27`, brass `#6b4a1f`, violet `#6b2f78`).
+The battlefield, the figures and the badges keep the sprite palette (`js/sprites.js`).
 
 ## Type
-- **Jacquard 24** (pixel blackletter): titles and panel headings, at 24, 48 and 72 px (its grid is 24).
-- **Jersey 10** (pixel sans): everything else, at 20 px (body), 15 px (dense secondary text) and 30 px
-  (numbers that matter). These sit on its 10 px grid at the 2× and 3× pixel densities of most screens.
-- Labels (TURN, RANK, TRAP) are Jersey 10 in capitals, letter-spaced.
-- No other fonts.
+- **Silkscreen** (pixel sans, bold, in capitals): titles, panel headings, buttons, tabs, keys, plates and labels.
+- **Pixelify Sans**: everything else (body 14–16 px, dense secondary text 11–13 px).
+- No italics: emphasis is colour or weight. No other fonts.
 
 ## Icons
 Pixel sprites only (16×16 art, auto-outlined). No emoji or unicode symbols stand in for icons. Status

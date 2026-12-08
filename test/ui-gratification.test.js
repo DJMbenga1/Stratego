@@ -361,7 +361,7 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     await cell(p3, 4, 4).click();
     await p3.waitForFunction(() => document.querySelector('.combo-chip .cc-n')?.textContent === '3', null, { timeout: 10000, polling: 10 });
     assert.deepEqual(await p3.evaluate(() => { const c = document.querySelector('.combo-chip'); return { cls: c.className, size: parseFloat(getComputedStyle(c).fontSize) }; }),
-      { cls: 'combo-chip c3', size: 20 });
+      { cls: 'combo-chip c3', size: 16 });
     await heard(p3, ['combo:3', 'blood-yours']);
     assert.ok(!(await p3.evaluate(() => window.__calls)).includes(C.GRAT_WORDS.combo(3)), 'no word repeats the count');
     assert.deepEqual(second.errors, []);
