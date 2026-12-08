@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound Lab: None of Us May Wake</title>
+<meta name="claude:search" content="A listening page for a dark tabletop roguelike's audio: six floor music themes that layer up from map to fight to boss, short musical stings, and over a hundred proposed sound effects beside the game's current ones. Play each, compare variants, pick a favourite and leave a note, then copy the picks. Oak, brass and paper look.">
+<style>
+  :root { --oak: #1d150f; --oak2: #2a1f16; --paper: #e9dec4; --paper2: #ddd0b1; --ink: #2a2016; --faint: #6d5d48;
+    --brass: #b8913f; --brass2: #8c6c2c; --violet: #5e4a80; --iron: #4b4f55; --red: #8a3a2c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--oak); color: var(--paper); font: 15px/1.45 Georgia, 'Times New Roman', serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--oak2); border-bottom: 3px solid var(--brass2); padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+  header h1 { margin: 0; font-size: 19px; font-weight: normal; letter-spacing: 0.02em; }
+  header h1 small { display: block; font-size: 12px; color: #b9aa8a; }
+  header label { font-size: 13px; color: #d9caa6; display: flex; gap: 8px; align-items: center; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button, .btn { font: inherit; font-size: 13px; background: var(--paper2); color: var(--ink); border: 2px solid var(--brass2); padding: 3px 10px; cursor: pointer; }
+  nav button.on { background: var(--brass); color: #1b1208; }
+  .btn:hover, nav button:hover { background: #f3ead3; }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn.now { border-color: var(--iron); background: #c9c3b6; }
+  .btn.play.on { background: var(--violet); color: var(--paper); border-color: #3d2f57; }
+  .btn.lvl.on { background: var(--brass); color: #1b1208; }
+  .btn.stop { border-color: var(--red); }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px; }
+  section > h2 { font-weight: normal; font-size: 21px; margin: 26px 0 4px; color: #f0e4c6; border-bottom: 2px solid var(--brass2); padding-bottom: 4px; }
+  .blurb { color: #c2b391; margin: 0 0 12px; font-size: 14px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .card { background: var(--paper); color: var(--ink); border: 3px solid var(--brass2); padding: 12px 14px; }
+  .card h3 { margin: 0; font-size: 17px; font-weight: normal; }
+  .card .meta { font-size: 12px; color: var(--faint); margin: 2px 0 8px; font-family: ui-monospace, monospace; }
+  .card p { margin: 6px 0; font-size: 14px; }
+  .card ul { margin: 6px 0 8px 18px; padding: 0; font-size: 13px; }
+  .row-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; background: var(--paper); color: var(--ink); border: 3px solid var(--brass2); }
+  th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid #c8b893; font-size: 14px; }
+  th { background: var(--paper2); font-weight: normal; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); }
+  td.name { width: 24%; }
+  td.name b { font-weight: normal; font-size: 15px; display: block; }
+  td.name i { font-size: 12px; color: var(--faint); font-style: normal; font-family: ui-monospace, monospace; }
+  td.when { width: 30%; font-size: 13px; }
+  td.when em { display: block; color: var(--faint); font-size: 12px; margin-top: 3px; }
+  td.listen { width: 22%; }
+  td.listen .btn { margin: 0 3px 4px 0; min-width: 34px; }
+  td.pick select, td.pick input { font: inherit; font-size: 13px; width: 100%; margin-bottom: 4px; background: #f5eedb; border: 1px solid #b3a17a; color: var(--ink); }
+  .group-tools { display: flex; gap: 8px; margin: 0 0 8px; flex-wrap: wrap; }
+  textarea { width: 100%; min-height: 320px; font: 13px/1.4 ui-monospace, monospace; background: var(--paper); color: var(--ink); border: 3px solid var(--brass2); padding: 10px; }
+  .note { font-size: 13px; color: #c2b391; }
+  .hidden { display: none; }
+  .silent { font-size: 12px; color: var(--faint); margin-right: 6px; }
+  .card .pick { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 10em) minmax(0, 1fr); gap: 6px; }
+  .card .pick select, .card .pick input { font: inherit; font-size: 13px; background: #f5eedb; border: 1px solid #b3a17a; color: var(--ink); min-width: 0; }
+  @media (max-width: 600px) {
+    header { position: static; }
+    main { padding: 12px; }
+    .cards { grid-template-columns: minmax(0, 1fr); }
+    table, tbody, tr, td { display: block; width: auto !important; }
+    thead { display: none; }
+    tr { border-bottom: 2px solid #c8b893; padding: 6px 0; }
+    td { border: 0; padding: 3px 10px; }
+    td.listen .btn { min-width: 44px; min-height: 36px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sound Lab<small>None of Us May Wake: music and effects to hear before any goes into the game</small></h1>
+  <nav id="nav"></nav>
+  <label>Music <input id="vol-music" type="range" min="0" max="2" step="0.05" value="1"></label>
+  <label>Effects <input id="vol-sfx" type="range" min="0" max="2" step="0.05" value="1"></label>
+  <button class="btn stop" id="stop-all" type="button">Stop all</button>
+</header>
+<main id="main">
+  <p class="note">Everything here is a sketch made in the browser (no recordings), at the level it would play in the game with the sliders at the middle. Choose a pick and leave a note on anything; your picks are kept in this browser and gathered on the <b>Your picks</b> page to copy back. <b>Now</b> plays the sound the game makes today; where the game is silent, it says so.</p>
+</main>
+<script src="../../js/audio.js"></script>
+<script src="engine.js"></script>
+<script src="music.js"></script>
+<script src="sfx-a.js"></script>
+<script src="sfx-b.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const MENU_SRC = '../../audio/the-door-that-should-not-open.mp3', MENU_VOL = 0.14;
+  let ctx = null, musicOut = null, sfxOut = null, sfxKit = null, player = null, playing = null, menuEl = null;
+  let picks = {};
+  try { picks = JSON.parse(localStorage.getItem('soundlab.picks') || '{}') || {}; } catch (e) { picks = {}; }
+  const savePicks = () => { try { localStorage.setItem('soundlab.picks', JSON.stringify(picks)); } catch (e) { /* kept for this visit only */ } };
+
+  function audio() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const comp = ctx.createDynamicsCompressor();   // a safety limiter only: it should rarely act
+    comp.threshold.value = -3; comp.knee.value = 2; comp.ratio.value = 12; comp.attack.value = 0.002; comp.release.value = 0.12;
+    comp.connect(ctx.destination);
+    musicOut = ctx.createGain(); musicOut.gain.value = +$('#vol-music').value; musicOut.connect(comp);
+    sfxOut = ctx.createGain(); sfxOut.gain.value = +$('#vol-sfx').value; sfxOut.connect(comp);
+    sfxKit = Lab.kit(ctx, sfxOut);
+    return ctx;
+  }
+
+  /* ---------- Pages ---------- */
+  const PAGES = [{ id: 'music', name: 'Floor music' }, { id: 'stings', name: 'Stings' }, { id: 'sfx', name: 'Effects' }, { id: 'picks', name: 'Your picks' }];
+  let pageId = location.hash.slice(1) || 'music';
+  function nav() {
+    $('#nav').innerHTML = PAGES.map(p => `<button type="button" data-page="${p.id}" class="${p.id === pageId ? 'on' : ''}">${p.name}</button>`).join('');
+  }
+  function show() {
+    nav();
+    for (const p of PAGES) $('#page-' + p.id).classList.toggle('hidden', p.id !== pageId);
+    if (pageId === 'picks') $('#picks-text').value = picksText();
+  }
+
+  /* ---------- Music ---------- */
+  const LEVELS = ['Map', 'Fight', 'Master'];
+  function musicPage() {
+    const cards = Lab.tracks.slice().sort((a, b) => a.floor - b.floor).map(t => `
+      <div class="card" data-track="${esc(t.id)}">
+        <h3>${t.floor ? 'Floor ' + ['', 'I', 'II', 'III', 'IV', 'V', 'VI'][t.floor] + ': ' : ''}${esc(t.name)}</h3>
+        <div class="meta">${esc(t.key)} · ${t.tempo} beats a minute</div>
+        <p>${esc(t.mood)}</p>
+        <ul>${LEVELS.map((l, i) => t.layers && t.layers[l.toLowerCase()] ? `<li><b>${l}</b>${i ? ' adds' : ''}: ${esc(t.layers[l.toLowerCase()])}</li>` : '').join('')}</ul>
+        <div class="row-btns">
+          <button type="button" class="btn play" data-play="${esc(t.id)}">Play</button>
+          ${LEVELS.map((l, i) => `<button type="button" class="btn lvl ${i === 0 ? 'on' : ''}" data-level="${i}" data-for="${esc(t.id)}">${l}</button>`).join('')}
+        </div>
+        ${pickHtml('music:' + t.id)}
+      </div>`).join('');
+    return `<section><h2>Floor music</h2>
+      <p class="blurb">One theme a floor, in three layers: the Map layer plays on the floor's map and rooms; a fight adds the Fight layer; a master's fight adds the Master layer. Switch the level while it plays to hear the change the game would make. The Congregation's hymn runs through them all.</p>
+      <div class="cards">
+        <div class="card" data-track="menu">
+          <h3>For reference: the menu</h3>
+          <div class="meta">The Door That Should Not Open · C minor · the recording, at its new volume (0.14)</div>
+          <p>The title, its dialogs and the expedition picker. The floors are pitched against this, and matched to its loudness.</p>
+          <div class="row-btns"><button type="button" class="btn play" data-play="menu">Play</button></div>
+        </div>
+        ${cards}
+      </div></section>`;
+  }
+  function stopMusic() {
+    if (player) { player.stop(); player = null; }
+    if (menuEl) menuEl.pause();
+    playing = null;
+    document.querySelectorAll('[data-play]').forEach(b => { b.classList.remove('on'); b.textContent = 'Play'; });
+  }
+  function playTrack(id) {
+    audio();
+    const was = playing;
+    stopMusic();
+    if (was === id) return;
+    playing = id;
+    const b = document.querySelector(`[data-play="${id}"]`);
+    b.classList.add('on'); b.textContent = 'Stop';
+    if (id === 'menu') {
+      if (!menuEl) { menuEl = new Audio(MENU_SRC); menuEl.loop = true; }
+      menuEl.volume = Math.min(1, MENU_VOL * +$('#vol-music').value);
+      menuEl.currentTime = 0; menuEl.play();
+      return;
+    }
+    const t = Lab.tracks.find(x => x.id === id);
+    const lvl = +(document.querySelector(`[data-for="${id}"].lvl.on`)?.dataset.level || 0);
+    const g = ctx.createGain(); g.connect(musicOut);
+    player = Lab.Player(ctx, g, t, { level: lvl, seed: (Math.random() * 1e9) | 0 }).start();
+  }
+
+  /* ---------- Effects and stings ---------- */
+  function pickHtml(key, variants, hasNow) {
+    const p = picks[key] || {};
+    const opts = ['', ...(hasNow ? ['Keep now'] : []), ...(variants || []).map(v => v), 'None: try again'];
+    return `<div class="pick">
+      <select data-pick="${esc(key)}" aria-label="Your pick">${opts.map(o => `<option value="${esc(o)}" ${p.pick === o ? 'selected' : ''}>${o ? esc(o) : 'Your pick…'}</option>`).join('')}</select>
+      <input data-note="${esc(key)}" placeholder="A note (optional)" value="${esc(p.note || '')}">
+    </div>`;
+  }
+  function soundRows(group) {
+    return Lab.sounds.filter(s => s.group === group.id).map(s => {
+      const vs = Object.keys(s.variants);
+      const now = s.now && FD.Audio && FD.Audio.names().includes(s.now)
+        ? `<button type="button" class="btn now" data-now="${esc(s.now)}" title="The game's sound today: ${esc(s.now)}">Now</button>`
+        : `<span class="silent">${s.now ? 'now: ' + esc(s.now) : 'silent now'}</span>`;
+      return `<tr>
+        <td class="name"><b>${esc(s.name)}</b><i>${esc(s.id)}</i></td>
+        <td class="when">${esc(s.when)}${s.notes ? `<em>${esc(s.notes)}</em>` : ''}</td>
+        <td class="listen">${now}${vs.map(v => `<button type="button" class="btn" data-sfx="${esc(s.id)}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</td>
+        <td class="pick">${pickHtml('sfx:' + s.id, vs, !!(s.now && FD.Audio && FD.Audio.names().includes(s.now)))}</td>
+      </tr>`;
+    }).join('');
+  }
+  function groupHtml(group) {
+    const rows = soundRows(group);
+    if (!rows) return '';
+    return `<section id="g-${group.id}"><h2>${esc(group.name)}</h2><p class="blurb">${esc(group.blurb)}</p>
+      <div class="group-tools"><button type="button" class="btn" data-all="${group.id}" data-v="A">Play every A in turn</button><button type="button" class="btn" data-all="${group.id}" data-v="B">Play every B in turn</button></div>
+      <table><thead><tr><th>Sound</th><th>When</th><th>Listen</th><th>Your pick</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+  }
+  function playSfx(id, v) {
+    audio();
+    const s = Lab.sounds.find(x => x.id === id);
+    if (!s || !s.variants[v]) return 0;
+    try { s.variants[v](sfxKit, ctx.currentTime + 0.02, {}); } catch (e) { console.error(id, v, e); }
+    return s.len || 1;
+  }
+  let allTimer = null;
+  function playAll(group, v) {
+    clearTimeout(allTimer);
+    const list = Lab.sounds.filter(s => s.group === group && s.variants[v]);
+    let i = 0;
+    const next = () => {
+      if (i >= list.length) return;
+      const s = list[i++];
+      const row = document.querySelector(`[data-sfx="${s.id}"][data-v="${v}"]`);
+      row?.closest('tr')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const len = playSfx(s.id, v);
+      allTimer = setTimeout(next, (Math.min(len, 4) + 0.7) * 1000);
+    };
+    next();
+  }
+
+  /* ---------- Picks ---------- */
+  function picksText() {
+    const lines = ['Sound Lab picks', ''];
+    const add = (key, label) => { const p = picks[key]; if (p && (p.pick || p.note)) lines.push(`- ${label}: ${p.pick || '(no pick)'}${p.note ? ' — ' + p.note : ''}`); };
+    lines.push('Floor music');
+    Lab.tracks.forEach(t => add('music:' + t.id, `${t.name}`));
+    for (const g of Lab.GROUPS) {
+      const before = lines.length;
+      lines.push('', g.name);
+      Lab.sounds.filter(s => s.group === g.id).forEach(s => add('sfx:' + s.id, `${s.name} (${s.id})`));
+      if (lines.length === before + 2) lines.splice(before);
+    }
+    return lines.join('\n');
+  }
+
+  /* ---------- Build ---------- */
+  const main = $('#main');
+  main.insertAdjacentHTML('beforeend', `
+    <div id="page-music">${musicPage()}</div>
+    <div id="page-stings">${groupHtml(Lab.GROUPS.find(g => g.id === 'stings'))}</div>
+    <div id="page-sfx">
+      <p class="note">Jump to: ${Lab.GROUPS.filter(g => g.id !== 'stings').map(g => `<a href="#g-${g.id}" style="color:#e3c77f">${esc(g.name)}</a>`).join(' · ')}</p>
+      ${Lab.GROUPS.filter(g => g.id !== 'stings').map(groupHtml).join('')}
+    </div>
+    <div id="page-picks"><section><h2>Your picks</h2><p class="blurb">Everything you chose or noted, ready to paste back.</p>
+      <div class="group-tools"><button type="button" class="btn" id="copy-picks">Copy</button><button type="button" class="btn" id="clear-picks">Clear every pick</button></div>
+      <textarea id="picks-text" readonly></textarea></section></div>`);
+  show();
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.page) { pageId = b.dataset.page; history.replaceState(null, '', '#' + pageId); show(); return; }
+    if (b.dataset.play) return playTrack(b.dataset.play);
+    if (b.dataset.level != null) {
+      const id = b.dataset.for;
+      document.querySelectorAll(`[data-for="${id}"].lvl`).forEach(x => x.classList.toggle('on', x === b));
+      if (playing === id && player) player.setLevel(+b.dataset.level);
+      return;
+    }
+    if (b.dataset.sfx) return void playSfx(b.dataset.sfx, b.dataset.v);
+    if (b.dataset.now) { audio(); FD.Audio.muted = false; FD.Audio.play(b.dataset.now, { again: true, n: 3 }); return; }
+    if (b.dataset.all) return playAll(b.dataset.all, b.dataset.v);
+    if (b.id === 'stop-all') { clearTimeout(allTimer); stopMusic(); return; }
+    if (b.id === 'copy-picks') { const t = $('#picks-text'); t.select(); navigator.clipboard?.writeText(t.value).catch(() => document.execCommand('copy')); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); return; }
+    if (b.id === 'clear-picks') {
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Click again to clear every pick'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Clear every pick'; }, 3000); return; }
+      for (const k in picks) delete picks[k]; savePicks(); location.reload();
+    }
+  });
+  document.addEventListener('change', e => {
+    const k = e.target.dataset.pick;
+    if (k) { picks[k] = Object.assign(picks[k] || {}, { pick: e.target.value }); savePicks(); }
+  });
+  document.addEventListener('input', e => {
+    const k = e.target.dataset.note;
+    if (k) { picks[k] = Object.assign(picks[k] || {}, { note: e.target.value }); savePicks(); }
+    if (e.target.id === 'vol-music') { if (musicOut) musicOut.gain.value = +e.target.value; if (menuEl) menuEl.volume = Math.min(1, MENU_VOL * +e.target.value); }
+    if (e.target.id === 'vol-sfx' && sfxOut) sfxOut.gain.value = +e.target.value;
+  });
+})();
+</script>
+</body>
+</html>

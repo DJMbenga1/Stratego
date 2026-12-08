@@ -562,6 +562,11 @@
       bottom: [M.violet.o, M.violet.o, M.violet.m, M.brass.d], right: [M.violet.o, M.violet.m, M.brass.m],
     },
   });
+  // How a clash went (ui.js clashWord): the turn's bevelled plate in the outcome's colour.
+  A['word-good'] = turnBanner(M.moss);
+  A['word-bad'] = turnBanner(M.blood);
+  A['word-warn'] = turnBanner(M.amber);
+  A['word-eld'] = turnBanner(M.violet);
   // An extra action given: the turn's bevelled plate, amber for yours and blood for theirs, so it is never read as a turn.
   A['extra-you'] = turnBanner(M.amber);
   A['extra-foe'] = turnBanner(M.blood);
@@ -634,6 +639,157 @@
   I['base-foe'] = pedestal(M.violet);
   I['base-hid'] = pedestal({ o: '#07060b', d: '#24212e', m: '#353042', l: '#4b4559', h: '#6a6478' });
   I['pshadow'] = (() => { const g = grid(28, 7); for (let y = 0; y < 7; y++) for (let x = 0; x < 28; x++) if (((x + .5 - 14) / 13.5) ** 2 + ((y + .5 - 3.5) / 3.2) ** 2 <= 1) put(g, x, y, 'rgba(3,2,6,.62)'); return g; })();
+  /* Rank marks (owner, 8 Dec 2026: the flat plates looked cheap beside the art, and were hard to see). Each rank is a
+   * numeral drawn by hand, bold (two-pixel strokes), on a badge of its own shape: yours a brass shield with the numeral
+   * cut into it (dark in the groove, the lip below and right of it catching the light); theirs a dark violet seal
+   * with the numeral raised in bone (its shadow below and right). Shapes differ as well as colours. Two sizes: rk-*
+   * on a board of 600 px and more, rks-* below. Each is a strip of ten (0 to 9); the stylesheet picks one. */
+  const NUM = {
+    0: ['.XXXXX.', 'XX...XX', 'XX..XXX', 'XX.X.XX', 'XXX..XX', 'XX...XX', 'XX...XX', 'XX...XX', '.XXXXX.'],
+    1: ['...XX..', '..XXX..', '.XXXX..', '...XX..', '...XX..', '...XX..', '...XX..', '...XX..', '.XXXXXX'],
+    2: ['.XXXXX.', 'XX...XX', '.....XX', '....XX.', '...XX..', '..XX...', '.XX....', 'XX.....', 'XXXXXXX'],
+    3: ['.XXXXX.', 'XX...XX', '.....XX', '...XXX.', '...XXX.', '.....XX', '.....XX', 'XX...XX', '.XXXXX.'],
+    4: ['....XX.', '...XXX.', '..XXXX.', '.XX.XX.', 'XX..XX.', 'XXXXXXX', '....XX.', '....XX.', '...XXXX'],
+    5: ['XXXXXXX', 'XX.....', 'XX.....', 'XXXXXX.', '.....XX', '.....XX', '.....XX', 'XX...XX', '.XXXXX.'],
+    6: ['..XXXX.', '.XX....', 'XX.....', 'XXXXXX.', 'XX...XX', 'XX...XX', 'XX...XX', 'XX...XX', '.XXXXX.'],
+    7: ['XXXXXXX', 'XX...XX', '.....XX', '....XX.', '...XX..', '...XX..', '..XX...', '..XX...', '..XX...'],
+    8: ['.XXXXX.', 'XX...XX', 'XX...XX', '.XXXXX.', 'XX...XX', 'XX...XX', 'XX...XX', 'XX...XX', '.XXXXX.'],
+    9: ['.XXXXX.', 'XX...XX', 'XX...XX', 'XX...XX', '.XXXXXX', '.....XX', '.....XX', '....XX.', '.XXXX..'],
+  };
+  const NUM_S = {
+    0: ['.XXX.', 'X...X', 'X..XX', 'X.X.X', 'XX..X', 'X...X', '.XXX.'],
+    1: ['..X..', '.XX..', 'X.X..', '..X..', '..X..', '..X..', 'XXXXX'],
+    2: ['.XXX.', 'X...X', '....X', '...X.', '..X..', '.X...', 'XXXXX'],
+    3: ['XXXX.', '....X', '....X', '.XXX.', '....X', '....X', 'XXXX.'],
+    4: ['...X.', '..XX.', '.X.X.', 'X..X.', 'XXXXX', '...X.', '...X.'],
+    5: ['XXXXX', 'X....', 'XXXX.', '....X', '....X', 'X...X', '.XXX.'],
+    6: ['..XX.', '.X...', 'X....', 'XXXX.', 'X...X', 'X...X', '.XXX.'],
+    7: ['XXXXX', '....X', '...X.', '..X..', '.X...', '.X...', '.X...'],
+    8: ['.XXX.', 'X...X', 'X...X', '.XXX.', 'X...X', 'X...X', '.XXX.'],
+    9: ['.XXX.', 'X...X', 'X...X', '.XXXX', '....X', '...X.', '.XX..'],
+  };
+  /* Each expedition's soldiers wear their own badge (owner, 8 Dec 2026: "stylize the shields for each expedition"):
+   * the Grand Army a brass shield, the Dig a chipped clay tablet, the Burglars a lock's iron escutcheon, the Order a
+   * sea-green vesica, the Kennel a dog tag, the Asylum a porcelain ward plate, the Works a copper cog, the Watch a
+   * pewter star. All in the same box (17x19, small 11x13), so each sits on its piece alike. The horrors keep one: a
+   * violet seal. Silhouettes are functions of (x, y) in a W x H box. */
+  const inBox = (W, H, x, y) => x >= 0 && y >= 0 && x < W && y < H;
+  const SHAPE = {
+    shield: (W, H) => (x, y) => { if (!inBox(W, H, x, y)) return false; const cx = (W - 1) / 2, top = Math.round(H * .55); if (y < top) return !(y === 0 && (x === 0 || x === W - 1)); const k = (y - top) / (H - 1 - top); return Math.abs(x - cx) <= cx * (1 - k * k * .92) + .2; },
+    seal: (W, H) => (x, y) => inBox(W, H, x, y) && ((x + .5 - W / 2) / (W / 2)) ** 2 + ((y + .5 - H / 2) / (H / 2)) ** 2 <= 1.02,
+    // a clay tablet: rounded corners, a corner broken off at the top right, a nick on the left
+    tablet: (W, H) => (x, y) => { if (!inBox(W, H, x, y)) return false; const r = 2, cxr = x < r ? r - x : x > W - 1 - r ? x - (W - 1 - r) : 0, cyr = y < r ? r - y : y > H - 1 - r ? y - (H - 1 - r) : 0; if (cxr * cxr + cyr * cyr > r * r + .5) return false; if (x + (H - 1 - y) * 0 > W - 1 - Math.max(0, 4 - y) && y < 4) return false; return !(x === 0 && (y === Math.round(H * .6) || y === Math.round(H * .6) + 1)); },
+    // a lock's escutcheon: a round head on a tapering plate, its foot rounded
+    escutcheon: (W, H) => (x, y) => { if (!inBox(W, H, x, y)) return false; const cx = (W - 1) / 2, hr = (W - 1) / 2 + .3, hy = hr; if (y <= hy) return (x - cx) ** 2 + (y - hy) ** 2 <= hr * hr + .5; const k = (y - hy) / (H - 1 - hy); const half = hr * (1 - k * .32); if (y >= H - 2) return Math.abs(x - cx) <= half - (y - (H - 3)) * 1.2; return Math.abs(x - cx) <= half + .2; },
+    // a vesica: two arcs meeting in points above and below
+    vesica: (W, H) => (x, y) => { if (!inBox(W, H, x, y)) return false; const cx = (W - 1) / 2, cy = (H - 1) / 2, ry = H / 2, rx = W / 2 + .2; const t = (y - cy) / ry; return Math.abs(x - cx) <= rx * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - .25 * t * t) + .3; },
+    // a dog tag: a rounded slab with a hole at the top for its ring
+    tag: (W, H) => (x, y) => { if (!inBox(W, H, x, y)) return false; const r = Math.min(4, Math.floor(W / 3)), cxr = x < r ? r - x : x > W - 1 - r ? x - (W - 1 - r) : 0, cyr = y < r ? r - y : y > H - 1 - r ? y - (H - 1 - r) : 0; if (cxr * cxr + cyr * cyr > r * r + .6) return false; const hx = (W - 1) / 2, hy = W > 12 ? 2.5 : 1.5; return (x - hx) ** 2 + (y - hy) ** 2 > (W > 12 ? 1.6 : .6); },
+    // a ward plate: an octagon, its corners cut
+    octagon: (W, H) => (x, y) => { if (!inBox(W, H, x, y)) return false; const c = W > 12 ? 4 : 3, dx = Math.min(x, W - 1 - x), dy = Math.min(y, H - 1 - y); return dx + dy >= c; },
+    // a cog and a star badge: a round boss for the numeral (here), the teeth or the points behind it (UNDER)
+    boss: (W, H) => (x, y) => inBox(W, H, x, y) && Math.hypot(x + .5 - W / 2, (y + .5 - H / 2) * W / H * .96) <= W / 2 - (W > 12 ? 1.6 : .9),
+  };
+  const UNDER = {
+    cog: (W, H) => (x, y) => { if (!inBox(W, H, x, y)) return false; const dx = x + .5 - W / 2, dy = (y + .5 - H / 2) * W / H, d = Math.hypot(dx, dy), n = W > 12 ? 8 : 6; return d <= W / 2 + .2 && Math.cos(Math.atan2(dy, dx) * n + .4) > .1; },
+    star: (W, H) => (x, y) => { if (!inBox(W, H, x, y)) return false; const dx = x + .5 - W / 2, dy = (y + .5 - H / 2) * W / H, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + Math.PI / 2; const k = 1 - Math.abs(((a / (Math.PI / 3)) % 1 + 1) % 1 - .5) * 2; return d <= W / 2 + .4 && k > d / (W / 2) * .8 - .1; },
+  };
+  function rankBadge(W, H, inside, face, glyph, gx, gy, style) {
+    const g = grid(W, H);
+    // what stands behind the face (a cog's teeth, a star's points): darker, lit on its top-left edges
+    if (style.under) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const u = style.under;
+      if (!u(x, y) || inside(x, y)) continue;
+      const edge = !u(x - 1, y) || !u(x + 1, y) || !u(x, y - 1) || !u(x, y + 1);
+      put(g, x, y, edge ? face.o : (!u(x - 1, y) || !u(x, y - 1)) ? face.l : face.d);
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!inside(x, y)) continue;
+      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+      const rim = !edge && (!inside(x - 2, y) || !inside(x + 2, y) || !inside(x, y - 2) || !inside(x, y + 2));
+      // the rim lit on the top and left, in shade on the bottom and right; the face flat (a fleck of grain if it has one)
+      const tl = !inside(x - 2, y) || !inside(x, y - 2), br = !inside(x + 2, y) || !inside(x, y + 2);
+      const f = face.g && hash(x, y, W) < .14 ? face.g : face.f;
+      put(g, x, y, edge ? face.o : rim ? (tl && !br ? face.h : br && !tl ? face.d : face.l) : f);
+    }
+    const on = (x, y) => y >= 0 && y < glyph.length && x >= 0 && x < glyph[0].length && glyph[y][x] === 'X';
+    for (let y = -1; y <= glyph.length; y++) for (let x = -1; x <= glyph[0].length; x++) {
+      const X = gx + x, Y = gy + y;
+      if (on(x, y)) put(g, X, Y, style.ink);
+      else if (style.lip && (on(x - 1, y) || on(x, y - 1))) put(g, X, Y, style.lip);   // the light caught below and right of a cut
+      else if (style.drop && on(x - 1, y - 1)) put(g, X, Y, style.drop);               // a raised numeral's shadow
+    }
+    if (style.post) style.post(g, W, H);
+    return g;
+  }
+  function rankStrip(W, H, inside, face, glyphs, style) {
+    const n0 = glyphs.length || Object.keys(glyphs).length, s = grid(W * n0, H);
+    for (let n = 0; n < n0; n++) {
+      const gl = glyphs[n], b = rankBadge(W, H, inside, face, gl, Math.floor((W - gl[0].length) / 2), style.gy + (gl.dy || 0), style);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) put(s, n * W + x, y, get(b, x, y));
+    }
+    return s;
+  }
+  const rivet = (c, d) => (g, x, y) => { put(g, x, y, c); put(g, x + 1, y + 1, d); };
+  // face: o outline, h lit rim, l rim, d shaded rim, f face, g grain. ink: cut (a dark groove, a lit lip), raised (a
+  // light numeral, its shadow) or painted (ink alone).
+  const BADGES = {
+    grandarmy: { shape: 'shield', face: { o: M.brass.o, h: M.brass.h, l: '#d8ae58', d: M.brass.d, f: '#c89c48' }, ink: { ink: '#2a1808', lip: '#f6e2a0' } },
+    dig: { shape: 'tablet', face: { o: '#1e0d06', h: '#e8a47a', l: '#c87850', d: '#6e3018', f: '#b0603a', g: '#9a5030' }, ink: { ink: '#3a160a', lip: '#e8a47a' } },
+    burglars: { shape: 'escutcheon', face: { o: '#07060b', h: '#6a6478', l: '#4b4559', d: '#16141d', f: '#26232f', g: '#2e2a38' }, ink: { ink: '#e8c060', drop: '#07060b' },
+      post: (g, W, H) => { if (W > 12) { const x = Math.floor(W / 2); rivet('#c89c48', '#5c3f16')(g, x, 1); rivet('#c89c48', '#5c3f16')(g, x, H - 3); } } },
+    order: { shape: 'vesica', face: { o: '#04120f', h: '#9ae0c8', l: '#4fa58e', d: '#1a4a40', f: '#1f5f52', g: '#236a5c' }, ink: { ink: '#dff6ea', drop: '#04120f' } },
+    kennel: { shape: 'tag', face: { o: '#0c0d12', h: '#f2f4f8', l: '#c8ccd6', d: '#5c606c', f: '#a8adb8', g: '#9aa0ac' }, ink: { ink: '#24262e', lip: '#eef0f6' } },
+    asylum: { shape: 'octagon', face: { o: '#0a1030', h: '#5a7ad8', l: '#2a4aa8', d: '#122060', f: '#f2f0ea', g: '#e6e2d8' }, ink: { ink: '#1a2e88' } },
+    works: { shape: 'boss', under: 'cog', face: { o: '#1a0a04', h: '#f0b080', l: '#c8784a', d: '#5c2a12', f: '#7a3e1c', g: '#70381a' }, ink: { ink: '#f8d4a8', drop: '#1a0a04' } },
+    watch: { shape: 'boss', under: 'star', face: { o: '#080a12', h: '#eef0f6', l: '#b4bacb', d: '#4a5068', f: '#9aa2b6', g: '#929aae' }, ink: { ink: '#141a30', lip: '#eef0f6' } },
+  };
+  const BADGE_GY = { shield: [3, 2], tablet: [5, 3], escutcheon: [5, 3], vesica: [5, 3], tag: [6, 4], octagon: [5, 3], boss: [5, 3] };
+  for (const [id, b] of Object.entries(BADGES)) {
+    const und = (W, H) => b.under ? UNDER[b.under](W, H) : null;
+    I['rk-' + id] = rankStrip(17, 19, SHAPE[b.shape](17, 19), b.face, NUM, { ...b.ink, post: b.post, under: und(17, 19), gy: BADGE_GY[b.shape][0] });
+    // the small badge is too small for a lip: plain ink, its shadow kept for a raised numeral
+    I['rks-' + id] = rankStrip(11, 13, SHAPE[b.shape](11, 13), b.face, NUM_S, { ink: b.ink.ink, drop: b.ink.drop, post: b.post, under: und(11, 13), gy: BADGE_GY[b.shape][1] });
+  }
+  const RK_FOE = { o: M.violet.o, h: '#e0a0e8', l: '#a04fae', d: '#3e1c4a', f: '#2a1232' }, RAISED = { ink: '#f6efd9', drop: '#07030a' };
+  I['rk-foe'] = rankStrip(17, 17, SHAPE.seal(17, 17), RK_FOE, NUM, { ...RAISED, gy: 3 });
+  I['rks-foe'] = rankStrip(11, 11, SHAPE.seal(11, 11), RK_FOE, NUM_S, { ...RAISED, gy: 2 });
+  /* The clash's badges (ui.js playClash): the same badges, large (25x29, theirs 27x27), the numerals doubled with their
+   * corners eased (scale2x), and three more faces: 10 a trap (a burst), 11 the book, 12 bare (a rank past 9 is written
+   * over it). Each flies off its piece to meet the other's. */
+  function scale2x(gl) {
+    const H = gl.length, W = gl[0].length, at = (x, y) => y >= 0 && y < H && x >= 0 && x < W && gl[y][x] === 'X';
+    const out = Array.from({ length: H * 2 }, () => new Array(W * 2).fill('.'));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const P = at(x, y), A = at(x, y - 1), B = at(x + 1, y), Cc = at(x - 1, y), Dd = at(x, y + 1);
+      const e = [Cc === A && Cc !== Dd && A !== B ? A : P, A === B && A !== Cc && B !== Dd ? B : P, Dd === Cc && Dd !== B && Cc !== A ? Cc : P, B === Dd && B !== A && Dd !== Cc ? Dd : P];
+      out[y * 2][x * 2] = e[0] ? 'X' : '.'; out[y * 2][x * 2 + 1] = e[1] ? 'X' : '.'; out[y * 2 + 1][x * 2] = e[2] ? 'X' : '.'; out[y * 2 + 1][x * 2 + 1] = e[3] ? 'X' : '.';
+    }
+    return out.map(r => r.join(''));
+  }
+  const NUM_L = Array.from({ length: 10 }, (_, n) => scale2x(NUM[n]));
+  NUM_L.push(
+    // a trap: a burst of spikes
+    ['......XX......', '......XX......', '..X...XX...X..', '..XX..XX..XX..', '...XX.XX.XX...', '....XXXXXX....', 'XXXXXXXXXXXXXX', 'XXXXXXXXXXXXXX',
+      '....XXXXXX....', '...XX.XX.XX...', '..XX..XX..XX..', '..X...XX...X..', '......XX......', '......XX......', '..............', '..............', '..............', '..............'],
+    // the book: standing, its pages at the right, a band across it
+    ['.XXXXXXXXXX...', 'XX........XX..', 'XX........XXX.', 'XX.XXXXXX.XXX.', 'XX........XXX.', 'XX.XXXXXX.XXX.', 'XX........XXX.', 'XXXXXXXXXXXXX.',
+      'XX........XXX.', 'XX.XXXXX..XXX.', 'XX........XXX.', 'XX........XXX.', 'XX........XXX.', 'XXXXXXXXXXXXX.', '.XXXXXXXXXXXX.', '..............', '..............', '..............'],
+    ['..............']);
+  NUM_L[10].dy = 2; NUM_L[11].dy = 1;
+  const BADGE_GY_L = { shield: 4, tablet: 6, escutcheon: 7, vesica: 6, tag: 7, octagon: 6, boss: 6 };
+  for (const [id, b] of Object.entries(BADGES)) {
+    I['rkl-' + id] = rankStrip(25, 29, SHAPE[b.shape](25, 29), b.face, NUM_L, { ...b.ink, post: b.post, under: b.under ? UNDER[b.under](25, 29) : null, gy: BADGE_GY_L[b.shape] });
+  }
+  I['rkl-foe'] = rankStrip(27, 27, SHAPE.seal(27, 27), RK_FOE, NUM_L, { ...RAISED, gy: 5 });
+  // A clash's loser: its badge cracks, a jagged split from top to foot, lit on its left lip.
+  I['rkl-crack'] = (() => {
+    const g = grid(27, 29), path = [13, 13, 12, 12, 11, 12, 13, 14, 14, 13, 12, 12, 13, 14, 15, 15, 14, 13, 13, 12, 11, 11, 12, 13, 14, 14, 13, 13, 12];
+    path.forEach((x, y) => { put(g, x, y, '#07060b'); put(g, x + 1, y, y % 3 ? '#07060b' : null); put(g, x - 1, y, '#f6efd9'); });
+    for (const [x, y] of [[15, 6], [16, 7], [17, 7], [10, 18], [9, 19], [8, 19], [16, 15], [17, 16]]) put(g, x, y, '#07060b');
+    return g;
+  })();
+  FD.RANK_BADGES = Object.keys(BADGES);
   /* ---------- The restricted stacks (owner, 2 Dec 2026): the screens between fights ----------
    * Deep shelves with gaps where something watches, a violet fog over their floor, ink dripping from a heading,
    * a candle's burn. The wear on each card and page (damp edges, mould) is drawn to its size in ui.js. */
