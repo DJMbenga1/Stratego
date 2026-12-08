@@ -3320,6 +3320,12 @@
     else if (ev.wireKill && ev.side !== 'player') SND.play('exp-watch-cross');
     else if (!ev.pass && ev.side !== 'player' && poolsOf(g) < (before.pools || 0) && ev.pieceId && byId(ev.pieceId) && !byId(ev.pieceId).alive) SND.play('exp-order-drown');
     else SND.play(...(ev.pass ? ['move'] : routed ? ['brd-route'] : moveSound(ev)));
+    // The music breathes (js/audio.js, BREATH): each moment of the fight warms the heat its drums follow (a clash more
+    // than a step, a fall more again, a master waking most), and a warm enough one calls the music back from a rest.
+    if (SND.stir) {
+      SND.stir(ev.woke ? 'wake' : ev.attack ? 'clash' : ev.action ? 'action' : ev.pass ? null : 'move');
+      if (g.pieces.some(p => !p.alive && before.alive.has(p.id))) SND.stir('fall');
+    }
     // A master's waking says its own twist and its pieces shown (below).
     const woke = !!(ev.woke && run.fight && run.fight.boss);
     if (!woke && ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('know-reveal'), 120);

@@ -161,3 +161,65 @@ test('in the game: the floor music follows the menus, a descent\'s map and a fig
     await browser.close();
   }
 });
+
+/* The music breathes (owner, 8 Dec 2026: "the music in battles/map drones a bit too much ... make it fade away and come
+ * back quietly, or respond to moments of action"; js/audio.js BREATH). With its numbers shortened: a theme plays, fades
+ * away to a rest, and comes back quietly; a fight's drums follow the heat of the action, which cools; a clash in a rest
+ * calls the music back at once, in a fight, never on the map; a fight beginning calls it back too. */
+test('in the game: the floor music rests and comes back, and a fight\'s drums follow the action', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(GAME_URL);
+    await page.locator('[data-act="quick"]').click();
+    await page.waitForFunction(() => FD.Audio.musicState().floor === 1);
+    const state = () => page.evaluate(() => FD.Audio.musicState());
+    // Shorter breaths, and a fresh theme to take them.
+    await page.evaluate(() => {
+      Object.assign(FD.Audio.breath, { play: [1, 1], out: 0.6, rest: [1.5, 1.5], back: 0.6, rise: 0.6, wake: 0.3, heatHalf: 1 });
+      FD.Audio.music(null); FD.Audio.music(1, 1);
+    });
+    let s = await state();
+    assert.deepEqual([s.floor, s.level, s.phase], [1, 1, 'play']);
+    assert.ok(s.heat >= 0.5, 'a fight begins warm');
+    // A clash warms the heat, and the fight's layer rises above its bed toward full.
+    await page.evaluate(() => { FD.Audio.stir('clash'); FD.Audio.stir('fall'); });
+    s = await state();
+    assert.ok(s.heat > 0.9, `a clash and a fall warm it: ${s.heat}`);
+    await page.waitForFunction(() => FD.Audio.musicState().layers.fight > 0.7, null, { timeout: 5000 });
+    // Quiet: the heat cools, the theme rests (silent), and its drums sink to their bed.
+    await page.waitForFunction(() => FD.Audio.musicState().phase === 'rest', null, { timeout: 15000 });
+    await page.waitForFunction(() => FD.Audio.musicState().presence < 0.15, null, { timeout: 5000 });
+    s = await state();
+    assert.ok(s.heat < 0.35, `cooled: ${s.heat}`);
+    assert.ok(s.layers.fight < 0.7, `the drums sink toward their bed: ${s.layers.fight}`);
+    // A clash in the rest calls it back at once.
+    await page.evaluate(() => FD.Audio.stir('clash'));
+    assert.equal((await state()).phase, 'play');
+    await page.waitForFunction(() => FD.Audio.musicState().presence > 0.5, null, { timeout: 5000 });
+    // Left alone, it rests and comes back of itself.
+    await page.waitForFunction(() => FD.Audio.musicState().phase === 'rest', null, { timeout: 15000 });
+    await page.waitForFunction(() => FD.Audio.musicState().phase === 'play', null, { timeout: 15000 });
+    // On the map a clash never calls it back; a fight beginning does.
+    await page.evaluate(() => { FD.Audio.music(null); FD.Audio.music(1, 0); });
+    await page.waitForFunction(() => FD.Audio.musicState().phase === 'rest', null, { timeout: 15000 });
+    await page.evaluate(() => FD.Audio.stir('clash'));
+    assert.equal((await state()).phase, 'rest', 'the map keeps its rest');
+    await page.evaluate(() => FD.Audio.music(1, 1));
+    s = await state();
+    assert.deepEqual([s.phase, s.level], ['play', 1], 'a fight beginning calls it back');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the fight tells the music its moments: a move, a clash, a fall, an action, a master waking', () => {
+  const ui = fs.readFileSync(path.join(ROOT, 'js', 'ui.js'), 'utf8');
+  assert.match(ui, /SND\.stir\(ev\.woke \? 'wake' : ev\.attack \? 'clash' : ev\.action \? 'action' : ev\.pass \? null : 'move'\)/);
+  assert.match(ui, /SND\.stir\('fall'\)/);
+});
