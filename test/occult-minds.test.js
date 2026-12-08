@@ -180,7 +180,10 @@ test('the Clear Flame: Lucid as the fight begins, each 2 keeps a Recon (one choi
   assert.equal(kept.length, twos.length);
   assert.ok(kept.every(b => b.type === 'recon' && b.group === kept[0].group));
   assert.equal(bank(begun({ lore: { clearFlame: 1 }, sanity: [20, 40] }).fight.game, 'clearFlame').length, 0, 'Steady');
-  assert.equal(new Set(bank(begun({ lore: { clearFlame: 2 } }).fight.game, 'clearFlame').map(b => b.group)).size, 2, 'a copy each');
+  // Two copies: one choice group, two choices in it (a counted group: js/revisions.js drop).
+  const two = bank(begun({ lore: { clearFlame: 2 } }).fight.game, 'clearFlame');
+  assert.equal(two.length, twos.length);
+  assert.ok(two.every(b => b.n === 2 && b.group === two[0].group), 'a copy each');
 });
 
 test('the Circle Below: your trap nearest the horrors keeps a free step a copy', () => {

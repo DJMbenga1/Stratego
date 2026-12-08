@@ -324,6 +324,35 @@ test('the Perfect Specimen: four mutations or more keep a move each fight, no at
   assert.ok(!movesOf(r, 'p0').length, 'a Rooted soldier never moves by it (its move may not attack)');
 });
 
+test('the Perfect Specimen held many times: one counted entry a soldier, however many copies (never one a copy)', () => {
+  const mk = k => started(hand([['major', 4, 2, Q('gills', 'lidless', 'secondHeart', 'stoneBones')], ['runner', 5, 0, Q('gills')]], [['colonel', 0, 2]], { perfectSpecimen: k }));
+  const three = bank(mk(3)).filter(b => b.src === 'perfectSpecimen');
+  assert.equal(three.length, 1);
+  assert.equal(three[0].n, 3);
+  // Copies past Engine.MANY saturate there, and the bank still holds one entry.
+  const many = bank(mk(Engine.MANY * 4)).filter(b => b.src === 'perfectSpecimen');
+  assert.equal(many.length, 1);
+  assert.equal(many[0].n, Engine.MANY);
+});
+
+test('a counted group: a draw takes one choice, a copy from every soldier of its group; the last copy clears them all', () => {
+  const kept = n => [{ src: 'test', type: 'move', noAttack: true, by: 'p0', group: 'g', n }, { src: 'test', type: 'move', noAttack: true, by: 'p1', group: 'g', n },
+    { src: 'other', type: 'move', noAttack: true, by: 'p1', n }];
+  const draw = (s, by) => {
+    const t = Engine.ACTIONS.drawBanked.targets(Engine.viewFor(s, 'player'), 'player').find(x => x.by === by && x.src === 'test');
+    assert.ok(t, 'a target for ' + by);
+    assert.ok(Engine.useAction(s, 'player', 'drawBanked', t));
+  };
+  const s = hand([['major', 4, 2], ['runner', 5, 0]], [['colonel', 0, 2]]);
+  s.memo.player.bank = kept(2);
+  draw(s, 'p1');
+  assert.deepEqual(bank(s).map(b => [b.src, b.by, b.n]), [['test', 'p0', 1], ['test', 'p1', 1], ['other', 'p1', 2]], 'one choice gone from each; the other source untouched');
+  const t = hand([['major', 4, 2], ['runner', 5, 0]], [['colonel', 0, 2]]);
+  t.memo.player.bank = kept(1).map(b => (delete b.n, b));
+  draw(t, 'p0');
+  assert.deepEqual(bank(t).map(b => [b.src, b.by]), [['other', 'p1']], 'the group spent');
+});
+
 test('the Anatomist’s Notes: every three mutations taken, a free draft, one a floor a copy; its own gift never counts', () => {
   const run = Run.newRun({ seed: 11, start: 'grandarmy' });
   run.relics.push('anatomists_notes');
@@ -411,8 +440,9 @@ test('Lidless and Pale Hunger: the hunger still starts it face up', () => {
 });
 
 test('Stone Bones and an extra move: a resting soldier takes none', () => {
-  const s = hand([['major', 4, 2, Q('stoneBones')], ['runner', 5, 0]], [['colonel', 0, 2]]);
+  const s = hand([['major', 4, 2, Q('stoneBones')], ['runner', 5, 0]], [['seer', 3, 2], ['colonel', 0, 2]]);
   go(s, 'p0', 3, 2);
+  assert.ok(Engine.byId(s, 'p0').alive && !Engine.byId(s, 'e0').alive, 'its attack won');
   endTurn(s);
   s.extra.player = { armed: true, src: 'test', type: 'move', lock: { only: 'p0' } };
   assert.ok(!movesOf(s, 'p0').length, 'resting');

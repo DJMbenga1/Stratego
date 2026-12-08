@@ -73,6 +73,52 @@ async function checkFactionActions(page, actions) {
   }
 }
 
+test('the menu music plays at half its old volume on the title and the expedition picker, and stops when a descent begins', async t => {
+  let browser = null;
+  if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
+  if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    // Keep each Audio the page makes, to read whether it plays.
+    await page.addInitScript(() => {
+      const Made = window.Audio;
+      window.__tracks = [];
+      window.Audio = function (src) { const a = new Made(src); window.__tracks.push(a); return a; };
+    });
+    await page.goto(GAME_URL);
+    const music = () => page.evaluate(() => {
+      const a = window.__tracks.find(x => /the-door-that-should-not-open/.test(x.src));
+      return { on: FD.Audio.menuOn, playing: !!a && !a.paused, volume: a ? a.volume : null, at: a ? a.currentTime : null, tracks: window.__tracks.length };
+    });
+    const playing = () => page.waitForFunction(() => window.__tracks.some(a => !a.paused && a.currentTime > 0));
+    await page.locator('[data-act="howto"]').first().click();   // the first gesture starts it, on a dialog over the title
+    await playing();
+    let m = await music();
+    assert.equal(m.on, true);
+    assert.equal(m.volume, 0.14, 'half the old 0.28');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-act="starts"]').click();
+    await page.locator('#expedition-name').waitFor();
+    m = await music();
+    assert.deepEqual([m.on, m.playing, m.tracks], [true, true, 1], 'the same loop plays on in the expedition picker');
+    const before = m.at;
+    await page.locator('[data-act="title"]').first().click();   // back to the title: still the same loop, not restarted
+    await page.locator('[data-act="starts"]').waitFor();
+    m = await music();
+    assert.ok(m.playing && m.at >= before, `it plays on (${before} then ${m.at})`);
+    await page.locator('[data-act="starts"]').click();
+    await page.locator('[data-act="begin"]').click();
+    await page.waitForFunction(() => !!localStorage.getItem('facedown.run'));
+    m = await music();
+    assert.deepEqual([m.on, m.playing, m.at], [false, false, 0], 'entering an expedition stops it and rewinds it');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('the expedition wheel keeps all expeditions open, details and navigation usable on desktop and touch', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }

@@ -4003,7 +4003,8 @@
     const flame = mindOf(run) === 'lucid' ? loreCount(run, 'clearFlame') : 0;
     const twos = mine.filter(p => INFO[p.type].mover && INFO[p.type].rank === 2);
     if (flame && twos.length) {
-      for (let i = 0; i < flame; i++) bank.push(...twos.map(p => ({ src: 'clearFlame', type: 'recon', by: p.id, group: 'flame' + i })));
+      // One counted group: each of the flame's copies is one choice of a 2 (js/revisions.js drop).
+      bank.push(...twos.map(p => Object.assign({ src: 'clearFlame', type: 'recon', by: p.id, group: 'flame' }, flame > 1 ? { n: flame } : {})));
       sev.fired.push({ rule: 'clearFlame', side: 'player', ids: twos.map(p => p.id), data: { n: flame }, seen: 'owner' });
     }
     const circle = pactCount(run, 'circleBelow');
@@ -4025,7 +4026,8 @@
     f.whispered = true;
     const list = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0 && INFO[p.type].mover && Engine.mutationsOf(p) > 0);
     if (!list.length) return;
-    for (let i = 0; i < n; i++) g.memo.player.bank = (g.memo.player.bank || []).concat(list.map(p => ({ src: 'whisperingDark', type: 'move', noAttack: true, by: p.id, group: 'whisper' + i })));
+    // One counted group: each copy is one choice among the mutated soldiers (js/revisions.js drop).
+    g.memo.player.bank = (g.memo.player.bank || []).concat(list.map(p => Object.assign({ src: 'whisperingDark', type: 'move', noAttack: true, by: p.id, group: 'whisper' }, n > 1 ? { n } : {})));
     if (sev) sev.fired.push({ rule: 'whisperingDark', side: 'player', ids: list.map(p => p.id), data: { n }, seen: 'owner' });
   }
   // The gifts a master leaves, waiting on the map, a copy each: the Heretic's Gospel (a rite), the Endless Muster (a
@@ -6215,8 +6217,16 @@
     if (vesselUid == null || bindWhy(run, keepUid, vesselUid)) return null;
     const k = run.army.find(u => u.uid === keepUid), v = run.army.find(u => u.uid === vesselUid);
     const from = k.type, to = bindResult(run, k, v);
-    // Every copy of every ability of both (docs/STACKING.md 4.3: a piece may hold an ability any number of times).
-    for (const q of v.quirks || []) k.quirks.push(q);
+    // Every copy of every ability of both (docs/STACKING.md 4.3: a piece may hold an ability any number of times). A
+    // mutation is one copy and keeps its exclusions (C.mutationFits): one the piece holds already, or that it cannot take,
+    // goes with the vessel; one lent for the floor (the Last Covenant, u.lent) stays lent, so binding never keeps it.
+    for (const q of v.quirks || []) {
+      if (C.MUTATIONS[q]) {
+        if (!C.mutationFits(q, to, run.startId, k.quirks)) continue;
+        if ((v.lent || []).includes(q)) (k.lent ||= []).push(q);
+      }
+      k.quirks.push(q);
+    }
     k.kills += v.kills || 0;
     const r = to !== k.type ? becomes(run, k, to) : { from, to, unit: k, changed: keepAbilities(run, k, k.type) };
     // The tide's mark: one of the Order's own (C.TIDE_MARKS), each with its price; a common one if it holds them all.
