@@ -411,8 +411,9 @@ test('Lidless and Pale Hunger: the hunger still starts it face up', () => {
 });
 
 test('Stone Bones and an extra move: a resting soldier takes none', () => {
-  const s = hand([['major', 4, 2, Q('stoneBones')], ['runner', 5, 0]], [['colonel', 0, 2]]);
+  const s = hand([['major', 4, 2, Q('stoneBones')], ['runner', 5, 0]], [['seer', 3, 2], ['colonel', 0, 2]]);
   go(s, 'p0', 3, 2);
+  assert.ok(Engine.byId(s, 'p0').alive && !Engine.byId(s, 'e0').alive, 'its attack won');
   endTurn(s);
   s.extra.player = { armed: true, src: 'test', type: 'move', lock: { only: 'p0' } };
   assert.ok(!movesOf(s, 'p0').length, 'resting');

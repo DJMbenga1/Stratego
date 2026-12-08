@@ -140,7 +140,7 @@ test('two still pieces never ask each other: a resting engine and a resting Ston
   const s = Engine.createGame('skirmish');
   const mk = (id, owner, type, r, c, extra) => Object.assign({ id, owner, type, r, c, alive: true, revealed: true, seen: 'fight', mask: null, moved: false, movedFar: false,
     far: 0, steps: 0, lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: owner === 'player' ? 'u' + id : null }, extra || {});
-  // The Barnacled rest as an engine does (on an even turn); Stone Bones rests the turn after it moved.
+  // The Barnacled rest as an engine does (on an even turn); Stone Bones rests the turn after it attacked.
   s.pieces = [mk('p0', 'player', 'major', 4, 2, { quirks: ['stoneBones'], boneTurn: 1 }), mk('p1', 'player', 'runner', 5, 0, { quirks: ['barnacled'] }),
     mk('e0', 'enemy', 'colonel', 0, 2), mk('e1', 'enemy', 'warlord', 0, 5)];
   s.phase = 'battle'; s.turn = 'player'; s.turnCount = 2; s.moves = { player: 1, enemy: 1 };

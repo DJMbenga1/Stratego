@@ -94,7 +94,7 @@ own (`js/art-icons.js`).
 | Predatory Limbs | once a turn, after its attack destroys a horror, one step more, no attack | never draws back | `occultFlesh`, the draw-back rules |
 | Second Heart | the first fall in a fight stands it up on its back row (after Hollow Return) | that first fall costs 2 sanity more | `secondHeart` |
 | The Long Arm | attacks a horror two squares away in a line over one empty square; a win takes its square | never fields on the back row | `rawMoves`, the lineup |
-| Stone Bones | defends one rank higher | after a turn it moves it rests through the next; an extra move never stirs it | the counts, `boneRests` |
+| Stone Bones | defends one rank higher | after a turn it attacks it rests through the next; an extra move never stirs it (Milestone 6: after a turn it moved, measured too dear) | the counts, `boneRests` |
 | The Second Arm | once a fight, after it wins an attack, an attack on a horror beside it | 2 sanity, paid when taken | `occultFlesh`, the run |
 | The Unblinking | once a turn, a Recon that teaches the first thing of a hidden horror keeps a Recon for another | 1 sanity a kept Recon, paid when drawn | `Engine.afterRecon`, the run |
 | The Brood Within | the host's first fall leaves a shown 2 of the brood beside it, for that fight only | its falls cost 2 sanity more | `broodWithin` |

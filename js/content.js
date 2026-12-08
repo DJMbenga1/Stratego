@@ -443,7 +443,7 @@
     longArm: { name: 'The Long Arm', icon: 'i_long_arm', price: 10, flesh: true,
       text: 'Attacks a horror two squares away in a line, over one empty square, and takes its square if it wins. It never fields on your back row.' },
     stoneBones: { name: 'Stone Bones', icon: 'i_stone', price: 10, flesh: true, excludes: ['phaseFlesh'],
-      text: 'Defends one rank higher. After a turn it moves, it rests through your next turn; an extra move never stirs it.' },
+      text: 'Defends one rank higher. After a turn it attacks, it rests through your next turn; an extra move never stirs it.' },
     secondArm: { name: 'The Second Arm', icon: 'i_second_arm', price: 12, flesh: true, cost: 2,
       text: 'Once a fight, after it wins an attack, it may attack a horror beside it at once, for 2 sanity.' },
     unblinking: { name: 'The Unblinking', icon: 'i_unblinking', price: 10, flesh: true, cost: 1,

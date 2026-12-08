@@ -2346,7 +2346,7 @@
     if (!INFO[p.mask] || !INFO[p.mask].mover) return true;
     return gated(s, p.owner) && !gatesLapse(s, p.owner) && !gateOk(s, p, move, p.mask);
   }
-  // Stone Bones: the side's turn count when it last moved (p.boneTurn); it rests this turn and the next.
+  // Stone Bones: the side's turn count when it last attacked (p.boneTurn); it rests this turn and the next.
   const boneRests = (s, p) => hasQuirk(p, 'stoneBones') && p.boneTurn != null && abilityHeld(s, p, 'stoneBones') &&
     ((s.moves && s.moves[p.owner]) || 0) - p.boneTurn < 2;
   /* Rooted Flesh (a mutation): nothing but its own move shifts it, and it takes no extra move but an attack (rootedHolds);
@@ -2402,8 +2402,8 @@
       if (hasQuirk(p, 'auxiliaryDrive') && quirkN(s, p, 'auxiliaryDrive') && (p.steam || 0) >= 2) return rawMoves(Object.assign({}, s, { turnCount: s.turnCount + 1 }), p).filter(x => Math.abs(x.r - p.r) + Math.abs(x.c - p.c) === 1 && !x.tunnel && !x.burrow && !x.through && !x.vault);
       return out;
     }
-    // Stone Bones (a mutation): after a turn it moved, it rests through the next of its side's turns (extra moves of the
-    // turn it moved included), unless nothing else of its side could move.
+    // Stone Bones (a mutation): after a turn it attacked, it rests through the next of its side's turns (extra moves of the
+    // turn it attacked included), unless nothing else of its side could move.
     // The others are read with no extra move armed: an extra locked to it shuts them out, and must not wake it.
     if (boneRests(s, p) && s.phase === 'battle' &&
         s.pieces.some(q => q !== p && q.owner === p.owner && q.alive && !stillNow(s, q) && INFO[q.type] && (INFO[q.type].mover || q.moveOnce > 0) && rawMoves(locked ? Object.assign({}, s, { extra: null }) : s, q).length)) return out;
@@ -3520,7 +3520,8 @@
       // Steam remains available while computing the clash, and is spent before combat hooks run.
       if (dist > 1) p.movedFar = true;
       p.steps = (p.steps || 0) + 1;
-      if (hasQuirk(p, 'stoneBones')) p.boneTurn = (s.moves && s.moves[me]) || 0;
+      // Stone Bones tires after a blow: an attack (one a wire did not stop short) rests it through the next turn.
+      if (hasQuirk(p, 'stoneBones') && legal.attack && !hit) p.boneTurn = (s.moves && s.moves[me]) || 0;
       if (hasQuirk(p, 'rootedFlesh')) p.rootTurn = (s.moves && s.moves[me]) || 0;
       p.far = Math.max(p.far || 0, dist);
       // The Pedlar’s Barrow: a trap steps as often as it likes (no count); Creeping spends one of its steps.
@@ -4369,7 +4370,7 @@
             quirks: (p.quirks || []).slice(), killedBy, pile, piled: !!p.piled, borrowed: !!p.borrowed,
             mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, seatThefts: p.seatThefts || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
             lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.combatMark ? { combatMark: { ...p.combatMark } } : {}), ...(p.barbs != null ? { barbs: p.barbs } : {}),
-            // Stone Bones' rest (js/occult.js): the turn it last moved, so its own legal moves see it resting.
+            // Stone Bones' rest (js/occult.js): the turn it last attacked, so its own legal moves see it resting.
             ...(p.boneTurn != null ? { boneTurn: p.boneTurn } : {}), ...(p.rootTurn != null ? { rootTurn: p.rootTurn } : {}),
             // A piece of this fight only (the Unnatural Host's): its owner knows no rite stands it up again.
             ...(p.temp ? { temp: true } : {}) };
