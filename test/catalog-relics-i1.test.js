@@ -52,42 +52,51 @@ test('batch I1: every relic has its flag, icon, stack line and mod defaults, and
 });
 
 /* ---------- The Grand Army ---------- */
-test('The Colonel’s Epaulettes: each milestone a kill earlier (two copies, two), never before the 1st, and none comes twice', () => {
+// The milestones are the 5th, 15th and 25th kill (owner, 8 Dec 2026); the Epaulettes bring each two kills earlier a copy.
+test('The Colonel’s Epaulettes: each milestone two kills earlier (two copies, four), never before the 1st, and none comes twice', () => {
   const run = descent(['colonels_epaulettes']);
   const u = movers(run)[0], s = summary();
   u.quirks = [];
-  u.kills = 1;
+  u.kills = 3;
   Run.veteranMilestones(run, u, 0, s);
-  assert.equal(s.quirks.length, 1, 'the 1st kill teaches the common');
+  assert.equal(s.quirks.length, 1, 'the 3rd kill teaches the common');
   assert.equal(C.QUIRKS[s.quirks[0].quirk].tier || 1, 1);
   assert.equal(u.dev.vet, 1);
-  u.kills = 3;
-  Run.veteranMilestones(run, u, 1, s);
-  assert.equal(s.quirks.length, 1, 'nothing at the 3rd, and the 1st is not taught again');
-  u.kills = 4;
+  u.kills = 12;
   Run.veteranMilestones(run, u, 3, s);
-  assert.equal(s.quirks.length, 2, 'the 4th teaches the uncommon');
+  assert.equal(s.quirks.length, 1, 'nothing at the 12th, and the 3rd is not taught again');
+  u.kills = 13;
+  Run.veteranMilestones(run, u, 12, s);
+  assert.equal(s.quirks.length, 2, 'the 13th teaches the uncommon');
   // The relic lost (eaten, sold): the milestones passed stay passed.
   run.relics = run.relics.filter(id => id !== 'colonels_epaulettes');
-  u.kills = 5;
-  Run.veteranMilestones(run, u, 4, s);
-  assert.equal(s.quirks.length, 2, 'the 5th is the milestone already taken at the 4th');
-  // Two copies: 2 kills earlier; a soldier past a milestone when it took them is not taught it again.
+  u.kills = 15;
+  Run.veteranMilestones(run, u, 13, s);
+  assert.equal(s.quirks.length, 2, 'the 15th is the milestone already taken at the 13th');
+  // Two copies: 4 kills earlier; a soldier past a milestone when it took them is not taught it again.
   const two = descent(['colonels_epaulettes', 'colonels_epaulettes']);
   const v = movers(two)[1], t = summary();
   v.quirks = [];
-  v.kills = 3;
-  Run.veteranMilestones(two, v, 2, t);
-  assert.deepEqual(t.quirks.map(x => C.QUIRKS[x.quirk].tier || 1), [2], 'the 2nd was passed before; the 3rd is the uncommon');
-  // Without the relic, the Veterans' milestones are as before and nothing is written on the soldier.
+  v.kills = 11;
+  Run.veteranMilestones(two, v, 5, t);
+  assert.deepEqual(t.quirks.map(x => C.QUIRKS[x.quirk].tier || 1), [2], 'the 5th was passed before; the 11th is the uncommon');
+  const one = descent(['colonels_epaulettes', 'colonels_epaulettes']), o = movers(one)[0], ot = summary();
+  o.quirks = [];
+  o.kills = 1;
+  Run.veteranMilestones(one, o, 0, ot);
+  assert.equal(ot.quirks.length, 1, 'two copies: the common at the 1st');
+  // Without the relic, the Veterans' milestones are the 5th, 15th and 25th, and nothing is written on the soldier.
   const plain = descent([]), w = movers(plain)[0], p = summary();
-  w.kills = 2;
-  Run.veteranMilestones(plain, w, 1, p);
+  w.kills = 4;
+  Run.veteranMilestones(plain, w, 0, p);
+  assert.equal(p.quirks.length, 0, 'no milestone before the 5th without the relic');
+  w.kills = 5;
+  Run.veteranMilestones(plain, w, 4, p);
   assert.equal(p.quirks.length, 1);
   assert.equal(w.dev && w.dev.vet, undefined);
-  w.kills = 4;
-  Run.veteranMilestones(plain, w, 2, p);
-  assert.equal(p.quirks.length, 1, 'no milestone at the 4th without the relic');
+  w.kills = 13;
+  Run.veteranMilestones(plain, w, 5, p);
+  assert.equal(p.quirks.length, 1, 'no milestone at the 13th without the relic');
 });
 
 test('The Colonel’s Will: a milestone’s ability is learned by another soldier (the one holding fewest), a copy each, and teaches no one else', () => {
@@ -95,9 +104,9 @@ test('The Colonel’s Will: a milestone’s ability is learned by another soldie
   const [vet, a, b] = movers(run);
   for (const u of run.army) u.quirks = [];
   a.quirks = ['steady'];
-  vet.kills = 2;
+  vet.kills = 5;
   const s = summary();
-  Run.veteranMilestones(run, vet, 1, s);
+  Run.veteranMilestones(run, vet, 4, s);
   const q = s.quirks[0].quirk;
   const heirs = s.quirks.filter(x => x.by === 'colonelsWill');
   assert.equal(heirs.length, 1);
@@ -109,8 +118,8 @@ test('The Colonel’s Will: a milestone’s ability is learned by another soldie
   const two = descent(['colonels_will', 'colonels_will']);
   for (const u of two.army) u.quirks = [];
   const v2 = movers(two)[0], t = summary();
-  v2.kills = 2;
-  Run.veteranMilestones(two, v2, 1, t);
+  v2.kills = 5;
+  Run.veteranMilestones(two, v2, 4, t);
   const by = t.quirks.filter(x => x.by === 'colonelsWill');
   assert.equal(by.length, 2);
   assert.notEqual(by[0].name + by[0].type, '');
@@ -292,12 +301,12 @@ function offOnce(flags) {
   const [vet, a] = movers(ga);
   vet.quirks = fitting(ga, vet.type, a.type).slice(0, 2);
   a.quirks = [];
-  vet.kills = 1;
+  vet.kills = 3;
   const s = summary();
   Run.veteranMilestones(ga, vet, 0, s);
   assert.equal(s.quirks.length, 0, 'no Epaulettes');
-  vet.kills = 2;
-  Run.veteranMilestones(ga, vet, 1, s);
+  vet.kills = 5;
+  Run.veteranMilestones(ga, vet, 3, s);
   assert.equal(s.quirks.filter(x => x.by === 'colonelsWill').length, 0, 'no Will');
   Run.catalogDevelop(ga, ending(ga, [a], [vet]), true, summary());
   assert.equal((ga.catalogQueue || []).length, 0, 'no Standard');

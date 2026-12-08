@@ -157,7 +157,7 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | The Alpha’s Studded Collar (spec: The Alpha’s Death) | Kennel | **Built, batch I1** | apart from the Oilcloth Will (spec: The Black Testament) (any soldier, every ability) and the Broken Colour-Staff (spec: The Broken Standard) (a veteran, two, chosen) |
 | The Colonel's Epaulettes | Grand Army | **Built, batch I1** | the Veterans' milestones only, never the veteran mark Colours of the Old Regiment reads |
 | The Broken Colour-Staff (spec: The Broken Standard) | Grand Army | **Built, batch I1** | narrower than the Oilcloth Will (spec: The Black Testament): a veteran, two abilities, the heir chosen among those that fought |
-| The Colonel's Will | Grand Army | **Built, batch I1** | the milestone abilities only (2nd, 5th, 8th kill), not the flagged Veterans' choice |
+| The Colonel's Will | Grand Army | **Built, batch I1** | the milestone abilities only (5th, 15th, 25th kill), not the flagged Veterans' choice |
 | The Boston Calling Card | Burglars | **Built, batch I3** | beside the doctrine's three disguises (deploy only) and the Sleight: a disguise won back in the fight, put on free |
 | The Crooked Purse | Burglars | **Built, batch I3** | reads the bribe (Buy, 40 silver); the price is the run's, written while held |
 | The Two-Handed Bill of Sale (spec: The Crooked Contract) | Burglars | **Built, batch I3** | beside the take's 25% off: a quarter more, one purchase at a time |
@@ -597,7 +597,7 @@ fight (js/catalog-relics.js).
 
 | Relic | Rarity | Rule (as printed) | Copies |
 | --- | --- | --- | --- |
-| The Colonel's Epaulettes (`colonels_epaulettes`) | uncommon | Each ability a veteran learns by its kills comes one kill earlier: at the 1st, 4th and 7th kill, not the 2nd, 5th and 8th. None comes twice. | Each ability 2 kills earlier, never before the 1st. |
+| The Colonel's Epaulettes (`colonels_epaulettes`) | uncommon | Each ability a veteran learns by its kills comes two kills earlier: at the 3rd, 13th and 23rd kill, not the 5th, 15th and 25th. None comes twice. (Two kills, not one, since the milestones moved, 8 Dec 2026.) | Each ability 4 kills earlier, never before the 1st. |
 | The Broken Colour-Staff (spec: The Broken Standard) (`broken_standard`) | rare | The first veteran of yours (two kills or more) down as a won fight ends, each floor, leaves two of its abilities: for each, you choose a soldier that fought and stands to learn it. The veteran keeps its own. | The first 2 veterans down each floor. |
 | The Colonel's Will (`colonels_will`) | legendary | Each ability a veteran learns by its kills is learned too by another soldier of yours that can take it (the one holding fewest abilities). What it learns this way teaches no one else. | 2 other soldiers learn each ability. |
 | The Breeding Cage (`breeding_cage`) | uncommon | Every third dog of yours to fall in a fight brings a Terrier onto your rows, shown, for that fight only: the first in each fight. A dog counts once; a Terrier it brought never counts. | The first 2 Terriers in each fight. |

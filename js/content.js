@@ -2272,11 +2272,11 @@
       works: 'One soldier to carry the army.', against: 'An army of equals.',
       links: { with: ['bloodied_crown', 'inverted_crown'], against: [] } },
     // Batch I1 (docs/RELIC_CATALOG.md): the Grand Army's veterans and the Kennel's pack. A "veteran" is a soldier of two
-    // kills or more (the first milestone, as for Colours of the Old Regiment); a "dog" is one of the pack (C.STARTS.kennel.animals).
+    // kills or more (as Colours of the Old Regiment prints it; Run.VETERAN_MARK); a "dog" is one of the pack (C.STARTS.kennel.animals).
     colonels_epaulettes: { name: 'The Colonel’s Epaulettes', lore: 'Gold bullion fringe, tarnished green at the knots. The colonel who wore them was never seen to sit down.', icon: 'r_colonels_epaulettes', rarity: 'uncommon', price: 85, flag: 'colonelsEpaulettes', party: 'grandarmy',
       tags: ['elite'], run: { colonelsEpaulettes: 1 },
-      text: 'Each ability a veteran learns by its kills comes one kill earlier: at the 1st, 4th and 7th kill, not the 2nd, 5th and 8th. None comes twice.',
-      stack: { kind: 'add', line: n => `The Colonel’s Epaulettes x${n}: each ability ${n} kill${n === 1 ? '' : 's'} earlier, never before the 1st.` },
+      text: 'Each ability a veteran learns by its kills comes two kills earlier: at the 3rd, 13th and 23rd kill, not the 5th, 15th and 25th. None comes twice.',
+      stack: { kind: 'add', line: n => `The Colonel’s Epaulettes x${n}: each ability ${2 * n} kills earlier, never before the 1st.` },
       works: 'Soldiers that kill early.', against: 'An army that never fights.',
       links: { with: ['p:grandarmy', 'colours_old_regiment'], against: [] } },
     broken_standard: { name: 'The Broken Colour-Staff', lore: 'Half a colour-staff, the finial still bright. The other half was left in a cellar with the man who carried it.', icon: 'r_broken_standard', rarity: 'rare', floorMin: 3, price: 120, flag: 'brokenStandard', party: 'grandarmy',
@@ -3111,7 +3111,7 @@
     bookExchanges: { name: 'The Book of Exchanges', icon: 'i_lore_exchanges', limit: 5, text: 'Once a fight, after one of your pieces is shown, it keeps a Swap.' },
     // The expeditions' own pages (docs/ACCESSIONS.md 4), each sealed with its gilt badges until its Terror 5 seal, and
     // shelved only for its own expedition.
-    regimentalHistory: { name: 'The Regimental History', icon: 'i_lore_regiment', limit: 4, party: 'grandarmy', unlock: 'gilt:grandarmy', text: 'Field promotions come one horror sooner: every second horror destroyed, not every third.' },
+    regimentalHistory: { name: 'The Regimental History', icon: 'i_lore_regiment', limit: 4, party: 'grandarmy', unlock: 'gilt:grandarmy', text: 'Field promotions come two horrors sooner: every eighth horror destroyed, not every tenth.' },
     siteNotebook: { name: 'The Site Notebook', icon: 'i_lore_site', limit: 4, party: 'dig', unlock: 'gilt:dig', text: 'Each fight buries one more find.' },
     fencesDaybook: { name: 'The Fence’s Daybook', icon: 'i_lore_fence', limit: 4, party: 'burglars', unlock: 'gilt:burglars', text: 'Each fight you win pays 10 more silver.' },
     tideTables: { name: 'The Tide Tables', icon: 'i_lore_tides', limit: 4, party: 'order', needs: 'raising', unlock: 'gilt:order', text: 'Raising a fallen soldier costs 2 sanity less, never under 1.' },
@@ -3203,7 +3203,7 @@
     lastThought: n => `The Last Thought x${n}: while Shaken, the first ${n} payment${n === 1 ? '' : 's'} of your own will each fight return 2 each.`,
     grammarWaking: n => `The Grammar of Waking x${n}: each master slain after it woke raises your sanity limit by ${2 * n}.`,
     bookExchanges: n => `The Book of Exchanges x${n}: up to ${n} Swap${n === 1 ? '' : 's'} a fight, one as each of your pieces is shown.`,
-    regimentalHistory: n => `The Regimental History x${n}: field promotions come ${n} horror${n === 1 ? '' : 's'} sooner, never sooner than every one.`,
+    regimentalHistory: n => `The Regimental History x${n}: field promotions come ${2 * n} horrors sooner, never sooner than every one.`,
     siteNotebook: n => `The Site Notebook x${n}: each fight buries ${n} more find${n === 1 ? '' : 's'}.`,
     fencesDaybook: n => `The Fence’s Daybook x${n}: each fight you win pays ${10 * n} more silver.`,
     tideTables: n => `The Tide Tables x${n}: raising a fallen soldier costs ${2 * n} sanity less, never under 1.`,
@@ -4068,9 +4068,9 @@
       names: { warlord: 'Colonel', captain: 'War Eagle', colonel: 'Drum Major', major: 'Orderly Sergeant', sapper: 'Engineer', runner: 'Courier', seer: 'Field Photographer', assassin: 'Sharpshooter', martyr: 'Color Bearer', mine: 'Torpedo' },
       doctrine: { name: 'Formation', text: 'Ties won beside a friend. A friend on a diagonal of the horror supports your attack too. Forward! once a fight. Before each fight, a secret order of the day. When a veteran (3 kills) destroys a horror, the horrors beside it falter: no attack on their next turn.' },
       signature: { id: 'steel', name: 'Steel', key: 'E', text: 'Once a fight, for sanity: a losing attack draws back.' },
-      track: { name: 'Veterans', text: 'Kills 2, 5, 8: an ability. Every 3rd kill: a rank, up to 6. The second time a veteran (3 kills) destroys a kind of horror, that kind starts face up for the rest of the descent. Rest sites: a piece with 5 kills is mentioned in dispatches, and another piece learns one of its abilities.' },
+      track: { name: 'Veterans', text: 'Kills 5, 15, 25: an ability. Every 10th kill: a rank, up to 6. The tenth time your veterans (3 kills) destroy a kind of horror, that kind starts face up for the rest of the descent. Rest sites: a piece with 5 kills is mentioned in dispatches, and another piece learns one of its abilities.' },
       tags: ['tempo'],   // the doctrine's own tags add no reward affinity (docs/ROGUELIKE.md 6)
-      mods: { formation: true, forward: 1, steel: 1 , orders: true, memory: true, diagSupport: true, morale: true }, run: { fieldPromote: 3, veterans: true, mentions: true },
+      mods: { formation: true, forward: 1, steel: 1 , orders: true, memory: true, diagSupport: true, morale: true }, run: { fieldPromote: 10, veterans: true, mentions: true },
       units: ['warlord', 'major', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
     dig: { name: 'The Antiquarian Society’s Dig', unlock: null, short: "Local antiquarians and hired navvies in search of what lies beneath the library.", cap: 13,
       text: 'The Antiquarian Society has hired navvies and terriers to investigate the source of the power discovered beneath the library.',
@@ -4951,7 +4951,7 @@
       seize: (e, o) => e.side === o ? 'You seize one horror and move it yourself.' : 'They seize one of yours and move it.',
       tidepool: (e, o) => e.data.kind === 'spread' ? (e.side === o ? 'Your flood spreads.' : 'Their flood spreads.') : (e.side === o ? 'Your fallen piece leaves flood.' : 'Their fallen piece leaves flood.'),
       buyoff: (e, o) => e.side === o ? 'Bought: a hidden horror crosses to your side. You do not know what it is.' : 'They buy one of your hidden pieces. It fights for them, and you still know it.',
-      memory: (e, o) => e.data.kind === 'remember' ? `A veteran marks their ${typeWord(e.side === 'player' ? 'enemy' : 'player', e.data.type)} (${e.data.n}).` : `${e.data.n} horror${e.data.n === 1 ? '' : 's'} of a remembered kind start face up.`,
+      memory: (e, o) => e.data.kind === 'remember' ? `A veteran marks ${typeWord(e.side === 'player' ? 'enemy' : 'player', e.data.type)}: ${!e.data.of ? e.data.n : e.data.total > e.data.of ? 'a kind already remembered' : `${e.data.total} of ${e.data.of}${e.data.total === e.data.of ? ', and from the next fight every one starts face up' : ''}`}.` : `${e.data.n} horror${e.data.n === 1 ? '' : 's'} of a remembered kind start face up.`,
       train: (e, o) => e.side === o ? `Your engines couple: a train of ${e.data.n}.` : `Their engines couple: a train of ${e.data.n}.`,
       restraint: (e, o, g) => `The Restraint: ${e.side === o ? 'their' : 'your'} ${nm(g, e.ids[0])} is strapped down until its army loses another piece.`,
       treatment: (e, o, g) => `Treatment: the ${nm(g, e.ids[0])} was held when it fell. ${e.side === o ? `You recover ${SANITY.treatment} sanity.` : ''}`,

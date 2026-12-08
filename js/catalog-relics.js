@@ -156,7 +156,7 @@
     catalog('twoDeaths', 'two_deaths', 'The Twice-Signed Certificate', 'Each soldier of yours comes back after its first death in each fight, where there is room.', 'H2');
     catalog('reliquaryFlesh', 'reliquary_flesh', 'The Reliquary of Flesh', 'Lay a rank relic on one soldier as you arrange: twice as strong for it, nothing for the rest.', 'H2');
     // Batch I1: the faction relics of the Grand Army (its veterans) and the Kennel (its pack).
-    catalog('colonelsEpaulettes', 'colonels_epaulettes', 'The Colonel’s Epaulettes', 'A veteran’s abilities come one kill earlier: the 1st, 4th and 7th.', 'I1');
+    catalog('colonelsEpaulettes', 'colonels_epaulettes', 'The Colonel’s Epaulettes', 'A veteran’s abilities come two kills earlier: the 3rd, 13th and 23rd.', 'I1');
     catalog('brokenStandard', 'broken_standard', 'The Broken Colour-Staff', 'The first veteran down as a won fight ends, each floor, leaves two of its abilities to soldiers that fought, as you choose.', 'I1');
     catalog('colonelsWill', 'colonels_will', 'The Colonel’s Will', 'Each ability a veteran learns by its kills is learned by another soldier too.', 'I1');
     catalog('breedingCage', 'breeding_cage', 'The Breeding Cage', 'The third dog of yours to fall in a fight brings a Terrier onto your rows for the fight.', 'I1');

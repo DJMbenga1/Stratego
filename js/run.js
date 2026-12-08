@@ -2589,8 +2589,11 @@
     }
     if (run.startId === 'asylum' && mindOf(run) === 'lucid') pmods.composure = true;
     if (pmods.memory) {
-      const known = Object.keys(run.remembered || {}).filter(t => run.remembered[t] >= 2);
+      // The Grand Army's memory: the tenth time its veterans destroy a kind (Engine.MEMORY_AT; the second, before 8 Dec 2026).
+      const known = Object.keys(run.remembered || {}).filter(t => run.remembered[t] >= Engine.MEMORY_AT);
       if (known.length) pmods.knownRanks = known;
+      // The count so far, so a mark made in the fight says how near its kind is ("4 of 10").
+      if (run.remembered && Object.keys(run.remembered).length) pmods.memoryCounts = Object.assign({}, run.remembered);
     }
     if (run.startId === 'burglars') pmods.buyoff = (run.silver || 0) >= buyoffTwice(run) ? 2 : (run.silver || 0) >= buyoff(run) ? 1 : 0;
     if (pmods.pack) {
@@ -3210,10 +3213,10 @@
       const ranks = Engine.copies(pm, 'emptyBarracks') * Math.min(3, Math.floor(slots / 2));
       if (ranks) sev.fired.push({ rule: 'emptyBarracks', side: 'player', ids: [], data: { slots, ranks }, seen: 'all' });
     }
-    // Colours of the Old Regiment: a veteran (two kills or more, the Grand Army's first milestone) is marked on its piece.
+    // Colours of the Old Regiment: a veteran (two kills or more, as it prints) is marked on its piece.
     if (pm.coloursOldRegiment) for (const p of g.pieces) {
       const u = p.owner === 'player' && p.unit ? run.army.find(x => x.uid === p.unit) : null;
-      if (u && (u.kills || 0) >= VETERAN_AT[0][0]) p.combatMark = Object.assign({}, p.combatMark, { veteran: 1 });
+      if (u && (u.kills || 0) >= VETERAN_MARK) p.combatMark = Object.assign({}, p.combatMark, { veteran: 1 });
     }
     // The Clawed Case File: the former horrors of yours (admitted), by unit, written as the fight starts (memo, yours).
     if (pm.reversalDiagnosis) g.memo.player.reversal = { former: run.army.filter(u => u.admitted).map(u => u.uid), kills: {} };
@@ -3734,7 +3737,7 @@
     // each floor a copy, leaves two of its abilities (two drawn of those a standing soldier could take), a card for each
     // offering up to three soldiers that fought and stand, yours to choose. The veteran keeps its own.
     if (fx.brokenStandard) for (const u of fallen) {
-      if ((u.kills || 0) < VETERAN_AT[0][0]) continue;
+      if ((u.kills || 0) < VETERAN_MARK) continue;
       const m = floorUse('standard', fx.brokenStandard);
       if (!m) break;
       const heirs = standing.filter(v => v !== u), mult = abilityMultOf(run);
@@ -5250,10 +5253,19 @@
     return Object.entries((f && f.fired) || {}).map(([k, n]) => { const [rule, side] = k.split('|'); return { rule, side, n }; })
       .sort((a, b) => b.n - a.n || (a.side === 'player' ? -1 : 1));
   }
-  const VETERAN_AT = [[2, 1], [5, 2], [8, 3]];
-  /* The Grand Army's Veterans: the 2nd kill a common ability, the 5th an uncommon, the 8th a rare (u.kills, after the
-   * fight's kills are counted; `before`, the kills it came in with). The Colonel's Epaulettes (batch I1) bring each one
-   * kill earlier a copy, never before the 1st; once a soldier has fought under them its milestones passed are kept on it
+  /* The Grand Army's Veterans (owner, 8 Dec 2026: they came far too often, a reward every 5 or 6 kills): the 5th kill a
+   * common ability, the 15th an uncommon, the 25th a rare, and between them the field promotions of every 10th kill
+   * (C.STARTS.grandarmy.run.fieldPromote), so a soldier earns a veteran's reward every 5th kill. Before: the 2nd, 5th
+   * and 8th, and a rank every 3rd. */
+  const VETERAN_AT = [[5, 1], [15, 2], [25, 3]];
+  // The Colonel's Epaulettes: each milestone this many kills earlier a copy.
+  const EPAULETTE_KILLS = 2;
+  // A "veteran" to the batch I1 relics and Colours of the Old Regiment: two kills or more, as each prints it (the
+  // Grand Army's first milestone when they were made; the milestones have moved since, the relics' veterans have not).
+  const VETERAN_MARK = 2;
+  /* The Grand Army's Veterans: the 5th kill a common ability, the 15th an uncommon, the 25th a rare (u.kills, after the
+   * fight's kills are counted; `before`, the kills it came in with). The Colonel's Epaulettes (batch I1) bring each two
+   * kills earlier a copy, never before the 1st; once a soldier has fought under them its milestones passed are kept on it
    * (u.dev.vet), so none comes twice, with or without the relic after. The Colonel's Will: each ability a milestone
    * teaches is learned too by another soldier that can take it, a copy each (the one holding fewest abilities, then the
    * roster's order); that lesson is no milestone, so it teaches no one else. With neither relic, nothing changes. */
@@ -5273,7 +5285,7 @@
     }
     let done = kept ? u.dev.vet : VETERAN_AT.filter(([at]) => before >= at).length;
     for (let i = done; i < VETERAN_AT.length; i++) {
-      if (u.kills < Math.max(1, VETERAN_AT[i][0] - k)) break;
+      if (u.kills < Math.max(1, VETERAN_AT[i][0] - EPAULETTE_KILLS * k)) break;
       teach(VETERAN_AT[i][1]);
       done = i + 1;
     }
@@ -5349,11 +5361,12 @@
         summary.wounded.push({ name: roleName(u), type: u.type, by: p.killedBy });
       }
       // Kills no longer teach abilities (pass 5.5, the owner's word of 2 December 2026), except to the Grand Army's
-      // Veterans (docs/EXPEDITIONS.md): the 2nd kill a common ability, the 5th an uncommon, the 8th a rare.
+      // Veterans (docs/EXPEDITIONS.md): the 5th kill a common ability, the 15th an uncommon, the 25th a rare.
       if (fx.run.veterans) veteranMilestones(run, u, before, summary);
-      // The Grand Army's field promotions: every third horror destroyed, one rank, up to 6.
-      // The Regimental History (the Grand Army's page): one horror sooner a copy, never sooner than every one.
-      const every = fx.run.fieldPromote && Math.max(1, fx.run.fieldPromote - loreCount(run, 'regimentalHistory'));
+      // The Grand Army's field promotions: every tenth horror destroyed, one rank, up to 6.
+      // The Regimental History (the Grand Army's page): two horrors sooner a copy (one, when promotions came every third),
+      // never sooner than every one.
+      const every = fx.run.fieldPromote && Math.max(1, fx.run.fieldPromote - 2 * loreCount(run, 'regimentalHistory'));
       // The flagged Veterans' choice (js/expansions.js veteranChoice): each promotion earned waits for the player's
       // choice after the reward (promote, or keep the rank and learn an ability), and every one crossed counts.
       if (every && run.flags && run.flags.veteranChoice) {
@@ -7275,6 +7288,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
-    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, MENTION_KILLS, mentionAbilities, mentionWhy, mention, FITTINGS, fittingsFor, fitWhy, fit, POSSESSION_SANITY, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
+    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, MENTION_KILLS, mentionAbilities, mentionWhy, mention, FITTINGS, fittingsFor, fitWhy, fit, POSSESSION_SANITY, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT, VETERAN_MARK, EPAULETTE_KILLS,
   };
 });

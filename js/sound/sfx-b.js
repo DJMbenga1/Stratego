@@ -376,7 +376,7 @@
       B: (k, t) => { ARMY.bugle(k, t, C4, 0.28, 0.025); ARMY.bugle(k, t, G4, 0.28, 0.022); },
     } });
   X({ id: 'exp-army-veteran', name: 'A veteran learns (Grand Army)', tier: 'signature', now: 'ability-major', len: 1.2,
-    when: 'Veterans: a piece’s 2nd, 5th or 8th kill teaches an ability; every 3rd kill raises it a rank.',
+    when: 'Veterans: a piece’s 5th, 15th or 25th kill teaches an ability; every 10th kill raises it a rank.',
     notes: 'A: a snare roll and a rising call, a medal pinned. B: a short brass chorale, three chords.',
     variants: {
       A: (k, t) => { ARMY.roll(k, t, 0.36, 0.028); ARMY.bugle(k, t + 0.38, G4, 0.12, 0.03); ARMY.bugle(k, t + 0.52, C5, 0.5, 0.034); k.metal(t + 0.55, { freq: 2600, decay: 0.3, vol: 0.02 }); },

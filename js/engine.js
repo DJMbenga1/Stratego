@@ -226,7 +226,9 @@
     buyoff: 0,              // times a fight a hidden horror may be bought (the Burglars; the run pays silver)
     stackMax: 0,            // dogs that may share a square, the top one included (the Kennel; 0 is one)
     memory: false,          // a veteran's kills of a horror kind are remembered (the Grand Army)
-    knownRanks: null,       // horror kinds that start face up, from earlier in the descent
+    knownRanks: null,       // horror kinds that start face up, from earlier in the descent (memoryCounts, set only when
+                            // there is a count: each kind the veterans destroyed earlier in the descent, how often; no
+                            // default here, so a game without it is the game it was, byte for byte)
     burrow: false,          // a 3 opens two mouths on shelving or water; either side may step through (the Dig)
     train: false,           // four engines may be coupled into one train at placement (the Works)
     trainBends: false,      // on compact descent boards the cars can follow the front around a corner
