@@ -1315,7 +1315,7 @@
       const seal = document.createElement('span');
       seal.className = 'rite-print rite-impression';
       seal.dataset.rite = target.id;
-      seal.style.setProperty('--rite-print', `var(--sk-rite-${target.id})`);
+      seal.style.setProperty('--rite-print', `var(--sk-rite-${(C.RITES[target.id] && C.RITES[target.id].print) || target.id})`);
       if (settings.anim === 'quick') seal.style.setProperty('--rite-time', '200ms');
       seal.setAttribute('aria-hidden', 'true');
       board.append(seal);
@@ -4408,10 +4408,11 @@
     if (!boons.length) return '';
     const line = b => {
       if (b.kind === 'notes') return `${spr(C.RELICS.anatomists_notes.icon, '', '')} The Anatomist’s Notes: a mutation, free`;
+      if (b.kind === 'rite') { const L = C.LORE[b.src] || C.LORE.endlessVerse; return `${spr(L.icon, '', '')} ${esc(L.name)}: a rite, free`; }
       const u = run.army.find(x => x.uid === b.uid);
       return `${spr(C.RELICS.flesh_remembers.icon, '', '')} The Flesh Remembers: ${u ? esc(Run.roleName(u)) : 'a recruit'} may take a mutation`;
     };
-    return `<section class="box boons"><h3>The flesh waits</h3>${boons.map((b, i) => `<button type="button" class="btn eld" data-act="boon" data-id="${i}">${line(b)}</button>`).join('')}</section>`;
+    return `<section class="box boons"><h3>${boons.every(b => b.kind === 'rite') ? 'The book waits' : 'The flesh waits'}</h3>${boons.map((b, i) => `<button type="button" class="btn eld" data-act="boon" data-id="${i}">${line(b)}</button>`).join('')}</section>`;
   }
 
   /* ---------- The Army tab: the party, rank by rank, and its relics ---------- */
@@ -6263,13 +6264,13 @@
       const unit = card.uid && run.army.find(u => u.uid === card.uid);
       const art = unit || card.type ? badgeArt(unit ? unit.type : card.type, item.icon) : spr(item.icon, '', '');
       const motion = settings.anim === 'off' ? ' still' : settings.anim === 'quick' ? ' quick' : '';
-      const portrait = card.kind === 'rite' ? `<span class="art rite-emblem"><span class="rite-print${motion}" style="--rite-print:var(--sk-rite-${card.id})" aria-hidden="true"></span></span>`
+      const portrait = card.kind === 'rite' ? `<span class="art rite-emblem"><span class="rite-print${motion}" style="--rite-print:var(--sk-rite-${item.print || card.id})" aria-hidden="true"></span></span>`
         : card.kind === 'pact' ? pactPortrait(card.id) : `<span class="art">${art}</span>`;
       const held = unit || card.type ? ` · ${nm('player', unit ? unit.type : card.type)}` : '';
       return `<article class="box card paper offer reading-card" data-reading-shelf="${i}">
         <div class="card-head rb-ash"><span>${esc(card.kind)}</span></div>
         ${portrait}
-        <h3>${esc(item.name + held)}</h3><p>${glossaryText(item.text, item.name)}</p>${card.quirks ? quirkLines(card.quirks) : ''}
+        <h3>${esc(item.name + held)}${card.form ? ` · ${esc(C.RITE_FORM_NAMES[card.form])}` : ''}</h3><p>${glossaryText(item.text, item.name)}</p>${card.form ? riteFormLines(card.id, card.form) : ''}${card.quirks ? quirkLines(card.quirks) : ''}
         <div class="reading-controls"><button type="button" class="btn eld" data-act="read-buy" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>${Run.witnessChoices(run, i).length ? 'Buy or pledge' : Run.readingPriceLine(run, i)}</button></div>
       </article>`;
     }).join('');
@@ -6278,6 +6279,24 @@
       <div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="read-ask" ${Run.readingRerollWhy(run) ? 'disabled' : ''}>Reroll · ${C.READING.reroll} sanity</button><button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
+  /* The occult overhaul's rites (docs/OCCULT_OVERHAUL.md section 6): what a rite target names (a soldier, a pair, a
+   * fallen soldier, a soldier of the roster, a rank, or nothing), and the lines a developed form adds. */
+  function riteTargetTitle(t) {
+    const where = p => p.alive ? Engine.squareName(game(), p.r, p.c) : 'fallen';
+    const who = p => p ? `${p.owner === 'player' ? nm('player', p.type) + ' · ' : ''}${where(p)}` : '';
+    if (t.unit != null) { const u = run.army.find(x => x.uid === t.unit); return u ? `${nm('player', u.type)} · from the roster` : 'A soldier of the roster'; }
+    if (t.a && t.b && t.id === 'severedThread') return `${who(byId(t.a))} and ${who(byId(t.b))}`;
+    if (t.piece && t.b) return `Give ${who(byId(t.piece))} · lift ${who(byId(t.b))}`;
+    const p = byId(t.piece || t.b);
+    if (p) return who(p);
+    if (t.rank != null) return t.rank === 'mine' ? 'Trap' : 'Rank ' + t.rank;
+    return 'Read it';
+  }
+  function riteFormText(id, form) {
+    const f = C.RITE_FORMS[id] || {};
+    return Object.keys(f).filter(k => +k <= form).map(k => f[k]).join(' ');
+  }
+  const riteFormLines = (id, form) => `<p class="muted">${esc(C.RITE_FORM_NAMES[form])}: ${esc(riteFormText(id, form))}</p>`;
   const offerPrice = price => `<span class="offer-price">${spr('i_silver', '', '$')}${price}<span class="sr"> silver</span></span>`;
   function renderShop() {
     const p = run.pending;
@@ -6520,6 +6539,12 @@
     } else if (modal.kind === 'boon-notes-who') {
       const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
       body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="boon-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
+    } else if (modal.kind === 'boon-rite') {
+      const ch = Run.boonChoices(run, modal.boon), L = C.LORE[(ch && ch.src) || 'endlessVerse'] || C.LORE.endlessVerse;
+      body = `<h2>${esc(L.name)}: choose a rite</h2><div class="roster">${(ch ? ch.draft : []).map(id => {
+        const r = C.RITES[id], form = ch.form(id);
+        return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${id}">${spr(r.icon, '', '')}<span><b>${esc(r.name)}</b>${form ? ' · ' + esc(C.RITE_FORM_NAMES[form]) : ''} · free<br>${esc(form ? riteFormText(id, form) : r.text)}</span></button>`;
+      }).join('') || '<p class="muted">No rite is left to take.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-inherit') {
       const ch = Run.boonChoices(run, modal.boon), u = ch && run.army.find(x => x.uid === ch.uid);
       body = `<h2>The Flesh Remembers</h2><p>${u ? `Your ${esc(Run.roleName(u))} may take a mutation one of your soldiers holds. That soldier keeps it.` : 'The recruit is gone.'}</p><div class="roster">${(ch && u ? ch.ids : []).map(id => {
@@ -6556,19 +6581,17 @@
     } else if (modal.kind === 'rites') {
       const ids = [...new Set(run.ritebook)].filter(id => Run.riteTargets(run, id).length);
       body = `<h2>Read a rite</h2><div class="roster">${ids.map(id => {
-        const rite = C.RITES[id], copies = run.ritebook.filter(key => key === id).length;
-        return `<button type="button" class="unit-chip" data-act="rite-pick" data-id="${id}">${spr(rite.icon, '', '')}<span><b>${esc(rite.name)}</b>${copies > 1 ? ' ×' + copies : ''} · ${Run.riteCost(run, id)} sanity<br><span class="muted">${esc(rite.text)}</span></span></button>`;
+        const rite = C.RITES[id], copies = run.ritebook.filter(key => key === id).length, form = Run.riteForm(run, id);
+        const forms = form ? ` · ${C.RITE_FORM_NAMES[form]}<br><span class="muted">${esc(riteFormText(id, form))}</span>` : '';
+        return `<button type="button" class="unit-chip" data-act="rite-pick" data-id="${id}">${spr(rite.icon, '', '')}<span><b>${esc(rite.name)}</b>${copies > 1 ? ' ×' + copies : ''} · ${Run.riteCost(run, id)} sanity${forms}<br><span class="muted">${esc(rite.text)}</span></span></button>`;
       }).join('')}</div>`;
     } else if (modal.kind === 'cut') {
       body = `<h2>Cut it out</h2><div class="roster">${paged(run.army.flatMap(u => [...new Set(u.quirks)].filter(q => C.MUTATIONS[q]).map(q =>
         `<button type="button" class="unit-chip" data-act="cut" data-id="${u.uid}:${q}">${spr(C.MUTATIONS[q].icon, '', '')}<span><b>${esc(nm('player', u.type))}</b> · ${esc(C.MUTATIONS[q].name)}</span></button>`)))}</div>`;
     } else if (modal.kind === 'rite-target') {
       const rite = C.RITES[modal.id], targets = Run.riteTargets(run, modal.id);
-      body = `<h2>${esc(rite.name)}</h2><div class="roster">${targets.map((t, i) => {
-        const p = byId(t.piece || t.b);
-        const title = p ? `${p.owner === 'player' ? nm('player', p.type) + ' · ' : ''}${Engine.squareName(game(), p.r, p.c)}` : t.rank === 'mine' ? 'Trap' : 'Rank ' + t.rank;
-        return `<button type="button" class="unit-chip" data-act="rite-read" data-id="${i}">${esc(title)}</button>`;
-      }).join('')}</div>`;
+      body = `<h2>${esc(rite.name)}</h2><div class="roster">${paged(targets.map((t, i) =>
+        `<button type="button" class="unit-chip" data-act="rite-read" data-id="${i}">${esc(riteTargetTitle(t))}</button>`))}</div>`;
     } else if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
       const held = run && Array.isArray(run.relics) ? C.relicCount(run.relics, modal.id) : 0, eff = held ? C.effCount(run.relics, modal.id) : 0;
@@ -7604,7 +7627,7 @@
       case 'boon': {
         const i = Number(id), b = Run.boonsOf(run)[i];
         if (!b) return;
-        modal = { kind: b.kind === 'notes' ? 'boon-notes' : 'boon-inherit', boon: i, page: 0 };
+        modal = { kind: b.kind === 'notes' ? 'boon-notes' : b.kind === 'rite' ? 'boon-rite' : 'boon-inherit', boon: i, page: 0 };
         return render();
       }
       case 'boon-mut':
@@ -7618,7 +7641,7 @@
         modal = null;
         if (got) {
           const u = run.army.find(x => x.uid === got.uid);
-          ui.outcome = `${u ? Run.roleName(u) + ': ' : ''}${C.MUTATIONS[got.id].name}.`;
+          ui.outcome = `${u ? Run.roleName(u) + ': ' : ''}${(C.MUTATIONS[got.id] || C.RITES[got.id]).name}.`;
           saveRun();
         }
         return render();

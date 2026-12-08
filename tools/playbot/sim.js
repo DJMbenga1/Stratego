@@ -540,6 +540,7 @@ function playDescent(seed, kind, cfg) {
         const ch = Run.boonChoices(run, 0), best = id => Run.mutationRecipients(run, id).filter(u => INFO[u.type].mover).sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a))[0];
         let pick = null;
         if (ch.kind === 'notes') { const id = ch.draft.find(m => m !== 'manyJointed' && m !== 'longArm' && best(m)); if (id) pick = { id, uid: best(id).uid }; }
+        else if (ch.kind === 'rite') { if (ch.draft.length) pick = { id: ch.draft[0] }; }
         else { const id = ch.ids.find(m => m !== 'manyJointed' && m !== 'longArm'); if (id) pick = { id }; }
         const got = pick && Run.claimBoon(run, 0, pick);
         if (got) (out.boons ||= []).push({ floor: run.act, kind: ch.kind, id: got.id });

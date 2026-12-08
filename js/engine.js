@@ -12,7 +12,7 @@
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
   // The combat rules (js/combat.js: coordinated turns, Probe, supported attacks...) install the same way, after the
   // rules; each is held through its side mod, which every fight of a descent sets (docs/COMBAT.md).
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); }
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); require('./rites.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -817,7 +817,8 @@
    * screen and the horrors' search agree. */
   const GROWTH_RULES = [], MARK_RULES = [];
   // The memo keys a side keeps from the other side's view (what it knows, what it has banked); the rest are public.
-  const PRIVATE_MEMO = ['secondMuster', 'grantLog', 'bank', 'xCatalogue', 'ritesRead'];
+  // riteForms: the forms the player's rites are read in (js/rites.js), set by the run; witness: the Witness Below's guess.
+  const PRIVATE_MEMO = ['secondMuster', 'grantLog', 'bank', 'xCatalogue', 'ritesRead', 'riteForms', 'witness'];
   const EVENTS = ['armyReduced', 'reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd', 'acted'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
@@ -2455,6 +2456,16 @@
         if (q && (q.owner !== p.owner || (s.seizeGen && q.type !== 'banner'))) out.push({ pieceId: p.id, r: r2, c: c2, attack: q.id, reach: true });
       }
     }
+    // The Warped Aisle (a rite, docs/OCCULT_OVERHAUL.md section 6): once, across one square of water or wall to the open,
+    // empty ground beyond it, as one step (never an attack; the terrain stays as it is).
+    const warp = s.memo && s.memo[p.owner] && s.memo[p.owner].warp;
+    if (!brandT && warp && warp[p.id] && INFO[p.type].mover) {
+      for (const [dr, dc] of DIRS) {
+        const r1 = p.r + dr, c1 = p.c + dc, r2 = r1 + dr, c2 = c1 + dc;
+        if (!inBounds(s, r1, c1) || !isLake(s, r1, c1) || !inBounds(s, r2, c2) || isLake(s, r2, c2) || pieceAt(s, r2, c2)) continue;
+        out.push({ pieceId: p.id, r: r2, c: c2, attack: null, through: true, warp: true });
+      }
+    }
     // The Dig's burrow: step into a mouth and come out beside the other, still one square. Either army may.
     // A shelf keeps the way you walked in. The stone around the board puts you on the square just inside it.
     if (INFO[p.type].mover && burrowPairs(s).length) {
@@ -2797,6 +2808,9 @@
     // Impossible Anatomy (a mutation, docs/OCCULT_OVERHAUL.md 6): no strike by a lower or equal rank (a 1's, the Dynamite's,
     // a Giant-killer's) destroys it; the ranks decide as they stand. A trap, a martyr and a killer taken along are as ever.
     if ((dN.impossibleAnatomy || 0) > 0 && strikeWon && r === 'attacker' && dMover && ra <= rd) { set(ra < rd ? 'defender' : 'both', 'impossibleAnatomy'); strikeWon = false; }
+    // The Circle of Ash (a rite): a warded piece is never struck down by a 1 striking first (the exception, the
+    // Dynamite); the ranks decide as they stand. A Giant-killer, a trap and a plain higher rank are as ever.
+    if (o.defAsh && strikeWon && r === 'attacker' && att === 'assassin' && dMover && ra <= rd) { set(ra < rd ? 'defender' : 'both', 'circleOfAsh'); strikeWon = false; }
     // Ironclad (7.3): a lower rank's strike destroys it only at a level above its copies; a higher rank must outrank it
     // by its copies, and by fewer it ties. An Ironclad attacker that a piece outranks by fewer than its copies ties too.
     const Id = dN.iron || 0, Ia = aN.iron || 0;
@@ -2832,13 +2846,16 @@
     // a martyr's own is 1) is above the killer's resistance (Ironclad's copies, one more for an engine). A martyr
     // never carries a Grudge (it does not fit), so the larger of the two is its level, and every one-copy result stands.
     if (r === 'defender') {
-      const G = Math.max(aN.grudge || 0, INFO[att].martyr && !aBr ? 1 : 0);
-      if (G > 0 && G > Id + (isEngine(dm, def, dq) ? 1 : 0)) set('both', INFO[att].martyr && !aBr ? 'martyr' : 'grudge');
+      // A martyr's revenge never takes a piece the Circle of Ash wards (a Grudge's still does).
+      const mart = INFO[att].martyr && !aBr && !o.defAsh;
+      const G = Math.max(aN.grudge || 0, mart ? 1 : 0);
+      if (G > 0 && G > Id + (isEngine(dm, def, dq) ? 1 : 0)) set('both', mart ? 'martyr' : 'grudge');
     }
     if (r === 'attacker') {
       // Hollow (a tide-mark) takes its killer down as a Grudge does, at its own level (its copies).
-      const G = Math.max(dN.grudge || 0, dN.hollow || 0, INFO[def].martyr && !dBr ? 1 : 0);
-      if (G > 0 && G > Ia + (isEngine(am, att, aq) ? 1 : 0)) set('both', INFO[def].martyr && !dBr ? 'martyr' : (dN.hollow || 0) >= G ? 'hollow' : 'grudge');
+      const mart = INFO[def].martyr && !dBr && !o.attAsh;
+      const G = Math.max(dN.grudge || 0, dN.hollow || 0, mart ? 1 : 0);
+      if (G > 0 && G > Ia + (isEngine(am, att, aq) ? 1 : 0)) set('both', mart ? 'martyr' : (dN.hollow || 0) >= G ? 'hollow' : 'grudge');
     }
     stage('grudge');
     // Barbed trap (7.2): its barbs, less the clearer's Forgery-sense copies past the first. One that bites takes the
@@ -3077,6 +3094,13 @@
         const falls = Object.values(s.falls?.[p.owner] || {}).reduce((sum, x) => sum + x, 0);
         n += add('lastStand', counts.lastStand * Math.floor(falls / 3));
       }
+      // The rites' ranks (docs/OCCULT_OVERHAUL.md section 6): the Unwritten Rank and the Final Offering lift a soldier's next
+      // attack (riteRank, by id); the Hollow Scripture the next fight of a mutated mover of its side (scripture).
+      const rm = s.memo && s.memo[p.owner];
+      if (rm && (rm.riteRank || rm.scripture)) {
+        if (offense && rm.riteRank && rm.riteRank[p.id]) n += add('riteRank', rm.riteRank[p.id]);
+        if (rm.scripture && INFO[type] && INFO[type].mover && GRANT_HOOKS.mutationsOf && GRANT_HOOKS.mutationsOf(p) > 0) n += add('hollowScripture', rm.scripture);
+      }
       // The flagged rank bonuses of the expeditions' abilities (js/expansions.js), read only for a piece that holds one.
       if (XGROWTH.has(counts)) {
         // Stone Bones (a mutation): a rank higher in defence (one, however many copies: a binary change of the flesh).
@@ -3196,6 +3220,8 @@
       attSteam: att.steam || 0,
       composure: !!(def && defM.composure),
       namedRank: def && !def.revealed && s.memo && s.memo[att.owner]?.trueName,
+      // The Circle of Ash (a rite): each piece warded against a 1's strike and a martyr's revenge, till its side's turn after next.
+      attAsh: ashed(s, att), defAsh: def ? ashed(s, def) : false,
       // The fighting ranks (docs/ORDEALS.md D-rank): { type: rank } for each piece, or null where none is bent.
       attRanks: a.ranks || null, defRanks: (d && d.ranks) || null,
       // Marks a rule sets on each piece for the fight (The First Stitch's unstruck officers), or null.
@@ -3203,6 +3229,11 @@
     };
   }
 
+  // The Circle of Ash (a rite, docs/OCCULT_OVERHAUL.md section 6): the pieces it warded, while its side's turns last.
+  function ashed(s, p) {
+    const a = p && s.memo && s.memo[p.owner] && s.memo[p.owner].ash;
+    return !!(a && a.ids && a.ids.indexOf(p.id) >= 0 && ((s.moves && s.moves[p.owner]) || 0) <= a.until);
+  }
   // Behind (the Burglars' backstab): the attacker stands in the defender's column, on the side of the defender's own
   // back row: it came round, or through.
   function behind(s, att, def, hyp) {
@@ -3523,6 +3554,8 @@
             }
           }
           if (p.type === 'mine' && !p.revealed && abilityHeld(s, p, 'dropGrate')) reveal(s, p, 'act');
+          // The Warped Aisle's crossing is spent once made.
+          if (legal.warp && s.memo[me].warp) { const w = Object.assign({}, s.memo[me].warp); delete w[p.id]; s.memo[me].warp = w; }
           fire(s, 'moved', { side: me, piece: p, from, to, span, how: legal.burrow ? 'burrow' : legal.tunnel ? 'tunnel' : packStep ? 'pack' : dist > 1 ? 'run' : 'step' });
         }
       } else {
@@ -3999,7 +4032,8 @@
   }
   function resolveArmyLoss(s, ev) {
     if (s.phase !== 'battle') return;
-    const tideAt = side => halfArmy(s, side) + (s.tideDelay || 0) + (s.memo?.player?.lateHour ? 2 : 0);
+    // The Late Hour: two more losses, three in its Forbidden form (memo lateTier, js/rites.js).
+    const tideAt = side => halfArmy(s, side) + (s.tideDelay || 0) + (s.memo?.player?.lateHour ? (s.memo.player.lateTier >= 2 ? 3 : 2) : 0);
     const tideDue = () => s.tide && !s.tideTurned && ['player', 'enemy'].some(side => armyLoss(s, side) >= tideAt(side));
     const turnTide = tideDue();
     // A committal waits in the one slot, or under the committalRecords flag in a record for each horror strapped down.
@@ -4045,6 +4079,8 @@
     if (turnTide || tideDue()) {
       s.tideTurned = true;
       ev.tide = [];
+      // The Late Hour's Inscribed form keeps a free step for any soldier of the player's, for that turn (js/rites.js).
+      if (GRANT_HOOKS.tideTurned) GRANT_HOOKS.tideTurned(s);
       for (const p of s.pieces) if (p.alive && p.type === 'banner' && !p.revealed) { reveal(s, p, 'tide'); ev.tide.push(p.id); }
     }
     if (ev.called || ev.mended || ev.shuffled || ev.lamped || ev.followed || ev.tide) checkMaskContradictions(s, ev.notes);
@@ -4219,7 +4255,7 @@
    * revealed it; killedBy shows only while the killer stands known. The viewer's own pieces also carry what
    * their owner knows of them: quirks, mask, unit, kills, withdraws, moveOnce, lastFrom. */
   const VIEW_PUBLIC = ['id', 'owner', 'r', 'c', 'alive', 'revealed', 'type', 'moved', 'movedFar', 'far', 'steps', 'pinned', 'heldLoss', 'steam', 'seen', 'quirks', 'combatMark', 'killedBy', 'barbs', 'pile', 'piled', 'sold', 'boneTurn', 'rootTurn'];
-  const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed', 'seatThefts']);
+  const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed', 'seatThefts', 'temp']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'awakeLoss', 'openingArmy', 'twistLoss', 'wokeTurn', 'falls', 'eyes', 'tide', 'tideDelay', 'tideTurned', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
     'ordeals', 'ruled', 'ruledWhy', 'volumeMoves', 'pools', 'burrow', 'seizable', 'sales', 'sanity', 'silver'];
@@ -4303,6 +4339,8 @@
       // Sanity and silver are the player's purse. The horrors' view never carries them (test/sanity.test.js).
       ...(side === 'player' && s.sanity ? { sanity: { n: s.sanity.n, max: s.sanity.max } } : {}),
       ...(side === 'player' ? { silver: s.silver || 0 } : {}),
+      // The roster's soldiers not in this fight (a reserve relic, the Summoning rite): the player's own to see.
+      ...(side === 'player' && s.reserveRoster ? { reserveRoster: s.reserveRoster.map(u => Object.assign({}, u, { quirks: (u.quirks || []).slice() })) } : {}),
       // Bought horrors still stand in the other army's count until they are revealed. Deduce keeps a hidden
       // slot for each, off the board, so the other pieces are not told what was bought.
       sales: s.pieces.filter(p => p.alive && p.borrowed && !p.revealed && p.owner === side).length,
@@ -4325,7 +4363,9 @@
             mask: p.mask || null, unit: p.unit || null, kills: p.kills || 0, seatThefts: p.seatThefts || 0, withdraws: p.withdraws || 0, moveOnce: p.moveOnce || 0,
             lastFrom: p.lastFrom ? p.lastFrom.slice() : null, ...(p.combatMark ? { combatMark: { ...p.combatMark } } : {}), ...(p.barbs != null ? { barbs: p.barbs } : {}),
             // Stone Bones' rest (js/occult.js): the turn it last moved, so its own legal moves see it resting.
-            ...(p.boneTurn != null ? { boneTurn: p.boneTurn } : {}), ...(p.rootTurn != null ? { rootTurn: p.rootTurn } : {}) };
+            ...(p.boneTurn != null ? { boneTurn: p.boneTurn } : {}), ...(p.rootTurn != null ? { rootTurn: p.rootTurn } : {}),
+            // A piece of this fight only (the Unnatural Host's): its owner knows no rite stands it up again.
+            ...(p.temp ? { temp: true } : {}) };
         }
         const sold = p.borrowed && p.wasOwner === side;
         const masked = !p.revealed && p.mask && p.alive;
@@ -4385,6 +4425,6 @@
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireLinks, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
     COMBAT_HOOKS, combatOn, supported, knownMover, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,
-    rootedHolds, rootedNow,
+    rootedHolds, rootedNow, ashed,
   };
 });

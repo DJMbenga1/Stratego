@@ -7,7 +7,7 @@ approval. This file is the audit of the game against the brief, the plan and the
 rules themselves are written in `docs/SANITY.md` (Milestone 1: section 23).
 
 **Status.** Milestone 0 verified (no code needed). Milestone 1 built, measured with every flag on, approved and folded
-into the game with no flag. Milestones 2 and 3 built into the game (sections 4 and 5). The owner approved the rest (7 Dec 2026: "I trust you. Go with your gut on decisions, we
+into the game with no flag. Milestones 2, 3 and 4 built into the game (sections 4 to 6). The owner approved the rest (7 Dec 2026: "I trust you. Go with your gut on decisions, we
 just want the game to be fun, and want these new systems to be interesting decisions for players. With those decisions,
 push as you finish and implement everything in the original message"), each built straight into the game ("I don't
 want flags, I want every change to just go straight into the main game without a way to turn it off"; the existing
@@ -216,8 +216,100 @@ Remembers, the Mindless Host and the Perfect Specimen are offered only to an arm
 **Tests.** `test/occult-builds.test.js` (27 tests): every new mutation, the relics, the lore, and the brief's twelve
 interactions. The playtest bot takes the boons (`tools/playbot/sim.js`).
 
-## 6. The milestones after
+## 6. Milestone 4: ritual progression (built; in the game)
 
-4. Ritual progression: new rites, developed and forbidden variants, rite lore, the Order's Tide-Book kept unique.
+Rites become a progression: nineteen new rites in three grades, developed forms of the six first rites, a
+classification every rite prints, and ten pages of rite lore. The rules are in `js/rites.js` (what each new rite does,
+`Engine.RITE_DEFS`; the forms' hooks; the rules that resolve a rite later in a fight), the printed lines in
+`js/content.js` (`RITES`, `RITE_FORMS`, `RITE_CLASS`), and the run's side (forms kept, prices, the lore) in `js/run.js`.
+
+**Every reading is one of the fight's readings.** A rite is a free action (V) and spends one of the fight's readings
+(`mods.rite`, one a fight and one more a copy of the Unburnt Margin). What a rite keeps goes to the kept actions (the
+bank, drawn with J) or is armed as an extra move at once; a kept action never reads another rite, so the readings are
+never bypassed (tested).
+
+**The grades.** Ordinary rites are on the shelves from Floor I, developed rites from Floor II and forbidden rites
+from Floor III (`C.RITES[id].floorMin`, read by the Reading Room, the rite drafts and Spring Tide).
+
+| Rite | Grade | Buy / read | What it does |
+| --- | --- | --- | --- |
+| The Empty Grave | ordinary | 5 / 6 | a fallen soldier stands up again, face down, on your rows (never the Volume, the Vessel or a soldier of the fight only) |
+| The Borrowed Step | ordinary | 3 / 3 | a soldier keeps a move without attacking |
+| The Unwritten Rank | ordinary | 3 / 4 | a soldier's next attack is fought two ranks higher |
+| The Borrowed Face | ordinary | 3 / 4 | a shown soldier is hidden again; the horrors forget their marks of it |
+| The Severed Thread | ordinary | 2 / 2 | two soldiers side by side trade squares, free of the turn's move (both seen to move, as any swap) |
+| The Witness Below | ordinary | 2 / 3 | name a rank: the next attack on a hidden horror tells you right or wrong; right returns the price and 2 more |
+| The Warped Aisle | ordinary | 2 / 3 | once, a soldier steps across one square of water or wall to the empty square beyond (the terrain stays) |
+| The Teeth Beneath | ordinary | 3 / 3 | a trap keeps two free steps |
+| The Final Offering | developed | 4 / 3 | a soldier given up (its fall paid as any); another's next attack is higher by its rank |
+| The Summoning | developed | 4 / 5 | a soldier of the roster not in the fight enters face down on the back row (an entry: the Barracks Door shuts it out) |
+| The Stolen Second | developed | 5 / 5 | a soldier keeps a move that may attack (an Act) |
+| The Unfinished Gesture | developed | 4 / 4 | when the soldier's next attack wins, it may attack again at once |
+| The Borrowed Eye | developed | 4 / 4 | a soldier keeps two Recons, each at a different horror |
+| The Procession of the Dead | developed | 4 / 4 | this turn, each soldier that stands up again keeps a free step for the turn |
+| The Circle of Ash | developed | 4 / 5 | a soldier and its friends beside it are warded to the end of your next turn: no 1 striking first destroys one, and no martyr takes one with it |
+| The Unholy Muster | forbidden | 8 / 10 | up to three fallen soldiers with a mutation stand up again, the highest first |
+| The Hour Without End | forbidden | 7 / 8 | this turn, a move without attacking and an Act, each for any soldier (each one choice for all) |
+| The Nameless Pursuit | forbidden | 6 / 6 | a soldier is shown and keeps an Advance: a move, then an attack |
+| The Unnatural Host | forbidden | 6 / 6 | two shown 1s for this fight only (no roster, no toll, no reward; the Barracks Door shuts them out) |
+
+**The classification** (the brief's section 13; `C.RITES[id].cls`): when it is read (battle or deployment), whether it
+waits on an attack, that reading is free and never a baseline action, the action it keeps (Step, Move, Act, Strike,
+Recon, Advance, or none), what waits in the fight, what it targets, how long it lasts, and its limit (one of the
+fight's readings). The Reading Room's card prints it.
+
+**The forms** (the brief's sections 14 and 15; `C.RITE_FORMS`). The six first rites develop: Inscribed (form 1) and
+Forbidden (form 2); the Misplaced Book has only the first.
+
+| Rite | Inscribed | Forbidden |
+| --- | --- | --- |
+| The True Name | a right name: the surviving attacker moves again at once, no attack | also, each hidden horror that moves beside it where it stands is shown |
+| The Cleared Aisle | a sapper keeps a free step for your first turn | that sapper also keeps an attack for later |
+| The Misplaced Book | the strongest soldier beside the Volume's new square keeps a free step for this turn | (none yet) |
+| The Quiet Mind | the rout and the Listeners charge 1 less, once a fight | one mutation's grief also forgiven, once a fight |
+| The Exchanged Faces | a Recon for any soldier (one choice for all) | each hidden horror beside the shown one is compared with it |
+| The Late Hour | when the tide first turns, a free step for any soldier, that turn | the tide waits three losses more instead of two |
+
+A form is a copy's, not the rite's. Another expedition holds an improved copy as `id:form` (`run.riteForms`): the
+best copy is read first and spent with its form. The Order's Tide-Book keeps its rites, so it keeps the form it
+inscribed (`run.riteTier`); the Reading Room offers the Order a rite it holds only to inscribe it one form higher, and
+a rite draft (below) inscribes a held rite one form higher. The Order stays the only expedition that keeps its rites.
+
+**The Reading Room's forms.** A rite on a shelf may come Inscribed from Floor II (one in five) and Forbidden from
+Floor III (about one in sixteen), each form 3 and 6 sanity dearer (`C.RITE_FORM_PRICE`). The form is chosen on its own
+seed, so the shelf's draw is what it was.
+
+**The rite lore** (each stacks by adding; the limit is what it costs off most sanity):
+
+| Lore | Limit | What it does |
+| --- | --- | --- |
+| The First Language | 5 | each rite 1 sanity less to read a copy, never under 1 |
+| The Endless Verse | 6 | every third reading of the descent, a rite draft (three, one free); one a floor a copy, the rest wait |
+| The Bound Testament | 4 | the Reading Room's forms come more often (Inscribed +20%, Forbidden +10% a copy) |
+| The Hollow Scripture | 4 | after a reading, the next mutated soldier of yours to fight (attack or defence) is a rank higher a copy |
+| The Heretic's Gospel | 5 | each master beaten, a rite draft a copy |
+| The Book of Returning | 4 | a soldier a rite stood up costs 2 a copy less at its next fall (its toll and grief; never the rout or the Listeners) |
+| The Final Chapter | 7 | once a fight a copy, the third reading on is read a form higher; a rite with none returns 2 sanity |
+| The Doctrine of the Open Vein | 5 | once a fight a copy, a payment of your own will (a spend or a rite read: Raise, Steel, a seizing, a reading; never a toll or a loss) of 5 or more at once in battle keeps a move without attacking or a Recon for a mutated soldier (one choice) |
+| The Book of the Unchanged | 4 | once a fight, a soldier with no mutation destroying a horror returns 2 a copy |
+| The Geometry of Teeth | 4 | once a fight a copy, a trap that destroys a horror (or its wire) keeps a free step; offered only to an army with traps |
+
+A rite draft waits on the map with the flesh's boons ("The book waits", `run.boons`): take one of three rites, or
+leave it. The playtest bot takes the first.
+
+**Decisions made here** (the owner's "go with your gut"): the Hollow Scripture applies to the next mutated soldier to
+fight, so the player chooses it by play; the Final Chapter lifts a form where one exists and otherwise refunds 2; the
+Unnatural Host's 1s are shown and temporary, so they are a tempo play and never an army; the Circle of Ash wards
+against the two exceptions to rank (the 1's strike and the martyr), never against a higher rank; the Borrowed Step is
+a full move and the Hastened Step (pass 2) one square. The Misplaced Book's Forbidden form is left for later: no
+second form of it was good enough to print.
+
+**Tests.** `test/occult-rites.test.js` (38 tests): every new rite, every form, the classification, the lore, the
+reading limit against kept actions, the True Name never inherited by an extra attack, the Witness's refund, the
+Circle of Ash, the Summoning and the Barracks Door, the Reading Room's forms and prices, the Order's inscription, and
+the drafts.
+
+## 7. The milestones after
+
 5. Pacts and mental-state builds: more pacts, acquired high- and low-sanity benefits, sanity economics.
 6. Integration and the power payoff.

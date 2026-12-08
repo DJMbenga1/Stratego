@@ -730,15 +730,19 @@
     if (d > 0 && run.mode === 'run' && Array.isArray(run.relics) && effects(run).run.wellOfMadness) d = Math.floor(d / 2);
     run.sanity = Math.max(0, Math.min(run.maxSanity, run.sanity + d));
     const got = run.sanity - before;
-    if (parts.length === 1) account(run, parts[0].kind, parts[0].src || SANITY_SRC, parts[0].n || 0, got);
+    // What was paid of one's own will (VOLUNTARY: a spend, a rite read): the Doctrine of the Open Vein reads it.
+    let willed = 0;
+    if (parts.length === 1) { account(run, parts[0].kind, parts[0].src || SANITY_SRC, parts[0].n || 0, got); if (got < 0 && VOLUNTARY.includes(parts[0].kind)) willed = -got; }
     else {
       let left = Math.abs(got);
       for (const p of parts) {
         const share = Math.min(left, Math.abs(p.n || 0));
         left -= share;
         account(run, p.kind, p.src || SANITY_SRC, p.n || 0, Math.sign(got || asked) * share);
+        if (got < 0 && VOLUNTARY.includes(p.kind)) willed += share;
       }
     }
+    if (willed >= 5 && run.mode === 'run') openVein(run, willed);
     if (d < 0 && before > 0 && run.sanity === 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) laughingSaint(run);
     if (d < 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) madmansTestament(run, before);
     trackFightResource(run, 'sanity', run.sanity - before);
@@ -1232,7 +1236,7 @@
   }
   function springRites(run) {
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'spring tide', run.act, run.pos));
-    const choices = Object.keys(C.RITES).filter(id => !run.ritebook.includes(id) && C.riteOffered(run.flags, id));
+    const choices = Object.keys(C.RITES).filter(id => !run.ritebook.includes(id) && C.riteOffered(run.flags, id) && (C.RITES[id].floorMin || 1) <= run.act);
     const picks = [];
     while (picks.length < 2 && choices.length) picks.push(choices.splice(Math.floor(rng() * choices.length), 1)[0]);
     return picks;
@@ -1483,9 +1487,10 @@
     const sources = { rite: C.RITES, lore: C.LORE, bargain: C.BARGAINS, sell: C.BARGAINS, pact: C.PACTS };
     if (!sources[shelf]) return null;
     let entries = Object.keys(sources[shelf]).filter(id => {
-      if (shelf === 'rite' && run.startId === 'order' && run.ritebook.includes(id)) return false;
-      if (shelf === 'rite' && !C.riteOffered(run.flags, id)) return false;
-      if (shelf === 'lore') return run.maxSanity - C.LORE[id].limit >= C.SANITY.limitFloor && loreCount(run, id) < (C.LORE[id].max || Infinity);
+      if (shelf === 'rite' && run.startId === 'order' && run.ritebook.includes(id) && !orderForm(run, id)) return false;
+      // A developed rite from Floor II, a forbidden one from Floor III (C.RITES[id].floorMin).
+      if (shelf === 'rite' && (!C.riteOffered(run.flags, id) || (C.RITES[id].floorMin || 1) > run.act)) return false;
+      if (shelf === 'lore') return run.maxSanity - C.LORE[id].limit >= C.SANITY.limitFloor && loreCount(run, id) < (C.LORE[id].max || Infinity) && (!C.LORE[id].needs || needsMet(run, C.LORE[id].needs));
       if (shelf === 'bargain' || shelf === 'sell') return (shelf !== 'sell' || C.BARGAINS[id].price < 0) && bargainAvailable(run, id);
       return true;
     });
@@ -1496,7 +1501,26 @@
     const weights = entries.map(id => Math.pow(C.STACK_FADE, Engine.copies(counts, id)));
     let ticket = rng() * weights.reduce((sum, weight) => sum + weight, 0);
     const i = weights.findIndex(weight => (ticket -= weight) < 0);
-    return { kind: shelf === 'sell' ? 'bargain' : shelf, id: entries[i < 0 ? 0 : i] };
+    const id = entries[i < 0 ? 0 : i];
+    const form = shelf === 'rite' ? shelfForm(run, id, nonce) : 0;
+    return Object.assign({ kind: shelf === 'sell' ? 'bargain' : shelf, id }, form ? { form } : {});
+  }
+  /* A rite on a shelf may come in a developed form (docs/OCCULT_OVERHAUL.md section 6): Inscribed from Floor II,
+   * Forbidden from Floor III, more often with the Bound Testament (its own seed: the shelf's draw is unchanged). The
+   * Order's Tide-Book is offered a rite it holds only to inscribe it one form higher. */
+  const FORM_FLOOR = { 1: 2, 2: 3 };
+  function orderForm(run, id) {
+    const next = storedForm(run, id) + 1;
+    return next <= (C.RITES[id].forms || 0) && run.act >= FORM_FLOOR[next] ? next : 0;
+  }
+  function shelfForm(run, id, slot) {
+    if (run.startId === 'order' && run.ritebook.includes(id)) return orderForm(run, id);
+    const forms = C.RITES[id].forms || 0, bound = loreCount(run, 'boundTestament');
+    if (!forms) return 0;
+    const x = (Engine.hashOf(run.rngState0 ?? run.rngState, 'rite form', run.act, run.pos, slot, id) % 1000) / 1000;
+    if (forms >= 2 && run.act >= FORM_FLOOR[2] && x < 0.06 + 0.1 * bound) return 2;
+    if (run.act >= FORM_FLOOR[1] && x < 0.2 + 0.2 * bound) return 1;
+    return 0;
   }
 
   /* A Reading Room's leaning (C.READING_ROOMS), seeded by the room: half are plain (null). */
@@ -1559,7 +1583,7 @@
     if (card.kind === 'lore') return C.LORE[card.id].limit;
     if (card.kind === 'bargain') return C.BARGAINS[card.id].price;
     if (card.kind === 'pact') return C.PACTS[card.id].upkeep;
-    if (card.kind === 'rite') return C.RITES[card.id].buy + (deep ? C.READING.deep : 0);
+    if (card.kind === 'rite') return C.RITES[card.id].buy + (deep ? C.READING.deep : 0) + (card.form ? C.RITE_FORM_PRICE[card.form] : 0);
     return (card.kind === 'changed' ? C.CHANGED.price : C.MUTATION.price) + (deep ? C.MUTATION.deep : 0);
   }
 
@@ -1575,7 +1599,7 @@
         if (pick.uid != null && !mutationRecipients(run, id).some(u => u.uid === pick.uid)) return 'That soldier cannot take it.';
       }
     } else if (card.kind === 'mutation' && !run.army.some(u => u.uid === card.uid && C.MUTATIONS[card.id].fits(u.type) && !u.quirks.includes(card.id))) return 'This role can no longer take the mutation.';
-    if (card.kind === 'rite' && run.startId === 'order' && run.ritebook.includes(card.id)) return 'Already in the Tide-Book.';
+    if (card.kind === 'rite' && run.startId === 'order' && run.ritebook.includes(card.id) && !(card.form > storedForm(run, card.id))) return 'Already in the Tide-Book.';
     if (card.kind === 'lore') {
       if (loreCount(run, card.id) >= (C.LORE[card.id].max || Infinity)) return 'You have read all this page teaches.';
       return run.maxSanity - readingPrice(run, i) < C.SANITY.limitFloor ? `Keep a limit of at least ${C.SANITY.limitFloor}.` : null;
@@ -1660,7 +1684,11 @@
     else if (card.kind === 'pact') (run.pacts ||= []).push(card.id);
     else if (card.kind === 'bargain') ((run.bargains ||= {})[run.act] ||= []).push(card.id);
     else {
-      run.ritebook.push(card.id);
+      // A rite, in its form: the Order inscribes the Tide-Book (once a rite, its form kept); another expedition keeps the
+      // improved copy beside the rest (run.riteForms).
+      if (!(run.startId === 'order' && run.ritebook.includes(card.id))) run.ritebook.push(card.id);
+      if (card.form && run.startId === 'order') (run.riteTier ||= {})[card.id] = Math.max(card.form, storedForm(run, card.id));
+      else if (card.form) (run.riteForms ||= []).push(card.id + ':' + card.form);
       if (pledge) run.witnesses.push(slot);
     }
     return readingItem(card, drafted ? slot : null).name;
@@ -2260,6 +2288,7 @@
       else if (shaken(run)) pmods.shaken = true;
       pmods.stare = 1;
       if (loreCount(run, 'secondCatalogue')) pmods.secondCatalogue = loreCount(run, 'secondCatalogue');
+      if (loreCount(run, 'geometryTeeth')) pmods.geometryTeeth = loreCount(run, 'geometryTeeth');
       if (f.soldHour) pmods.soldHour = true;
       if (f.kind === 'boss' && bargainCount(run, 'sellFace')) pmods.sellFace = bargainCount(run, 'sellFace');
       if (f.kind === 'boss' && bargainCount(run, 'nameFaces')) pmods.nameFaces = bargainCount(run, 'nameFaces');
@@ -2345,7 +2374,8 @@
     if ((f.ordeals || []).some(o => o && o.id === 'turncoats')) {
       g.turned = { list: turncoatsNow(run, fielded, f.ordeals).map(u => ({ uid: u.uid, type: u.type })), ids: {} };
     }
-    if (pmods.reserveBattalion || pmods.secondLine || pmods.emergencyCommission || pmods.finalMuster) {
+    // The roster's soldiers out of the fight: for a reserve relic, and for the Summoning (a rite held, js/rites.js).
+    if (pmods.reserveBattalion || pmods.secondLine || pmods.emergencyCommission || pmods.finalMuster || (run.ritebook || []).includes('summoning')) {
       const unavailable = new Set(fielded.concat((g.turned?.list || []).map(u => u.uid)));
       g.reserveRoster = run.army.filter(u => !unavailable.has(u.uid) && INFO[u.type].mover && !relapses(run, u))
         .sort((a, b) => Number(b.uid === run.reserveLead) - Number(a.uid === run.reserveLead))
@@ -3007,6 +3037,9 @@
     const b = boonsOf(run)[i];
     if (!b) return null;
     if (b.kind === 'notes') return { kind: 'notes', draft: b.draft.filter(id => C.MUTATIONS[id] && mutationRecipients(run, id).length) };
+    // A rite draft (the Endless Verse, the Heretic's Gospel): each rite, and the form it would be taken in.
+    if (b.kind === 'rite') return { kind: 'rite', src: b.src, draft: b.draft.filter(id => C.RITES[id] && (run.startId !== 'order' || !run.ritebook.includes(id) || storedForm(run, id) < (C.RITES[id].forms || 0))),
+      form: id => (run.startId === 'order' && run.ritebook.includes(id) ? storedForm(run, id) + 1 : 0) };
     const u = run.army.find(x => x.uid === b.uid);
     const ids = [];
     if (u) for (const v of run.army) if (v !== u) for (const q of v.quirks || []) if (C.MUTATIONS[q] && ids.indexOf(q) < 0 && C.mutationFits(q, u.type, run.startId, u.quirks)) ids.push(q);
@@ -3017,6 +3050,11 @@
     const ch = boonChoices(run, i);
     if (!ch || !pick) return null;
     let u, id = pick.id;
+    if (ch.kind === 'rite') {
+      if (ch.draft.indexOf(id) < 0 || !giveRite(run, id)) return null;
+      run.boons.splice(i, 1);
+      return { id };
+    }
     if (ch.kind === 'notes') {
       if (ch.draft.indexOf(id) < 0) return null;
       u = run.army.find(x => x.uid === pick.uid);
@@ -3686,9 +3724,36 @@
    * shows (a prodded trap) costs the sighting's sanity, as every sighting does. Returns the event, or null when it
    * is not allowed. (Raise goes through Run.raise, which pays its sanity.) A turn-using action (Prod) passes the
    * turn: the horrors move next. */
+  /* ---------- Rites as a progression (docs/OCCULT_OVERHAUL.md section 6) ----------
+   * A rite's form (0 ordinary, 1 Inscribed, 2 Forbidden; C.RITE_FORMS): the Order's Tide-Book keeps the form it was
+   * inscribed in (run.riteTier); another expedition holds each improved copy as 'id:form' (run.riteForms) and reads its
+   * best copy first. The Final Chapter lifts one reading a fight (a copy) one form, where the rite has one. */
+  const RITE_RISERS = ['emptyGrave', 'unholyMuster'];
+  function storedForm(run, id) {
+    if (run.startId === 'order') return (run.riteTier && run.riteTier[id]) || 0;
+    return (run.riteForms || []).reduce((n, k) => { const [a, b] = k.split(':'); return a === id ? Math.max(n, +b || 0) : n; }, 0);
+  }
+  const chapterDue = run => { const n = loreCount(run, 'finalChapter'), f = run.fight; return n > 0 && !!f && (f.ritesRead || 0) >= 2 && (f.chapterRead || 0) < n; };
+  function riteForm(run, id) {
+    const rite = C.RITES[id];
+    if (!rite) return 0;
+    const form = storedForm(run, id);
+    return chapterDue(run) && form < (rite.forms || 0) ? form + 1 : form;
+  }
+  // The forms the fight's rite action reads (memo.riteForms, private to the player's side): only the rites held.
+  function riteSync(run) {
+    const g = run.fight && run.fight.game;
+    if (!g || !g.memo || !g.memo.player) return;
+    const forms = {};
+    for (const id of new Set(run.ritebook || [])) { const f = riteForm(run, id); if (f) forms[id] = f; }
+    if (Object.keys(forms).length) g.memo.player.riteForms = forms;
+    else delete g.memo.player.riteForms;
+  }
   function riteCost(run, id) {
     const lucid = mindOf(run) === 'lucid' && !(run.fight && run.fight.ritesRead);
-    const cost = C.RITES[id].read - (lucid ? 1 : 0);
+    // The First Language: 1 less a copy, never under 1.
+    const tongue = loreCount(run, 'firstLanguage');
+    const cost = Math.max(tongue ? 1 : -Infinity, C.RITES[id].read - (lucid ? 1 : 0) - tongue);
     // The Salt-Stained Altar (batch I4): a soldier given up in the fight halves the next rite, rounded in your favour.
     return altarDue(run) > 0 ? Math.floor(cost / 2) : cost;
   }
@@ -3700,6 +3765,7 @@
 
   function riteTargets(run, id) {
     const f = run.fight, g = f && f.game, rite = C.RITES[id];
+    riteSync(run);
     if (run.startId === 'order' && f && (f.ritesUsed || []).includes(id)) return [];
     if (!g || !rite || !run.ritebook || !run.ritebook.includes(id) || run.sanity <= riteCost(run, id)) return [];
     if (rite.kind === 'deploy') {
@@ -3715,9 +3781,11 @@
     const id = target && target.id;
     if (!riteTargets(run, id).some(t => JSON.stringify(t) === JSON.stringify(target))) return null;
     const f = run.fight, g = f.game, s0 = run.sanity, cost = riteCost(run, id), altar = altarDue(run) > 0;
+    const form = riteForm(run, id), kept = storedForm(run, id), chapter = chapterDue(run);
     nextEvent(run);
-    const ev = id === 'clearedAisle' ? clearAisle(run) : Engine.useAction(g, 'player', 'rite', target);
+    const ev = id === 'clearedAisle' ? clearAisle(run, form) : Engine.useAction(g, 'player', 'rite', target);
     if (!ev) return null;
+    if (form) ev.riteForm = form;
     if (altar) {
       f.altarUsed = (f.altarUsed || 0) + 1;
       (ev.fired ||= []).push({ rule: 'saltAltar', side: 'player', ids: [], data: { kind: 'halved', cost }, seen: 'owner' });
@@ -3728,16 +3796,86 @@
     if (run.startId === 'order') (f.ritesUsed ||= []).push(id);
     // A prayer kept (the Unfinished Breviary) is read first: the rite stays in the book.
     if (f.prayers > 0) { f.prayers--; run.prayers = Math.max(0, (run.prayers || 0) - 1); }
-    else if (run.startId !== 'order') run.ritebook.splice(run.ritebook.indexOf(id), 1);
+    else if (run.startId !== 'order') {
+      run.ritebook.splice(run.ritebook.indexOf(id), 1);
+      // The copy read is the best one held: its form goes with it.
+      if (kept) run.riteForms.splice(run.riteForms.indexOf(id + ':' + kept), 1);
+    }
     f.ritesRead = (f.ritesRead || 0) + 1;
     f.sanityLost += paid;
     ev.riteSanity = paid;
+    riteAfter(run, ev, id, paid, chapter, form > kept);
     if (g.phase === 'deploy') { f.ritePaidAtDeploy = paid; wellSpend(run, paid); }
     else actionCosts(run, ev, s0);
     return ev;
   }
 
-  function clearAisle(run) {
+  /* After a reading (docs/OCCULT_OVERHAUL.md section 6): the Final Chapter (a form, or 2 sanity back for a rite with
+   * none), the Witness Below's stake (what was paid, kept to return), the Hollow Scripture's rank, the Doctrine of the
+   * Open Vein, and the Endless Verse's count. */
+  function riteAfter(run, ev, id, paid, chapter, lifted) {
+    const f = run.fight, g = f.game;
+    if (chapter) {
+      f.chapterRead = (f.chapterRead || 0) + 1;
+      if (!lifted) { sanity(run, 2, 'recovery', 'finalChapter'); ev.chapterBack = 2; }
+      (ev.fired ||= []).push({ rule: 'finalChapter', side: 'player', ids: [], data: { kind: lifted ? 'form' : 'refund' }, seen: 'owner' });
+    }
+    if (id === 'witnessBelow') f.witnessPaid = paid;
+    const verse = loreCount(run, 'hollowScripture');
+    if (verse && g.memo && g.memo.player) g.memo.player.scripture = (g.memo.player.scripture || 0) + verse;
+    if (loreCount(run, 'endlessVerse')) {
+      run.verses = (run.verses || 0) + 1;
+      verseDrafts(run);
+    }
+  }
+  // The Doctrine of the Open Vein: once a fight a copy, a payment of your own will (a spend or a rite read: Raise, Steel,
+  // a seizing, a reading) of 5 or more at once in battle keeps a move without attacking or a Recon for a mutated soldier
+  // of yours on the board (one group: drawing one takes the rest). Read by sanityParts, whatever the payment.
+  function openVein(run, paid) {
+    const f = run.fight, g = f && f.game, n = loreCount(run, 'openVein');
+    if (!n || !g || g.phase !== 'battle' || paid < 5 || (f.veinOpened || 0) >= n) return;
+    const list = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0 && INFO[p.type].mover && Engine.mutationsOf(p) > 0);
+    if (!list.length) return;
+    f.veinOpened = (f.veinOpened || 0) + 1;
+    const k = 'vein' + f.veinOpened;
+    g.memo.player.bank = (g.memo.player.bank || []).concat(list.map(p => ({ src: 'openVein', type: 'move', noAttack: true, by: p.id, group: k })),
+      list.map(p => ({ src: 'openVein', type: 'recon', by: p.id, group: k })));
+  }
+  // The rite drafts (the Endless Verse, the Heretic's Gospel): three rites offered on the map, one taken free. The Order
+  // is offered rites its Tide-Book lacks, and a rite it holds to inscribe one form higher.
+  function riteDraft(run, key, n) {
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'rite draft', key, run.act, n));
+    const ids = Object.keys(C.RITES).filter(id => C.riteOffered(run.flags, id) && (C.RITES[id].floorMin || 1) <= run.act &&
+      (run.startId !== 'order' || !run.ritebook.includes(id) || storedForm(run, id) < (C.RITES[id].forms || 0))), out = [];
+    while (ids.length && out.length < 3) out.push(ids.splice(Math.floor(rng() * ids.length), 1)[0]);
+    return out;
+  }
+  // The Endless Verse: every third reading of the descent, a draft; one a floor a copy (the rest wait).
+  function verseDrafts(run) {
+    const n = loreCount(run, 'endlessVerse');
+    if (!n || run.mode !== 'run') return;
+    const given = (run.verseGiven ||= { n: 0, floor: {} });
+    while (Math.floor((run.verses || 0) / 3) > given.n && (given.floor[run.act] || 0) < n) {
+      const draft = riteDraft(run, 'verse', given.n);
+      if (!draft.length) break;
+      given.n++;
+      given.floor[run.act] = (given.floor[run.act] || 0) + 1;
+      (run.boons ||= []).push({ kind: 'rite', draft, src: 'endlessVerse' });
+    }
+  }
+  // Take a rite free (a draft's pick): into the book, or, for the Order, one form higher in the Tide-Book.
+  function giveRite(run, id) {
+    if (run.startId === 'order' && run.ritebook.includes(id)) {
+      const next = storedForm(run, id) + 1;
+      if (next > (C.RITES[id].forms || 0)) return false;
+      (run.riteTier ||= {})[id] = next;
+      return true;
+    }
+    run.ritebook.push(id);
+    return true;
+  }
+
+  function clearAisle(run, form) {
     const f = run.fight, g = f.game, pm = g.mods.player, plan = g.aiPlan;
     commitSetupMemory(run);   // this rite pays now and its effect belongs to this arranged host
     const rng = Engine.makeRng(Engine.hashOf(f.seed, 'cleared aisle'));
@@ -3758,7 +3896,15 @@
     }
     pm.clearedAisle = true;
     g.deployChoices.player = g.deployChoices.player.filter(choice => choice.id !== 'scout');
-    return { side: 'player', action: 'rite', fired: [{ rule: 'clearedAisle', side: 'player', ids: [], data: {}, seen: 'all' }], reveals: [], notes: [] };
+    // Its forms: a sapper of yours (the one nearest the horrors) keeps a free step for your first turn; Forbidden, an
+    // attack for later in the fight as well.
+    const sapper = form ? g.pieces.filter(p => p.owner === 'player' && p.alive && p.type === 'sapper' && p.r >= 0)
+      .sort((a, b) => a.r - b.r || a.c - b.c)[0] : null;
+    if (sapper) {
+      g.memo.player.bank = (g.memo.player.bank || []).concat([{ src: 'clearedAisle', type: 'step', free: true, by: sapper.id, until: 0 }],
+        form >= 2 ? [{ src: 'clearedAisle', type: 'strike', attackOnly: true, optional: true, standDown: true, by: sapper.id }] : []);
+    }
+    return { side: 'player', action: 'rite', fired: [{ rule: 'clearedAisle', side: 'player', ids: sapper ? [sapper.id] : [], data: form ? { form } : {}, seen: 'all' }], reveals: [], notes: [] };
   }
 
   function catalogThreshold(run, key, added, threshold) {
@@ -3906,6 +4052,7 @@
   function fleshLedger(run, ev, res) {
     if (run.mode !== 'run' || !run.fight || !run.fight.game) return;
     const g = run.fight.game;
+    riteLedger(run, ev);
     for (const e of ev.fired || []) if (e.rule === 'unseenMouth' && e.side === 'player' && e.data && e.data.kind === 'mouth') {
       const before = run.sanity;
       sanity(run, C.MUTATIONS.unseenMouth.mouth, 'recovery', 'unseenMouth');
@@ -3924,6 +4071,26 @@
       sanity(run, -cost, 'mutation', 'borrowedSkin');
       res.sanityLoss = (res.sanityLoss || 0) + cost; run.fight.sanityLost += cost;
       (ev.fired ||= []).push({ rule: 'borrowedSkin', side: 'player', ids: [id], data: { kind: 'torn', cost }, seen: 'owner' });
+    }
+  }
+  /* The rites' and their lore's sanity in a fight (docs/OCCULT_OVERHAUL.md section 6): the Witness Below's right guess
+   * returns what was paid for it and 2 more; the Book of the Unchanged returns 2 a copy, once a fight, when a soldier with
+   * no mutation destroys a horror. */
+  function riteLedger(run, ev) {
+    const f = run.fight;
+    for (const e of ev.fired || []) if (e.rule === 'witnessBelow' && e.side === 'player' && e.data && e.data.kind === 'witness' && !e.data.paid) {
+      e.data.paid = true;
+      if (!e.data.right) continue;
+      const back = (f.witnessPaid || 0) + 2;
+      sanity(run, back, 'recovery', 'witnessBelow');
+      e.data.back = back;
+    }
+    const unchanged = loreCount(run, 'bookUnchanged');
+    const a = ev.attack, p = a && ev.side === 'player' && Engine.byId(f.game, ev.pieceId || (ev.move && ev.move.pieceId));
+    if (unchanged && a && !f.unchangedPaid && (a.result === 'attacker' || a.result === 'capture') && p && p.owner === 'player' && !p.temp && INFO[p.type].mover && !Engine.mutationsOf(p)) {
+      f.unchangedPaid = true;
+      sanity(run, 2 * unchanged, 'recovery', 'bookUnchanged');
+      (ev.fired ||= []).push({ rule: 'bookUnchanged', side: 'player', ids: [p.id], data: { back: 2 * unchanged }, seen: 'owner' });
     }
   }
   function commit(run, ev) {
@@ -4047,10 +4214,23 @@
         if (back) { sanity(run, back, 'recovery', 'theVessel'); ev.vessel = (ev.vessel || 0) + back; }
       }
       const tp0 = tollParts(run, p.type, p.quirks, p.admitted, seenBefore);
-      const tp = g.memo.player.quietMind ? { base: 0, mutation: tp0.mutation } : tp0, toll = tp.base + tp.mutation;
-      const rout = p.type === 'mine' ? 0 : C.routOf(f.distinctFallen.length, f.field);
-      const listen = p.type === 'mine' ? 0 : C.listenerCharge(listeners);
-      const extra = rout + listen;
+      const tp = g.memo.player.quietMind ? { base: 0, mutation: tp0.mutation } : Object.assign({}, tp0);
+      let rout = p.type === 'mine' ? 0 : C.routOf(f.distinctFallen.length, f.field);
+      let listen = p.type === 'mine' ? 0 : C.listenerCharge(listeners);
+      // The rites' reliefs (docs/OCCULT_OVERHAUL.md section 6): the Quiet Mind's forms (the rout or the Listeners 1
+      // less once a fight; one mutation's grief forgiven once a fight) and the Book of Returning (a soldier a rite stood
+      // up costs 2 less a copy on its next fall, its toll and grief first; never the rout or the Listeners).
+      const qt = g.memo.player.quietMind ? g.memo.player.quietTier || 0 : 0;
+      if (qt >= 2 && !f.quietGrief && tp.mutation > 0) { f.quietGrief = true; tp.mutation = 0; }
+      if (qt >= 1 && !f.quietEased && rout + listen > 0) { f.quietEased = true; if (rout > 0) rout--; else listen--; }
+      const ret = loreCount(run, 'bookOfReturning');
+      if (ret && RITE_RISERS.includes((fp || p).raisedBy) && !(f.returnedEased || []).includes(p.id)) {
+        f.returnedEased = (f.returnedEased || []).concat([p.id]);
+        let off = 2 * ret;
+        const b = Math.min(off, tp.base); tp.base -= b; off -= b;
+        tp.mutation -= Math.min(off, tp.mutation);
+      }
+      const toll = tp.base + tp.mutation, extra = rout + listen;
       if (fx.run.tideDue) { (f.fallOrder = f.fallOrder || []).push({ id: p.id, type: p.type, toll, extra }); continue; }
       const n = toll + extra;
       if (!n) continue;
@@ -4470,6 +4650,11 @@
         for (let i = 0; i < fx.run.namelessArmy && deception.length; i++) giveRelic(run, deception[Math.floor(rand(run) * deception.length)]);
       }
       if (f.kind === 'boss' && run.haunts) run.haunts--;
+      // The Heretic's Gospel: a master beaten gives a rite draft a copy, chosen on the map.
+      if (f.kind === 'boss') for (let i = 0; i < loreCount(run, 'hereticsGospel'); i++) {
+        const draft = riteDraft(run, 'gospel', i);
+        if (draft.length) (run.boons ||= []).push({ kind: 'rite', draft, src: 'hereticsGospel' });
+      }
       if (run.startId === 'asylum') summary.admissions = g.pieces.filter(p =>
         p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => Object.assign({ id: p.id, type: p.type }, p.formerQuirks && p.formerQuirks.length ? { quirks: p.formerQuirks.slice() } : {}));
       const gain0 = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
@@ -6114,7 +6299,7 @@
   return {
     setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
-    admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets,
+    admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets, riteForm, storedForm, riteDraft, giveRite,
     VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
