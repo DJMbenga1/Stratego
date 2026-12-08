@@ -18,7 +18,8 @@ frames round it are quiet, and supporting panels never outshine it.
 | **Violet-stained metal** | anything that belongs to the horrors (their column, their tokens, a master's medallion) | the horrors' side is always recognisable by material, not only by colour |
 | **Catalogue card** (paper) | details cards, offers (rewards, recruits, trader), event pages, the rules and settings | information you read: dark ink on bone, the most legible surface |
 | **Carved stone** | the board's housing; coordinates are engraved in it | the board is a floor of the dungeon |
-| **Brass plate** | primary buttons, rank plaques on your pieces | things you press or own |
+| **Brass plate** | primary buttons | things you press or own |
+| **The expedition's badge** | the rank on each of your pieces and in the clash (below) | your rank is struck in your expedition's own metal |
 | **Iron plate** | secondary buttons | quieter than brass |
 | **Violet enamel** | party actions (Forward!, Sleight, Raise) and toggled modes | a power, not a routine action |
 | **Survey chart** (dark sepia) | the floor map, its paths drawn as pixel ink lines | the expedition's own map |
@@ -26,6 +27,16 @@ frames round it are quiet, and supporting panels never outshine it.
 
 Quiet surfaces (velvet, paper, stone faces) carry at most one restrained texture. Detail is spent on focal
 points: corner fittings, the board's corner stones, tokens, the selected piece.
+
+### Rank badges
+A piece's rank is a numeral struck on a badge, never a font (owner, 8 Dec 2026: the plain numbers looked cheap and
+out of place). Every expedition has its own badge (`BADGES` in `js/skin.js`, `--sk-rk-<party>`): the Grand Army a
+brass shield, the Dig a terracotta tablet, the Burglars an iron escutcheon with brass rivets, the Order a sea-green
+vesica, the Kennel a steel dog tag, the Asylum a porcelain octagon in blue ink, the Works a copper boss with a cog,
+the Watch a pewter boss with a star. The horrors' ranks are a violet seal (`--sk-rk-foe`). Each is drawn three sizes
+(`rks-` on a small board, `rk-` on a large one, `rkl-` in the clash), the numerals drawn as pixel glyphs (the large
+ones doubled by EPX, so they stay round), raised and lit from the top left; a trap's badge shows a burst, a book's
+a book. The text under it stays the rank (for screen readers and the tests); only the picture changes.
 
 ## Pixel rules
 - **One logical pixel = 2 CSS pixels** for every piece of interface art (`U = 2` in `js/skin.js`). Frames,
@@ -129,6 +140,16 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
   large type over the whole screen) is the same plaque, plainer: a smaller title, no ornament, what it paid under it in
   the pixel face; brass for an ambush, violet for the deep's doings; one card at a time, after the feat. Everything
   steps (no easing glides, no glow), and a shake is never more than 4 px.
+- **The clash, redrawn** (owner, 8 Dec 2026): the two pieces' rank badges lift off their pieces, fly to the middle
+  in five steps and meet with a knock and a star; each rank's steps tick its badge (it pops a step, paler raised, ash
+  lowered); the loser's badge cracks and falls, blinking out, and the winner's hops. The word is a plaque in its
+  colour (`word-good`, `word-bad`, `word-warn`, `word-eld`), dropped in over the square.
+- **Effects** (owner, 8 Dec 2026; `js/fx.js`, docs/UI_DIRECTIONS.md section 7): one canvas over the window at a
+  skin pixel to 2 CSS px (`#fxo`), shown only while something plays, and one under the board's pieces for what a
+  fight leaves (`canvas.fx-stains`: blood, dried after two turns, and a trap's matter, kept for the fight). Drawn
+  the way the skin is: whole frames at 24 a second, dithered light, no gradient or glow; bigger and bolder than the
+  prototype (the owner found the effects hard to see), every line two skin pixels thick. Any press or key ends them;
+  the Animations setting and reduced motion leave only the end states.
 - Feedback is otherwise immediate: a press lands on the same frame as the click.
 - Buttons sink 2 px and lose their thickness when pressed; hovering lifts the highlight.
 - A selected piece lifts off its base; brass brackets breathe round it. Pointing at one of yours lifts it a little.

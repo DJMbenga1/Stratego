@@ -750,14 +750,20 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   border-style: solid; border-width: 12px; border-image: var(--sk-brk-sel); animation: breathe calc(var(--tick) * 8) steps(2) infinite;
 }
 .cell:hover .piece.you:not(.selected) { transform: translateY(-2px); }
-/* The rank on a brass plaque at the token's corner. */
+/* The rank on a badge at the token's corner (js/skin.js rk-*, owner 8 Dec 2026): each expedition's own for yours (the
+ * Grand Army's brass shield, the Kennel's dog tag...: --rk from ui.js rkMark), a violet seal with the numeral raised
+ * in bone for theirs. The numeral is drawn, not typed: the span keeps
+ * its text for reading aloud and the tests, and --n picks the badge from a strip of ten. */
 .piece .rk {
-  position: absolute; right: -8px; bottom: -10px; z-index: 3; min-width: 22px; text-align: center;
-  font: 400 15px/12px var(--px); color: #23160a; padding: 0 1px;
-  border-style: solid; border-width: var(--sk-plq-you-bw); border-image: var(--sk-plq-you);
+  position: absolute; right: -8px; bottom: -10px; z-index: 3; width: 22px; height: 26px; overflow: hidden;
+  font-size: 0; color: transparent; image-rendering: pixelated;
+  background: var(--rks, var(--sk-rks-grandarmy)) calc(var(--n, 0) * -22px) 0 / 220px 26px no-repeat;
 }
-.piece.foe .rk { color: #3e1c4a; border-image: var(--sk-plq-foe); }
-@container (min-width: 600px) { .piece .rk { font-size: 20px; line-height: 16px; min-width: 26px; } }
+.piece.foe .rk { height: 22px; bottom: -8px; background-image: var(--sk-rks-foe); background-size: 220px 22px; }
+@container (min-width: 600px) {
+  .piece .rk { width: 34px; height: 38px; right: -12px; bottom: -14px; background-image: var(--rk, var(--sk-rk-grandarmy)); background-size: 340px 38px; background-position: calc(var(--n, 0) * -34px) 0; }
+  .piece.foe .rk { height: 34px; bottom: -12px; background-image: var(--sk-rk-foe); background-size: 340px 34px; }
+}
 .piece .badge {
   position: absolute; top: -6px; width: 22px; height: 22px;
   display: grid; place-items: center; z-index: 3;
@@ -818,7 +824,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
   .piece.foe { border-image: var(--sk-chip-foe); }
   .piece.foe.hidden { border-image: var(--sk-chip-hidden); }
   .piece.foe.unveiled { border-image: var(--sk-chip-dead); }
-  .piece .rk { right: -6px; bottom: -8px; min-width: 18px; }
+  .piece .rk { right: -6px; bottom: -8px; }
   .marks { left: 0; right: 0; top: 0; bottom: 0; align-content: center; background: none; box-shadow: none; font-size: 13px; line-height: 12px; gap: 0;
     text-shadow: 2px 0 0 var(--void), -2px 0 0 var(--void), 0 2px 0 var(--void), 0 -2px 0 var(--void); }
   .marks span { min-width: 8px; }
@@ -1529,7 +1535,8 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
 @keyframes fig-sway { 0%, 32% { translate: 0 0; } 33%, 65% { translate: var(--ap) calc(var(--ap) * -1); } 66%, 100% { translate: 0 calc(var(--ap) * -1); } }
 .piece.fig.deduced > .ded { inset: auto; left: 50%; border: 0; opacity: .8; }
 .piece.fig.deduced > .ded .spr { top: 50%; width: 100%; height: 100%; }
-.piece.fig .rk { right: -2px; bottom: -2px; }
+.piece.fig .rk { right: 0; bottom: 0; }
+.piece.fig.foe .rk { bottom: 2px; }
 .piece.fig .marks { left: 5%; right: 5%; bottom: 0; }
 .piece.fig.selected { transform: none; }
 .piece.fig.selected::before { display: none; }
@@ -1546,6 +1553,7 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
 .board.figs .quick-ghost .spr { top: auto; bottom: 19%; width: calc(var(--cell) * .82); height: calc(var(--cell) * .82); transform: translateX(-50%); }
 @container (max-width: 480px) {
   .piece.fig .rk { right: -2px; bottom: -2px; }
+  .piece.fig.foe .rk { bottom: 0; }
   .piece.fig.hidden > .spr.veil { opacity: .45; }
 }
 @media (prefers-reduced-motion: reduce) { .piece.idle > .spr, .piece.idle > .ded { animation: none; } .piece.fig > .spr, .piece.fig > .ded { transition: none; } }
@@ -1554,14 +1562,43 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
 #fx { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
 .fx-px, .fx-chunk { position: absolute; pointer-events: none; }
 .fx-chunk { image-rendering: pixelated; background-repeat: no-repeat; }
-.fx-vs { position: absolute; display: flex; align-items: center; gap: 10px; white-space: nowrap; transform: translate(-50%, -50%); }
-.fx-vs b { font: 400 72px/1 var(--title); color: var(--amber-l); text-shadow: 0 4px 0 #2a1a08, 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void), 0 8px 0 var(--void); }
-.fx-vs b.foe { color: var(--glow); text-shadow: 0 4px 0 #3e1c4a, 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void), 0 8px 0 var(--void); }
-.fx-vs i { font: 400 30px/1 var(--px); font-style: normal; color: var(--ink); text-shadow: 0 2px 0 var(--void), 2px 0 0 var(--void), -2px 0 0 var(--void); }
-.fx-word { position: absolute; white-space: nowrap; transform: translate(-50%, -50%); font: 400 48px/1 var(--title); color: var(--ink);
-  text-shadow: 0 4px 0 var(--void), 4px 0 0 var(--void), -4px 0 0 var(--void), 0 -4px 0 var(--void); }
-.fx-word.good { color: var(--moss); } .fx-word.bad { color: var(--blood); } .fx-word.warn { color: var(--amber-l); } .fx-word.eld { color: var(--glow); }
-@media (max-width: 640px) { .fx-vs b { font-size: 48px; } .fx-word { font-size: 36px; } }
+/* The effects' overlay (js/fx.js): one canvas over the window, a logical pixel to 2 CSS px; the stains a fight leaves,
+ * on a canvas in the board between the stone and the pieces (under the lantern's dark, like the stone). */
+#fxo { position: fixed; left: 0; top: 0; z-index: 71; pointer-events: none; image-rendering: pixelated; }
+#fxo:not(.live) { visibility: hidden; }
+/* A hidden horror's pencil marks, changed: written in left to right in six strokes. */
+.marks.writing { animation: write-marks calc(300ms * var(--motion)) steps(6, end) both; }
+@keyframes write-marks { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+body.anim-off .marks.writing { animation: none; }
+/* The descent's title (js/ui.js fxDescent): the new floor's number and name on a violet plaque, over the falling matter. */
+.fx-title { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 72; pointer-events: none; display: grid; justify-items: center; gap: 6px;
+  padding: 10px 30px 12px; border-style: solid; border-width: var(--sk-word-eld-bw); border-image: var(--sk-word-eld); color: #f6efd9; text-shadow: 2px 2px 0 #1a0c22; white-space: nowrap; }
+.fx-title b { font: 400 48px/48px var(--px); letter-spacing: .06em; }
+.fx-title span { font: 400 22px/22px var(--px); color: #e8c8f0; }
+@media (max-width: 640px) { .fx-title b { font-size: 34px; line-height: 34px; } .fx-title span { font-size: 18px; line-height: 18px; } }
+/* A lost fight's board stays dark under the end of the fight (js/fx.js defeat). */
+.board.lost > .cell { filter: brightness(.3) saturate(.5); }
+.board > canvas.fx-stains { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; image-rendering: pixelated; }
+/* The clash's badges (ui.js clashBadge): each side's own, large (js/skin.js rkl-*), its face picked from a strip by --n.
+ * Three CSS px a pixel where the window is large, so a clash reads from across the room. */
+.fx-vs { position: absolute; display: flex; align-items: center; gap: 12px; white-space: nowrap; transform: translate(-50%, -50%); --u: 2px; }
+.fx-vs b { position: relative; display: block; width: calc(25 * var(--u)); height: calc(29 * var(--u)); font-size: 0; color: transparent; image-rendering: pixelated;
+  background: var(--rkl) calc(var(--n, 12) * -25 * var(--u)) 0 / calc(325 * var(--u)) calc(29 * var(--u)) no-repeat; }
+.fx-vs b.foe { width: calc(27 * var(--u)); height: calc(27 * var(--u)); background-position: calc(var(--n, 12) * -27 * var(--u)) 0; background-size: calc(351 * var(--u)) calc(27 * var(--u)); }
+.fx-vs b[data-wide] { display: grid; place-items: center; font: 400 calc(15 * var(--u))/1 var(--px); color: #f6efd9; text-shadow: var(--u) var(--u) 0 #07060b; }
+.fx-vs b .crack { position: absolute; left: 0; top: 0; width: calc(27 * var(--u)); height: calc(29 * var(--u)); background: var(--sk-rkl-crack) 0 0 / 100% 100% no-repeat; }
+.fx-vs b.you .crack { left: calc(-1 * var(--u)); }
+@media (min-width: 1000px) and (min-height: 700px) { .fx-vs { --u: 3px; gap: 18px; } }
+/* A new state of mind, named on a plate under the sanity tube as it changes (ui.js fxMeters). */
+.fx-mind { position: absolute; white-space: nowrap; padding: 0 10px; font: 400 22px/24px var(--px); letter-spacing: .06em; color: #f6efd9; text-shadow: 2px 2px 0 #07060b;
+  border-style: solid; border-width: var(--sk-word-eld-bw); border-image: var(--sk-word-eld); }
+.fx-mind.shaken, .fx-mind.broken { border-image: var(--sk-word-bad); }
+.fx-mind.lucid { border-image: var(--sk-word-warn); color: #2a1404; text-shadow: 2px 2px 0 #ffd27a; }
+/* How a clash went: a word on the turn's bevelled plate in the outcome's colour (js/skin.js word-*). */
+.fx-word { position: absolute; white-space: nowrap; transform: translate(-50%, -50%); padding: 0 12px; font: 400 30px/30px var(--px); letter-spacing: .04em; color: #f6efd9;
+  text-shadow: 2px 2px 0 #07060b; border-style: solid; border-width: var(--sk-word-good-bw); border-image: var(--sk-word-good); }
+.fx-word.bad { border-image: var(--sk-word-bad); } .fx-word.warn { border-image: var(--sk-word-warn); color: #2a1404; text-shadow: 2px 2px 0 #ffd27a; } .fx-word.eld { border-image: var(--sk-word-eld); }
+@media (max-width: 640px) { .fx-word { font-size: 24px; line-height: 24px; } }
 
 /* ---------- Offer cards: they float (ui.js floatCards) and tilt toward the pointer (tiltCard) ---------- */
 .card.offer { transition: transform 160ms cubic-bezier(.2, .9, .3, 1.2), box-shadow 160ms; }
@@ -1994,7 +2031,9 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .cell .brc-mark.hold { background-image: var(--sk-brc-hold); }
 .cell:has(.pnote) .brc-mark { top: calc(50% - 4px); }   /* below your own note on a hidden horror */
 /* Below a badge in the corner (the eye of a soldier they have seen), where the badge is drawn large enough to reach it. */
-@container (min-width: 481px) { .cell:has(.piece .badge.r) .brc-mark { top: calc(50% - 8px); } }
+/* Between that badge and the rank's badge below it: clear of the one, and of the other where the square is tall enough. */
+@container (min-width: 481px) { .cell:has(.piece .badge.r) .brc-mark { top: clamp(16px, calc(50% - 16px), calc(100% - 48px)); } }
+@container (min-width: 600px) { .cell:has(.piece .badge.r) .brc-mark { top: clamp(26px, calc(50% - 16px), calc(100% - 60px)); } }
 /* A small board's square is too short for the mark between a badge above it and the rank's plaque below it on the
  * right: it stands in the top left there, and a hidden horror's pencil marks (which fill its square) keep clear of it. */
 @container (max-width: 480px) {
@@ -2260,22 +2299,21 @@ body.stacks .card { box-shadow: 6px 8px 0 rgba(13, 6, 16, .8); }
 .hud .relic-btn.glint .spr { translate: 0 -2px; }
 /* In the clash: under a rank, the step that turned it (+1 and its name), the last one replacing the one before; then
  * what decided it beyond rank, on a tag under the two ranks. A rank raised is lit, one lowered is ash. */
-.fx-vs b.up { color: #fff0b8; }
-.fx-vs b.foe.up { color: #fbe2ff; }
-.fx-vs b.down { color: #a89a86; }
+.fx-vs b.up { filter: brightness(1.18); }
+.fx-vs b.down { filter: saturate(.35) brightness(.78); }
 .fx-step, .fx-verdict {
   position: absolute; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
   padding: 0 5px 0 3px; font: 400 16px/14px var(--px); color: #23160a;
   border-style: solid; border-width: var(--sk-grat-card-bw); border-image: var(--sk-grat-card);
 }
-.fx-step { top: calc(100% + 4px); translate: -50% 0; }
+.fx-step { top: calc(100% + 8px); translate: -50% 0; }
 .fx-step b { font: 400 18px/14px var(--px); color: #2c5a22; text-shadow: none; }
 .fx-step.minus b { color: #7a1a14; }
 .fx-step .spr { flex: none; width: 16px; height: 16px; }
 .fx-step i { font-style: normal; color: #6b5a3c; }
 .fx-step.foe { color: #fbf2fc; border-width: var(--sk-float-foe-bw); border-image: var(--sk-float-foe); }
 .fx-step.foe b { color: #c8f0a8; } .fx-step.foe.minus b { color: #ffb0a0; }
-.fx-verdict { left: 50%; top: calc(100% + 34px + var(--n, 0) * 28px); translate: -50% 0; padding: 0 6px; font-size: 18px; line-height: 16px;
+.fx-verdict { left: 50%; top: calc(100% + 38px + var(--n, 0) * 28px); translate: -50% 0; padding: 0 6px; font-size: 18px; line-height: 16px;
   border-width: var(--sk-grat-card-brass-bw); border-image: var(--sk-grat-card-brass); }
 .fx-verdict.foe { color: #fbf2fc; border-width: var(--sk-float-foe-bw); border-image: var(--sk-float-foe); }
 @media (prefers-reduced-motion: reduce) {
