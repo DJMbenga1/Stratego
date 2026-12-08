@@ -80,21 +80,23 @@
   <button class="btn stop" id="stop-all" type="button">Stop all</button>
 </header>
 <main id="main">
-  <p class="note">Everything here is a sketch made in the browser (no recordings), at the level it would play in the game with the sliders at the middle. <b>Round 2:</b> what you sent back, made again (marked <span class="tag new">New</span>, with what you said beside it). <b>New to hear</b> shows only those; <b>Everything</b> shows the rest too, each with the version chosen: yours, or Claude's where you left it blank. Choose a pick and leave a note on anything; your picks are kept in this browser and gathered on the <b>Your picks</b> page to copy back. <b>Now</b> plays the sound the game makes today; where the game is silent, it says so.</p>
+  <p class="note">Everything here is a sketch made in the browser (no recordings), at the level it would play in the game with the sliders at the middle. <b>New:</b> what you sent back, made again (marked <span class="tag new">New</span>, with what you said beside it). <b>New to hear</b> shows only those; <b>Everything</b> shows the rest too, each with the version chosen: yours, or Claude's where you left it blank. Choose a pick and leave a note on anything; your picks are kept in this browser and gathered on the <b>Your picks</b> page to copy back. <b>Now</b> plays the sound the game makes today; where the game is silent, it says so.</p>
   <div class="viewbar" id="viewbar"></div>
 </main>
 <script src="../../js/audio.js"></script>
-<script src="engine.js"></script>
-<script src="music.js"></script>
-<script src="sfx-a.js"></script>
-<script src="sfx-b.js"></script>
+<script src="../../js/sound/engine.js"></script>
+<script src="../../js/sound/music.js"></script>
+<script src="../../js/sound/sfx-a.js"></script>
+<script src="../../js/sound/sfx-b.js"></script>
 <!-- Round 2 (8 Dec 2026): what the owner sent back, each replacing the round-1 sound or floor with its id. -->
-<script src="music-2a.js"></script>
-<script src="music-2b.js"></script>
-<script src="sfx-2a.js"></script>
-<script src="sfx-2b.js"></script>
-<script src="sfx-2c.js"></script>
-<script src="picks.js"></script>
+<script src="../../js/sound/music-2a.js"></script>
+<script src="../../js/sound/music-2b.js"></script>
+<script src="../../js/sound/sfx-2a.js"></script>
+<script src="../../js/sound/sfx-2b.js"></script>
+<script src="../../js/sound/sfx-2c.js"></script>
+<!-- Round 3 (8 Dec 2026): what the owner sent back twice. -->
+<script src="../../js/sound/round-3.js"></script>
+<script src="../../js/sound/picks.js"></script>
 <script>
 (function () {
   'use strict';
@@ -123,8 +125,11 @@
   const D = Lab.PICKS || {};
   const sfxKey = s => 'sfx:' + s.id + (s.round > 1 ? '@' + s.round : '');
   const musicKey = t => 'music:' + t.id + (t.round > 1 ? '@' + t.round : '');
-  const fresh = x => x.round > 1;
+  // New to hear: sent back (pick 'again') and made again in the round still to come, or later.
+  const pickOf = x => D[(Lab.tracks.includes(x) ? 'music:' : '') + x.id];
+  const fresh = x => { const d = pickOf(x); return !!(d && d.pick === 'again' && x.round > 1 && x.round >= (d.round || 2)); };
   const NEW_COUNT = Lab.sounds.filter(fresh).length + Lab.tracks.filter(fresh).length;
+  const ROUND = Math.max(1, ...Lab.sounds.concat(Lab.tracks).filter(fresh).map(x => x.round));
   let view = 'all';
   try { view = localStorage.getItem('soundlab.view') || (NEW_COUNT ? 'new' : 'all'); } catch (e) { view = NEW_COUNT ? 'new' : 'all'; }
   if (!NEW_COUNT) view = 'all';
@@ -136,7 +141,9 @@
   function decidedTags(d) {
     if (!d || !d.pick || d.pick === 'again') return '';
     const who = d.by === 'claude' ? 'Claude\'s (you left it blank)' : 'yours';
-    return d.pick === 'silence' ? `<span class="tag chosen">Silent · ${who}</span>` : `<span class="tag chosen">Chosen: ${esc(d.pick)} · ${who}</span>`;
+    if (d.pick === 'silence') return `<span class="tag chosen">Silent · ${who}</span>`;
+    if (d.pick === 'keep') return `<span class="tag chosen">Kept · ${who}</span>`;
+    return `<span class="tag chosen">Chosen: ${esc(d.pick)}${d.round > 1 ? ' (round ' + d.round + ')' : ''} · ${who}</span>`;
   }
   const saidHtml = d => d && d.note && d.by === 'owner' ? `<span class="said">You said: ${esc(d.note)}</span>` : '';
 
@@ -264,7 +271,7 @@
 
   /* ---------- Picks ---------- */
   function picksText() {
-    const lines = [NEW_COUNT ? 'Sound Lab picks, round 2' : 'Sound Lab picks', ''];
+    const lines = [NEW_COUNT ? 'Sound Lab picks, round ' + ROUND : 'Sound Lab picks', ''];
     const same = (a, b) => (a || '').replace(/^None: try again$/, 'again').replace(/^\(no pick\)$/, '') === (b || '').replace(/^None: try again$/, 'again');
     // A new sound or floor: whatever was picked or noted. A settled one: only a change from what was settled.
     const add = (key, label, settled) => {
