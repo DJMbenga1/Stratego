@@ -35,6 +35,10 @@ A Terror passes only if it changes a decision the player makes. A Terror that on
 
 ## 2. The five Terrors
 
+> Out of date: section 14 overrides this section (Sealed Ordeals and Two Ordeals replaced Light Sleepers and Known
+> Faces). `docs/UNLOCKS_AUDIT.md` section 6 has the Terrors as they play now, every expedition (the Watch included) at
+> every Terror, and the bugs and proposals of the audit of 8 December 2026.
+
 `C.TERRORS` in js/content.js. Each line is printed word for word on the set-out sheet, in the HUD tag's list, in Rules in force (T), and in a master's or elite's box where it applies.
 
 | # | Name | Line | Kind |
