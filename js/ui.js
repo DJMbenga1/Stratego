@@ -21,6 +21,9 @@
   // exact: the drawing itself, never the skin worn over it (the Register's previews name their own).
   function spr(name, cls, fallback, exact) {
     const base = name;
+    // A missing icon (a rule with none drawn yet) shows the fallback, as it did before the skins: never a throw, which
+    // would leave the screen it was drawing half made (the end card of a won fight, 8 Dec 2026).
+    if (typeof name !== 'string' || !name) return `<span class="spr fb ${cls || ''}">${esc(fallback || '?')}</span>`;
     if (!exact && S) name = skinned(name);
     const u = S && S.url(name);
     if (!u) return `<span class="spr fb ${cls || ''}">${esc(fallback || '?')}</span>`;
@@ -6264,7 +6267,7 @@
     const fired = (s.fired || []).filter(x => x.side === 'player');
     const details = ledger || fired.length || s.ambushes ? '<details class="af-details"><summary>Battle details</summary>' + ledger +
       (s.ambushes ? '<p>' + s.ambushes + ' successful ambush' + (s.ambushes === 1 ? '' : 'es') + '</p>' : '') +
-      (fired.length ? '<h4>Your abilities and relics</h4><ul class="af-firings">' + fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics), '', '◆') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul>' : '') + '</details>' : '';
+      (fired.length ? '<h4>Your abilities and relics</h4><ul class="af-firings">' + fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics) || 'i_star', '', '◆') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul>' : '') + '</details>' : '';
     const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>'
       : s.vault && C.BOSSES[s.vault] ? '<p class="af-notice">The Vault keeps both: ' + esc(C.BOSSES[s.vault].name) + ' takes the field at once.' + (run.vault && run.vault.fallen && run.vault.fallen.length ? ' Who fell to the first cannot face it.' : '') + '</p>' : '';
     const next = !descent ? 'Next fight' : s.vault && run.fight ? 'Face the second master' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
