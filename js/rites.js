@@ -308,7 +308,9 @@
         apply(s, side, t, fx) {
           const D = memoOf(s, side).dream;
           const every = D ? Math.max(1, D.every - 1) : 3;
-          fx.memo(side, 'dream', { every, base: D ? D.base : fallenOf(s, side), done: D ? D.done : 0 });
+          // Read again: the falls already paid for stay paid, and the count to the next one starts from them, one
+          // sooner (the next horror falls a fall earlier, never two at once).
+          fx.memo(side, 'dream', D ? { every, base: D.base + D.done * D.every, done: 0 } : { every, base: fallenOf(s, side), done: 0 });
           return { ids: [], data: { kind: 'dream', every } };
         },
       },

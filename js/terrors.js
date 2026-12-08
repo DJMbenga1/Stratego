@@ -57,10 +57,21 @@
         afterMove(s, ctx, side, fx) {
           const m = memoOf(s, side, 'unquiet');
           if (!m || !m.wait.length || s.phase !== 'battle') return;
-          const ids = m.wait.filter(id => { const p = Engine.byId(s, id); return p && !p.alive; });
-          fx.memo(side, 'unquiet', { n: m.n + m.wait.length, wait: [] });
-          const types = {};
-          for (const id of ids) { types[id] = Engine.byId(s, id).type; fx.enter(side, id); fx.learn(Engine.opponent(side), id, Engine.TYPES.filter(t => t !== types[id]), 'unquiet'); }
+          // Each rises on a free square of their back row (as printed), nearest the column it fell in; one with no
+          // room there waits for a later move. Only what rose is told, and only it spends the rising.
+          const ids = [], taken = [], wait = [], types = {};
+          let n = m.n;
+          for (const id of m.wait) {
+            const p = Engine.byId(s, id);
+            if (!p || p.alive) { n++; continue; }   // up already by another rule: its rising is spent
+            const at = Engine.backSquareNear(s, side, 0, Number.isInteger(p.c) && p.c >= 0 ? p.c : (s.cols - 1) / 2, taken);
+            if (!at) { wait.push(id); continue; }
+            taken.push(at); ids.push(id); n++;
+            types[id] = p.type;
+            fx.enter(side, id, { at });
+            fx.learn(Engine.opponent(side), id, Engine.TYPES.filter(t => t !== types[id]), 'unquiet');
+          }
+          fx.memo(side, 'unquiet', { n, wait });
           if (ids.length) return { ids, data: { kind: 'risen', types: ids.map(id => types[id]) } };
         },
       },

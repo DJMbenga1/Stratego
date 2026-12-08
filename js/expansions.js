@@ -740,7 +740,8 @@
     // Draw the Wire's redraws left: one under wireRedraw, one for each Extended Spool on a living trap, less those drawn.
     Engine.wireRedraws = (v, side) => {
       const m = v.mods && v.mods[side];
-      if (!m || !m.layLine) return 0;
+      // No wire to redraw where Draw the Wire is not held (the Lamplighters: "no wire").
+      if (!m || !m.layLine || m.drawWire === false) return 0;
       const spool = trapsOf(v, side).reduce((n, p) => n + (p.quirks && p.quirks.length ? N(v, p, 'extendedSpool') : 0), 0);
       // The catalog's Spool of Black Wire and the Watchman's Reel add theirs (js/catalog-relics.js wireExtra).
       const have = (m.xf_wireRedraw ? 1 : 0) + spool + (Engine.wireExtra ? Engine.wireExtra(v, side) : 0);

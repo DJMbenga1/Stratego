@@ -18,15 +18,27 @@
   const E = t => C.name('enemy', t), P = t => C.name('player', t);   // themed names
 
   /* ---------- Sprites ---------- */
-  function spr(name, cls, fallback) {
+  // exact: the drawing itself, never the skin worn over it (the Register's previews name their own).
+  function spr(name, cls, fallback, exact) {
+    const base = name;
+    if (!exact && S) name = skinned(name);
     const u = S && S.url(name);
     if (!u) return `<span class="spr fb ${cls || ''}">${esc(fallback || '?')}</span>`;
     const u2 = !reduced && S.has(name + '@2') && S.url(name + '@2');
     if (u2) {
-      const k = name === 'e_hidden' ? ' blinker' : '';   // the face-down tile blinks rarely, not every frame
+      const k = base === 'e_hidden' ? ' blinker' : '';   // the face-down tile blinks rarely, not every frame
       return `<img class="spr f1${k} ${cls || ''}" src="${u}" alt="" draggable="false"><img class="spr f2${k} ${cls || ''}" src="${u2}" alt="" draggable="false">`;
     }
     return `<img class="spr ${cls || ''}" src="${u}" alt="" draggable="false">`;
+  }
+  /* The skins (docs/SKINS.md, js/skins.js): an expedition's figures in the skin chosen for it on the wheel, the horrors'
+   * in the one chosen in Settings, each only once its accession is open. Every figure of a side is painted alike (the
+   * face-down tile with the rest), so a skin shows nothing a plain figure would not. */
+  function skinned(name) {
+    let look = null;
+    if (name.indexOf('e_') === 0) look = horrorSkin();
+    else { const m = /^pp_([a-z]+)_/.exec(name); if (m) look = partySkin(m[1]); }
+    return look && S.has(name + '~' + look) ? name + '~' + look : name;
   }
   // Your pieces are drawn as your party's people; the party's own drawing if there is one, else the old one.
   const partySpr = (id, type) => { const n = `pp_${id}_${type}`; return S.has(n) ? n : 'p_' + type; };
@@ -4333,7 +4345,7 @@
         return `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(r.name + (eff > 1 ? `: ${heldWords(id, held, eff)}` : ''))}">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</button>`;
       }).join('');
     const notch = (x, cls) => `<span class="notch ${cls}" style="left:${(x * 100).toFixed(1)}%"></span>`;
-    const salvage = C.STARTS[run.startId].run.salvage ? (run.fight?.game?.memo?.player?.trapBag ?? run.trapParts ?? 0) : null;
+    const salvage = Run.startOf(run).run.salvage ? (run.fight?.game?.memo?.player?.trapBag ?? run.trapParts ?? 0) : null;
     return `<header class="box hud tabbed">
       <div class="act">Floor ${ROMAN[run.act - 1]}${run.terror ? ` <button type="button" class="terror-tag" data-act="terror-list" data-tip="note:The Terrors in force this descent.">Terror ${run.terror}</button>` : ''}<small>${esc(act.name)}</small></div>
       <div class="stats">
@@ -4342,7 +4354,7 @@
           <span class="num ${rolled('sanity', run.sanity)}">${run.sanity}<span class="dim">/${run.maxSanity}</span></span></button>
         ${haunt}<button type="button" class="stat" data-act="sanity" data-tip="say:silver" aria-label="Silver ${run.silver}">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
         ${relics || pactSeals ? `<span class="relics" role="group" aria-label="Held relics and pacts">${relics}${pactSeals}</span>` : ''}
-        ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
+        ${run.parts != null && Run.startOf(run).run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
         ${salvage != null ? `<span class="stat" title="Salvage" aria-label="Salvage ${salvage}">${spr(C.RULE_ICON.layLine, '', '')}<span class="num">${salvage}</span></span>` : ''}
         ${run.rites ? `<span class="stat" data-tip="say:rites" tabindex="0">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
       </div>
@@ -4375,7 +4387,13 @@
 
   /* The accessions register (docs/ACCESSIONS.md): every entry, open or sealed, with its deed. Off the title, never in
    * play. */
-  const FAMILY_WORD = { relic: 'Relics', rite: 'Rites', mutation: 'Mutations', pact: 'Pacts', lore: 'Lore', event: 'Rooms', variant: 'Expeditions', badge: 'Gilt' };
+  const FAMILY_WORD = { relic: 'Relics', rite: 'Rites', mutation: 'Mutations', pact: 'Pacts', lore: 'Lore', event: 'Rooms', variant: 'Expeditions', badge: 'Gilt', skin: 'Skins' };
+  // A skin's entry shows it worn: two of its expedition's figures (the horrors' for theirs), as the wheel stands them.
+  const skinPreview = sk => {
+    const K = C.SKINS[sk], types = K.party === 'horrors' ? ['major', 'hidden'] : wheelPortraits(K.party).slice(0, 2);
+    const name = t => (K.party === 'horrors' ? 'e_' + t : partySpr(K.party, t)) + '~' + sk;
+    return `<span class="reg-skin" aria-hidden="true">${types.map(t => `<span class="wheel-figure">${STAND_FIG}${spr(name(t), '', '', true)}</span>`).join('')}</span>`;
+  };
   function renderRegister() {
     const open = meta.accessions || {}, all = Object.values(C.ACCESSIONS);
     const n = all.filter(A => open[A.key]).length;
@@ -4384,9 +4402,11 @@
       if (!list.length) return '';
       return `<h3>${FAMILY_WORD[f]}</h3><ul class="register">${list.map(A => {
         const got = !!open[A.key], rec = C.accessionRecord(A);
-        const say = A.family === 'badge' && rec ? `Its rank badges in gilt on every card, and a page of its own: ${rec.name}. ${rec.text}` : (rec && (rec.text || rec.line || rec.changes)) || '';
-        const what = got || ALL_ACCESSIONS_OPEN ? `<b>${esc(C.accessionName(A))}.</b> ${esc(say)}` : '<b>Sealed.</b>';
-        return `<li class="${got ? 'open' : 'sealed'}">${what} <span class="small">${got ? 'Accessioned.' : esc(A.deed)}</span></li>`;
+        const say = A.family === 'badge' && rec ? `Its rank badges in gilt on every card, and a page of its own: ${rec.name}. ${rec.text}` : A.family === 'skin' && rec ? `${rec.text} ${rec.party === 'horrors' ? 'Worn by the horrors, chosen in Settings.' : `Worn by ${C.PARTY_WORD[rec.party]}, chosen on the wheel.`}` : (rec && (rec.text || rec.line || rec.changes)) || '';
+        // A skin shows itself even sealed: it is a look, and the look is the reason to want it.
+        const what = got || ALL_ACCESSIONS_OPEN ? `<b>${esc(C.accessionName(A))}.</b> ${esc(say)}` : A.family === 'skin' ? `<b>${esc(C.accessionName(A))}.</b>` : '<b>Sealed.</b>';
+        const line = `${what} <span class="small">${got ? 'Accessioned.' : esc(A.deed)}</span>`;
+        return A.family === 'skin' ? `<li class="${got ? 'open' : 'sealed'} skin">${skinPreview(A.id)}<span>${line}</span></li>` : `<li class="${got ? 'open' : 'sealed'}">${line}</li>`;
       }).join('')}</ul>`;
     }).join('');
     return `<h2>The Register</h2><p>What the descents have recovered from under Wrenhaven. An entry is sealed until its deed is done once, in any descent, won or lost; from then on it may be dealt in every descent. ${n} of ${all.length} accessioned.${ALL_ACCESSIONS_OPEN ? ' For now every entry is dealt, sealed or not.' : ''}</p>${groups}`;
@@ -4418,6 +4438,18 @@
   const variantPicked = id => variantOpen(id) && !!(meta.variantPick && meta.variantPick[id]);
   // An expedition's gilt badges (its Terror 5 seal's accession).
   const giltOpen = id => !!(FD.Skin && FD.Skin.I['rkg-' + id]) && (ALL_ACCESSIONS_OPEN || !!(meta.accessions && meta.accessions['gilt:' + id]));
+  // The skins (docs/SKINS.md): each open with its own accession; an expedition's chosen on the wheel (K), the horrors' in
+  // Settings.
+  const skinOpen = sk => !!(C.SKINS[sk] && FD.LOOKS && FD.LOOKS[sk]) && (ALL_ACCESSIONS_OPEN || !!(meta.accessions && meta.accessions['skin:' + sk]));
+  const skinsOf = party => Object.keys(C.SKINS).filter(sk => C.SKINS[sk].party === party && skinOpen(sk));
+  function partySkin(party) {
+    const sk = meta.skinPick && meta.skinPick[party];
+    return sk && C.SKINS[sk] && C.SKINS[sk].party === party && skinOpen(sk) ? sk : null;
+  }
+  function horrorSkin() {
+    const sk = settings.horrorSkin;
+    return sk && C.SKINS[sk] && C.SKINS[sk].party === 'horrors' && skinOpen(sk) ? sk : null;
+  }
   function partyOpen(id) {
     if (ALL_EXPEDITIONS_OPEN && C.STARTS[id]) return true;
     const u = C.STARTS[id] && C.STARTS[id].unlock;
@@ -4616,6 +4648,9 @@
     const begin = measure ? '' : `data-act="begin" data-id="${id}"`;
     // The variant (docs/ACCESSIONS.md 4): the card's second face, turned with V; its one line of changes under the name.
     const face = alt ? `<button type="button" class="btn ghost" ${measure ? '' : `data-act="variant" data-id="${id}" data-k="V"`} aria-pressed="${picked}">${esc(picked ? C.STARTS[id].name : C.STARTS[id].variant.name)}${measure ? '<kbd class="hk">V</kbd>' : ''}</button>` : '';
+    // The skin (docs/SKINS.md): turned with K through the open ones and back to the figures as drawn.
+    const skins = open ? skinsOf(id) : [], worn = partySkin(id);
+    const skin = skins.length ? `<button type="button" class="btn ghost" ${measure ? '' : `data-act="skin" data-id="${id}" data-k="K"`} title="${esc(worn ? C.SKINS[worn].name : 'The figures as drawn')}">Skin: ${esc(worn ? C.SKINS[worn].short : 'Plain')}${measure ? '<kbd class="hk">K</kbd>' : ''}</button>` : '';
     return `<div class="wheel-copy">
         <h2 ${measure ? '' : 'id="expedition-name" tabindex="-1"'}>${esc(s.name)}</h2>
         <p>${esc(s.short)}</p>
@@ -4623,7 +4658,7 @@
         ${open ? sealRow(id) : ''}
       </div>
       <div class="wheel-actions">
-        ${face}
+        ${face}${skin}
         <button type="button" class="btn ghost" ${details}>Details${measure ? '<kbd class="hk">I</kbd>' : ''}</button>
         ${open ? `<button type="button" class="btn wheel-begin" ${begin}>Set out${measure ? '<kbd class="hk">↵</kbd>' : ''}</button>` : `<p ${measure ? '' : 'class="wheel-lock"'}>${unlockText(s.unlock)}</p>`}
       </div>`;
@@ -5185,7 +5220,7 @@
     const g = game(), f = ui.lastFight || run.fight;
     if (!g || !f) return '';
     const isBoss = f.kind === 'boss';
-    const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
+    const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, variant: run.mode === 'run' && !!run.variant, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
     const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${glossaryText(x.text, x.name)}</span></li>`;
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
     const held = run.mode === 'run' ? Run.terrorsHeld(run) : [];
@@ -5220,7 +5255,7 @@
   const MIND_SAY = { lucid: 'Three quarters of your limit or more.', steady: 'Nothing special.', shaken: 'One of your pieces starts each fight face up.', broken: 'Pieces start face up and every loss in a fight shows one more; no Steel.' };
   function mindLines(g, f) {
     if (!run || run.mode !== 'run') return [];
-    const P = C.STARTS[run.startId] || {}, R = (P.run && P.run.toll) || null, fx = Run.effects(run).run;
+    const P = Run.startOf(run) || {}, R = (P.run && P.run.toll) || null, fx = Run.effects(run).run;
     const field = f.field || (f.lineup || []).length || 0, L = C.routLines(field), out = [];
     let reading = '';
     const and = list => list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list.join('');
@@ -5811,7 +5846,8 @@
         icon: 'i_mask', active: ui.maskMode, pressed: !!ui.maskMode, meter: g.mods.player.maskDebt ? `${used} used · ${masks} free` : `${used}/${masks}`, prompt: disguisePrompt,
       }));
       // Roguelike pass 6: The Runner’s Field Notes’ picks (U) and the Masonry Lens’ switch (E), the choices made at placement.
-      if (Run.riteTargets(run, 'clearedAisle').length) actions.push(riteButton());
+      // A rite read at placement (the Cleared Aisle, the Thinned Veil): the button whenever one in the book has a reading.
+      if ([...new Set(run.ritebook || [])].some(id => C.RITES[id] && C.RITES[id].kind === 'deploy' && Run.riteTargets(run, id).length)) actions.push(riteButton());
       if (g.mods.player.scoutReport) {
         const room = Engine.scoutRoom(g, 'player'), n = Engine.scoutPicks(g, 'player').length;
         actions.push(fightAction('scoutmode', 'Scout', {
@@ -6229,8 +6265,9 @@
     const details = ledger || fired.length || s.ambushes ? '<details class="af-details"><summary>Battle details</summary>' + ledger +
       (s.ambushes ? '<p>' + s.ambushes + ' successful ambush' + (s.ambushes === 1 ? '' : 'es') + '</p>' : '') +
       (fired.length ? '<h4>Your abilities and relics</h4><ul class="af-firings">' + fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics), '', '◆') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul>' : '') + '</details>' : '';
-    const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>' : '';
-    const next = !descent ? 'Next fight' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
+    const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>'
+      : s.vault && C.BOSSES[s.vault] ? '<p class="af-notice">The Vault keeps both: ' + esc(C.BOSSES[s.vault].name) + ' takes the field at once.' + (run.vault && run.vault.fallen && run.vault.fallen.length ? ' Who fell to the first cannot face it.' : '') + '</p>' : '';
+    const next = !descent ? 'Next fight' : s.vault && run.fight ? 'Face the second master' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
     // Gratification: what happened worth remembering (at most four lines, words only), when there is something to say,
     // after the Silver and Sanity it cost and gave (the purse first: on a short card the list never pushes it down).
     const acc = ui.accolades || [];
@@ -7085,6 +7122,8 @@
           <option value="quick" ${settings.anim === 'quick' ? 'selected' : ''}>Fast</option>
           <option value="full" ${settings.anim === 'full' ? 'selected' : ''}>Normal</option>
           <option value="cinema" ${settings.anim === 'cinema' ? 'selected' : ''}>Cinematic</option></select></label>
+        ${(() => { const hs = Object.keys(C.SKINS).filter(sk => C.SKINS[sk].party === 'horrors' && skinOpen(sk)); return hs.length ? `<label class="field" for="opt-horrorskin"><span>The horrors’ skin</span><select id="opt-horrorskin" data-set="horrorSkin">
+          <option value="" ${horrorSkin() ? '' : 'selected'}>As they are</option>${hs.map(sk => `<option value="${sk}" ${horrorSkin() === sk ? 'selected' : ''}>${esc(C.SKINS[sk].name)}</option>`).join('')}</select></label>` : ''; })()}
         <label class="check" for="opt-frames"><input type="checkbox" id="opt-frames" data-set="frames" ${settings.frames ? 'checked' : ''}><span>Pieces on framed tiles</span></label>
         <label class="check" for="opt-lamp"><input type="checkbox" id="opt-lamp" data-set="lamp" ${settings.lamp ? 'checked' : ''}><span>Lantern light on the board</span></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
@@ -7095,7 +7134,7 @@
     } else if (modal.kind === 'sanity') {
       const costs = TYPES.filter(t => C.revealCost(t, run.act) > 0).map(t => `${esc(E(t))} ${C.revealCost(t, run.act)}`);
       body = `<h2>Sanity and silver</h2>
-        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go (once a fight for each horror: hidden and seen again, it costs nothing more). On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${C.STARTS[run.startId].run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` The Missing Courier’s Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
+        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go (once a fight for each horror: hidden and seen again, it costs nothing more). On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${Run.startOf(run).run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` The Missing Courier’s Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
         <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
@@ -7905,6 +7944,12 @@
       case 'terror-list': modal = { kind: 'terror-list' }; SND.play('ui-open'); return render();
       case 'wheel': return turnWheel(+id);
       case 'wheel-to': { const d = +id - wheelIndex(), n = startIds().length; return turnWheel(Math.abs(d) > n / 2 ? -Math.sign(d) : Math.sign(d), +id); }
+      case 'skin': {
+        const list = [null].concat(skinsOf(id)), i = list.indexOf(partySkin(id));
+        if (list.length < 2) return;
+        meta.skinPick = Object.assign({}, meta.skinPick, { [id]: list[(i + 1) % list.length] });
+        saveMeta(); SND.play('ui-wheel-step'); render(); return;
+      }
       case 'variant': if (variantOpen(id)) { meta.variantPick = Object.assign({}, meta.variantPick, { [id]: !variantPicked(id) }); saveMeta(); SND.play('ui-wheel-step'); render(); } return;
       case 'expedition-details':
         modal = { kind: act, id }; SND.play('ui-open'); render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
@@ -8317,7 +8362,8 @@
       case 'board': ui.showEnd = false; return render();
       case 'continue-fight':
         if (run.mode === 'quick') return quick(run.presetId);
-        ui = fresh(); return render();
+        // The Vault Keeps Both: the second master's fight is already set, its lineup to arrange.
+        ui = fresh(); if (inLineup()) arrangeFight(); return render();
       // Screens
       case 'reward': {
         const [i, sub] = id === '' ? [null, null] : String(id).split('.').map(Number);

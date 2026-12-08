@@ -144,6 +144,9 @@
         if (b.kind === 'inherit') return typeof b.uid === 'string';
         if (b.kind === 'recruit') return Array.isArray(b.offers);
         if (b.kind === 'covenant') return Array.isArray(b.draft) && typeof b.floor === 'number';
+        // The Annotated Floor-Plan's room changed on its floor; the Garrison Diary's lesson for one soldier.
+        if (b.kind === 'plan') return Number.isInteger(b.floor);
+        if (b.kind === 'lesson') return typeof b.uid === 'string' && Array.isArray(b.draft) && b.draft.every(q => typeof q === 'string');
         return ['notes', 'rite', 'relic'].includes(b.kind) && Array.isArray(b.draft);
       };
       run.boons = Array.isArray(run.boons) ? run.boons.filter(boonOk) : [];
@@ -542,6 +545,10 @@
   function endDeeds(run, f, g, won) {
     const d = fightDeedsOf(f);
     if (d.manuscript) deed(run, 'manuscript');
+    // The skins' deeds (docs/SKINS.md), won or lost: the fallen raised, the rites read.
+    const raised = g.pieces.filter(p => p.owner === 'player' && p.raisedBy).length;
+    if (raised) deed(run, 'raised', raised);
+    if ((f.ritesUsed || []).length) deed(run, 'ritesRead', f.ritesUsed.length);
     if (!won) return;
     const mine = g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && (!p.alive || p.r >= 0));
     if (g.reason === 'breach' || g.reason === 'rout') deed(run, 'winBy:' + g.reason);
@@ -565,8 +572,17 @@
       deed(run, 'eliteOn:' + run.act);
       deedMax(run, 'eliteFloors', Object.keys(run.deeds || {}).filter(k => k.indexOf('eliteOn:') === 0).length);
     }
+    // The skins' deeds of a won fight: the finds dug out, the horrors your traps took.
+    if (f.dug) deed(run, 'dug', f.dug);
+    const trapped = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner' && (k => k && k.owner === 'player' && k.type === 'mine')(Engine.byId(g, p.killerId))).length;
+    deedMax(run, 'trapKills', trapped);
     if (f.kind === 'boss') {
       deed(run, 'slay:' + f.boss);
+      const fell = mine.filter(p => !p.alive).length;
+      if (fell === 0) deed(run, 'cleanMaster');
+      if (fell >= 5) deed(run, 'fiveFellMaster');
+      if (mine.filter(p => p.alive && !p.revealed && !p.everRevealed).length >= 5) deed(run, 'unseenMaster');
+      if (g.mods && g.mods.player && g.mods.player.shaken) deed(run, 'shakenMaster');
       if (g.awake) deed(run, 'wokeSlain');
       if (ords.indexOf('lookingGlass') >= 0 || ords.indexOf('turningGlass') >= 0) deed(run, 'masterGlass');
       if (d.sig) deed(run, 'signatureMaster');
@@ -597,8 +613,13 @@
       next.wins = (next.wins || 0) + 1;
       next.unlocked.win = true;
     }
-    // The register (docs/ACCESSIONS.md), won or lost: what this descent's deeds and the meta's seals open.
-    const opened = C.accessionsDone ? C.accessionsDone(Object.assign({}, ev.deeds || {}, sealDeeds(next)), next.accessions) : [];
+    // The masters slain over every descent (the Pale Congregation's deed, docs/SKINS.md).
+    next.slain = next.slain || {};
+    for (const k of Object.keys(ev.deeds || {})) if (k.indexOf('slay:') === 0 && C.BOSSES[k.slice(5)]) next.slain[k.slice(5)] = 1;
+    // The register (docs/ACCESSIONS.md), won or lost: what this descent's deeds and the meta's seals open, with the
+    // expedition it was made with and what every descent has done (the skins' deeds).
+    const ever = { ['party:' + id]: 1, mastersEver: Object.keys(next.slain).length, winsEver: next.wins || 0 };
+    const opened = C.accessionsDone ? C.accessionsDone(Object.assign({}, ev.deeds || {}, sealDeeds(next), ever), next.accessions) : [];
     for (const k of opened) next.accessions[k] = 1;
     next.lastAccessioned = opened;
     return next;
@@ -921,6 +942,7 @@
     const before = run.silver;
     run.silver = Math.max(0, run.silver + d);
     trackFightResource(run, 'silver', run.silver - before);
+    deedMax(run, 'silverHeld', run.silver);
     const g = run.fight && run.fight.game;
     if (g) g.silver = run.silver;
     return run.silver;
@@ -1104,7 +1126,7 @@
   /* Whether the party doctrine already gives every rule of a relic (each of its keys set by the party's own mods or
    * run): it then counts as one copy held, for the offer fade (docs/STACKING.md 3.3). Returns 1 or 0. */
   function doctrineGives(run, R) {
-    const P = C.STARTS[run.startId];
+    const P = startOf(run);   // a variant gives its own rules
     if (!P || !R) return 0;
     const rules = Object.entries(R.mods || {}).map(e => ['mods', e[0]]).concat(Object.entries(R.run || {}).map(e => ['run', e[0]]));
     return rules.length > 0 && rules.every(([k, key]) => P[k] && P[k][key] != null && P[k][key] !== false && P[k][key] !== 0) ? 1 : 0;
@@ -1128,7 +1150,7 @@
   function needsMet(run, need) {
     const army = run.army || [], fx = effects(run), m = fx.mods;
     if (need === 'traps') return army.some(u => u.type === 'mine');
-    if (need === 'wire') return !!m.layLine;
+    if (need === 'wire') return !!m.layLine && m.drawWire !== false;
     if (need === 'rank1') return army.some(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank === 1);
     if (need === 'raise') return run.startId === 'order' || run.startId === 'works' || !!(m.conscription || m.martyrsTestament) || army.some(u => (u.quirks || []).indexOf('recruiter') >= 0);
     // raising: an expedition that raises its fallen (never the Hollow Choir, whose dead rise of themselves).
@@ -1669,7 +1691,9 @@
       case 'sellHour': return !bargainCount(run, id);
       case 'lightSleep': return lightOpen(run);
       case 'nameFaces': return bargainCount(run, 'sellFace') + 2 * bargainCount(run, 'nameFaces') + 2 <= run.army.filter(u => !u.quirks.includes('lidless')).length;
-      case 'harshForm': return !bargainCount(run, id);
+      // Not where the floor's ordeals are harsh already (the Vault Keeps Both on Floor VI, the Harsh reserve): the
+      // bargain would pay its sanity for nothing.
+      case 'harshForm': return !bargainCount(run, id) && !(hasTerror(run, 5) && run.act === C.ACTS.length) && !hasReserve(run, 'harsh');
       case 'dreadToll': return true;
       // The Hand of Glory's bargain (an accession): once, while it is not held.
       case 'boundThing': return !relicCount(run, 'hand_of_glory');
@@ -1695,7 +1719,8 @@
     const machines = (C.STARTS[run.startId] && C.STARTS[run.startId].machines) || [];
     const pickW = w => { const keys = Object.keys(w); let t = rng() * keys.reduce((n, k) => n + w[k], 0); return keys.find(k => (t -= w[k]) < 0) || keys[keys.length - 1]; };
     const roles = {};
-    for (const [t, w] of Object.entries(CHANGED_ROLES)) if (!machines.includes(t) && INFO[t] && INFO[t].mover && !(avoid || []).includes(t)) roles[t] = w;
+    // Never a rank the expedition may not hold (the Rat Pit's ceiling, rankFits).
+    for (const [t, w] of Object.entries(CHANGED_ROLES)) if (!machines.includes(t) && INFO[t] && INFO[t].mover && !(avoid || []).includes(t) && rankFits(run, t)) roles[t] = w;
     const type = pickW(roles), deep = Math.max(0, run.act - 1);
     // A second mutation grows likelier floor by floor (and is not unheard of on the first); a third only on the deep
     // floors. A second learned ability likewise, and more often while Lucid.
@@ -2229,7 +2254,8 @@
     const o = (ords || (run.fight && run.fight.ordeals) || []).find(x => x && x.id === 'turncoats');
     if (!o || !run || !Array.isArray(run.army)) return [];
     const n = Math.max(0, (o.params && o.params.n) || 3), lineup = uids || [];
-    return run.army.filter(u => lineup.indexOf(u.uid) < 0 && u.type !== 'banner')
+    // Never one who sits out (the Tithe's, the Vault's fallen): it is not on the floor to be turned.
+    return run.army.filter(u => lineup.indexOf(u.uid) < 0 && u.type !== 'banner' && !sitsOut(run, u))
       .sort((a, b) => plainStrength(b) - plainStrength(a) || ((INFO[b.type].rank || 0) - (INFO[a.type].rank || 0)) || uidNum(b) - uidNum(a))
       .slice(0, n);
   }
@@ -4469,7 +4495,8 @@
   // A new floor: what the Last Covenant lent is taken back, and its unclaimed drafts lapse.
   function covenantEnds(run) {
     for (const u of run.army || []) if (u.lent) { u.quirks = u.quirks.filter(q => !u.lent.includes(q)); delete u.lent; }
-    if (run.boons) run.boons = run.boons.filter(b => b.kind !== 'covenant' || b.floor >= run.act);
+    // A covenant's draft and the Floor-Plan's room are a floor's own: both lapse at its stair.
+    if (run.boons) run.boons = run.boons.filter(b => (b.kind !== 'covenant' && b.kind !== 'plan') || b.floor >= run.act);
   }
   // The Endless Verse: every third reading of the descent, a draft; one a floor a copy (the rest wait).
   function verseDrafts(run) {
@@ -4508,8 +4535,17 @@
     const f = run.fight;
     if (!f.veil) return;
     const ids = Engine.veilStep(g, 'player', f.veil);
-    // Everyone sees them step out: each is a mover.
-    for (const id of ids) { const p = Engine.byId(g, id); if (p) p.moved = true; }
+    // Everyone sees them step out: each is a mover, and a disguise as something that cannot move (a trap's face, the
+    // Volume's) cannot hold through the step, as on any move (unless disguises hold).
+    for (const id of ids) {
+      const p = Engine.byId(g, id);
+      if (!p) continue;
+      p.moved = true;
+      if (p.mask && !g.mods.player.masksHold && !(INFO[p.mask] && INFO[p.mask].mover)) {
+        p.mask = null;
+        sev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' });
+      }
+    }
     sev.fired.push({ rule: 'thinnedVeil', side: 'player', ids, data: { kind: 'stepped', n: ids.length }, seen: 'all' });
   }
 
@@ -5538,12 +5574,22 @@
     }
     run.result = summary;
     run.fight = null;
+    // The skins' deeds (docs/SKINS.md): what the descent holds once the fight has paid.
+    if (summary.parts) deed(run, 'partsEarned', summary.parts);
+    deedMax(run, 'killsOne', run.army.reduce((m, u) => Math.max(m, u.kills || 0), 0));
+    deedMax(run, 'killsDescent', run.stats.kills || 0);
+    deedMax(run, 'armyMax', run.army.length);
+    deedMax(run, 'salvageHeld', run.trapParts || 0);
 
     const movers = run.army.filter(u => INFO[u.type].mover).length;
     if (!won && !summary.secondChance) return endRun(run, false, 'defeat', summary);
     if (movers === 0) return endRun(run, false, 'army', summary);
-    // The Floor VI master gives no screen: the descent is won (docs/ROGUELIKE.md 6).
-    if (won && f.kind === 'boss' && run.act >= C.ACTS.length) return endRun(run, true, 'victory', summary);
+    // The Floor VI master gives no screen: the descent is won (docs/ROGUELIKE.md 6). Under the Vault Keeps Both (Terror
+    // 5) the first of the Vault's masters gives none either: the second takes the field at once, no rest between.
+    if (won && f.kind === 'boss' && run.act >= C.ACTS.length) {
+      if (hasTerror(run, 5) && !run.vault && vaultSecond(run)) { run.result = summary; summary.vault = run.vault.second; return summary; }
+      return endRun(run, true, 'victory', summary);
+    }
     if (won) {
       run.screen = 'reward'; run.pending = { options: battleRewardOptions(run, f.kind), mixedReward: true, boss: f.kind === 'boss', elite: f.kind === 'elite' };
       // The revised reward economy: the elite's or master's relic choice, its own screen after this one.
@@ -5856,10 +5902,14 @@
         tiers.includes(3) || tiers.length >= 3 ? 'rare' :
         tiers.includes(2) || tiers.length >= 2 ? 'uncommon' : 'common';
       card.lane = 'recruit';
-      // The Long Firm (a variant): every recruit is bought, at the trader's price (one already priced keeps its own).
-      if (effects(run).run.longFirm && !card.loyalty && !card.parts && !card.sanity) card.loyalty = priceOf(run, Math.round(C.UNIT_PRICE[card.type] * abilityPrice(card)));
-      return card;
+      return longFirmPrice(run, card);
     });
+  }
+  // The Long Firm (a variant): every recruit card is bought, at the trader's price (one already priced keeps its own).
+  function longFirmPrice(run, card) {
+    if (card && card.kind === 'unit' && effects(run).run.longFirm && !card.loyalty && !card.parts && !card.sanity)
+      card.loyalty = priceOf(run, Math.round(C.UNIT_PRICE[card.type] * abilityPrice(card)));
+    return card;
   }
   function recruitRoomOffers(run, room) { return recruitDraft(run, 'room', room); }
   /* The Drill lane: shape a piece you have. Teach (one of two abilities, tiers 1-2), Promote (with the calling
@@ -6272,14 +6322,14 @@
       options = [{ kind: 'teach', lane: 'drill', targeted: true, clerkCost: Math.ceil(C.TEACH_PRICE / 2), choices }];
     } else if (kind === 'assassin') {
       options = recruitDraft(run, 'room', 'smugglers');
-      if (!options.some(o => o.type === 'assassin')) options[0] = { ...newcomer(run, 'assassin', ABILITY_CHANCE.reward), kind: 'unit', lane: 'recruit' };
+      if (!options.some(o => o.type === 'assassin')) options[0] = longFirmPrice(run, { ...newcomer(run, 'assassin', ABILITY_CHANCE.reward), kind: 'unit', lane: 'recruit' });
       title = 'The County Hangman’s Contract';
     } else if (kind === 'specialist') {
       options = [];
       for (let i = 0; i < 3; i++) {
         const id = pickSpecialist(run, run.act >= 3 ? 2 : 1, options.map(card => card.specialist));
         if (!id) break;
-        options.push({ ...specialistOffer(run, id), lane: 'recruit' });
+        options.push(longFirmPrice(run, { ...specialistOffer(run, id), lane: 'recruit' }));
       }
       title = 'The Shipping Office Articles';
     } else {
@@ -6371,7 +6421,11 @@
   function vaultSecond(run) {
     const first = bossOf(run, run.act), other = (C.BOSS_POOL[run.act] || []).find(id => id !== first);
     if (!other || run.vault) return false;
-    run.vault = { first, second: other, fallen: (run.lastFell || []).slice() };
+    // Who fell to the first sits out the second; if that would leave nothing that moves to field, none sits out (the
+    // rule never leaves a won descent with no one to send).
+    let fallen = (run.lastFell || []).slice();
+    if (!run.army.some(u => INFO[u.type] && INFO[u.type].mover && u.sitsOut !== run.act && fallen.indexOf(u.uid) < 0)) fallen = [];
+    run.vault = { first, second: other, fallen };
     run.bosses[run.act] = other;
     const node = run.map.rows.flat().find(n => n.kind === 'boss');
     run.result = null;
@@ -6432,7 +6486,7 @@
    * Chosen pieces wait on the bench (run.reinforced). */
   function openStair(run) {
     const picks = run.act >= 5 ? 3 : 2;
-    const offers = unitOffers(run, picks + 2, ABILITY_CHANCE.stair).map(o => Object.assign(o, { lane: 'recruit' }));
+    const offers = unitOffers(run, picks + 2, ABILITY_CHANCE.stair).map(o => longFirmPrice(run, Object.assign(o, { lane: 'recruit' })));
     const t = teachOffer(run);
     run.pending = { stair: true, offers, teach: t ? Object.assign(t, { lane: 'drill' }) : null, picks, taken: [] };
     run.screen = 'stair';
@@ -6962,7 +7016,7 @@
     run.parts -= cost;
     if (waiting > 0) run.gear = { at: gearAt(run), n: waiting - 1 };
     else if (k) run.gear = { at: gearAt(run), n: k };
-    if (what === 'rank') { const from = u.type, p = becomes(run, u, C.PROMOTE[u.type]); u.trackSteps = (u.trackSteps || 0) + 1; return `Fitted: your ${C.label('player', from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
+    if (what === 'rank') { const from = u.type, p = becomes(run, u, C.PROMOTE[u.type]); u.trackSteps = (u.trackSteps || 0) + 1; if (INFO[u.type] && INFO[u.type].rank >= 7) deed(run, 'walkingEngine'); return `Fitted: your ${C.label('player', from)} is now a ${C.label('player', p.to)}.${changedText(p)}`; }
     if (what === 'possession') {
       const ids = possessions(run, u), q = ids[Math.floor(rand(run) * ids.length)];
       sanity(run, -POSSESSION_SANITY, 'spend', 'possession');
@@ -7087,6 +7141,7 @@
       catalogNote(run, 'admission_ledger', `The Admission Ledger: the ${C.label('player', type)}’s admission gives back its ${price} sanity, and ${run.sanity - before} more.`);
     }
     unit.admitted = type;
+    deed(run, 'admitted');
     unit.quirks.push('relapsing');
     if (q) unit.quirks.push(q);
     crowned(run, unit);
@@ -7209,7 +7264,7 @@
   return {
     setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
-    admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets, riteForm, storedForm, riteDraft, giveRite,
+    admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainAvailable, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets, riteForm, storedForm, riteDraft, giveRite,
     VERSION, MIN_VERSION, OLD_SAVE, startOf, groundChoices, chooseGround, buyoffPrice: buyoff, rankFits, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, planRooms, taleDue, taleWhy, TWICE_TOLD, thinVeil, afterReward, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,

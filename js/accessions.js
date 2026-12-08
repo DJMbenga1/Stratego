@@ -61,10 +61,20 @@
         const list = shelfMarkable(s, side);
         if (new Set(list.map(p => p.type)).size < 2) return false;
         const fields = Engine.IDENTITY_FIELDS.concat(['steam']);
-        const ids = list.map(p => Object.fromEntries(fields.map(k => [k, p[k]])));
+        const ids = list.map((p, i) => ({ from: i, id: Object.fromEntries(fields.map(k => [k, p[k]])) }));
         for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(fx.rand() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-        list.forEach((p, i) => { for (const k of fields) { if (ids[i][k] === undefined) delete p[k]; else p[k] = ids[i][k]; } });
-        Engine.forget(s, list.map(p => p.id));
+        list.forEach((p, i) => { for (const k of fields) { if (ids[i].id[k] === undefined) delete p[k]; else p[k] = ids[i].id[k]; } });
+        // What is a soldier's own follows its identity to its new square, as a trade's does: a kept action (the bank);
+        // a Lidless mark seen on the old square stays with no one.
+        const to = {};
+        ids.forEach((x, i) => { to[list[x.from].id] = list[i].id; });
+        const bank = s.memo && s.memo[side] && s.memo[side].bank;
+        if (bank && bank.length) s.memo[side].bank = bank.map(x => (to[x.by] ? Object.assign({}, x, { by: to[x.by] }) : x));
+        for (const p of list) delete p.lidlessSeen;
+        // The notes the horrors held go with the shuffle, and so do those on your hidden Volume where it stands unmoved:
+        // a note left on it alone would say which of your unmoved pieces was never on the shelf.
+        const book = s.pieces.filter(p => p.owner === side && p.alive && p.type === 'banner' && !p.revealed && !p.moved && p.r >= 0);
+        Engine.forget(s, list.map(p => p.id).concat(book.map(p => p.id)));
         fx.spend(side, 'shelfMark');
         return { ids: [], data: { kind: 'shelfMark', n: list.length } };
       },
@@ -108,12 +118,13 @@
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
-          if (!p || p.owner !== side || p.type === 'banner' || p.temp || s.phase !== 'battle') return;
+          // The Hymn's vessel is given up, not fallen (the descent counts it so too): no fall, never raised.
+          if (!p || p.owner !== side || p.type === 'banner' || p.temp || p.fallCause === 'hymn' || s.phase !== 'battle') return;
           const m = memoOf(s, side).thread || { falls: 0, used: 0 };
           const falls = m.falls + 1, k = n(s.mods[side], 'restorersThread');
           let used = m.used, out;
           if (falls % 3 === 0 && used < k) {
-            const fallen = s.pieces.filter(q => q.owner === side && !q.alive && q.type !== 'banner' && !q.temp && !q.borrowed && q.r != null)
+            const fallen = s.pieces.filter(q => q.owner === side && !q.alive && q.type !== 'banner' && !q.temp && !q.borrowed && q.fallCause !== 'hymn' && q.r != null)
               .sort((a, b) => rankOf(b) - rankOf(a) || (a.type === 'mine') - (b.type === 'mine') || (a.id < b.id ? -1 : 1));
             if (fallen.length && Engine.entryFree(s, side).length) {
               used++;
@@ -231,7 +242,8 @@
         const got = commands(s, side, fx, 'reapersLedger', n(s.mods[side], 'reapersLedger'), by, ctx);
         if (got) out.push({ rule: 'reapersLedger', ids: by ? [by] : [], data: { kind: 'stroke', n: now - base, got } });
       }
-      if (now > 0 && !m.marshalled && s.mods[side].marshalBelow) {
+      // A kill of this move or action (a horror fallen since it was measured), never one the horrors' own turn made.
+      if (now > base && !m.marshalled && s.mods[side].marshalBelow) {
         fx.memo(side, 'marshalled', 1);
         const got = commands(s, side, fx, 'marshalBelow', n(s.mods[side], 'marshalBelow'), by, ctx);
         if (got) out.push({ rule: 'marshalBelow', ids: by ? [by] : [], data: { kind: 'firstKill', got } });
@@ -313,8 +325,19 @@
         const used = memoOf(s, side).exchanges || 0;
         if (used >= n(s.mods[side], 'bookExchanges')) return;
         fx.memo(side, 'exchanges', used + 1);
-        fx.memo(side, 'bank', (memoOf(s, side).bank || []).concat([{ src: 'bookExchanges', type: 'swap', by: p.id }]));
+        fx.memo(side, 'bank', (memoOf(s, side).bank || []).concat([{ src: 'bookExchanges', type: 'swap', by: p.id, at: s.turnCount || 0 }]));
         return { ids: [p.id], data: { kind: 'exchange' } };
+      },
+      // Shown by the clash it fell in (the reveal comes before the fall): the swap was never its to keep, and the use
+      // goes back to the book for the next soldier shown.
+      killed(s, ctx, side, fx) {
+        const p = ctx.piece;
+        if (!p || p.owner !== side) return;
+        const bank = memoOf(s, side).bank || [];
+        const i = bank.findIndex(x => x.src === 'bookExchanges' && x.by === p.id && x.at === (s.turnCount || 0));
+        if (i < 0) return;
+        fx.memo(side, 'bank', bank.slice(0, i).concat(bank.slice(i + 1)));
+        fx.memo(side, 'exchanges', Math.max(0, (memoOf(s, side).exchanges || 0) - 1));
       } },
     });
 
@@ -410,7 +433,9 @@
         if (q.owner !== side || !q.alive || !q.moved || q.r == null || q.r < 0) continue;
         for (const [dr, dc] of Engine.DIRS) {
           const x = Engine.inBounds(s, q.r + dr, q.c + dc) && Engine.pieceAt(s, q.r + dr, q.c + dc);
-          if (x && x.owner !== side && x.alive && x.revealed && (k >= 2 || x.type === 'mine')) return true;
+          // The face they have seen: its own, or a disguise (the horrors' view shows a disguised piece as what it wears).
+          const face = x && x.owner !== side && x.alive ? (x.revealed ? x.type : x.mask || null) : null;
+          if (face && (k >= 2 || face === 'mine')) return true;
         }
       }
       return false;
@@ -461,14 +486,18 @@
           if (ctx.side !== side || s.phase !== 'battle') return;
           const T = (memoOf(s, side).choirTurns || 0) + 1, M = Object.assign({}, memoOf(s, side).choir || {});
           fx.memo(side, 'choirTurns', T);
-          const ids = [];
+          const ids = [], taken = [];
           for (const k of Object.keys(M)) {
             const e = M[k];
             if (e.done || e.at > T) continue;
             M[k] = Object.assign({}, e, { done: true });
             const p = byId(s, e.id);
             if (!p || p.alive) continue;
-            fx.enter(side, e.id, { revealed: true });
+            // Its own back row only, the square nearest where it fell: where the row is full, it stays down.
+            const at = Engine.backSquareNear(s, side, p.r, p.c, taken);
+            if (!at) continue;
+            taken.push(at);
+            fx.enter(side, e.id, { revealed: true, at });
             ids.push(e.id);
           }
           if (Object.keys(M).length) fx.memo(side, 'choir', M);
@@ -485,7 +514,9 @@
       id: 'bedlam', mod: 'bedlam', seen: 'owner',
       on: {
         fightStart(s, ctx, side, fx) {
-          const list = s.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.revealed && !p.mask && mover(p) && Engine.hideable(p) && !Engine.unmaskable(s, p));
+          // Never one going to be shown as this fight starts (Glass Skin, Marked, a face paid): it starts face up.
+          const going = fx.pending();
+          const list = s.pieces.filter(p => p.owner === side && p.alive && p.r >= 0 && !p.revealed && !p.mask && going.indexOf(p.id) < 0 && mover(p) && Engine.hideable(p) && !Engine.unmaskable(s, p));
           const kinds = Engine.TYPES.filter(t => INFO[t].mover && (s.armies[side][t] || 0) > 0);
           const room = {};
           for (const t of kinds) room[t] = Engine.maskRoom(s, { id: null, owner: side }, t);
@@ -495,7 +526,7 @@
             if (!faces.length) continue;
             const t = faces[Math.floor(fx.rand() * faces.length)];
             room[t]--;
-            fx.skin(p.id, t);
+            fx.mask(p.id, t);   // a face only on a piece still hidden and bare when it applies
             worn.push(p.id);
           }
           if (worn.length) return { ids: worn, data: { kind: 'bedlam', n: worn.length } };

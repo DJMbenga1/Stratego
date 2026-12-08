@@ -327,6 +327,13 @@
         fightStart(s, ctx, side, fx) {
           let n = Engine.masksOwed(s, side);
           if (n <= 0) return;
+          // Under the Hand of Glory no face of yours may be shown to pay: a disguise it cannot pay for comes off instead
+          // (a Two-faced piece's own face is free and stays).
+          if (s.mods[side].handOfGlory) {
+            const worn = s.pieces.filter(p => p.owner === side && p.alive && !p.revealed && p.mask && !Engine.hasQuirk(p, 'twofaced'));
+            while (n-- > 0 && worn.length) fx.unmask(worn.splice(Math.floor(fx.rand() * worn.length), 1)[0].id, 'debt');
+            return;
+          }
           const going = fx.pending();
           const mine = s.pieces.filter(p => p.owner === side && p.alive);
           const pays = p => !Engine.abilityHeld(s, p, 'lidless');
@@ -2302,7 +2309,8 @@
       id: 'sellFace', seen: 'all',
       on: { fightStart(s, ctx, side, fx) {
         const pending = fx.pending();
-        const pool = mine(s, side).filter(p => !p.revealed && p.type !== 'banner' && !Engine.abilityHeld(s, p, 'lidless') && !pending.includes(p.id));
+        // Under the Hand of Glory no face of yours may be shown by a rule: every face sold is short, and paid as one.
+        const pool = s.mods[side].handOfGlory ? [] : mine(s, side).filter(p => !p.revealed && p.type !== 'banner' && !Engine.abilityHeld(s, p, 'lidless') && !pending.includes(p.id));
         const count = Engine.copies(s.mods[side], 'sellFace'), out = [];
         for (let i = 0; i < count && pool.length; i++) {
           const p = pool.splice(Math.floor(fx.rand() * pool.length), 1)[0];
@@ -2317,7 +2325,7 @@
       id: 'nameFaces', seen: 'all',
       on: { fightStart(s, ctx, side, fx) {
         const pending = fx.pending();
-        const pool = mine(s, side).filter(p => !p.revealed && p.type !== 'banner' && !p.mask && !Engine.abilityHeld(s, p, 'lidless') && !pending.includes(p.id));
+        const pool = s.mods[side].handOfGlory ? [] : mine(s, side).filter(p => !p.revealed && p.type !== 'banner' && !p.mask && !Engine.abilityHeld(s, p, 'lidless') && !pending.includes(p.id));
         const count = Engine.copies(s.mods[side], 'nameFaces') * 2, out = [];
         for (let i = 0; i < count && pool.length; i++) {
           const p = pool.splice(Math.floor(fx.rand() * pool.length), 1)[0];
