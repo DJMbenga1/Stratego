@@ -250,6 +250,26 @@ that shows (`shownImg`).
 
 ## 8. Bringing it into the game
 
+**Done (8 Dec 2026).** The owner asked for Enamel's interface with the game's battlefield, every rank badge and every
+animation kept ("I just like the enamel's UI"). What came in:
+- **The look** (steps 1 and 4): `js/skin.js` draws Enamel's frames over the old names (the Enamel block: `enPlate`,
+  `enSign`, `enCard`, `enFlat`, `enWell`), so every `--sk-*` the stylesheet uses is now an enamel plate, card, button,
+  tab, tag, chip or plaque; the grounds are flat. The type is Silkscreen and Pixelify Sans (`index.html`), every size
+  in `css/style.css` rescaled to keep its width. `docs/ART_DIRECTION.md` is Enamel & Signal.
+- **The layout** (step 2): in a window at least 860 px tall the fight is Enamel's: your army in the left rail, theirs
+  in the right, the fight's state over the board and its actions under it, on fixed rows so the board never moves. A
+  shorter window keeps the old side rails (state over your army, actions over theirs) so the board keeps the
+  window's height; a phone keeps its stacked layout.
+- **Offers**: the art in a sunken window with a pool of light (`art-win`, `art-bg`), the rank on the expedition's
+  badge, the name and text centred, a soldier's choices as pick rows (figure, who over what), the button at the foot.
+  The Reading Room's cards have the same window.
+- **The floors' maps** (step 3, the map only): `js/floor-maps.js` carves the run's real map in each floor's matter
+  (`MATTER`, `tunnels` from `floors.js`): the ways cut with a crust, the rooms as chambers, the way you came marked,
+  a light walking down the ways you may take; the walk to a room floors and marks its way a step at a time. The
+  rooms' plates and labels are the page's buttons over it.
+- **Kept as it was**: each floor's board and housing, the figures on bases, the rank badges, `fx.js` and every
+  effect. The floors' backdrops, dust and the prototype's housings were not brought in.
+
 1. **The kit first, in today's look.** Map the 167 skin assets onto the kit's parts: one panel, one inset,
    one card (kind and rarity on the header band; the tinted recruit and relic papers go), four buttons, a
    tab, four tags, two plaques. `js/skin.js` keeps drawing them under `--sk-*` names; `css/style.css` loses
