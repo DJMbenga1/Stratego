@@ -160,11 +160,15 @@ Notes on batch E:
   face climbs it.
 - The Colour Party's order of the day is dealt on the fight's seed and kept (`mods.ordersDealt`); the Excavation chooses
   its ground from the floor's layouts until the fight begins (`Run.groundChoices`, `Run.chooseGround`; Ground, in Actions); the
-  Long Firm prices every recruit card in silver and halves the buy-off (`Run.buyoffPrice`); the Rat Pit is never
+  Long Firm prices every recruit card in silver, the draft's, the stair's and the Hangman's and Shipping Office's
+  cards alike (`longFirmPrice`), and halves the buy-off (`Run.buyoffPrice`); the Rat Pit is never
   offered, promoted or joined above a 4 (`Run.rankFits`); the Foundry's steam builds twice as fast; the Lamplighters'
-  strongroom needs one shown trap (`mods.strongroomOne`) and the cache gives a snare for every 3 salvage.
-- The Hollow Choir raises no one: a fallen soldier rises of itself, face up, on its back row as its side's next turn
-  ends, once a fight each (`hollowChoir`). Bedlam is read, but every hidden mover wears another kind's face as the
+  strongroom needs one shown trap (`mods.strongroomOne`) and the cache gives a snare for every 3 salvage; with no wire,
+  nothing that needs the wire is dealt them. A variant's doctrine, track and signature are what the rules panel prints
+  (`C.rulesInForce` with `variant`).
+- The Hollow Choir raises no one: a fallen soldier rises of itself, face up, on its back row (the square nearest where
+  it fell; where the row is full, it stays down) as its side's next turn ends, once a fight each (`hollowChoir`).
+  Bedlam is read, but every hidden mover (never one already shown) wears another kind's face as the
   fight begins, never more faces of a kind than the army holds (`Engine.maskRoom`), so the horrors' counts stay true:
   the masks hide, never lie, and a mask holds on a move (`masksHold`).
 - The three rooms are their expeditions' own (`when`), sealed until the Terror 1 seal. The Regimental Reunion teaches

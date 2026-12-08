@@ -3215,7 +3215,7 @@
     huntersCovenant: n => `The Hunter’s Covenant x${n}: ${n} more relic${n === 1 ? '' : 's'} in each elite’s spoils, with ${5 * n} sanity upkeep.`,
     nightSexton: n => `The Night-Sexton’s Bargain x${n}: a rest site’s night spent ${n + 1} times, with ${4 * n} sanity upkeep.`,
     wanderersOath: n => `The Wanderer’s Oath x${n}: rare rooms ${n + 1} times as likely and met again, with ${2 * n} sanity upkeep.`,
-    marshalBelow: n => `The Marshal Below x${n}: your first ${n === 1 ? 'kill' : countWord(n) + ' kills'} in each fight keep${n === 1 ? 's' : ''} a Command, with ${3 * n} sanity upkeep.`,
+    marshalBelow: n => `The Marshal Below x${n}: your first kill in each fight keeps ${n === 1 ? 'a Command' : countWord(n) + ' Commands'}, with ${3 * n} sanity upkeep.`,
   };
   for (const [id, item] of Object.entries({ ...LORE, ...BARGAINS, ...PACTS })) {
     item.stack = { kind: item.max ? 'custom' : 'add', max: item.max, line: STACK_LINES[id] };
@@ -4405,7 +4405,7 @@
     { id: 'defector', title: 'A Binder in the Dark',
       text: "A Binder in a plum-black robe waits at a turn in the stair. ‘The Order pays in years,’ he says. ‘The new gentlemen pay in silver. I would rather have silver.’",
       options: [
-        { label: 'Pay 40 silver', recruits: true, hint: 'A rank 6 joins', when: run => run.silver >= 40, apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
+        { label: 'Pay 40 silver', recruits: true, hint: 'A rank 6 joins', when: (run, R) => run.silver >= 40 && (!R || !R.rankFits || R.rankFits(run, 'captain')), apply: (run, R) => { R.silver(run, -40); const u = R.addUnit(run, 'captain'); return `The ${label('player', u.type)} counts the coins twice, and falls in behind you.`; } },
         { label: 'Walk past', hint: 'No cost or reward', apply: () => 'He watches you go, and then, after a while, follows at a distance.' },
       ] },
     { id: 'mirrorpool', title: 'The Mirror Pool',
@@ -4537,7 +4537,7 @@
   // A stack line without its leading "Name xN: ", as a sentence (the entry's name already says it).
   const lineBody = l => { const t = l.replace(/^[^:]*x\d+: /, ''); return t[0].toUpperCase() + t.slice(1); };
   function rulesInForce(ctx) {
-    const g = ctx.g, P = STARTS[ctx.startId], yours = [], theirs = [];
+    const g = ctx.g, P = ctx.startId ? startOf(ctx.startId, ctx.variant) : null, yours = [], theirs = [];   // a variant prints its own lines
     const left = (key) => {
       const R = Engine.RULES[key] || Engine.ACTIONS[key];
       const u = g && g.phase !== 'deploy' && g.uses && g.uses.player;

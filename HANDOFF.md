@@ -50,6 +50,13 @@ right now. I would also ask you to think of creative alternative terrors." `docs
   (`settings.horrorSkin`); `spr()` paints by what is chosen and open. Their deeds are kept as `run.deeds` keys at the
   fight's end and in `Run.silver`, the admission and the Walking Engine fitting; `Run.metaAfterEnd` adds the
   expedition (`party:<id>`), `meta.slain` and the wins.
+- **The bug hunt over the drop** (8 Dec 2026): 22 faults found by review, each fixed with the case that found it in
+  `test/review-fixes.test.js` (the Floor-Plan's and Diary's boons, the Needle, the Thinned Veil, the Spent Dream, the
+  Vault's second master, the Unquiet Host's back row, Turncoats and the bench, the harsh-form bargain, the Hand of
+  Glory, the Thread and the Hymn, the Shelf-Mark, the Marshal Below, the Book of Exchanges, Bedlam's faces on a shown
+  soldier, the Lamplighters' wire relics, the Rat Pit's ceiling on the Changed, the Long Firm's prices on every recruit
+  card (`longFirmPrice`), a variant's own lines in the rules panel (`C.rulesInForce` reads `ctx.variant`), and the
+  Hollow Choir rising on its back row only).
 - **Open:** the balance of the variants and the new Terrors is unmeasured (the owner playtests). When
   `ALL_ACCESSIONS_OPEN` is switched off, the deeds already kept in `meta.accessions` open what they earned.
 

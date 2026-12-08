@@ -4345,7 +4345,7 @@
         return `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(r.name + (eff > 1 ? `: ${heldWords(id, held, eff)}` : ''))}">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</button>`;
       }).join('');
     const notch = (x, cls) => `<span class="notch ${cls}" style="left:${(x * 100).toFixed(1)}%"></span>`;
-    const salvage = C.STARTS[run.startId].run.salvage ? (run.fight?.game?.memo?.player?.trapBag ?? run.trapParts ?? 0) : null;
+    const salvage = Run.startOf(run).run.salvage ? (run.fight?.game?.memo?.player?.trapBag ?? run.trapParts ?? 0) : null;
     return `<header class="box hud tabbed">
       <div class="act">Floor ${ROMAN[run.act - 1]}${run.terror ? ` <button type="button" class="terror-tag" data-act="terror-list" data-tip="note:The Terrors in force this descent.">Terror ${run.terror}</button>` : ''}<small>${esc(act.name)}</small></div>
       <div class="stats">
@@ -4354,7 +4354,7 @@
           <span class="num ${rolled('sanity', run.sanity)}">${run.sanity}<span class="dim">/${run.maxSanity}</span></span></button>
         ${haunt}<button type="button" class="stat" data-act="sanity" data-tip="say:silver" aria-label="Silver ${run.silver}">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
         ${relics || pactSeals ? `<span class="relics" role="group" aria-label="Held relics and pacts">${relics}${pactSeals}</span>` : ''}
-        ${run.parts != null && C.STARTS[run.startId].run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
+        ${run.parts != null && Run.startOf(run).run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
         ${salvage != null ? `<span class="stat" title="Salvage" aria-label="Salvage ${salvage}">${spr(C.RULE_ICON.layLine, '', '')}<span class="num">${salvage}</span></span>` : ''}
         ${run.rites ? `<span class="stat" data-tip="say:rites" tabindex="0">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
       </div>
@@ -5220,7 +5220,7 @@
     const g = game(), f = ui.lastFight || run.fight;
     if (!g || !f) return '';
     const isBoss = f.kind === 'boss';
-    const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
+    const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, variant: run.mode === 'run' && !!run.variant, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
     const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${glossaryText(x.text, x.name)}</span></li>`;
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
     const held = run.mode === 'run' ? Run.terrorsHeld(run) : [];
@@ -5255,7 +5255,7 @@
   const MIND_SAY = { lucid: 'Three quarters of your limit or more.', steady: 'Nothing special.', shaken: 'One of your pieces starts each fight face up.', broken: 'Pieces start face up and every loss in a fight shows one more; no Steel.' };
   function mindLines(g, f) {
     if (!run || run.mode !== 'run') return [];
-    const P = C.STARTS[run.startId] || {}, R = (P.run && P.run.toll) || null, fx = Run.effects(run).run;
+    const P = Run.startOf(run) || {}, R = (P.run && P.run.toll) || null, fx = Run.effects(run).run;
     const field = f.field || (f.lineup || []).length || 0, L = C.routLines(field), out = [];
     let reading = '';
     const and = list => list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list.join('');
@@ -5846,7 +5846,8 @@
         icon: 'i_mask', active: ui.maskMode, pressed: !!ui.maskMode, meter: g.mods.player.maskDebt ? `${used} used · ${masks} free` : `${used}/${masks}`, prompt: disguisePrompt,
       }));
       // Roguelike pass 6: The Runner’s Field Notes’ picks (U) and the Masonry Lens’ switch (E), the choices made at placement.
-      if (Run.riteTargets(run, 'clearedAisle').length) actions.push(riteButton());
+      // A rite read at placement (the Cleared Aisle, the Thinned Veil): the button whenever one in the book has a reading.
+      if ([...new Set(run.ritebook || [])].some(id => C.RITES[id] && C.RITES[id].kind === 'deploy' && Run.riteTargets(run, id).length)) actions.push(riteButton());
       if (g.mods.player.scoutReport) {
         const room = Engine.scoutRoom(g, 'player'), n = Engine.scoutPicks(g, 'player').length;
         actions.push(fightAction('scoutmode', 'Scout', {
@@ -6264,8 +6265,9 @@
     const details = ledger || fired.length || s.ambushes ? '<details class="af-details"><summary>Battle details</summary>' + ledger +
       (s.ambushes ? '<p>' + s.ambushes + ' successful ambush' + (s.ambushes === 1 ? '' : 'es') + '</p>' : '') +
       (fired.length ? '<h4>Your abilities and relics</h4><ul class="af-firings">' + fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics), '', '◆') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul>' : '') + '</details>' : '';
-    const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>' : '';
-    const next = !descent ? 'Next fight' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
+    const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>'
+      : s.vault && C.BOSSES[s.vault] ? '<p class="af-notice">The Vault keeps both: ' + esc(C.BOSSES[s.vault].name) + ' takes the field at once.' + (run.vault && run.vault.fallen && run.vault.fallen.length ? ' Who fell to the first cannot face it.' : '') + '</p>' : '';
+    const next = !descent ? 'Next fight' : s.vault && run.fight ? 'Face the second master' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
     // Gratification: what happened worth remembering (at most four lines, words only), when there is something to say,
     // after the Silver and Sanity it cost and gave (the purse first: on a short card the list never pushes it down).
     const acc = ui.accolades || [];
@@ -7132,7 +7134,7 @@
     } else if (modal.kind === 'sanity') {
       const costs = TYPES.filter(t => C.revealCost(t, run.act) > 0).map(t => `${esc(E(t))} ${C.revealCost(t, run.act)}`);
       body = `<h2>Sanity and silver</h2>
-        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go (once a fight for each horror: hidden and seen again, it costs nothing more). On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${C.STARTS[run.startId].run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` The Missing Courier’s Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
+        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go (once a fight for each horror: hidden and seen again, it costs nothing more). On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${Run.startOf(run).run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` The Missing Courier’s Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
         <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
@@ -8360,7 +8362,8 @@
       case 'board': ui.showEnd = false; return render();
       case 'continue-fight':
         if (run.mode === 'quick') return quick(run.presetId);
-        ui = fresh(); return render();
+        // The Vault Keeps Both: the second master's fight is already set, its lineup to arrange.
+        ui = fresh(); if (inLineup()) arrangeFight(); return render();
       // Screens
       case 'reward': {
         const [i, sub] = id === '' ? [null, null] : String(id).split('.').map(Number);
