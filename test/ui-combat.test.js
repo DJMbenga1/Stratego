@@ -358,7 +358,10 @@ test('with full animation, the horrors play every decision of their turn and the
     await page.locator('[data-act="continue"]').click();
     await page.keyboard.press('F');
     let rounds = 0;
+    // The fight may end inside the five turns (the horrors may win it): then the board has nothing more to open.
+    const over = () => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('facedown.run')); const g = s && s.fight && s.fight.game; return !g || g.phase !== 'battle'; });
     for (let turn = 0; turn < 5; turn++) {
+      if (await over()) break;
       await page.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 20000 });
       const g = await saved(page);
       if (g.phase !== 'battle') break;
@@ -373,8 +376,10 @@ test('with full animation, the horrors play every decision of their turn and the
           if (await to.count()) { await to.click(); acted = true; break; }
         }
         if (!acted) break;
-        await page.locator('.fight-id .st[data-ready="true"]').or(page.locator('.fight-id .st:text-matches("horrors", "i")')).first().waitFor({ timeout: 20000 });
+        await page.waitForFunction(() => { const s = JSON.parse(localStorage.getItem('facedown.run')); const g = s && s.fight && s.fight.game; const st = document.querySelector('.fight-id .st');
+          return !g || g.phase !== 'battle' || (st && (st.dataset.ready === 'true' || /horrors/i.test(st.textContent))); }, null, { timeout: 20000 });
       }
+      if (await over()) { rounds++; break; }
       const after = await saved(page);
       if (after.phase === 'battle' && after.turn === 'player' && await page.locator('[data-act="action"][data-id="endTurn"]').count()) await page.keyboard.press('F');
       await page.waitForFunction(n => { const s = JSON.parse(localStorage.getItem('facedown.run')); const g = s && s.fight && s.fight.game; return !g || g.phase !== 'battle' || (g.turn === 'player' && g.moves.player >= n); }, turn + 1, { timeout: 20000 });

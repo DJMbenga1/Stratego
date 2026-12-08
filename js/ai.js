@@ -3651,8 +3651,9 @@
     rng = rng || Math.random;
     const out = horrorSetup0(s, side, rng, opts);
     if (xon(s, side, 'forwardDeploy') && !(opts && opts.clearFront)) forwardPass(s, side, out, rng, opts || {});
-    // Combat rules (coord): the Volume is shielded from a raid on the other side's first turn (volumeShield).
-    if (out.plan && xon(s, Engine.opponent(side), 'coord')) return volumeShield(s, side, out, rng, opts || {});
+    // Combat rules (coord): the horrors' Volume is shielded from a raid on the other side's first turn (volumeShield).
+    // Your own default layout, drawn here too, is left as it was.
+    if (side === 'enemy' && out.plan && xon(s, Engine.opponent(side), 'coord')) return volumeShield(s, side, out, rng, opts || {});
     return out;
   }
   /* ---------- The Volume's shield at placement (combat rules) ----------
@@ -3744,10 +3745,15 @@
   }
   /* Mends a layout a raid takes: each entry square beside the Volume left empty is filled, and each piece of ours a
    * raid beats on an entry square is traded for a firmer one, from a square no role, bait or forward rank holds, never
-   * beside the Volume itself. Returns the raids left. */
-  function mendShield(s, side, setup, k) {
+   * beside the Volume itself. The setup's own limits hold for every piece moved: no trap on the front row where the
+   * other side cleared it (the Cleared Aisle, opts.clearFront), no officer on a square it avoids (opts.avoid, the
+   * Masonry Lens). Returns the raids left. */
+  function mendShield(s, side, setup, k, opts) {
     const layout = setup.layout, plan = setup.plan;
     const cols = s.cols, vol = layout.find(it => it.type === 'banner');
+    const front = Engine.frontRow(s, side), avoid = (opts && opts.avoid) || [];
+    const allowed = (type, r, c) => !(opts && opts.clearFront && type === 'mine' && r === front) &&
+      !(INFO[type].mover && INFO[type].rank >= 4 && avoid.some(([ar, ac]) => ar === r && ac === c));
     const fixed = new Set();
     for (const x of (plan && plan.roles) || []) fixed.add(x.r * cols + x.c);
     if (plan && plan.bait) fixed.add(plan.bait.r * cols + plan.bait.c);
@@ -3764,14 +3770,14 @@
         if (!Engine.inZone(s, side, r, c) || Engine.isLake(s, r, c)) continue;
         if (!x) {
           if (mdist({ r, c }, vol) !== 1) continue;
-          const d = donors[0];
+          const d = donors.find(y => allowed(y.type, r, c));
           if (!d) continue;
           d.r = r; d.c = c; done = true; break;
         }
         if (x.type === 'banner' || BLOCKER[x.type] === 0) continue;
         const role = plan && (plan.roles || []).find(y => y.r === r && y.c === c);
         const firmer = donors.find(d => d !== x && BLOCKER[d.type] < (BLOCKER[x.type] != null ? BLOCKER[x.type] : 9) &&
-          !(role && (!INFO[d.type].mover || d.type === 'warlord')));
+          !(role && (!INFO[d.type].mover || d.type === 'warlord')) && allowed(d.type, r, c) && allowed(x.type, d.r, d.c));
         if (!firmer) continue;
         [x.type, firmer.type] = [firmer.type, x.type];
         done = true; break;
@@ -3783,7 +3789,7 @@
   }
   function volumeShield(s, side, setup, rng, opts) {
     const k = shieldMoves(s, side);
-    let left = mendShield(s, side, setup, k);
+    let left = mendShield(s, side, setup, k, opts);
     if (!left) return setup;
     let best = setup, bestN = left;
     const seed = (rng() * 4294967296) >>> 0;
@@ -3792,7 +3798,7 @@
       const out = horrorSetup0(s, side, r2, opts);
       if (xon(s, side, 'forwardDeploy') && !opts.clearFront) forwardPass(s, side, out, r2, opts);
       if (!out.plan) continue;
-      const n = mendShield(s, side, out, k);
+      const n = mendShield(s, side, out, k, opts);
       if (n < bestN) { best = out; bestN = n; }
     }
     return best;
