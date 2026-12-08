@@ -563,6 +563,33 @@ test('the Final Chapter lifts the third reading of a fight a form; a rite with n
   const ev2 = Run.useAction(b, 'rite', { id: 'borrowedStep', piece: 'p0' });
   assert.equal(ev2.chapterBack, 2);
   assert.equal(b.sanity, s0 - cost + 2);
+  assert.equal(b.fight.game.tideCredit, 30 - b.sanity, 'the flood counts what the rites cost, less the 2 given back');
+});
+
+test('the Order reads its Tide-Book and keeps its flood: a reading’s price still counts toward it; a loss does not, and a price given back leaves it', () => {
+  const run = runWith(['witnessBelow'], [['warlord', 4, 2]], [['major', 3, 2, hidden], ['seer', 0, 2]], { start: 'order' });
+  const g = run.fight.game;
+  g.mods.player.tidepool = true;
+  const s0 = run.sanity;
+  assert.equal(s0 * 4, run.maxSanity * 3, 'Lucid, on the line');
+  assert.ok(Run.useAction(run, 'rite', { id: 'witnessBelow', rank: 4 }));
+  const paid = s0 - run.sanity;
+  assert.ok(paid > 0);
+  assert.equal(g.tideCredit, paid);
+  assert.ok(!Engine.mindLucid(g), 'the mind is no longer Lucid');
+  assert.ok(Engine.floodLucid(g), 'the flood still is');
+  Run.sanityParts(run, [{ kind: 'loss', src: 'test', n: -1 }]);
+  assert.equal(g.tideCredit, paid, 'a loss is not a rite');
+  assert.ok(!Engine.floodLucid(g), 'and it lowers the flood');
+  Run.playerMove(run, { pieceId: 'p0', r: 3, c: 2 });
+  assert.ok(!g.tideCredit, 'the right name gives the price back, and the flood no longer counts it');
+  assert.equal(run.sanity, s0 - 1 + 2);
+  // Shaken, the Last Thought returns 2 of the price at once: the flood counts only what the purse gave.
+  const t = runWith(['witnessBelow'], [['warlord', 4, 2]], [['major', 3, 2, hidden], ['seer', 0, 2]], { start: 'order', lore: { lastThought: 1 } });
+  t.sanity = 8;
+  assert.ok(Run.useAction(t, 'rite', { id: 'witnessBelow', rank: 4 }));
+  assert.equal(8 - t.sanity, Run.riteCost(t, 'witnessBelow') - 2, 'the Last Thought gave 2 back');
+  assert.equal(t.fight.game.tideCredit, 8 - t.sanity);
 });
 
 test('the Hollow Scripture: after a reading, the next mutated soldier to fight does so a rank higher, then it is spent', () => {

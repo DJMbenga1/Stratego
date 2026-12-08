@@ -3835,11 +3835,12 @@
 
     // The Order, at or above half sanity: a piece of yours that falls on an empty square leaves flood. You walk it.
     // The first horror to enter it falls, and the flood dries. Raise still stands the piece on the back row.
+    // The sanity the fight's rites cost still counts toward both lines (Engine.floodHigh, Engine.floodLucid).
     defineRule({
       id: 'tidepool', mod: 'tidepool', seen: 'all',
       on: {
         killed(s, ctx, side, fx) {
-          if (!Engine.mindHigh(s)) return;
+          if (!Engine.floodHigh(s)) return;
           const p = ctx.piece;
           if (!p || p.owner !== side || p.type === 'banner' || ctx.cause === 'hymn' || ctx.cause === 'tide' || ctx.cause === 'drown') return;
           if (Engine.pieceAt(s, p.r, p.c) || Engine.isLake(s, p.r, p.c) || Engine.poolAt(s, p.r, p.c)) return;
@@ -3848,7 +3849,7 @@
           return { ids: [p.id], data: { kind: 'tidepool', at: [p.r, p.c] } };
         },
         turnEnd(s, ctx, side, fx) {
-          if (ctx.side !== side || !Engine.mindLucid(s)) return;
+          if (ctx.side !== side || !Engine.floodLucid(s)) return;
           const mine = (s.pools || []).filter(p => p.owner === side);
           if (!mine.length) return;
           // A pool laid this turn is still fresh: spreading clears that, and only an older pool with a free
