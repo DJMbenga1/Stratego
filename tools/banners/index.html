@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>None of Us May Wake: banners</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  body { background: #0b0910; color: #ece3c8; font: 16px/1.4 'Silkscreen', monospace; margin: 24px; }
+  figure { margin: 0 0 32px; }
+  figcaption { color: #bdb49c; font-size: 12px; margin: 6px 0 0; }
+  canvas { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<h1>Banners</h1>
+<p>Each format as drawn by banners.js. <code>node tools/banners/render.js</code> writes them to marketing/banners/.</p>
+<div id="out"></div>
+<script src="../../js/sprites.js"></script>
+<script src="../../js/art-units.js"></script>
+<script src="banners.js"></script>
+<script>
+  Promise.all([document.fonts.load('700 8px Silkscreen'), document.fonts.load('400 8px Silkscreen')]).then(() => {
+    const only = new URLSearchParams(location.search).get('only');
+    for (const f of Banners.FORMATS) {
+      if (only && f.id !== only) continue;
+      const fig = document.createElement('figure');
+      const c = Banners.render(f);
+      c.id = f.id;
+      fig.appendChild(c);
+      const cap = document.createElement('figcaption');
+      cap.textContent = `${f.id}: ${f.use}`;
+      fig.appendChild(cap);
+      document.getElementById('out').appendChild(fig);
+    }
+    document.body.dataset.ready = '1';
+  });
+</script>
+</body>
+</html>
