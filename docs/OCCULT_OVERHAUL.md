@@ -7,7 +7,7 @@ approval. This file is the audit of the game against the brief, the plan and the
 rules themselves are written in `docs/SANITY.md` (Milestone 1: section 23).
 
 **Status.** Milestone 0 verified (no code needed). Milestone 1 built, measured with every flag on, approved and folded
-into the game with no flag. Milestones 2 to 5 built into the game (sections 4 to 7). The owner approved the rest (7 Dec 2026: "I trust you. Go with your gut on decisions, we
+into the game with no flag. Milestones 2 to 6 built into the game (sections 4 to 8): the overhaul is complete. The owner approved the rest (7 Dec 2026: "I trust you. Go with your gut on decisions, we
 just want the game to be fun, and want these new systems to be interesting decisions for players. With those decisions,
 push as you finish and implement everything in the original message"), each built straight into the game ("I don't
 want flags, I want every change to just go straight into the main game without a way to turn it off"; the existing
@@ -376,6 +376,108 @@ the Lantern and the Edge, the master's and the floor's gifts, nothing after the 
 an acquisition and taken back, a broken pact still marking, the Nameless Legion's shelves, and every gift on the map
 kept through a save (a save had dropped the rite, recruit, relic and covenant gifts and the lent list: fixed).
 
-## 8. The milestone after
+## 8. Milestone 6: integration and the power payoff (built; in the game)
 
-6. Integration and the power payoff.
+The occult systems together: the horrors' independence proved, the expeditions' own integrations, the feedback a
+descent gives about what it built, and the Battle Laboratory's occult builds.
+
+**The horrors never read your occult.** `test/occult-integration.test.js` deals the same fight twice for every
+expedition, at a fight, an elite and a master, on Floors I and III: once with an ordinary army and once with a
+mutation on every mover, rites, lore, seven pacts (the Long Table twice), the occult relics and the Twin Glass. The
+horrors' host, their mods and where they stand are identical (108 cases). What is explicitly supernatural stays: an
+admitted horror that relapses still joins the host outside its budget (`test/reading.test.js`), and the Borrowed
+Regiment, the Dark Assembly and the Unnatural Host still raise the Changed on your side only.
+
+**The expeditions' own.**
+
+| Expedition | What the brief asks | What the game does |
+| --- | --- | --- |
+| The Grand Army Post | Command actions stay distinct from supernatural ones | Every kept action names its origin in the grant registry (`GRANT_SOURCES[src].origin`: command, relic, rite, mutation, lore, pact), and the hint names its source |
+| The Dig | Excavation may turn up forbidden lore, rare rites, mutation drafts, beside the finds | Each find may turn up something more (`C.DIG_FIND`, a quarter of finds, seeded by the fight): a rite draft or the Anatomist's Notes (a mutation draft), free, left on the map with the other gifts. The find is still paid as before. Phase Flesh steps through a friend; the Dig's tunnels and burrows are its own |
+| The Burglars' Crew | No unrestricted silver-to-sanity | The inn's price rises with each night (audited, unchanged) |
+| The Order of the Quiet Tide | Binding and the Hymn against mutations and kept actions; the tide's due | The Binding now keeps a mutation once and keeps its exclusions (one the keeper holds or cannot take goes with the vessel), and a mutation lent for the floor stays lent, so binding never keeps it (a fix: binding had made the Last Covenant's lent mutation permanent). The Hymn joins two pieces for the fight only; nothing is written back to the army. The tide's due is settled as the fight ends, so no extra action settles it. The Tide-Book stays the only reusable book |
+| The Ratcatcher's Kennel | Supernatural animals; swarm mutations that need no chain of attacks | The dogs (the Kennel's 7, runners and martyrs) take flesh mutations; the Brood Within and the Joined Flesh work standing still |
+| The Alienist's Asylum | Relapse kept; Admission against the Changed | Relapse unchanged (outside the host budget); Admission's price audited against the Changed (Milestone 2) |
+| The Machinist's Works | Machines never take flesh; occult steps never bypass rest or the train | `C.mutationFits` refuses a flesh mutation on a machine; a kept step reads the soldier's own moves (`Engine.movesFor`), so a resting engine or a piece in a train stays put |
+| The Wrenhaven Watch | Supernatural trap steps never sweep a horror; the Guillotine's exception | A trap's kept step goes only to an empty square beside it, never an attack; the Guillotine is untouched |
+
+**Feedback.** Every kept action of the occult (the rites, the minds relics, the Clear Flame, the Circle Below) is in
+the grant registry, so the action's hint says what gave it and to whom. Every rule of the occult names itself when it
+fires (checked: none is nameless). The Army tab opens with "The occult" (`Run.occultStats`): soldiers changed,
+mutations held and taken, the Changed recruited, rites held, inscribed and read, the limit given to lore, pacts and
+their upkeep, sanity paid in Reading Rooms and in upkeep, and the kept actions of the occult drawn. A row that is
+nothing is left out, and a descent that never touched the occult shows no box. Each bot descent records the same
+rows (`out.occult`), and the sanity sweep keeps them.
+
+**The Battle Laboratory's occult builds** (`node tools/playbot/lab.js --occult 1`, `docs/combat-results/LAB-OCCULT.md`).
+Each build of the brief's section 22, and six of its hybrids, fights 40 Floor III fights on matched seeds twice: as
+the bare army (the same party, the same added units, the same state of mind) and with its parts. The parts are given,
+not bought, so the table reads what they do in a fight; what pays between fights (a master's gift, a floor's, the
+Reading Room) is not in it, and the Indebted build holds only the pacts that act in a fight. The player is the
+playbot with its quick choices (no search): it reads the rites its build lists, first with a target first, and takes a
+kept action as soon as one is open, but a kept free step only forward onto a square with no horror beside it.
+
+| Build | Party | Parts | Won plain / built | Turns | Attacks | Occult firings | Kept actions taken | Casualties | Decisions and actions | Errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| fleshLegion | library | 12 | 60% / 65% | 19.7 / 19.5 | 4.0 / 4.4 | 0.0 / 2.1 | 0.0 / 0.2 | 3.6 / 3.6 | 40.4 / 40.5 | 0 |
+| forbiddenChoir | order | 11 | 95% / 100% | 14.2 / 14.2 | 2.8 / 2.6 | 0.0 / 2.0 | 0.0 / 1.8 | 2.5 / 2.3 | 28.8 / 35.2 | 0 |
+| indebted | grandarmy | 5 | 55% / 53% | 20.4 / 24.1 | 4.0 / 4.3 | 0.0 / 0.1 | 0.0 / 0.0 | 3.3 / 4.5 | 43.0 / 50.7 | 0 |
+| lucid | asylum, lucid | 4 | 68% / 57% | 23.2 / 23.3 | 4.4 / 4.2 | 0.0 / 0.0 | 0.0 / 0.5 | 4.0 / 4.1 | 47.8 / 48.7 | 0 |
+| madCongregation | asylum, shaken | 8 | 55% / 53% | 21.6 / 21.3 | 4.1 / 4.2 | 0.0 / 1.5 | 0.0 / 1.0 | 4.1 / 3.8 | 45.1 / 46.3 | 0 |
+| immortalOfficers | grandarmy, shaken | 8 | 60% / 60% | 18.4 / 19.4 | 3.9 / 4.2 | 0.0 / 0.6 | 0.0 / 0.0 | 3.4 / 2.7 | 38.4 / 39.3 | 0 |
+| brood | kennel, shaken | 7 | 78% / 95% | 16.1 / 7.8 | 5.3 / 4.3 | 0.0 / 1.6 | 0.0 / 0.0 | 4.1 / 2.3 | 32.7 / 17.7 | 0 |
+| procession | order | 8 | 95% / 78% | 14.2 / 19.3 | 2.8 / 4.2 | 0.0 / 3.4 | 0.0 / 3.4 | 2.5 / 2.9 | 28.8 / 46.9 | 0 |
+| minefield | watch | 5 | 60% / 50% | 22.3 / 24.3 | 4.4 / 3.9 | 0.0 / 1.2 | 1.1 / 3.0 | 4.1 / 4.5 | 48.9 / 55.5 | 0 |
+| unchanged | grandarmy, lucid | 3 | 60% / 68% | 20.7 / 22.7 | 4.1 / 5.4 | 0.0 / 0.0 | 0.0 / 0.0 | 3.3 / 3.2 | 43.8 / 46.9 | 0 |
+| mutatedAssassins | burglars | 6 | 43% / 48% | 14.1 / 15.0 | 4.1 / 4.3 | 0.0 / 2.0 | 0.0 / 1.0 | 4.2 / 4.1 | 28.7 / 33.6 | 0 |
+| ritualSwarm | kennel | 6 | 85% / 88% | 16.5 / 15.3 | 5.3 / 5.0 | 0.0 / 1.0 | 0.0 / 1.0 | 4.1 / 3.6 | 33.2 / 34.5 | 0 |
+| occultEngineering | works | 5 | 48% / 53% | 17.6 / 16.7 | 3.8 / 3.8 | 0.0 / 1.4 | 1.0 / 1.9 | 3.4 / 3.0 | 39.1 / 39.5 | 0 |
+| lucidPurse | grandarmy, lucid | 4 | 57% / 57% | 20.5 / 20.7 | 4.1 / 4.2 | 0.0 / 0.0 | 0.0 / 0.6 | 3.4 / 3.5 | 43.2 / 44.1 | 0 |
+| pactOfficers | grandarmy | 5 | 60% / 63% | 21.0 / 19.0 | 4.1 / 4.4 | 0.0 / 0.2 | 0.0 / 0.0 | 3.4 / 3.3 | 44.2 / 38.9 | 0 |
+| sacrificialIntel | asylum | 6 | 68% / 65% | 23.5 / 21.1 | 4.4 / 4.2 | 0.0 / 1.2 | 0.0 / 1.6 | 4.0 / 4.0 | 48.4 / 48.8 | 0 |
+
+What the table says, read with its sample (40 fights an arm: a difference under about ten points is noise):
+
+- **The Brood** is the clearest gain (78% to 95%): the Changed of the Dark Assembly and the Borrowed Regiment end
+  fights in half the turns.
+- **The Immortal Officers and Stone Bones.** The first run had the officers at 40% against 60% bare; taking the
+  mutations off one at a time found Stone Bones (33% when it was the only mutation): resting after every move halved
+  a soldier's tempo for one rank in defence. It now rests after a turn it attacks. The same army is level with the
+  bare army (60%), and Stone Bones alone is at 57%. A few mutated officers with no action engine fight as well as the bare army in these
+  hands; what they buy is survival (Second Heart, Impossible Anatomy), which a fight's win rate reads poorly.
+- **The Procession on the Order** loses ground (95% to 78%). The Order's Flood leaves a pool where a soldier of yours
+  falls, and the first horror to step in drowns; a soldier stood up again takes its pool with it (`dryPools`), and
+  each reading's sanity can drop the mind below Lucid, where the flood stops spreading. Standing the dead up trades
+  the Order's flood for the soldier: a real choice the Order already makes with its Raise, and one the bot does not
+  weigh. The same build on the Grand Army gains (56% to 63% on 32 seeds).
+- **The Living Minefield** (60% to 50%) gives its traps steps the bot spends early; the trap steps never attack, so the build's
+  worth is in where a player walks them.
+- **Ritual builds** (the Choir, the Ritual Swarm) and **hybrids** sit level with their bare army in a fight; their
+  readings are a few kept actions each fight (about two), not a chain.
+- The Lucid build (68% to 57%) and the Unchanged (60% to 68%) sit near their bare army: a clear mind pays mostly
+  outside the fight (the Reading Room's extra shelf), which the table does not read. The Lucid build's drop is at the
+  edge of the sample and worth a second look with a player.
+
+**Found and fixed while measuring.** A stack overflow: a resting engine (the Works' Walking Engine, the Barnacled)
+and a resting Stone Bones soldier each asked whether anything else could move, and asked each other without end.
+One test of stillness (`stillNow` in `js/engine.js`) now serves the three rules that rest unless nothing else could
+move (the engine, Stone Bones, the Restraint's hold) and the swap; a still piece is never asked. Tested with the case
+that overflowed.
+
+**Decisions made here** (the owner's "go with your gut"): the Dig's find turns up something more a quarter of the
+time, as a free draft beside the find, never instead of it; the Binding drops a mutation the keeper cannot hold
+rather than turning it into another ability (a mutation is flesh, not training); Stone Bones rests after an attack,
+not after a move (above); the Order's flood and its risings stay as they are (a trade, not a fault); the lab gives a
+build its parts free, so it measures the parts and not their price.
+
+**Tests.** `test/occult-integration.test.js` (7 tests): the horrors' independence (108 cases), the Dig's finds, the
+grant registry, the occult statistics and the kept actions they count, the Binding with mutations, and the two still
+pieces. `test/occult-mutations.test.js` and `test/occult-builds.test.js`: Stone Bones rests after an attack and walks
+after a step.
+
+**What is left for people to judge.** The brief's own word: automated play establishes correctness and balance
+indicators, not fun. The table's bot plays the occult plainly (it never weighs the Order's flood against a rising,
+walks traps early, reads rites in a fixed order); the builds' real strength is in a player's hands, and in what pays
+between fights. Late-game power (Floors V and VI) and acquisition rates over whole descents were not measured in this
+pass beyond the bot descents' statistics; the sanity sweep now records each descent's occult rows for that.
+
