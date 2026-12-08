@@ -32,6 +32,7 @@ node tools/port-wrenhaven.js ../wrenhaven   # re-port art (horrors, masters, flo
 node tools/playbot/lab.js --seeds 8 --floor 3   # Battle Laboratory: seventeen builds, flags off and on, matched seeds
 node tools/power-audit.js                   # docs/POWER_AUDIT.md: every relic and ability by its power
 node tools/playbot/sanity-sweep.js run --out sweep.jsonl   # sanity sweep: matched seeds, every flag on; report a.jsonl b.jsonl compares builds (docs/SANITY.md 23.3)
+node tools/sound-lab/measure.js             # Sound Lab (tools/sound-lab/index.html, proposed floor music, stings and effects to hear before they go in): loudness, peak and length of each
 ```
 
 ## Code

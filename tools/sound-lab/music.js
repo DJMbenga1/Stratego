@@ -117,7 +117,7 @@
       id: 'floor1', floor: 1, name: 'The Marrow Collection', key: 'D minor, 3/4', tempo: 72,
       mood: 'A library built in 1801, dusty and courteous: a harpsichord minuet over soft strings, a clock, and now and then a music box that remembers the hymn.',
       layers: { map: 'harpsichord minuet, string pad, a slow clock, the hymn on a music box', fight: 'a low pizzicato ostinato and a frame drum', master: 'the Tall Curator: a bowed drone, pages riffled, the clock ticking twice as fast' },
-      setup(L, rnd) { return Object.assign(lay(L, [1, 1, 1]), { arp: null, box: false }); },
+      setup(L, rnd) { return Object.assign(lay(L, [0.48, 0.28, 0.25]), { arp: null, box: false }); },
       step(L, t, i, s) {
         const { M, F, X } = s, r = s.rnd, beat = s.beat, pos = i % SPB, bar = Math.floor(i / SPB), ph = bar % 16;
         const [cr, cq] = PROG[Math.floor(ph / 2)], chord = triad(T, cr, cq);
@@ -164,7 +164,7 @@
       id: 'floor2', floor: 2, name: 'The Bindery', key: 'A phrygian', tempo: 84,
       mood: 'A workshop shut for thirty years that has started again on its own: a sewing frame plucked low, the press coming down, thread drawn tight, and a bowed chord that never quite settles.',
       layers: { map: 'plucked ostinato, the press, thread pulled, a bowed pad', fight: 'a driving sixteenth pulse on low strings and a tom', master: 'the Restorer: brass stabs falling a half step, and metal clanking in the dark' },
-      setup(L) { return Object.assign(lay(L, [1, 1, 1]), { thread: -1 }); },
+      setup(L) { return Object.assign(lay(L, [0.45, 0.39, 0.38]), { thread: -1 }); },
       step(L, t, i, s) {
         const { M, F, X } = s, r = s.rnd, beat = s.beat, pos = i % 16, bar = Math.floor(i / 16), ph = bar % 16;
         const [cr] = PROG[Math.floor(ph / 2)], chord = triad(T, cr);
@@ -200,19 +200,19 @@
       id: 'floor3', floor: 3, name: 'The Drowned Chapel', key: 'E minor', tempo: 60,
       mood: 'A chapel no deed records, a mile from the sea and full of it: the organ plays the Congregation’s hymn to empty pews, a choir answers, water drips and a bell tolls somewhere below.',
       layers: { map: 'the hymn on the organ, then a choir; drips; a distant bell', fight: 'timpani and a tense half-step ostinato in the low strings', master: 'the Vigil calls its singers: a fuller choir and a cold high cluster' },
-      setup(L) { return lay(L, [1, 1, 1]); },
+      setup(L) { return lay(L, [0.33, 0.29, 0.16]); },
       step(L, t, i, s) {
         const { M, F, X } = s, r = s.rnd, beat = s.beat, pos = i % 16, bar = Math.floor(i / 16);
         const hb = Math.floor(i / 4) % 32, round = Math.floor(i / 128), chord = triad(T, Lab.HYMN_CHORDS[Math.floor(hb / 2)]);
         if (i % 4 === 0) {
           if (round % 2 === 0) {
             // The organ: the hymn, its chords under it.
-            if (hb % 2 === 0) M.organ(freqs([chord[0] - 12, chord[1], chord[2]]), t, beat * 2 + 0.1, { stops: [0.35, 0.8, 0.25, 0.08, 0], vol: 0.09, chiff: false, release: 0.3, verb: 'chapel', wet: 0.5 });
+            if (hb % 2 === 0) M.organ(freqs([chord[0] - 12, chord[1], chord[2]]), t, beat * 2 - 0.06, { stops: [0.35, 0.8, 0.25, 0.08, 0], vol: 0.09, chiff: false, release: 0.3, verb: 'chapel', wet: 0.5 });
             const n = HY_AT.get(hb);
             if (n) M.organ([hz(T + 12 + n.semi)], t, n.beats * beat * 0.94, { stops: [0, 1, 0.45, 0.12, 0.1], vol: 0.09, release: 0.25, verb: 'chapel', wet: 0.55 });
           } else if (hb % 4 === 0) {
             // A choir holds the chords between the hymn's verses.
-            M.choir(freqs([chord[0], chord[1] + 12, chord[2]]), t, beat * 4 + 1, { vowel: 'o', vol: 0.09, attack: 1.4, release: 1.6, verb: 'chapel', wet: 0.55 });
+            M.choir(freqs([chord[0], chord[1] + 12, chord[2]]), t, beat * 4 - 0.06, { vowel: 'o', vol: 0.09, attack: 1.4, release: 1.4, verb: 'chapel', wet: 0.55 });
           }
           if (r.chance(0.3)) M.drip(t + r.range(0, beat * 0.9), { freq: r.range(700, 1500), vol: 0.06, pan: r.range(-0.7, 0.7), verb: 'chapel', wet: 0.5 });
           if (i % 32 === 0) M.bell(hz(T), t + 0.3, { kind: 'church', decay: 6, vol: 0.06, pan: -0.3, verb: 'chapel', wet: 0.7 });
@@ -226,7 +226,7 @@
           F.tone(hz(line[pos / 2] - 12), t, 0.32, { type: 'sawtooth', cutoff: 700, attack: 0.01, vol: pos % 8 === 0 ? 0.07 : 0.05, pan: 0.2, verb: 'chapel', wet: 0.2 });
         }
         // Master: the Vigil's singers, and the cold that comes up through the water.
-        if (i % 16 === 0) X.choir(freqs([chord[0] + 12, chord[1] + 12, chord[2] + 12]), t, beat * 4 + 0.3, { vowel: 'a', vol: 0.1, attack: 0.9, release: 0.8, verb: 'chapel', wet: 0.5 });
+        if (i % 16 === 0) X.choir(freqs([chord[0] + 12, chord[1] + 12, chord[2] + 12]), t, beat * 4 - 0.06, { vowel: 'a', vol: 0.1, attack: 0.9, release: 0.8, verb: 'chapel', wet: 0.5 });
         if (i % 128 === 0) X.pad(freqs([83, 84, 87]), t, beat * 32, { type: 'triangle', cutoff: 5000, attack: 4, release: 4, vol: 0.03, voices: 1, verb: 'chapel', wet: 0.8 });
       },
     });
@@ -241,7 +241,7 @@
       id: 'floor4', floor: 4, name: 'The Salt Catacombs', key: 'B locrian', tempo: 54,
       mood: 'Galleries cut in salt, the dead turned to the floor as if listening at a door: wind, a drone that will not resolve, salt crystals ringing like glass, and knocking far off.',
       layers: { map: 'wind, a low drone, glassy crystals, distant knocks', fight: 'a muffled heartbeat and a tremolo bowed near the bridge', master: 'the Mourner: a wordless keening line falling over a lament in the bass' },
-      setup(L) { return Object.assign(lay(L, [1, 1, 1]), { knockAt: -1 }); },
+      setup(L) { return Object.assign(lay(L, [0.37, 0.37, 0.14]), { knockAt: -1 }); },
       step(L, t, i, s) {
         const { M, F, X } = s, r = s.rnd, beat = s.beat, pos = i % 16, bar = Math.floor(i / 16);
         if (pos === 0) {
@@ -274,7 +274,7 @@
       id: 'floor5', floor: 5, name: 'The Tide Engine', key: 'G minor', tempo: 96,
       mood: 'Iron bellows and a brass gauge marked in years: pistons, the bellows breathing, gears turning three against four, steam, and a low brass figure that keeps the engine’s time.',
       layers: { map: 'pistons, the bellows, slow gears in 3 against 4, a low brass figure, steam', fight: 'heavier pistons on every beat, the gears twice as fast, struck iron', master: 'the Climber: a brass line climbing the scale, and clanging metal' },
-      setup(L) { return lay(L, [1, 1, 1]); },
+      setup(L) { return lay(L, [0.4, 0.31, 0.38]); },
       step(L, t, i, s) {
         const { M, F, X } = s, r = s.rnd, beat = s.beat, pos = i % 16, bar = Math.floor(i / 16), ph = bar % 16;
         const cr = PROG[Math.floor(ph / 2)], chord = triad(T, cr);
@@ -312,7 +312,7 @@
       mood: 'The foot of the last stair: a warm breath passes through the passage and returns. A slow heart, a cluster that will not resolve, and the hymn heard faintly, as if Wrenhaven were singing it from under the floor.',
       layers: { map: 'the breath, a sleeping heart, the hymn muffled under the floor, a cluster', fight: 'the heart quickens and deepens; a low tremolo on a half step', master: 'the Sleeper: the hymn in full on organ and a warped choir, the breath louder' },
       setup(L) {
-        const o = lay(L, [1, 1, 1]);
+        const o = lay(L, [0.3, 0.46, 0.1]);
         o.FAR = muffled(o.M, 520);
         o.DX = warped(o.X, 2.2, 2600);
         o.breathAt = 0;
@@ -354,9 +354,19 @@
 
   /* ---------- Stings ---------- */
   const C3 = 48;
-  const S = def => Lab.sound(Object.assign({ group: 'stings' }, def));
+  // A sting's variants play through a trim each (set by measurement: −29 to −25 LUFS at their loudest).
+  const TRIM = {
+    'sting-set-out': [0.39, 0.27], 'sting-floor': [0.46, 0.41], 'sting-fight': [0.22, 0.18], 'sting-elite': [0.23, 0.6],
+    'sting-master-fight': [0.29, 0.51], 'sting-wake': [0.27, 0.41], 'sting-win': [0.56, 0.53], 'sting-flawless': [0.54, 0.42],
+    'sting-lost': [0.39, 0.62], 'sting-master-falls': [0.26, 0.46], 'sting-descent-won': [0.37, 0.47], 'sting-descent-lost': [0.46, 0.38],
+  };
+  const S = def => {
+    const trim = TRIM[def.id] || [1, 1], variants = {};
+    Object.keys(def.variants).forEach((v, j) => { const fn = def.variants[v]; variants[v] = (k, t, o) => fn(k.sub(trim[j] == null ? 1 : trim[j]), t, o); });
+    return Lab.sound(Object.assign({ group: 'stings' }, def, { variants }));
+  };
 
-  S({ id: 'sting-set-out', name: 'The descent begins', now: 'select', len: 4,
+  S({ id: 'sting-set-out', name: 'The descent begins', now: 'select', len: 5,
     when: 'Set out, on the expedition wheel: the menu music stops and the descent starts.',
     notes: 'The first notes of the hymn, as the door closes behind you.',
     variants: {
@@ -373,7 +383,7 @@
       },
     } });
 
-  S({ id: 'sting-floor', name: 'A new floor', now: null, len: 4,
+  S({ id: 'sting-floor', name: 'A new floor', now: null, len: 4.8,
     when: 'The stair down: arriving on a new floor, before its map.',
     notes: 'Steps going down; the floor’s own music follows it.',
     variants: {
@@ -405,7 +415,7 @@
       },
     } });
 
-  S({ id: 'sting-elite', name: 'An elite fight begins', now: null, len: 2.6,
+  S({ id: 'sting-elite', name: 'An elite fight begins', now: null, len: 3.9,
     when: 'Start an elite fight: a stronger host, a relic at its end.',
     variants: {
       A: (k, t) => {   // a timpani roll into a brass cluster
@@ -420,12 +430,12 @@
       },
     } });
 
-  S({ id: 'sting-master-fight', name: 'A master’s fight begins', now: null, len: 4,
+  S({ id: 'sting-master-fight', name: 'A master’s fight begins', now: null, len: 4.8,
     when: 'Start a master’s fight: the floor’s master and its ordeal.',
     variants: {
       A: (k, t) => {   // an organ swells under three tolls, timpani on the last
-        k.organ(freqs([C3 - 24, C3 - 12, C3 + 3, C3 + 7]), t, 3.6, { stops: [0.6, 1, 0.4, 0.2, 0.1], vol: 0.14, attack: 1.2, release: 1, verb: 'chapel', wet: 0.4 });
-        [0, 0.9, 1.8].forEach((d, j) => k.bell(hz(C3 - (j === 2 ? 5 : 0)), t + d, { kind: 'church', decay: 3, vol: 0.09, verb: 'chapel', wet: 0.5 }));
+        k.organ(freqs([C3 - 24, C3 - 12, C3 + 3, C3 + 7]), t, 3.6, { stops: [0.6, 1, 0.4, 0.2, 0.1], vol: 0.14, attack: 1.2, release: 1, verb: 'hall', wet: 0.4 });
+        [0, 0.9, 1.8].forEach((d, j) => k.bell(hz(C3 - (j === 2 ? 5 : 0)), t + d, { kind: 'church', decay: 3, vol: 0.09, verb: 'hall', wet: 0.5 }));
         timp(k, hz(31), t + 1.8, { vol: 0.35, decay: 1.4 });
       },
       B: (k, t) => {   // the hymn's last line in the low brass, slow, under a held drone
@@ -435,7 +445,7 @@
       },
     } });
 
-  S({ id: 'sting-wake', name: 'A master wakes', now: 'reveal', len: 3,
+  S({ id: 'sting-wake', name: 'A master wakes', now: 'reveal', len: 4.5,
     when: 'A master wakes when half its host has fallen: its banner stops the fight.',
     variants: {
       A: (k, t) => {   // a reversed swell into a dissonant brass chord
@@ -450,7 +460,7 @@
       },
     } });
 
-  S({ id: 'sting-win', name: 'A fight won', now: 'victory', len: 2.6,
+  S({ id: 'sting-win', name: 'A fight won', now: 'victory', len: 4,
     when: 'The fight’s end card, won.',
     variants: {
       A: (k, t) => {   // a rising pluck into E flat major, the relative major
@@ -463,7 +473,7 @@
       },
     } });
 
-  S({ id: 'sting-flawless', name: 'A flawless win', now: 'flawless', len: 2.2,
+  S({ id: 'sting-flawless', name: 'A flawless win', now: 'flawless', len: 3.1,
     when: 'Won without a piece of yours falling: after the win.',
     variants: {
       A: (k, t) => { [72, 75, 79, 84, 87, 91].forEach((n, j) => k.bell(hz(n), t + j * 0.09, { kind: 'glass', decay: 1.8, vol: 0.06, pan: -0.5 + j * 0.2, verb: 'hall', wet: 0.4 })); },
@@ -474,7 +484,7 @@
       },
     } });
 
-  S({ id: 'sting-lost', name: 'A fight lost', now: 'defeat', len: 4,
+  S({ id: 'sting-lost', name: 'A fight lost', now: 'defeat', len: 4.9,
     when: 'The fight’s end card, lost or drawn: the descent is over.',
     variants: {
       A: (k, t) => {   // a falling line in the low strings, a bell on its last note
@@ -482,13 +492,13 @@
         k.bell(hz(36), t + 1.5, { kind: 'church', decay: 3, vol: 0.1, verb: 'hall', wet: 0.5 });
       },
       B: (k, t) => {   // an organ chord that sinks as it dies
-        const g = k.organ(freqs([C3 - 12, C3 + 3, C3 + 7]), t, 3.5, { stops: [0.4, 1, 0.3, 0.1, 0], vol: 0.15, attack: 0.05, release: 2.5, verb: 'chapel', wet: 0.4 });
+        const g = k.organ(freqs([C3 - 12, C3 + 3, C3 + 7]), t, 3.5, { stops: [0.4, 1, 0.3, 0.1, 0], vol: 0.15, attack: 0.05, release: 2.5, verb: 'hall', wet: 0.4 });
         k.tone(hz(C3 - 12), t + 1, 2.5, { type: 'sawtooth', to: hz(C3 - 19), cutoff: 500, vol: 0.08, attack: 0.4, release: 1.5, hold: true });
         return g;
       },
     } });
 
-  S({ id: 'sting-master-falls', name: 'A master falls', now: 'master-fall', len: 4.2,
+  S({ id: 'sting-master-falls', name: 'A master falls', now: 'master-fall', len: 5.3,
     when: 'A master’s fight won: the master’s fall, before the end card.',
     variants: {
       A: (k, t) => {   // timpani, then C minor to A flat to C major, brass and bells
@@ -499,13 +509,13 @@
         [72, 76, 79, 84].forEach((n, j) => k.bell(hz(n), t + 1.5 + j * 0.12, { kind: 'hand', decay: 2.2, vol: 0.06, verb: 'hall', wet: 0.4 }));
       },
       B: (k, t) => {   // an amen: F minor to C major, sung, a bell under it
-        k.choir(freqs([41, 56, 60, 65]), t, 1.6, { vowel: 'a', vol: 0.15, attack: 0.3, release: 0.4, verb: 'chapel', wet: 0.5 });
-        k.choir(freqs([36, 55, 60, 64]), t + 1.5, 2.4, { vowel: 'a', vol: 0.15, attack: 0.3, release: 1.4, verb: 'chapel', wet: 0.5 });
-        k.bell(hz(C3), t + 1.5, { kind: 'church', decay: 3.5, vol: 0.09, verb: 'chapel', wet: 0.5 });
+        k.choir(freqs([41, 56, 60, 65]), t, 1.6, { vowel: 'a', vol: 0.15, attack: 0.3, release: 0.4, verb: 'hall', wet: 0.5 });
+        k.choir(freqs([36, 55, 60, 64]), t + 1.5, 2.4, { vowel: 'a', vol: 0.15, attack: 0.3, release: 1.4, verb: 'hall', wet: 0.5 });
+        k.bell(hz(C3), t + 1.5, { kind: 'church', decay: 3.5, vol: 0.09, verb: 'hall', wet: 0.5 });
       },
     } });
 
-  S({ id: 'sting-descent-won', name: 'The descent won', now: null, len: 6.5,
+  S({ id: 'sting-descent-won', name: 'The descent won', now: null, len: 7.4,
     when: 'The Sleeper’s Vault cleared: the end screen of a won descent.',
     notes: 'The hymn’s last line, “that none of us may wake”, turned to the major: someone wakes.',
     variants: {
@@ -515,10 +525,10 @@
         let d = 0;
         HY.slice(22).forEach((n, j) => {
           const l = n.beats * 0.55;
-          k.organ([hz(72 + MAJ[n.semi])], t + d, l * 0.96, { stops: [0, 1, 0.4, 0.15, 0.1], vol: 0.11, release: j === 5 ? 1.5 : 0.2, verb: 'chapel', wet: 0.45 });
+          k.organ([hz(72 + MAJ[n.semi])], t + d, l * 0.96, { stops: [0, 1, 0.4, 0.15, 0.1], vol: 0.11, release: j === 5 ? 1.5 : 0.2, verb: 'hall', wet: 0.45 });
           d += l;
         });
-        CH.forEach((c, j) => k.choir(freqs(c.map(x => 60 + x)), t + j * 0.9 + (j === 3 ? 0.6 : 0), j === 3 ? 3 : 1.1, { vowel: 'a', vol: 0.11, attack: 0.3, release: j === 3 ? 1.6 : 0.3, verb: 'chapel', wet: 0.45 }));
+        CH.forEach((c, j) => k.choir(freqs(c.map(x => 60 + x)), t + j * 0.9 + (j === 3 ? 0.6 : 0), j === 3 ? 3 : 1.1, { vowel: 'a', vol: 0.11, attack: 0.3, release: j === 3 ? 1.6 : 0.3, verb: 'hall', wet: 0.45 }));
       },
       B: (k, t) => {   // bells rung down the scale twice, over a held C major
         const peal = [84, 83, 79, 77, 76, 74, 72];
@@ -527,7 +537,7 @@
       },
     } });
 
-  S({ id: 'sting-descent-lost', name: 'The descent ends', now: null, len: 6.5,
+  S({ id: 'sting-descent-lost', name: 'The descent ends', now: null, len: 6.1,
     when: 'The end screen of a lost descent.',
     notes: 'The hymn’s last line on a music box, slowing, stopping one note short: none of us may wake.',
     variants: {
@@ -537,9 +547,9 @@
         k.pad(freqs([36, 43]), t + 0.5, 5.5, { type: 'triangle', cutoff: 300, attack: 2, release: 2.5, vol: 0.12, voices: 1 });
       },
       B: (k, t) => {   // the Sleeper breathes in and out; one bell
-        breath(k, t, 2.6, 3.4, { lo: 120, hi: 600, vol: 0.14, verb: 'vault', wet: 0.4 });
+        breath(k, t, 2.6, 3.4, { lo: 120, hi: 600, vol: 0.14, verb: 'hall', wet: 0.4 });
         k.pad(freqs([36, 37, 43]), t, 6, { type: 'triangle', cutoff: 320, attack: 2.6, release: 3.4, vol: 0.13, voices: 1 });
-        k.bell(hz(C3 - 12), t + 2.6, { kind: 'church', decay: 3.5, vol: 0.1, verb: 'vault', wet: 0.5 });
+        k.bell(hz(C3 - 12), t + 2.6, { kind: 'church', decay: 3.5, vol: 0.1, verb: 'hall', wet: 0.5 });
       },
     } });
 })(typeof self !== 'undefined' ? self : this);
