@@ -6,7 +6,8 @@ way to improve them". This file is both audits and a proposal. **Nothing here is
 and every name is a draft. The owner chooses what to build.
 
 The working reports behind it, with every file and line reference, are kept in
-`docs/design-support/unlocks-audit/` (`fight.md`, `run.md`, `terrors.md`; line numbers refer to commit 9001a4d).
+`docs/design-support/unlocks-audit/` (`fight.md`, `run.md`, `terrors.md`). File and line references, here and there,
+refer to commit 9001a4d; `js/ui.js` has moved since (the sound commit 14bab9d), so search for the named function.
 
 ## 0. Summary
 
