@@ -1,0 +1,128 @@
+/* UI directions prototype: each direction's inks, type and few flourishes. Its pixel art (frames, buttons,
+ * cards, tokens) is drawn in directions.js and arrives here as --a-*, --t-* and --i-* properties. */
+
+/* ---------- A. Archive, Bound ---------- */
+.dv[data-dir="archive"] {
+  --btn-ink: #2a1a08; --btn-s-ink: #ece3c8; --btn-p-ink: #f8e8fa; --key-ink: #2a2033; --tab-ink: #c2b597; --tab-on-ink: #2a1a08;
+  --tag-ink: #d8ccb0; --tag-you-ink: #f0d98c; --tag-foe-ink: #ecc6f0; --tag-bad-ink: #ffb8b0;
+  --plq-you-ink: #2a1a08; --plq-foe-ink: #fbeefc; --rk-you-ink: #2a1a08; --rk-foe-ink: #fbeefc;
+  --san-fill: #c9b994; --san-lit: #f6efd9;
+  --k-piece: #5c3f16; --k-piece-ink: #f6e3a0; --k-upgrade: #2f5e3f; --k-upgrade-ink: #e2f2cc; --k-relic: #2a2033; --k-relic-ink: #f0d98c;
+  --art-bg: #1b1624; --art-border: 2px solid #2a1f17; --rare-edge: #c89c48;
+  --disp-big: 48px; --sec-size: 24px; --crest-size: 24px; --fname-size: 24px; --logo-size: 96px;
+  --bk-dim: rgba(8, 6, 12, .52); --row-rule: 2px solid rgba(7, 6, 11, .55); --ph-rule: 2px solid #33211a;
+  --card-disp: #4a2f12; --card-sec: #6b2f1a; --card-rank: #6b4a1f;
+  --logo-col: #f0d98c; --logo-shadow: 0 4px 0 #5c3f16, 0 8px 0 #0b0709;
+}
+.dv[data-dir="archive"] .disp { text-shadow: 0 2px 0 #0b0709; }
+.dv[data-dir="archive"] .card .disp, .dv[data-dir="archive"] .card .sec { text-shadow: none; }
+.dv[data-dir="archive"] .army.foe .ph .sec { color: #e0a0e8; }
+
+/* ---------- B. The Expedition Ledger ---------- */
+.dv[data-dir="ledger"] {
+  --btn-ink: #f4efe0; --btn-s-ink: #2b2230; --btn-p-ink: #f8eef6; --key-ink: #2b2230; --tab-ink: #4e4250; --tab-on-ink: #2b2230;
+  --tag-ink: #4e4250; --tag-you-ink: #5a3a08; --tag-foe-ink: #4a1a5a; --tag-bad-ink: #7a1a20;
+  --plq-you-ink: #f8ecd0; --plq-foe-ink: #f8eef6; --rk-you-ink: #2b2230; --rk-foe-ink: #4a1a5a;
+  --san-fill: #2b2230; --san-lit: #4e4250;
+  --k-piece: #8a5a10; --k-piece-ink: #fbf3dc; --k-upgrade: #2f5e3f; --k-upgrade-ink: #f0f6e4; --k-relic: #b0383f; --k-relic-ink: #fbefe8;
+  --art-bg: #2b2230; --art-border: 2px solid #2b2230; --rare-edge: #b0383f;
+  --disp-big: 54px; --sec-size: 27px; --crest-size: 27px; --fname-size: 36px; --logo-size: 90px;
+  --rank-col: #b0383f; --rank-foe: #5e2b6e; --row-rule: 2px solid #c5cfd6; --ph-rule: 2px solid #b0383f;
+  --panel-shadow: 6px 6px 0 rgba(0, 0, 0, .55); --card-shadow: 4px 4px 0 rgba(0, 0, 0, .4);
+  --bk-dim: rgba(10, 6, 4, .58); --panel-pad: 4px 10px 6px 8px; --inset-bg: rgba(255, 255, 255, .25);
+  --card-disp: #2b2230; --card-sec: #b0383f; --card-rank: #b0383f;
+  --logo-col: #2b2230; --logo-shadow: none; --modal-back: rgba(12, 8, 4, .66);
+}
+.dv[data-dir="ledger"] .ranks, .dv[data-dir="ledger"] .rules { position: relative; }
+.dv[data-dir="ledger"] .army .ranks::before { content: ''; position: absolute; left: 34px; top: -4px; bottom: 0; width: 2px; background: #c96a6e; box-shadow: 4px 0 0 #c96a6e; }
+.dv[data-dir="ledger"] .rk { column-gap: 12px; }
+.dv[data-dir="ledger"] .chip.unk img { filter: grayscale(1) brightness(.5) sepia(.4); opacity: .6; }
+.dv[data-dir="ledger"] .army.foe .ph .sec { color: #5e2b6e; }
+.dv[data-dir="ledger"] .card .ch { border-bottom: 2px solid #b0383f; }
+.dv[data-dir="ledger"] .hud { border-bottom-width: 14px; }
+.dv[data-dir="ledger"] .body.title { width: 760px; left: 50%; right: auto; transform: translateX(-50%); top: 40px; bottom: 40px;
+  border-style: solid; border-image: var(--a-frame); border-width: var(--a-frame-bw); background: var(--t-panel); background-clip: padding-box; box-shadow: var(--panel-shadow); }
+.dv[data-dir="ledger"] .tag-line, .dv[data-dir="ledger"] .meta { color: #4e4250; }
+.dv[data-dir="ledger"] .mount .board::after { content: ''; position: absolute; inset: 0; background: rgba(60, 40, 20, .12); pointer-events: none; }
+.dv[data-dir="ledger"] .slot { color: #4e4250; }
+
+/* ---------- C. Lantern & Shadow ---------- */
+.dv[data-dir="lantern"] {
+  --btn-ink: #21160a; --btn-s-ink: #efe6cc; --btn-p-ink: #f2dcf6; --key-ink: #efe6cc; --tab-ink: #c9bc9c; --tab-on-ink: #f3e4b8;
+  --tag-ink: #d8ccb0; --tag-you-ink: #f0d083; --tag-foe-ink: #e6b8ee; --tag-bad-ink: #f6a098;
+  --plq-you-ink: #21160a; --plq-foe-ink: #fff0ff; --rk-you-ink: #21160a; --rk-foe-ink: #1a0820;
+  --san-fill: #d8b35e; --san-lit: #f3e4b8;
+  --k-piece: #3a2408; --k-piece-ink: #f3e4b8; --k-upgrade: #1f3b2c; --k-upgrade-ink: #dff0c8; --k-relic: #21180b; --k-relic-ink: #f0d083;
+  --art-bg: #0e0c12; --art-border: 2px solid #3a3040; --rare-edge: #d8b35e;
+  --panel-clip: border-box; --panel-shadow: none; --panel-pad: 10px 12px; --mount-pad: 6px; --mount-shadow: none;
+  --bk-dim: rgba(5, 4, 7, .18); --dust-o: .6; --row-rule: 1px solid rgba(216, 179, 94, .16); --ph-rule: 2px solid rgba(216, 179, 94, .35);
+  --disp-big: 48px; --sec-size: 24px; --crest-size: 24px; --fname-size: 24px; --logo-size: 96px;
+  --card-disp: #2a1a0c; --card-sec: #6b3a12; --card-rank: #6b4a1f; --card-shadow: 8px 8px 0 rgba(0, 0, 0, .7);
+  --logo-col: #f3e4b8; --logo-shadow: 0 4px 0 #000; --modal-back: rgba(3, 2, 4, .6);
+}
+.dv[data-dir="lantern"] .panel, .dv[data-dir="lantern"] .hud, .dv[data-dir="lantern"] .bhead, .dv[data-dir="lantern"] .bfoot, .dv[data-dir="lantern"] .shead,
+.dv[data-dir="lantern"] .tag-line, .dv[data-dir="lantern"] .meta { text-shadow: 2px 2px 0 #000; }
+.dv[data-dir="lantern"] .card, .dv[data-dir="lantern"] .btn, .dv[data-dir="lantern"] .tag, .dv[data-dir="lantern"] .plaque, .dv[data-dir="lantern"] kbd { text-shadow: none; }
+.dv[data-dir="lantern"] .btn.s, .dv[data-dir="lantern"] .btn.p, .dv[data-dir="lantern"] .tab { text-shadow: 2px 2px 0 #000; }
+.dv[data-dir="lantern"] .bhead { background: var(--t-hud); }
+.dv[data-dir="lantern"] .bhead { padding: 0 12px; }
+
+.dv[data-dir="lantern"] .army.foe .ph .sec { color: #d79be0; }
+.dv[data-dir="lantern"] .shead { background: var(--t-hud); padding: 10px 28px; }
+.dv[data-dir="lantern"] .phead { background: var(--t-panel); }
+.dv[data-dir="lantern"] .ranks .rk:nth-child(odd) { background: rgba(255, 255, 255, .025); }
+
+/* ---------- D. Enamel & Signal ---------- */
+.dv[data-dir="enamel"] {
+  --btn-ink: #1f1e25; --btn-s-ink: #ece3c8; --btn-p-ink: #f6ecf8; --key-ink: #1f1e25; --tab-ink: #bdb49c; --tab-on-ink: #1f1e25;
+  --tag-ink: #ece3c8; --tag-you-ink: #fff0bf; --tag-foe-ink: #f6e2fb; --tag-bad-ink: #ffe2e2;
+  --plq-you-ink: #1f1e25; --plq-foe-ink: #f6ecf8; --rk-you-ink: #1f1e25; --rk-foe-ink: #1f1e25;
+  --san-fill: #ece3c8; --san-lit: #ffffff;
+  --k-piece: #e3b236; --k-piece-ink: #1f1e25; --k-upgrade: #3c7a44; --k-upgrade-ink: #f1f6e8; --k-relic: #1f1e25; --k-relic-ink: #e3b236;
+  --art-bg: #1f1e25; --art-border: 0 solid transparent; --rare-edge: #e3b236;
+  --f-btn: 'Silkscreen'; --btn-size: 16px; --btn-tt: uppercase; --tab-size: 16px; --btn-pad: 4px 10px 3px 12px;
+  --disp-tt: uppercase; --disp-w: 700; --disp-big: 40px; --sec-size: 24px; --crest-size: 24px; --fname-size: 24px; --logo-size: 72px; --disp-ls: .02em;
+  --lab-size: 13px; --lab-ls: .06em; --tag-size: 13px; --tag-tt: uppercase; --kbd-size: 13px; --plq-size: 16px;
+  --f-num: 'Silkscreen'; --num-size: 24px; --b-w: 600;
+  --panel-shadow: 4px 4px 0 rgba(0, 0, 0, .6); --card-shadow: 4px 4px 0 rgba(0, 0, 0, .6);
+  --bk-dim: rgba(6, 6, 9, .62); --row-rule: 2px solid #2c2b33; --ph-rule: 2px solid #3a3844; --panel-pad: 8px 10px;
+  --card-disp: #1f1e25; --card-sec: #1f1e25; --card-rank: #1f1e25; --card-rule: 2px solid #1f1e25; --card-row: 2px solid #d6ccb0;
+  --logo-col: #ece3c8; --logo-shadow: 4px 4px 0 #000;
+}
+.dv[data-dir="enamel"] { font-size: 18px; }
+.dv[data-dir="enamel"] .nm { font-size: 16px; }
+.dv[data-dir="enamel"] .army.you .ph .sec { color: #e3b236; }
+.dv[data-dir="enamel"] .army.foe .ph .sec { color: #c48ad4; }
+.dv[data-dir="enamel"] .rn { font-size: 22px; }
+.dv[data-dir="enamel"] .card .ct { font-weight: 600; font-size: 21px; }
+.dv[data-dir="enamel"] .card .crules { font-size: 17px; }
+.dv[data-dir="enamel"] .card .clore { font-size: 15px; }
+.dv[data-dir="enamel"] .log, .dv[data-dir="enamel"] .lore, .dv[data-dir="enamel"] .intro, .dv[data-dir="enamel"] .rules li, .dv[data-dir="enamel"] .doc dd { font-size: 15px; }
+.dv[data-dir="enamel"] .modal .mb { font-size: 17px; }
+.dv[data-dir="enamel"] .node .nl { font-size: 11px; }
+.dv[data-dir="enamel"] .cell .cf, .dv[data-dir="enamel"] .cell .cr { font-size: 11px; }
+.dv[data-dir="enamel"] .shead .sub { font-size: 18px; }
+.dv[data-dir="enamel"] .tag-line { font-size: 18px; }
+
+/* the Ledger's stage is a page too: the board is a plate mounted on it */
+.dv[data-dir="ledger"] .body.fight .stage, .dv[data-dir="ledger"] .body.room .stage, .dv[data-dir="ledger"] .body.map .stage { border-style: solid; border-image: var(--a-frame); border-width: var(--a-frame-bw); background: var(--t-panel); background-clip: padding-box; box-shadow: var(--panel-shadow); padding: 4px 10px 6px; }
+.dv[data-dir="ledger"] .fname { color: #2b2230; }
+.dv[data-dir="ledger"] .log { color: #4e4250; }
+.dv[data-dir="lantern"] .bhead { padding: 4px 12px 6px; }
+.dv[data-dir="lantern"] .bfoot { background: var(--t-hud); padding: 6px 8px; }
+.dv[data-dir="lantern"] { --panel-pad: 8px 6px; }
+.dv[data-dir="enamel"] { --rn-small: 8px; }
+.dv[data-dir="enamel"] .log { font-size: 16px; }
+.dv[data-dir="ledger"] .crest .disp { font: 400 24px/.95 'Jersey 15'; }
+.dv[data-dir="enamel"] { --f-lab: 'Pixelify Sans'; --lab-size: 13px; --lab-w: 600; --lab-ls: .08em; --tag-size: 12px; }
+.dv[data-dir="enamel"] .tag, .dv[data-dir="enamel"] .plaque, .dv[data-dir="enamel"] .slot, .dv[data-dir="enamel"] kbd { font-family: 'Silkscreen'; }
+.dv[data-dir="enamel"], .dv[data-dir="ledger"] { --pcard-lore: none; }
+.dv[data-dir="enamel"] .pgrid .card .ct { font-size: 18px; }
+.dv[data-dir="enamel"] .node.boss .nl { font-size: 18px; }
+.dv[data-dir="enamel"] .mname { font-size: 18px; }
+.dv[data-dir="enamel"] .army .nm { font-size: 15px; }
+.dv[data-dir="enamel"] .card .btn.pick { font-size: 11px; letter-spacing: .03em; padding-left: 8px; padding-right: 6px; }
+.dv[data-dir="enamel"] .crest .disp { font-size: 19px; }
+.dv[data-dir="enamel"] .modal .mh { gap: 10px; padding-right: 14px; }
+.dv[data-dir="enamel"] .modal .mh .disp { font-size: 26px; }
+.dv[data-dir="enamel"] .modal .mh .tab { --tab-ls: .04em; letter-spacing: .04em; }
