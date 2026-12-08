@@ -24,8 +24,8 @@ try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
 const GAME_URL = process.env.STRATEGO_TEST_URL || pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
 
 // The sounds this work adds (js/audio.js); the older ones (a click, a move, a clash) are not this test's business.
-const GRAT_SOUNDS = ['upset', 'blood-yours', 'blood-theirs', 'support', 'probe', 'swap', 'decline', 'pressure-1', 'pressure-2', 'pressure-3',
-  'pressure-4', 'manuscript', 'shelves', 'breach-yours', 'breach-theirs', 'breaking-near', 'combo', 'master-fall', 'flawless', 'fight-end'];
+const GRAT_SOUNDS = ['clash-upset', 'clash-first-yours', 'clash-first-theirs', 'clash-support', 'know-probe', 'brd-swap', 'brd-decline', 'cond-pressure-1', 'cond-pressure-2', 'cond-pressure-3',
+  'cond-pressure-4', 'cond-manuscript', 'cond-shelves', 'cond-breach-yours', 'cond-breach-theirs', 'cond-breaking-near', 'cond-combo', 'sting-master-falls', 'sting-flawless'];
 const isGrat = n => GRAT_SOUNDS.indexOf(String(n).split(':')[0]) >= 0;
 
 async function launch(t) {
@@ -175,7 +175,7 @@ test('a fall throws paper, ink and brass over the board, and they go; its word s
     assert.equal(shown.scale, 2, 'a canvas pixel is a skin pixel: 2 CSS px');
     // The board's size (where it stands may shake for a moment with the clash, and the rails beside it may settle).
     assert.deepEqual((await boardBox(page)).slice(2), before.slice(2), 'the board keeps its size');
-    await heard(page, ['upset', 'blood-yours', 'feat-assassin']);
+    await heard(page, ['clash-upset', 'clash-first-yours', 'clash-assassin']);
     // They go on their own: the layer empties, the card goes.
     await page.waitForFunction(() => document.querySelector('canvas.fx-parts').dataset.live === '0' && !document.querySelector('.grat-call, .housing .feat'), null, { timeout: 10000 });
     assert.ok(await page.evaluate(() => window.__live) >= 8, 'paper, ink and brass: a handful at least');
@@ -210,7 +210,7 @@ test('with the Animations setting Off, or with reduced motion, nothing is thrown
     await ready(page);
     await cell(page, 4, 3).click();
     await cell(page, 3, 3).click();
-    await heard(page, ['upset', 'blood-yours']);
+    await heard(page, ['clash-upset', 'clash-first-yours']);
     assert.equal(await page.evaluate(() => window.__live), 0);
     assert.deepEqual(errors, []);
     await page.close();
@@ -296,7 +296,7 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     // The probe: its knock; one rule, no count.
     await page.keyboard.press('O');
     await cell(page, 3, 1).click();
-    await heard(page, ['probe']);
+    await heard(page, ['know-probe']);
     assert.equal(await chipNow(), null);
     // The swap: its slide, and the second rule of the turn: the chain at 2 (Significance, at the board's corner), its
     // bell, the plaque as it was.
@@ -306,7 +306,7 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     await page.waitForFunction(() => document.querySelector('.combo-chip .cc-n')?.textContent === '2', null, { timeout: 5000, polling: 10 });
     assert.deepEqual(await chipNow(), { n: '2', cls: 'combo-chip' });
     assert.equal(await page.locator('.combo-chip .cc-l').textContent(), 'Chain');
-    await heard(page, ['swap', 'combo:2']);
+    await heard(page, ['brd-swap', 'cond-combo:2']);
     // The supported attack: its +1 told in the clash under your rank, then Exploitation over the striker; the chain
     // counts each in turn, 3 and then 4 on the amber plaque, its squares ringed more strongly.
     await page.evaluate(() => {
@@ -327,13 +327,13 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     assert.equal(at('4').cls, 'combo-chip c4', 'and Exploitation: 4, on the amber plaque');
     assert.ok(chips.some(c => c.ring >= 1), 'a combo of 3 or more rings its squares amber and brass');
     assert.deepEqual(await page.evaluate(() => window.__steps), ['+1Supported attack'], 'the clash names the support under your rank');
-    await heard(page, ['combo:4', 'support', 'blood-yours']);
+    await heard(page, ['cond-combo:4', 'clash-support', 'clash-first-yours']);
     assert.ok(!(await page.evaluate(() => window.__calls)).includes(C.GRAT_WORDS.supported), 'the clash said it: no word repeats it');
     // Decline: its step down.
     await page.locator('[data-act="action"][data-id="decline"]').click();
-    await heard(page, ['decline']);
-    // The bell rises with the count; the link the clash counted (the support) rang as its rank's tick.
-    assert.deepEqual((await snd(page)).filter(n => /^(combo|rank-up)/.test(n)), ['combo:2', 'rank-up:1', 'combo:4']);
+    await heard(page, ['brd-decline']);
+    // The bell rises with the count; the link the clash counted (the support) rang as its own sound, once.
+    assert.deepEqual((await snd(page)).filter(n => /^(cond-combo|clash-rank-up|clash-support)/.test(n)), ['cond-combo:2', 'clash-support', 'cond-combo:4']);
     assert.deepEqual(errors, []);
     await page.close();
 
@@ -362,7 +362,7 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     await p3.waitForFunction(() => document.querySelector('.combo-chip .cc-n')?.textContent === '3', null, { timeout: 10000, polling: 10 });
     assert.deepEqual(await p3.evaluate(() => { const c = document.querySelector('.combo-chip'); return { cls: c.className, size: parseFloat(getComputedStyle(c).fontSize) }; }),
       { cls: 'combo-chip c3', size: 16 });
-    await heard(p3, ['combo:3', 'blood-yours']);
+    await heard(p3, ['cond-combo:3', 'clash-first-yours']);
     assert.ok(!(await p3.evaluate(() => window.__calls)).includes(C.GRAT_WORDS.combo(3)), 'no word repeats the count');
     assert.deepEqual(second.errors, []);
   } finally { await browser.close(); }
@@ -404,8 +404,8 @@ test('First blood beside its square; no word ever over the chosen soldier\'s pla
     const now = await clear();
     assert.ok(now.plates, 'the chosen soldier shows its plates');
     assert.ok(now.ok, 'no word over them');
-    await heard(page, ['blood-yours']);
-    assert.ok(!(await snd(page)).includes('upset'), 'a 7 over a 4 is no upset');
+    await heard(page, ['clash-first-yours']);
+    assert.ok(!(await snd(page)).includes('clash-upset'), 'a 7 over a 4 is no upset');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
@@ -442,7 +442,7 @@ test('accolades: the end card says what happened worth remembering, the same whe
         calls: await page.evaluate(() => window.__calls.slice()),
         late: await page.locator('.endcard').evaluate(el => el.classList.contains('late')),
       };
-      await heard(page, ['fight-end', 'flawless']);
+      await heard(page, ['sting-win', 'sting-flawless']);
       out.snd = (await snd(page)).filter(isGrat);
       out.errors = errors;
       await page.close();
@@ -463,7 +463,7 @@ test('accolades: the end card says what happened worth remembering, the same whe
     // The win's last word ("Flawless") is seen a moment before the card.
     assert.ok(a.calls.indexOf(C.GRAT_WORDS.flawless) >= 0);
     assert.ok(a.late, 'the card waits a moment for it');
-    assert.ok(a.snd.indexOf('victory') < 0);
+    assert.ok(a.snd.indexOf('sting-win') < 0);
 
     // A fight with nothing to say gets no list: lost at once (your book taken, or no move left to you), no soldier fell.
     const run = descentFight(5);
@@ -504,9 +504,9 @@ test('a master\'s fall: its fanfare in place of the victory\'s, torn pages, "Mas
     assert.equal((await page.evaluate(() => window.__calls))[0], C.GRAT_WORDS.masterFelled);
     assert.ok(await page.evaluate(() => window.__live) >= 20, 'torn pages over the board, and brass');
     assert.deepEqual((await boardBox(page)).slice(2), before.slice(2), 'the board keeps its size');
-    await heard(page, ['master-fall', 'fight-end', 'flawless']);
+    await heard(page, ['sting-master-falls', 'sting-flawless']);
     await page.waitForTimeout(700);
-    assert.ok((await snd(page)).indexOf('victory') < 0, 'the fanfare is the master\'s own');
+    assert.ok((await snd(page)).indexOf('sting-win') < 0, 'the fanfare is the master\'s own');
     await page.locator('.endcard [data-act="continue-fight"]').waitFor({ state: 'visible', timeout: 10000 });
     const lines = await page.locator('.endcard .af-accolades li').allTextContents();
     assert.equal(lines[0], 'Master felled in 1 round');
@@ -538,7 +538,7 @@ test('the Breach and the Breaking: Held the line and its call, the Breaking near
     });
     await cell(page, 1, 2).click();
     await cell(page, 0, 2).click();
-    await heard(page, ['breach-yours']);
+    await heard(page, ['cond-breach-yours']);
     await page.locator('.endcard').waitFor({ timeout: 30000 });
     assert.ok((await page.evaluate(() => window.__calls)).indexOf(C.GRAT_WORDS.heldLine) >= 0);
     // Nothing is held as the soldier arrives (the report says it must still stand there when your turn comes back):
@@ -570,7 +570,7 @@ test('the Breach and the Breaking: Held the line and its call, the Breaking near
     await ready(page);
     await cell(page, 5, 4).click();
     await cell(page, 4, 4).click();
-    await heard(page, ['breaking-near']);
+    await heard(page, ['cond-breaking-near']);
     assert.deepEqual(errors, []);
     await page.close();
 
@@ -630,7 +630,7 @@ test('the Manuscript read: its sound, and violet motes on the soldier it shows',
     await ready(page);
     await cell(page, from[0], from[1]).click();
     await cell(page, M.r, M.c).click();
-    await heard(page, ['manuscript']);
+    await heard(page, ['cond-manuscript']);
     await page.waitForFunction(() => window.__live > 0, null, { timeout: 10000 });
     const g = JSON.parse(await page.evaluate(() => localStorage.getItem('facedown.run'))).fight.game;
     assert.equal(g.memo.enemy.manuscript.by, 'player', 'read');
@@ -846,11 +846,11 @@ test('their upset rings no brass stab: your 7 on their trap asks for no "upset",
     await ready(page);
     await cell(page, 4, 3).click();
     await cell(page, 3, 3).click();
-    await heard(page, ['blood-theirs']);
+    await heard(page, ['clash-first-theirs']);
     await page.waitForTimeout(500);
     const s = await snd(page);
-    assert.ok(s.indexOf('upset') < 0, 'no brass stab for their upset: ' + s.join(' '));
-    assert.ok(s.indexOf('blood-yours') < 0);
+    assert.ok(s.indexOf('clash-upset') < 0, 'no brass stab for their upset: ' + s.join(' '));
+    assert.ok(s.indexOf('clash-first-yours') < 0);
     assert.ok((await page.evaluate(() => window.__calls)).indexOf(C.GRAT_WORDS.upset) < 0, 'no word for it either');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
@@ -921,8 +921,8 @@ test('the Hymn\'s vessel is no blood: sung, then a strike that wins: no "blood-t
       await page.locator('.endcard [data-act="continue-fight"]').waitFor({ state: 'visible', timeout: 30000 });
       await page.waitForTimeout(1100);
       const s = await page.evaluate(() => window.__snd.slice());
-      assert.ok(s.indexOf('blood-theirs') < 0, `${reload || 'straight'}: the Hymn drew no blood: ${s.join(' ')}`);
-      if (!reload) assert.ok(s.indexOf('blood-yours') >= 0 && s.indexOf('flawless') >= 0, s.join(' '));
+      assert.ok(s.indexOf('clash-first-theirs') < 0, `${reload || 'straight'}: the Hymn drew no blood: ${s.join(' ')}`);
+      if (!reload) assert.ok(s.indexOf('clash-first-yours') >= 0 && s.indexOf('sting-flawless') >= 0, s.join(' '));
       assert.deepEqual(await page.locator('.endcard .af-accolades li').allTextContents(), ['Flawless: none of yours fell', 'First blood: yours, round 1'], reload || 'straight');
       assert.deepEqual(errors, []);
       await ctx.close();
@@ -980,7 +980,7 @@ test('a reload tells the same end card: a fall outside a clash (a flood) keeps "
   } finally { await browser.close(); }
 });
 
-test('a master\'s fall always has its fanfare: with the real synth, a trade that wins leaves "master-fall" playing though three sounds already ring', async t => {
+test('a master\'s fall always has its fanfare: with the real synth, a trade that wins leaves "sting-master-falls" playing though three sounds already ring', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); } catch (e) { browser = null; } }
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
@@ -1011,13 +1011,13 @@ test('a master\'s fall always has its fanfare: with the real synth, a trade that
       await cell(page, 4, 3).click();
       await cell(page, 3, 3).click();
       await page.locator('.endcard').waitFor({ state: 'attached', timeout: 30000 });
-      await page.waitForFunction(() => window.__heard.some(([n]) => n === 'master-fall'), null, { timeout: 5000 });
+      await page.waitForFunction(() => window.__heard.some(([n]) => n === 'sting-master-falls'), null, { timeout: 5000 });
       await page.waitForTimeout(800);
       const heardNow = await page.evaluate(() => window.__heard.slice());
       const said = heardNow.map(([n, r]) => n + (r ? '' : ' (dropped)')).join(' ');
-      assert.ok(heardNow.some(([n]) => n === 'trade') && heardNow.some(([n]) => n === 'fight-end'), said);
-      assert.ok(heardNow.some(([n, r]) => n === 'master-fall' && r), `${anim}: the master's fanfare plays: ${said}`);
-      assert.ok(!heardNow.some(([n]) => n === 'victory'), 'its own fanfare, not the victory\'s');
+      assert.ok(heardNow.some(([n]) => n === 'clash-tie'), said);
+      assert.ok(heardNow.some(([n, r]) => n === 'sting-master-falls' && r), `${anim}: the master's fanfare plays: ${said}`);
+      assert.ok(!heardNow.some(([n]) => n === 'sting-win'), 'its own fanfare, not the victory\'s');
       assert.deepEqual(errors, []);
       await page.close();
     }
