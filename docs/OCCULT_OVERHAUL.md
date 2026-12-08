@@ -458,6 +458,32 @@ What the table says, read with its sample (40 fights an arm: a difference under 
   outside the fight (the Reading Room's extra shelf), which the table does not read. The Lucid build's drop is at the
   edge of the sample and worth a second look with a player.
 
+**Late in the descent** (`--floor 5 --seeds 20`, the same bot; a sample of 20, so read only large differences):
+
+| Build | Party | Parts | Won plain / built | Turns | Attacks | Occult firings | Kept actions taken | Casualties | Decisions and actions | Errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| fleshLegion | library | 12 | 50% / 40% | 24.6 / 23.6 | 4.8 / 4.4 | 0.0 / 2.0 | 0.0 / 0.2 | 4.7 / 4.1 | 54.0 / 52.5 | 0 |
+| forbiddenChoir | order | 11 | 90% / 70% | 17.8 / 21.8 | 3.0 / 3.6 | 0.0 / 2.0 | 0.0 / 2.0 | 2.5 / 3.5 | 36.2 / 51.5 | 0 |
+| indebted | grandarmy | 5 | 45% / 45% | 22.6 / 23.4 | 4.3 / 4.5 | 0.0 / 0.0 | 0.0 / 0.0 | 4.4 / 4.5 | 49.2 / 51.0 | 0 |
+| lucid | asylum, lucid | 4 | 30% / 40% | 24.6 / 23.6 | 4.6 / 4.5 | 0.0 / 0.1 | 0.0 / 0.6 | 5.7 / 5.4 | 52.5 / 50.9 | 0 |
+| madCongregation | asylum, shaken | 8 | 25% / 30% | 21.3 / 17.7 | 4.4 / 4.5 | 0.0 / 1.3 | 0.0 / 1.0 | 4.9 / 4.8 | 46.1 / 40.6 | 0 |
+| immortalOfficers | grandarmy, shaken | 8 | 55% / 50% | 24.8 / 15.0 | 5.5 / 4.3 | 0.0 / 0.4 | 0.0 / 0.0 | 4.7 / 3.4 | 54.2 / 32.1 | 0 |
+| brood | kennel, shaken | 7 | 35% / 75% | 21.3 / 14.3 | 5.9 / 5.8 | 0.0 / 1.7 | 0.0 / 0.0 | 5.7 / 4.6 | 47.4 / 32.8 | 0 |
+| procession | order | 8 | 90% / 65% | 17.8 / 21.2 | 3.0 / 5.2 | 0.0 / 3.1 | 0.0 / 3.3 | 2.5 / 3.6 | 36.2 / 51.1 | 0 |
+| minefield | watch | 5 | 25% / 35% | 23.2 / 25.6 | 3.7 / 4.0 | 0.0 / 1.2 | 0.9 / 2.2 | 5.3 / 5.1 | 53.3 / 59.7 | 0 |
+| unchanged | grandarmy, lucid | 3 | 45% / 45% | 22.6 / 22.6 | 4.3 / 4.3 | 0.0 / 0.0 | 0.0 / 0.0 | 4.4 / 4.4 | 49.2 / 49.2 | 0 |
+| mutatedAssassins | burglars | 6 | 30% / 20% | 17.2 / 15.7 | 4.3 / 3.8 | 0.0 / 2.0 | 0.0 / 1.0 | 4.7 / 4.9 | 36.5 / 36.7 | 0 |
+| ritualSwarm | kennel | 6 | 55% / 55% | 20.3 / 21.1 | 5.6 / 6.2 | 0.0 / 1.0 | 0.0 / 1.0 | 5.5 / 5.8 | 44.9 / 49.5 | 0 |
+| occultEngineering | works | 5 | 30% / 20% | 18.4 / 19.8 | 3.4 / 3.7 | 0.0 / 1.3 | 1.0 / 2.0 | 3.6 / 3.8 | 40.9 / 46.3 | 0 |
+| lucidPurse | grandarmy, lucid | 4 | 45% / 40% | 22.6 / 24.4 | 4.3 / 4.5 | 0.0 / 0.0 | 0.0 / 0.9 | 4.4 / 4.3 | 49.2 / 52.8 | 0 |
+| pactOfficers | grandarmy | 5 | 45% / 60% | 22.6 / 21.9 | 4.3 / 5.0 | 0.0 / 0.3 | 0.0 / 0.0 | 4.4 / 3.6 | 49.2 / 46.4 | 0 |
+| sacrificialIntel | asylum | 6 | 30% / 30% | 24.7 / 21.5 | 4.6 / 4.2 | 0.0 / 1.4 | 0.0 / 1.8 | 5.7 / 5.3 | 52.9 / 51.2 | 0 |
+
+The Brood's lead grows (35% to 75%) and the pact officers gain (45% to 60%). The Order's two builds fall further
+(90% to 70% and 65%): each reading costs sanity, and the Order's flood spreads only while the mind is Lucid, so the
+expedition that is the foremost at rites pays for its readings with its flood. This is the overhaul's main open
+balance question; it is left for the owner (below).
+
 **Found and fixed while measuring.** A stack overflow: a resting engine (the Works' Walking Engine, the Barnacled)
 and a resting Stone Bones soldier each asked whether anything else could move, and asked each other without end.
 One test of stillness (`stillNow` in `js/engine.js`) now serves the three rules that rest unless nothing else could
@@ -478,6 +504,10 @@ after a step.
 **What is left for people to judge.** The brief's own word: automated play establishes correctness and balance
 indicators, not fun. The table's bot plays the occult plainly (it never weighs the Order's flood against a rising,
 walks traps early, reads rites in a fixed order); the builds' real strength is in a player's hands, and in what pays
-between fights. Late-game power (Floors V and VI) and acquisition rates over whole descents were not measured in this
-pass beyond the bot descents' statistics; the sanity sweep now records each descent's occult rows for that.
+between fights. Acquisition rates over whole descents were not measured in this pass beyond the bot descents'
+statistics; the sanity sweep now records each descent's occult rows for that.
+
+**For the owner.** The Order's readings against its flood (above): one way would let the Order's own readings (the
+Tide-Book's) leave the flood spreading at Steady as well as Lucid, so its rites and its flood work together; another
+is to leave it as a choice. Nothing was changed without the owner's word, since it reshapes the Order's doctrine.
 
