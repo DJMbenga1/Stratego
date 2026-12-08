@@ -1145,6 +1145,13 @@ button.stat:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2
 .army-top { display: grid; gap: 4px 20px; }
 .army-top h2 { font-size: 48px; }
 .army-top p { margin: 2px 0; }
+/* The occult over the descent (docs/OCCULT_OVERHAUL.md section 8): label and count, two columns where there is room. */
+.occult-stats h3 { margin: 0 0 6px; }
+.occult-stats .stat-list { display: grid; gap: 2px 24px; margin: 0; }
+.occult-stats .stat-list > div { display: flex; justify-content: space-between; gap: 12px; }
+.occult-stats dt { color: var(--muted, inherit); }
+.occult-stats dd { margin: 0; font-weight: bold; }
+@media (min-width: 900px) { .occult-stats .stat-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .army-top { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .army-top > div { grid-row: span 2; } }
 .army-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 4px 6px; }
 .army-filters { gap: 4px; flex-wrap: wrap; }

@@ -368,12 +368,13 @@ and the Open Vein reads what was paid after it; the Circle Below's trap is the o
 matter; the Debt of Blood gives any expedition a raising, so the Raise is no longer the Order's and the Works' alone,
 at a price; the Hollow Throne reads the printed rank, so a promoted 3 is an officer and a disguised 4 is not less one.
 
-**Tests.** `test/occult-minds.test.js` (20 tests): the catalogue (upkeep, when, seals, stacking), each mind rule in a
+**Tests.** `test/occult-minds.test.js` (21 tests): the catalogue (upkeep, when, seals, stacking), each mind rule in a
 built position (in and out of its state, in attack and defence), the fight's start (the Changed of a fight, the Clear
 Flame, the Circle Below, the Whispering Dark never refreshed), the Last Thought, the Debt's price (each Raise charged
 the price it showed as it was asked), the Hourglass,
 the Lantern and the Edge, the master's and the floor's gifts, nothing after the last master, the lent mutation never
-an acquisition and taken back, a broken pact still marking, and the Nameless Legion's shelves.
+an acquisition and taken back, a broken pact still marking, the Nameless Legion's shelves, and every gift on the map
+kept through a save (a save had dropped the rite, recruit, relic and covenant gifts and the lent list: fixed).
 
 ## 8. The milestone after
 

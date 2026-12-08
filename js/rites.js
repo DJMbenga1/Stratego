@@ -18,8 +18,19 @@
 
   return function install(Engine) {
     if (Engine.RITE_DEFS) return Engine;
-    const { INFO, defineRule } = Engine;
+    const { INFO, defineRule, defineGrant } = Engine;
     const opponent = side => (side === 'player' ? 'enemy' : 'player');
+    // What the rites keep, in the grant registry (js/grants.js; docs/ACTION_ECONOMY.md section 1): its kind and who may
+    // take it, for the hint under the board. A kept action's own type, where a rite keeps two kinds, is its own.
+    for (const [src, type, what] of [
+      ['borrowedStep', 'move', 'the soldier the rite named'], ['stolenSecond', 'act', 'the soldier the rite named'],
+      ['borrowedEye', 'recon', 'the soldier the rite named'], ['teethBeneath', 'step', 'the trap the rite named'],
+      ['namelessPursuit', 'advance', 'the soldier the rite showed'], ['hourWithoutEnd', 'act', 'any soldier'],
+      ['procession', 'step', 'a soldier that stood up again'], ['unfinishedGesture', 'strike', 'the soldier whose attack won'],
+      ['trueName', 'move', 'the surviving attacker'], ['clearedAisle', 'step', 'a sapper'], ['misplacedBook', 'step', 'the soldier beside the Volume'],
+      ['exchangedFaces', 'recon', 'any soldier'], ['lateHour', 'step', 'any soldier'],
+      ['openVein', 'move', 'a soldier with a mutation'], ['geometryTeeth', 'step', 'the trap that destroyed a horror'],
+    ]) if (defineGrant && !Engine.GRANT_SOURCES[src]) defineGrant(src, { type, origin: 'rite', what, banked: true });
     const memoOf = (s, side) => (s.memo && s.memo[side]) || {};
     const movesOf = (s, side) => (s.moves && s.moves[side]) || 0;
     const mover = p => !!(p && INFO[p.type] && INFO[p.type].mover);

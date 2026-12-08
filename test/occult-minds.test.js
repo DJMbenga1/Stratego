@@ -239,7 +239,7 @@ test('the Debt of Blood: a raising more a copy, after the expedition’s own, fo
   assert.equal(g.mods.player.raise, 1, 'the Grand Army raises once with the Debt');
   assert.equal(Run.raiseCost(run), 3);
   const order = begun({ start: 'order', pacts: ['debtOfBlood'] });
-  const own = order.fight.ownRaise;
+  const own = order.fight.game.mods.player.raise - 1;
   assert.ok(own >= 1, 'the Order raises of its own');
   assert.equal(order.fight.game.mods.player.raise, own + 1);
   assert.equal(Run.raiseCost(order), 6, 'its own raisings first, at their price');
@@ -250,13 +250,14 @@ test('the Debt of Blood: a raising more a copy, after the expedition’s own, fo
 test('a Raise is priced as it is asked: the Order’s own at 6, then the Debt’s at 3', () => {
   const run = begun({ start: 'order', pacts: ['debtOfBlood'] });
   const g = run.fight.game;
-  g.uses.player.raise = run.fight.ownRaise + 1;
+  const own = g.mods.player.raise - 1;
+  g.uses.player.raise = own + 1;
   // Two soldiers of the Order fall (off the board, as a fall leaves them).
   const fallen = g.pieces.filter(p => p.owner === 'player' && p.alive && INFO[p.type].mover).slice(0, 2);
   for (const p of fallen) { p.alive = false; p.r = -1; p.c = -1; }
   g.turn = 'player';
   const costs = [];
-  for (let i = 0; i < run.fight.ownRaise + 1; i++) {
+  for (let i = 0; i < own + 1; i++) {
     const before = run.sanity, price = Run.raiseCost(run);
     const out = Run.raise(run);
     assert.ok(out, 'raising ' + (i + 1));

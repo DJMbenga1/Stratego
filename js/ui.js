@@ -4404,7 +4404,7 @@
   /* The gifts that wait on the map until chosen or left (docs/OCCULT_OVERHAUL.md sections 5 and 7): a free mutation the
    * Anatomist's Notes or the Flesh Covenant offers, a recruit the Flesh Remembers lets take one, a rite, the Endless
    * Muster's recruits, the Unseen Patron's relics, the Last Covenant's mutation lent for the floor. */
-  const boonGiver = b => C.PACTS[b.src] || C.LORE[b.src] || (b.kind === 'notes' ? C.RELICS.anatomists_notes : b.kind === 'rite' ? C.LORE.endlessVerse : C.RELICS.flesh_remembers);
+  const boonGiver = b => (b.src === 'digFind' && C.DIG_FIND) || C.PACTS[b.src] || C.LORE[b.src] || (b.kind === 'notes' ? C.RELICS.anatomists_notes : b.kind === 'rite' ? C.LORE.endlessVerse : C.RELICS.flesh_remembers);
   function boonBox() {
     const boons = Run.boonsOf(run);
     if (!boons.length) return '';
@@ -4424,6 +4424,12 @@
   }
 
   /* ---------- The Army tab: the party, rank by rank, and its relics ---------- */
+  // The occult over the descent (docs/OCCULT_OVERHAUL.md section 8): what the run counts exactly, nothing at zero.
+  function occultBox() {
+    const rows = Run.occultStats(run);
+    if (!rows.length) return '';
+    return `<section class="box occult-stats"><h3>The occult</h3><dl class="stat-list">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl></section>`;
+  }
   const armyView = () => ui.armyView ||= { filter: 'all', compare: false, units: [], scroll: 0 };
   function armyAbilities(u, details) {
     const learned = quirkChips(u.quirks);
@@ -4498,6 +4504,7 @@
         ${lineup ? `<div class="row army-filters" role="group" aria-label="Filter your pieces">${labels.map(([key, label]) => `<button type="button" class="btn ${view.filter === key ? 'on' : 'ghost'} small" data-act="army-filter" data-id="${key}" aria-pressed="${view.filter === key}">${label}</button>`).join('')}</div>` : ''}
         <button type="button" class="btn ${view.compare ? 'on' : 'ghost'} small" data-act="army-compare" data-id="" aria-pressed="${view.compare}">Compare pieces</button>
       </div>
+      ${occultBox()}
       <h2 class="section">Your pieces, by rank</h2>
       <div class="army-browser${view.compare ? ' comparing' : ''}">
         ${view.compare ? armyComparison(compare, status) : ''}<div class="army-grid">${groups || '<p class="muted">No pieces in this group.</p>'}</div>
@@ -5797,6 +5804,7 @@
     for (const x of s.catalog || []) if (C.RELICS[x.relic]) gains.push(spr(C.RELICS[x.relic].icon, '', '') + '<span>' + esc(x.text) + '</span>');
     if (s.find) gains.push(spr('i_silver', '', '') + '<span>' + esc(s.find) + '</span>');
     for (const item of s.dug || []) gains.push(spr('i_silver', '', '') + '<span>Unearthed: ' + esc(item) + '</span>');
+    if (s.dugOccult) gains.push(spr(C.DIG_FIND.icon, '', '') + `<span>${s.dugOccult === 1 ? 'A find held more' : s.dugOccult + ' finds held more'}: chosen on the map.</span>`);
     // The Archaeologist’s Monograph (batch I2): what the finds kept cost, and any left for want of sanity.
     if (s.follyPaid || s.follyLeft) gains.push(spr('i_sanity', '', '') + '<span>The Archaeologist’s Monograph: ' + [s.follyPaid ? '−' + s.follyPaid + ' sanity for the finds kept' : '', s.follyLeft ? s.follyLeft + ' left in the spoil' : ''].filter(Boolean).join(' · ') + '</span>');
     if (s.rite) gains.push(spr('n_reading', '', '') + '<span>+' + s.rite + ' permanent raising' + (s.rite === 1 ? '' : 's') + ' per fight</span>');
@@ -6555,7 +6563,7 @@
       const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
       body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="boon-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
     } else if (modal.kind === 'boon-rite') {
-      const ch = Run.boonChoices(run, modal.boon), L = C.LORE[(ch && ch.src) || 'endlessVerse'] || C.LORE.endlessVerse;
+      const ch = Run.boonChoices(run, modal.boon), L = boonGiver(Run.boonsOf(run)[modal.boon] || { kind: 'rite' });
       body = `<h2>${esc(L.name)}: choose a rite</h2><div class="roster">${(ch ? ch.draft : []).map(id => {
         const r = C.RITES[id], form = ch.form(id);
         return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${id}">${spr(r.icon, '', '')}<span><b>${esc(r.name)}</b>${form ? ' · ' + esc(C.RITE_FORM_NAMES[form]) : ''} · free<br>${esc(form ? riteFormText(id, form) : r.text)}</span></button>`;
