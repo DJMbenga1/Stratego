@@ -48,6 +48,14 @@
   textarea { width: 100%; min-height: 320px; font: 13px/1.4 ui-monospace, monospace; background: var(--paper); color: var(--ink); border: 3px solid var(--brass2); padding: 10px; }
   .note { font-size: 13px; color: #c2b391; }
   .hidden { display: none; }
+  .tag { display: inline-block; font-size: 11px; font-family: ui-monospace, monospace; padding: 1px 6px; margin: 4px 4px 0 0; border: 1px solid #b3a17a; color: var(--faint); background: #f5eedb; }
+  .tag.new { background: var(--violet); color: var(--paper); border-color: #3d2f57; }
+  .tag.chosen { background: #efe2bb; color: var(--ink); border-color: var(--brass2); }
+  .said { display: block; font-size: 12px; color: var(--red); margin-top: 3px; }
+  .btn.chosen { outline: 2px solid var(--violet); outline-offset: 1px; }
+  .viewbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 14px; color: #d9caa6; }
+  .viewbar .btn.on { background: var(--brass); color: #1b1208; }
+  body.view-new .r1 { display: none; }
   .silent { font-size: 12px; color: var(--faint); margin-right: 6px; }
   .card .pick { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 10em) minmax(0, 1fr); gap: 6px; }
   .card .pick select, .card .pick input { font: inherit; font-size: 13px; background: #f5eedb; border: 1px solid #b3a17a; color: var(--ink); min-width: 0; }
@@ -72,7 +80,8 @@
   <button class="btn stop" id="stop-all" type="button">Stop all</button>
 </header>
 <main id="main">
-  <p class="note">Everything here is a sketch made in the browser (no recordings), at the level it would play in the game with the sliders at the middle. Choose a pick and leave a note on anything; your picks are kept in this browser and gathered on the <b>Your picks</b> page to copy back. <b>Now</b> plays the sound the game makes today; where the game is silent, it says so.</p>
+  <p class="note">Everything here is a sketch made in the browser (no recordings), at the level it would play in the game with the sliders at the middle. <b>Round 2:</b> what you sent back, made again (marked <span class="tag new">New</span>, with what you said beside it). <b>New to hear</b> shows only those; <b>Everything</b> shows the rest too, each with the version chosen: yours, or Claude's where you left it blank. Choose a pick and leave a note on anything; your picks are kept in this browser and gathered on the <b>Your picks</b> page to copy back. <b>Now</b> plays the sound the game makes today; where the game is silent, it says so.</p>
+  <div class="viewbar" id="viewbar"></div>
 </main>
 <script src="../../js/audio.js"></script>
 <script src="engine.js"></script>
@@ -109,6 +118,28 @@
     return ctx;
   }
 
+  /* ---------- Rounds and decisions ---------- */
+  // Round 2 picks are kept under their own keys (id@2), apart from the round-1 picks already sent.
+  const D = Lab.PICKS || {};
+  const sfxKey = s => 'sfx:' + s.id + (s.round > 1 ? '@' + s.round : '');
+  const musicKey = t => 'music:' + t.id + (t.round > 1 ? '@' + t.round : '');
+  const fresh = x => x.round > 1;
+  const NEW_COUNT = Lab.sounds.filter(fresh).length + Lab.tracks.filter(fresh).length;
+  let view = 'all';
+  try { view = localStorage.getItem('soundlab.view') || (NEW_COUNT ? 'new' : 'all'); } catch (e) { view = NEW_COUNT ? 'new' : 'all'; }
+  if (!NEW_COUNT) view = 'all';
+  function viewbar() {
+    document.body.classList.toggle('view-new', view === 'new');
+    $('#viewbar').innerHTML = NEW_COUNT ? `Show: <button type="button" class="btn ${view === 'new' ? 'on' : ''}" data-view="new">New to hear (${NEW_COUNT})</button><button type="button" class="btn ${view === 'all' ? 'on' : ''}" data-view="all">Everything</button>` : '';
+  }
+  // What was decided for a sound or a floor in round 1, as tags; and what the owner said of it.
+  function decidedTags(d) {
+    if (!d || !d.pick || d.pick === 'again') return '';
+    const who = d.by === 'claude' ? 'Claude\'s (you left it blank)' : 'yours';
+    return d.pick === 'silence' ? `<span class="tag chosen">Silent · ${who}</span>` : `<span class="tag chosen">Chosen: ${esc(d.pick)} · ${who}</span>`;
+  }
+  const saidHtml = d => d && d.note && d.by === 'owner' ? `<span class="said">You said: ${esc(d.note)}</span>` : '';
+
   /* ---------- Pages ---------- */
   const PAGES = [{ id: 'music', name: 'Floor music' }, { id: 'stings', name: 'Stings' }, { id: 'sfx', name: 'Effects' }, { id: 'picks', name: 'Your picks' }];
   let pageId = location.hash.slice(1) || 'music';
@@ -117,6 +148,7 @@
   }
   function show() {
     nav();
+    viewbar();
     for (const p of PAGES) $('#page-' + p.id).classList.toggle('hidden', p.id !== pageId);
     if (pageId === 'picks') $('#picks-text').value = picksText();
   }
@@ -125,8 +157,9 @@
   const LEVELS = ['Map', 'Fight', 'Master'];
   function musicPage() {
     const cards = Lab.tracks.slice().sort((a, b) => a.floor - b.floor).map(t => `
-      <div class="card" data-track="${esc(t.id)}">
+      <div class="card ${fresh(t) ? '' : 'r1'}" data-track="${esc(t.id)}">
         <h3>${t.floor ? 'Floor ' + ['', 'I', 'II', 'III', 'IV', 'V', 'VI'][t.floor] + ': ' : ''}${esc(t.name)}</h3>
+        ${fresh(t) ? '<span class="tag new">New</span>' : decidedTags(D['music:' + t.id])}${fresh(t) ? saidHtml(D['music:' + t.id]) : ''}
         <div class="meta">${esc(t.key)} · ${t.tempo} beats a minute</div>
         <p>${esc(t.mood)}</p>
         <ul>${LEVELS.map((l, i) => t.layers && t.layers[l.toLowerCase()] ? `<li><b>${l}</b>${i ? ' adds' : ''}: ${esc(t.layers[l.toLowerCase()])}</li>` : '').join('')}</ul>
@@ -134,10 +167,10 @@
           <button type="button" class="btn play" data-play="${esc(t.id)}">Play</button>
           ${LEVELS.map((l, i) => `<button type="button" class="btn lvl ${i === 0 ? 'on' : ''}" data-level="${i}" data-for="${esc(t.id)}">${l}</button>`).join('')}
         </div>
-        ${pickHtml('music:' + t.id)}
+        ${pickHtml(musicKey(t), ['Keep it', 'Keep it, with the changes in my note'])}
       </div>`).join('');
     return `<section><h2>Floor music</h2>
-      <p class="blurb">One theme a floor, in three layers: the Map layer plays on the floor's map and rooms; a fight adds the Fight layer; a master's fight adds the Master layer. Switch the level while it plays to hear the change the game would make. The Congregation's hymn runs through them all.</p>
+      <p class="blurb">One theme a floor, in three layers: the Map layer plays on the floor's map and rooms; a fight adds the Fight layer; a master's fight adds the Master layer. Switch the level while it plays to hear the change the game would make.</p>
       <div class="cards">
         <div class="card" data-track="menu">
           <h3>For reference: the menu</h3>
@@ -189,19 +222,21 @@
       const now = s.now && FD.Audio && FD.Audio.names().includes(s.now)
         ? `<button type="button" class="btn now" data-now="${esc(s.now)}" title="The game's sound today: ${esc(s.now)}">Now</button>`
         : `<span class="silent">${s.now ? 'now: ' + esc(s.now) : 'silent now'}</span>`;
-      return `<tr>
-        <td class="name"><b>${esc(s.name)}</b><i>${esc(s.id)}</i></td>
-        <td class="when">${esc(s.when)}${s.notes ? `<em>${esc(s.notes)}</em>` : ''}</td>
-        <td class="listen">${now}${vs.map(v => `<button type="button" class="btn" data-sfx="${esc(s.id)}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</td>
-        <td class="pick">${pickHtml('sfx:' + s.id, vs, !!(s.now && FD.Audio && FD.Audio.names().includes(s.now)))}</td>
+      const d = D[s.id], chosen = !fresh(s) && d && d.pick;
+      return `<tr class="${fresh(s) ? '' : 'r1'}">
+        <td class="name"><b>${esc(s.name)}</b><i>${esc(s.id)}</i>${fresh(s) ? '<br><span class="tag new">New</span>' : (decidedTags(d) ? '<br>' + decidedTags(d) : '')}</td>
+        <td class="when">${esc(s.when)}${s.notes ? `<em>${esc(s.notes)}</em>` : ''}${fresh(s) ? saidHtml(d) : ''}</td>
+        <td class="listen">${now}${vs.map(v => `<button type="button" class="btn ${chosen === v ? 'chosen' : ''}" data-sfx="${esc(s.id)}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</td>
+        <td class="pick">${pickHtml(sfxKey(s), vs, !!(s.now && FD.Audio && FD.Audio.names().includes(s.now)))}</td>
       </tr>`;
     }).join('');
   }
   function groupHtml(group) {
     const rows = soundRows(group);
     if (!rows) return '';
-    return `<section id="g-${group.id}"><h2>${esc(group.name)}</h2><p class="blurb">${esc(group.blurb)}</p>
-      <div class="group-tools"><button type="button" class="btn" data-all="${group.id}" data-v="A">Play every A in turn</button><button type="button" class="btn" data-all="${group.id}" data-v="B">Play every B in turn</button></div>
+    const anyNew = Lab.sounds.some(s => s.group === group.id && fresh(s));
+    return `<section id="g-${group.id}" class="${anyNew ? '' : 'r1'}"><h2>${esc(group.name)}</h2><p class="blurb">${esc(group.blurb)}</p>
+      <div class="group-tools"><button type="button" class="btn" data-all="${group.id}" data-v="A">Play every A in turn</button><button type="button" class="btn" data-all="${group.id}" data-v="B">Play every B in turn</button>${anyNew ? `<button type="button" class="btn" data-all="${group.id}" data-v="C">Play every C in turn</button>` : ''}</div>
       <table><thead><tr><th>Sound</th><th>When</th><th>Listen</th><th>Your pick</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }
   function playSfx(id, v) {
@@ -214,7 +249,7 @@
   let allTimer = null;
   function playAll(group, v) {
     clearTimeout(allTimer);
-    const list = Lab.sounds.filter(s => s.group === group && s.variants[v]);
+    const list = Lab.sounds.filter(s => s.group === group && s.variants[v] && (view !== 'new' || fresh(s)));
     let i = 0;
     const next = () => {
       if (i >= list.length) return;
@@ -229,14 +264,25 @@
 
   /* ---------- Picks ---------- */
   function picksText() {
-    const lines = ['Sound Lab picks', ''];
-    const add = (key, label) => { const p = picks[key]; if (p && (p.pick || p.note)) lines.push(`- ${label}: ${p.pick || '(no pick)'}${p.note ? ' — ' + p.note : ''}`); };
+    const lines = [NEW_COUNT ? 'Sound Lab picks, round 2' : 'Sound Lab picks', ''];
+    const same = (a, b) => (a || '').replace(/^None: try again$/, 'again').replace(/^\(no pick\)$/, '') === (b || '').replace(/^None: try again$/, 'again');
+    // A new sound or floor: whatever was picked or noted. A settled one: only a change from what was settled.
+    const add = (key, label, settled) => {
+      const p = picks[key];
+      if (!p || !(p.pick || p.note)) return;
+      if (settled && same(p.pick, settled.pick) && (p.note || '') === (settled.note || '')) return;
+      if (settled && !p.pick && (p.note || '') === (settled.note || '')) return;
+      const was = settled && settled.pick && settled.pick !== 'again' ? ` (was ${settled.pick}${settled.by === 'claude' ? ", Claude's" : ''})` : '';
+      lines.push(`- ${label}: ${p.pick || '(no pick)'}${was}${p.note ? ' — ' + p.note : ''}`);
+    };
+    const music = lines.length;
     lines.push('Floor music');
-    Lab.tracks.forEach(t => add('music:' + t.id, `${t.name}`));
+    Lab.tracks.forEach(t => add(musicKey(t), `${t.name}`, fresh(t) ? null : D['music:' + t.id]));
+    if (lines.length === music + 1) lines.splice(music);
     for (const g of Lab.GROUPS) {
       const before = lines.length;
       lines.push('', g.name);
-      Lab.sounds.filter(s => s.group === g.id).forEach(s => add('sfx:' + s.id, `${s.name} (${s.id})`));
+      Lab.sounds.filter(s => s.group === g.id).forEach(s => add(sfxKey(s), `${s.name} (${s.id})`, fresh(s) ? null : D[s.id]));
       if (lines.length === before + 2) lines.splice(before);
     }
     return lines.join('\n');
@@ -248,7 +294,7 @@
     <div id="page-music">${musicPage()}</div>
     <div id="page-stings">${groupHtml(Lab.GROUPS.find(g => g.id === 'stings'))}</div>
     <div id="page-sfx">
-      <p class="note">Jump to: ${Lab.GROUPS.filter(g => g.id !== 'stings').map(g => `<a href="#g-${g.id}" style="color:#e3c77f">${esc(g.name)}</a>`).join(' · ')}</p>
+      <p class="note">Jump to: ${Lab.GROUPS.filter(g => g.id !== 'stings').map(g => `<a href="#g-${g.id}" class="${Lab.sounds.some(s => s.group === g.id && fresh(s)) ? '' : 'r1'}" style="color:#e3c77f">${esc(g.name)}</a>`).join(' · ')}</p>
       ${Lab.GROUPS.filter(g => g.id !== 'stings').map(groupHtml).join('')}
     </div>
     <div id="page-picks"><section><h2>Your picks</h2><p class="blurb">Everything you chose or noted, ready to paste back.</p>
@@ -261,6 +307,7 @@
     if (!b) return;
     if (b.dataset.page) { pageId = b.dataset.page; history.replaceState(null, '', '#' + pageId); show(); return; }
     if (b.dataset.play) return playTrack(b.dataset.play);
+    if (b.dataset.view) { view = b.dataset.view; try { localStorage.setItem('soundlab.view', view); } catch (e) { /* this visit only */ } viewbar(); return; }
     if (b.dataset.level != null) {
       const id = b.dataset.for;
       document.querySelectorAll(`[data-for="${id}"].lvl`).forEach(x => x.classList.toggle('on', x === b));
