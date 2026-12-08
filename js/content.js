@@ -2560,6 +2560,49 @@
       stack: { kind: 'add', line: n => `The Perfect Specimen x${n}: a soldier of four mutations keeps ${n} move${n === 1 ? '' : 's'} each fight, without attacking.` },
       works: 'One soldier altered many times.', against: 'Mutations spread one to a soldier.',
       links: { with: ['black_anatomy', 'anatomists_notes'], against: [] } },
+    // The minds' relics (the occult overhaul, Milestone 5; docs/OCCULT_OVERHAUL.md section 7): a clear head or a breaking one.
+    ordered_mind: { name: 'The Ordered Mind', lore: 'A copybook of drill in a fair hand, every line ruled and every page kept.', icon: 'r_ordered_mind', rarity: 'rare', floorMin: 2, price: 120,
+      tags: ['elite', 'tempo'], mods: { orderedMind: 1 },
+      text: 'While Lucid, the first time each fight an officer of yours (4 or higher) wins an attack, a soldier beside it keeps an Act.',
+      stack: { kind: 'add', line: n => `The Ordered Mind x${n}: while Lucid, the first ${n} officers’ won attacks each fight each leave an Act beside them.` },
+      works: 'A clear head, and officers who lead from the front.', against: 'A mind already slipping.',
+      links: { with: ['physicians_lantern'], against: ['broken_seal'] } },
+    physicians_lantern: { name: 'The Physician’s Lantern', lore: 'A small brass lantern with a lens for looking into eyes. It has never been lit for anything else.', icon: 'r_physicians_lantern', rarity: 'uncommon', price: 85,
+      tags: ['attrition'], run: { physiciansLantern: 1 },
+      text: 'While Lucid as a won fight ends, recover 2 more sanity if the roll call pays.',
+      stack: { kind: 'add', line: n => `The Physician’s Lantern x${n}: while Lucid, ${2 * n} more sanity when the roll call pays.` },
+      works: 'Careful fights, a clear head kept.', against: 'Costly victories.',
+      links: { with: ['ordered_mind'], against: ['edge_of_madness'] } },
+    whispering_dark: { name: 'The Whispering Dark', lore: 'A shell held to the ear. What it says is not the sea.', icon: 'r_whispering_dark', rarity: 'uncommon', price: 85, needs: 'mutations',
+      tags: ['tempo'], run: { whisperingDark: 1 },
+      text: 'The first time in each fight your sanity falls under half, a soldier of yours with a mutation keeps a move without attacking.',
+      stack: { kind: 'add', line: n => `The Whispering Dark x${n}: ${n} kept move${n === 1 ? '' : 's'} for your mutated soldiers, the first time each fight sanity falls under half.` },
+      works: 'Mutated soldiers and a mind that spends itself.', against: 'A purse kept full.',
+      links: { with: ['broken_seal'], against: ['physicians_lantern'] } },
+    broken_seal: { name: 'The Broken Seal', lore: 'A wax seal cracked across, still on its ribbon. The letter is gone.', icon: 'r_broken_seal', rarity: 'rare', floorMin: 2, price: 120, needs: 'mutations',
+      tags: ['elite'], mods: { brokenSeal: 1 },
+      text: 'While Shaken or Broken, your soldiers with a mutation attack one rank higher.',
+      stack: { kind: 'add', line: n => `The Broken Seal x${n}: while Shaken or Broken, mutated soldiers attack ${n} rank${n === 1 ? '' : 's'} higher.` },
+      works: 'Mutated soldiers and a mind past its quarter.', against: 'A clear head.',
+      links: { with: ['unquiet_champion', 'whispering_dark'], against: ['ordered_mind'] } },
+    edge_of_madness: { name: 'The Edge of Madness', lore: 'A gambler’s token worn smooth on one side only.', icon: 'r_edge_of_madness', rarity: 'uncommon', price: 85,
+      tags: ['attrition'], run: { edgeOfMadness: 1 },
+      text: 'A won fight that ends with your sanity under a quarter of its limit earns 8 more silver.',
+      stack: { kind: 'add', line: n => `The Edge of Madness x${n}: ${8 * n} more silver for a win ended under a quarter of your sanity.` },
+      works: 'Fighting on with little left.', against: 'A full purse of sanity.',
+      links: { with: ['broken_seal'], against: ['physicians_lantern'] } },
+    dark_assembly: { name: 'The Dark Assembly', lore: 'An attendance book for a meeting held at no address. Every line is signed in the same hand.', icon: 'r_dark_assembly', rarity: 'rare', floorMin: 2, price: 120,
+      tags: ['swarm'], run: { darkAssembly: 1 },
+      text: 'As a fight begins with your sanity under half its limit, one of the Changed stands up face down on your rows, where there is room, for that fight only.',
+      stack: { kind: 'add', line: n => `The Dark Assembly x${n}: ${n} of the Changed for the fight, as it begins under half your sanity.` },
+      works: 'A small army and a mind that runs low.', against: 'A purse kept full.',
+      links: { with: ['whispering_dark'], against: [] } },
+    unquiet_champion: { name: 'The Unquiet Champion', lore: 'A champion’s sash with three badges sewn on and a fourth begun.', icon: 'r_unquiet_champion', rarity: 'rare', floorMin: 2, price: 120, needs: 'mutations',
+      tags: ['elite', 'fort'], mods: { unquietChampion: 1 },
+      text: 'While Shaken or Broken, a soldier of yours with three mutations or more defends two ranks higher.',
+      stack: { kind: 'add', line: n => `The Unquiet Champion x${n}: while Shaken or Broken, a soldier of three mutations defends ${2 * n} ranks higher.` },
+      works: 'One soldier altered many times, and a mind past its quarter.', against: 'Mutations spread one to a soldier.',
+      links: { with: ['broken_seal', 'black_anatomy'], against: [] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -2822,6 +2865,9 @@
     // The rites' lore (the occult overhaul, Milestone 4; docs/OCCULT_OVERHAUL.md section 6).
     firstLanguage: { name: 'The First Language', icon: 'i_lore_language', limit: 5, text: 'Each rite costs 1 sanity less to read, never under 1.' },
     endlessVerse: { name: 'The Endless Verse', icon: 'i_lore_verse', limit: 6, text: 'Every third rite you read in the descent, choose a rite, free. Once a floor.' },
+    // The minds' lore (the occult overhaul, Milestone 5; docs/OCCULT_OVERHAUL.md section 7).
+    clearFlame: { name: 'The Clear Flame', icon: 'i_lore_flame', limit: 4, text: 'While Lucid as a fight begins, one of your 2s keeps a Recon.' },
+    lastThought: { name: 'The Last Thought', icon: 'i_lore_thought', limit: 4, text: 'While Shaken, the first sanity you pay of your own will in each fight returns 2 of it at once. It still costs at least 1.' },
     boundTestament: { name: 'The Bound Testament', icon: 'i_lore_testament', limit: 4, text: 'Rites in the Reading Room come in their Inscribed form (from Floor II) and their Forbidden form (from Floor III) more often.' },
     hollowScripture: { name: 'The Hollow Scripture', icon: 'i_lore_scripture', limit: 4, text: 'After you read a rite, the next of your soldiers with a mutation to fight does so one rank higher.' },
     hereticsGospel: { name: 'The Heretic’s Gospel', icon: 'i_lore_gospel', limit: 5, text: 'Each master you defeat, choose a rite, free.' },
@@ -2846,7 +2892,23 @@
     hungryShelf: { name: 'The Hungry Shelf', icon: 'i_pact_shelf', upkeep: 4, silver: 15, text: 'Earn 15 more silver for every won fight. The inn closes to you.' },
     longTable: { name: 'The Long Table', icon: 'i_pact_table', upkeep: 3, text: 'Field one more piece.' },
     borrowedHours: { name: 'Borrowed Hours', icon: 'i_pact_hours', upkeep: 3, text: 'On deep floors, the tide waits for one additional loss.' },
+    // The occult overhaul, Milestone 5 (docs/OCCULT_OVERHAUL.md section 7): commitments a descent is built around. when:
+    // from the next fight, after each master you defeat (never the last), from the next floor down, or in every Reading Room.
+    endlessMuster: { name: 'The Endless Muster', icon: 'i_pact_muster', upkeep: 4, when: 'master', text: 'After each master you defeat, choose a recruit of three, free.' },
+    choirBelow: { name: 'The Choir Below', icon: 'i_pact_choir', upkeep: 3, when: 'floor', text: 'As you come down to each new floor, choose a rite of three, free.' },
+    fleshCovenant: { name: 'The Flesh Covenant', icon: 'i_pact_flesh', upkeep: 5, when: 'master', text: 'After each master you defeat, choose a mutation of three for a soldier, free.' },
+    namelessLegion: { name: 'The Nameless Legion', icon: 'i_pact_legion', upkeep: 4, when: 'room', text: 'The Reading Rooms offer the Changed more often, with one more recruit to choose from.' },
+    borrowedRegiment: { name: 'The Borrowed Regiment', icon: 'i_pact_regiment', upkeep: 3, when: 'fight', text: 'As each fight begins, one of the Changed stands up face down on your rows, where there is room, for that fight only.' },
+    hollowThrone: { name: 'The Hollow Throne', icon: 'i_pact_throne', upkeep: 5, when: 'fight', needs: 'mutations', text: 'Your officers (4 and higher) with a mutation fight one rank higher.' },
+    debtOfBlood: { name: 'The Debt of Blood', icon: 'i_pact_blood', upkeep: 4, when: 'fight', raise: 3, text: 'One more raising each fight: a fallen soldier stands up again, face down, on your back row, for 3 sanity.' },
+    unseenPatron: { name: 'The Unseen Patron', icon: 'i_pact_patron', upkeep: 6, when: 'master', text: 'After each master you defeat, choose a relic of three, free.' },
+    borrowedHourglass: { name: 'The Borrowed Hourglass', icon: 'i_pact_hourglass', upkeep: 4, when: 'fight', needs: 'rites', text: 'One more rite reading each fight.' },
+    circleBelow: { name: 'The Circle Below', icon: 'i_pact_circle', upkeep: 3, when: 'fight', needs: 'traps', text: 'As each fight begins, your trap nearest the horrors keeps a free step.' },
+    lastCovenant: { name: 'The Last Covenant', icon: 'i_pact_covenant', upkeep: 5, when: 'floor', text: 'As you come down to each new floor, choose a mutation of three for a soldier, for that floor only. Its drawback stands.' },
   };
+  for (const id of ['hungryShelf', 'longTable', 'borrowedHours']) PACTS[id].when = 'fight';
+  // When a pact first pays (its card prints it). Its upkeep is paid as it is signed and at every stair after.
+  const PACT_WHEN = { fight: 'From your next fight.', master: 'After each master you defeat.', floor: 'From the next floor down.', room: 'In every Reading Room.' };
   const STACK_LINES = {
     secondCatalogue: n => `The Second Catalogue x${n}: read ${n} squares behind a hidden horror your attack destroys.`,
     grammarGrief: n => `The Grammar of Grief x${n}: the masters’ threshold remains 3 sanity.`,
@@ -2873,6 +2935,19 @@
     hungryShelf: n => `The Hungry Shelf x${n}: earn ${15 * n} more silver per win, with ${4 * n} sanity upkeep. The inn refuses you.`,
     longTable: n => `The Long Table x${n}: field ${n} more pieces, with ${3 * n} sanity upkeep.`,
     borrowedHours: n => `Borrowed Hours x${n}: delay the deep-floor tide by ${n} losses, with ${3 * n} sanity upkeep.`,
+    endlessMuster: n => `The Endless Muster x${n}: ${n} recruit${n === 1 ? '' : 's'} free after each master, with ${4 * n} sanity upkeep.`,
+    choirBelow: n => `The Choir Below x${n}: ${n} free rite${n === 1 ? '' : 's'} on each new floor, with ${3 * n} sanity upkeep.`,
+    fleshCovenant: n => `The Flesh Covenant x${n}: ${n} free mutation${n === 1 ? '' : 's'} after each master, with ${5 * n} sanity upkeep.`,
+    namelessLegion: n => `The Nameless Legion x${n}: the Changed offered more often, ${n} more to choose from, with ${4 * n} sanity upkeep.`,
+    borrowedRegiment: n => `The Borrowed Regiment x${n}: ${n} of the Changed for each fight only, with ${3 * n} sanity upkeep.`,
+    hollowThrone: n => `The Hollow Throne x${n}: mutated officers fight ${n} rank${n === 1 ? '' : 's'} higher, with ${5 * n} sanity upkeep.`,
+    debtOfBlood: n => `The Debt of Blood x${n}: ${n} more raising${n === 1 ? '' : 's'} each fight, 3 sanity each, with ${4 * n} sanity upkeep.`,
+    unseenPatron: n => `The Unseen Patron x${n}: ${n} free relic${n === 1 ? '' : 's'} after each master, with ${6 * n} sanity upkeep.`,
+    borrowedHourglass: n => `The Borrowed Hourglass x${n}: ${n} more rite reading${n === 1 ? '' : 's'} each fight, with ${4 * n} sanity upkeep.`,
+    circleBelow: n => `The Circle Below x${n}: your front trap keeps ${n} free step${n === 1 ? '' : 's'} each fight, with ${3 * n} sanity upkeep.`,
+    lastCovenant: n => `The Last Covenant x${n}: ${n} mutation${n === 1 ? '' : 's'} lent for each floor, with ${5 * n} sanity upkeep.`,
+    clearFlame: n => `The Clear Flame x${n}: while Lucid, ${n} Recon${n === 1 ? '' : 's'} for your 2s as each fight begins.`,
+    lastThought: n => `The Last Thought x${n}: while Shaken, the first ${n} payment${n === 1 ? '' : 's'} of your own will each fight return 2 each.`,
   };
   for (const [id, item] of Object.entries({ ...LORE, ...BARGAINS, ...PACTS })) {
     item.stack = { kind: item.max ? 'custom' : 'add', max: item.max, line: STACK_LINES[id] };
@@ -4447,6 +4522,11 @@
       geometryTeeth: () => 'The Geometry of Teeth: the trap keeps a free step.',
       finalChapter: e => e.data.kind === 'form' ? 'The Final Chapter: the rite is read one form higher.' : 'The Final Chapter returns 2 sanity.',
       bookUnchanged: e => `The Book of the Unchanged: +${e.data.back} sanity.`,
+      orderedMind: () => 'The Ordered Mind: a soldier beside the officer keeps an act.',
+      clearFlame: e => `The Clear Flame: your ${e.ids.length === 1 ? '2 keeps' : '2s each keep'} ${e.data.n > 1 ? e.data.n + ' Recons' : 'a Recon'}.`,
+      circleBelow: e => `The Circle Below: a trap of yours keeps ${e.data.n > 1 ? e.data.n + ' free steps' : 'a free step'}.`,
+      whisperingDark: () => 'The Whispering Dark: your soldiers with a mutation keep a move.',
+      hostOfTheFight: e => `${e.ids.length === 1 ? 'One of the Changed stands' : e.ids.length + ' of the Changed stand'} with you for this fight.`,
       stare: (e, o) => e.data.kind === 'cyclops' ? `The Cyclops stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`
         : `An Eye in the Wall stares at ${e.side === o ? 'your piece' : 'their piece'} beside it.${e.side === o ? ` (−${SANITY.stare} sanity)` : ''}`,
       fear: (e, o) => `${e.side === o ? 'Your' : 'Their'} fear shows: ${e.side === o ? 'your' : 'their'} ${short(e.side, e.data.type)}.`,
@@ -4567,7 +4647,10 @@
   // The occult overhaul's rites and their lore (js/rites.js): each rite's own name, and the rules that resolve them.
   for (const id of Object.keys(RITES)) if (!RULE_NAMES[id]) RULE_NAMES[id] = RITES[id].name;
   Object.assign(RULE_NAMES, { riteResolved: 'A rite', processionWalks: 'The Procession of the Dead', geometryTeeth: 'The Geometry of Teeth',
-    finalChapter: 'The Final Chapter', bookUnchanged: 'The Book of the Unchanged', openVein: 'The Doctrine of the Open Vein' });
+    finalChapter: 'The Final Chapter', bookUnchanged: 'The Book of the Unchanged', openVein: 'The Doctrine of the Open Vein',
+    // The pacts and the minds (docs/OCCULT_OVERHAUL.md section 7).
+    orderedMind: 'The Ordered Mind', clearFlame: 'The Clear Flame', circleBelow: 'The Circle Below', whisperingDark: 'The Whispering Dark',
+    hostOfTheFight: 'The Changed of a fight', hollowThrone: 'The Hollow Throne', brokenSeal: 'The Broken Seal', unquietChampion: 'The Unquiet Champion' });
   FIRED.reinforcedSpring = (e, o) => `Reinforced Spring: ${e.side === o ? 'your' : 'their'} trap holds against the clearance.`;
   // The occult overhaul's Milestone 3 (js/occult.js): the rest of the mutation catalogue and its relics.
   const yo = (e, o) => (e.side === o ? 'your' : 'their');
@@ -5370,7 +5453,7 @@
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
-    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, READING, READING_ROOMS, changedPrice, WITNESS_PAGE, RITES, RITE_FORMS, RITE_FORM_NAMES, RITE_FORM_PRICE, riteOffered, MUTATION, MUTATIONS, mutationFits, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, listenerCharge, routedBy,
+    ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, PACT_WHEN, READING, READING_ROOMS, changedPrice, WITNESS_PAGE, RITES, RITE_FORMS, RITE_FORM_NAMES, RITE_FORM_PRICE, riteOffered, MUTATION, MUTATIONS, mutationFits, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, listenerCharge, routedBy,
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,

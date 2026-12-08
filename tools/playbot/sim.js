@@ -534,13 +534,15 @@ function playDescent(seed, kind, cfg) {
       out.floorStarts.push({ floor: run.act, sanity: run.sanity, max: run.maxSanity, mind: Run.mindOf(run), army: run.army.length, movers: run.army.filter(u => INFO[u.type].mover).length, silver: run.silver, relics: run.relics.slice() });
     }
     if (run.screen === 'map') {
-      // The flesh waits (docs/OCCULT_OVERHAUL.md section 5): a Notes draft goes to the strongest soldier it fits (never
-      // Many-jointed or the Long Arm, which fix the lineup), a recruit takes the first mutation its fellows hold.
+      // The flesh waits (docs/OCCULT_OVERHAUL.md sections 5 and 7): a Notes or Covenant draft goes to the strongest soldier
+      // it fits (never Many-jointed or the Long Arm, which fix the lineup), a recruit takes the first mutation its fellows
+      // hold; a rite or relic draft its first, the Muster's recruits the highest rank.
       for (let guard = 0; Run.boonsOf(run).length && guard < 20; guard++) {
         const ch = Run.boonChoices(run, 0), best = id => Run.mutationRecipients(run, id).filter(u => INFO[u.type].mover).sort((a, b) => Run.unitStrength(b) - Run.unitStrength(a))[0];
         let pick = null;
-        if (ch.kind === 'notes') { const id = ch.draft.find(m => m !== 'manyJointed' && m !== 'longArm' && best(m)); if (id) pick = { id, uid: best(id).uid }; }
-        else if (ch.kind === 'rite') { if (ch.draft.length) pick = { id: ch.draft[0] }; }
+        if (ch.kind === 'notes' || ch.kind === 'covenant') { const id = ch.draft.find(m => m !== 'manyJointed' && m !== 'longArm' && best(m)); if (id) pick = { id, uid: best(id).uid }; }
+        else if (ch.kind === 'rite' || ch.kind === 'relic') { if (ch.draft.length) pick = { id: ch.draft[0] }; }
+        else if (ch.kind === 'recruit') { if (ch.offers.length) pick = { i: ch.offers.map((o, i) => i).sort((a, b) => (INFO[ch.offers[b].type].rank || 0) - (INFO[ch.offers[a].type].rank || 0))[0] }; }
         else { const id = ch.ids.find(m => m !== 'manyJointed' && m !== 'longArm'); if (id) pick = { id }; }
         const got = pick && Run.claimBoon(run, 0, pick);
         if (got) (out.boons ||= []).push({ floor: run.act, kind: ch.kind, id: got.id });

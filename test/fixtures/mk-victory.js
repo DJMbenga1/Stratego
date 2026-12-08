@@ -6,6 +6,8 @@
  * Taken again for the occult overhaul (Milestone 3, 8 Dec 2026): two mods were added to every side's defaults
  * (blackAnatomy, perfectSpecimen), which the hashes read; with them taken out of the hashed state every fight and
  * position matched the record before exactly.
+ * Taken again for its Milestone 5 (8 Dec 2026): four mods joined the defaults (orderedMind, brokenSeal, unquietChampion,
+ * hollowThrone); with them taken out of the defaults every fight and position matched the record before exactly.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-victory.js [path/to/js]  */
 'use strict';
 const fs = require('fs'), path = require('path');

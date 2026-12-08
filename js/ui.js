@@ -4401,18 +4401,26 @@
       </aside></div>`;
   }
 
-  /* The flesh given (docs/OCCULT_OVERHAUL.md section 5): a free mutation the Anatomist's Notes offers, or a recruit the
-   * Flesh Remembers lets take one, waiting on the map until chosen or left. */
+  /* The gifts that wait on the map until chosen or left (docs/OCCULT_OVERHAUL.md sections 5 and 7): a free mutation the
+   * Anatomist's Notes or the Flesh Covenant offers, a recruit the Flesh Remembers lets take one, a rite, the Endless
+   * Muster's recruits, the Unseen Patron's relics, the Last Covenant's mutation lent for the floor. */
+  const boonGiver = b => C.PACTS[b.src] || C.LORE[b.src] || (b.kind === 'notes' ? C.RELICS.anatomists_notes : b.kind === 'rite' ? C.LORE.endlessVerse : C.RELICS.flesh_remembers);
   function boonBox() {
     const boons = Run.boonsOf(run);
     if (!boons.length) return '';
     const line = b => {
-      if (b.kind === 'notes') return `${spr(C.RELICS.anatomists_notes.icon, '', '')} The Anatomist’s Notes: a mutation, free`;
-      if (b.kind === 'rite') { const L = C.LORE[b.src] || C.LORE.endlessVerse; return `${spr(L.icon, '', '')} ${esc(L.name)}: a rite, free`; }
+      const G = boonGiver(b), head = `${spr(G.icon, '', '')} ${esc(G.name)}: `;
+      if (b.kind === 'notes') return head + 'a mutation, free';
+      if (b.kind === 'rite') return head + 'a rite, free';
+      if (b.kind === 'recruit') return head + 'a recruit, free';
+      if (b.kind === 'relic') return head + 'a relic, free';
+      if (b.kind === 'covenant') return head + 'a mutation for this floor';
       const u = run.army.find(x => x.uid === b.uid);
-      return `${spr(C.RELICS.flesh_remembers.icon, '', '')} The Flesh Remembers: ${u ? esc(Run.roleName(u)) : 'a recruit'} may take a mutation`;
+      return head + `${u ? esc(Run.roleName(u)) : 'a recruit'} may take a mutation`;
     };
-    return `<section class="box boons"><h3>${boons.every(b => b.kind === 'rite') ? 'The book waits' : 'The flesh waits'}</h3>${boons.map((b, i) => `<button type="button" class="btn eld" data-act="boon" data-id="${i}">${line(b)}</button>`).join('')}</section>`;
+    const flesh = b => ['notes', 'inherit', 'covenant'].includes(b.kind);
+    const title = boons.every(flesh) ? 'The flesh waits' : boons.every(b => b.kind === 'rite') ? 'The book waits' : 'Gifts wait';
+    return `<section class="box boons"><h3>${title}</h3>${boons.map((b, i) => `<button type="button" class="btn eld" data-act="boon" data-id="${i}">${line(b)}</button>`).join('')}</section>`;
   }
 
   /* ---------- The Army tab: the party, rank by rank, and its relics ---------- */
@@ -6270,7 +6278,7 @@
       return `<article class="box card paper offer reading-card" data-reading-shelf="${i}">
         <div class="card-head rb-ash"><span>${esc(card.kind)}</span></div>
         ${portrait}
-        <h3>${esc(item.name + held)}${card.form ? ` · ${esc(C.RITE_FORM_NAMES[card.form])}` : ''}</h3><p>${glossaryText(item.text, item.name)}</p>${card.form ? riteFormLines(card.id, card.form) : ''}${card.quirks ? quirkLines(card.quirks) : ''}
+        <h3>${esc(item.name + held)}${card.form ? ` · ${esc(C.RITE_FORM_NAMES[card.form])}` : ''}</h3><p>${glossaryText(item.text, item.name)}</p>${card.form ? riteFormLines(card.id, card.form) : ''}${card.quirks ? quirkLines(card.quirks) : ''}${card.kind === 'pact' ? pactWhen(card.id) : ''}
         <div class="reading-controls"><button type="button" class="btn eld" data-act="read-buy" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>${Run.witnessChoices(run, i).length ? 'Buy or pledge' : Run.readingPriceLine(run, i)}</button></div>
       </article>`;
     }).join('');
@@ -6279,6 +6287,9 @@
       <div class="cards">${cards}</div>
       <div class="center"><button type="button" class="btn ghost" data-act="read-ask" ${Run.readingRerollWhy(run) ? 'disabled' : ''}>Reroll · ${C.READING.reroll} sanity</button><button type="button" class="btn ghost" data-act="leave">Leave</button></div>`;
   }
+  // When a pact pays (docs/OCCULT_OVERHAUL.md section 7): from the next fight, after each master, from the next floor, or in
+  // every Reading Room.
+  const pactWhen = id => C.PACTS[id] && C.PACT_WHEN[C.PACTS[id].when] ? `<p class="small muted">${esc(C.PACT_WHEN[C.PACTS[id].when])}</p>` : '';
   /* The occult overhaul's rites (docs/OCCULT_OVERHAUL.md section 6): what a rite target names (a soldier, a pair, a
    * fallen soldier, a soldier of the roster, a rank, or nothing), and the lines a developed form adds. */
   function riteTargetTitle(t) {
@@ -6530,12 +6541,16 @@
     } else if (modal.kind === 'read-mutation-who') {
       const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
       body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="read-mut-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
-    } else if (modal.kind === 'boon-notes') {
-      const ch = Run.boonChoices(run, modal.boon);
-      body = `<h2>The Anatomist’s Notes: choose a mutation</h2><p>${esc(C.RELICS.anatomists_notes.text)}</p><div class="roster">${(ch ? ch.draft : []).map(id => {
+    } else if (modal.kind === 'boon-notes' || modal.kind === 'boon-covenant') {
+      const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { kind: 'notes' }), lent = modal.kind === 'boon-covenant';
+      body = `<h2>${esc(G.name)}: choose a mutation</h2><p>${esc(G.text)}</p><div class="roster">${(ch ? ch.draft : []).map(id => {
         const m = C.MUTATIONS[id];
-        return `<button type="button" class="unit-chip" data-act="boon-mut" data-id="${id}">${spr(m.icon, '', '')}<span><b>${esc(m.name)}</b> · free<br>${esc(m.text)}</span></button>`;
-      }).join('')}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+        return `<button type="button" class="unit-chip" data-act="boon-mut" data-id="${id}">${spr(m.icon, '', '')}<span><b>${esc(m.name)}</b> · ${lent ? 'this floor' : 'free'}<br>${esc(m.text)}</span></button>`;
+      }).join('') || '<p class="muted">No soldier of yours can take these now.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+    } else if (modal.kind === 'boon-recruit' || modal.kind === 'boon-relic') {
+      const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { kind: 'rite' });
+      const offers = !ch ? [] : ch.kind === 'recruit' ? ch.offers : ch.draft.map(id => ({ kind: 'relic', id }));
+      body = `<h2>${esc(G.name)}: choose ${ch && ch.kind === 'relic' ? 'a relic' : 'a recruit'}</h2><div class="cards">${offers.map((o, k) => offerCard(o, 'boon-pick', k)).join('') || '<p class="muted">Nothing is left to take.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-notes-who') {
       const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
       body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="boon-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
@@ -6570,7 +6585,7 @@
       body = `<h2>Name a witness</h2><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="witness-name" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
     } else if (modal.kind === 'pact') {
       const item = C.PACTS[modal.id], count = Run.pactCount(run, modal.id);
-      body = `<h2>${spr(item.icon, '', '')} ${esc(item.name)}</h2><p>${esc(count > 1 ? item.stack.line(count) : item.text)}</p><p>${count * item.upkeep} sanity at each stair.</p>`;
+      body = `<h2>${spr(item.icon, '', '')} ${esc(item.name)}</h2><p>${esc(count > 1 ? item.stack.line(count) : item.text)}</p>${pactWhen(modal.id)}<p>${count * item.upkeep} sanity at each stair.</p>`;
     } else if (modal.kind === 'ordeal-trade') {
       body = `<h2>Which ordeal to trade?</h2><div class="roster">${Run.bargainChoices(run).map(slot => {
         const plan = Run.masterPlan(run, run.act);
@@ -7627,21 +7642,24 @@
       case 'boon': {
         const i = Number(id), b = Run.boonsOf(run)[i];
         if (!b) return;
-        modal = { kind: b.kind === 'notes' ? 'boon-notes' : b.kind === 'rite' ? 'boon-rite' : 'boon-inherit', boon: i, page: 0 };
+        modal = { kind: { notes: 'boon-notes', rite: 'boon-rite', recruit: 'boon-recruit', relic: 'boon-relic', covenant: 'boon-covenant' }[b.kind] || 'boon-inherit', boon: i, page: 0 };
         return render();
       }
       case 'boon-mut':
-        if (!modal || modal.kind !== 'boon-notes') return;
+        if (!modal || (modal.kind !== 'boon-notes' && modal.kind !== 'boon-covenant')) return;
         modal = { kind: 'boon-notes-who', boon: modal.boon, id, page: 0 };
         return render();
       case 'boon-who':
-      case 'boon-take': {
+      case 'boon-take':
+      case 'boon-pick': {
         if (!modal) return;
-        const got = Run.claimBoon(run, modal.boon, act === 'boon-who' ? { id: modal.id, uid: id } : { id });
+        const ch = act === 'boon-pick' ? Run.boonChoices(run, modal.boon) : null;
+        const pick = act === 'boon-who' ? { id: modal.id, uid: id } : !ch ? { id } : ch.kind === 'recruit' ? { i: Number(id) } : { id: ch.draft[Number(id)] };
+        const got = Run.claimBoon(run, modal.boon, pick);
         modal = null;
         if (got) {
-          const u = run.army.find(x => x.uid === got.uid);
-          ui.outcome = `${u ? Run.roleName(u) + ': ' : ''}${(C.MUTATIONS[got.id] || C.RITES[got.id]).name}.`;
+          const u = run.army.find(x => x.uid === got.uid), what = C.MUTATIONS[got.id] || C.RITES[got.id] || C.RELICS[got.id];
+          ui.outcome = ch && ch.kind === 'recruit' ? `${u ? Run.roleName(u) : 'A recruit'} joins you.` : `${u ? Run.roleName(u) + ': ' : ''}${what ? what.name : ''}.`;
           saveRun();
         }
         return render();
@@ -7969,7 +7987,7 @@
     'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['setup-use', 'admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'read-draft', 'read-mut', 'read-mut-who', 'read-recruit', 'boon', 'boon-mut', 'boon-who', 'boon-take', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['setup-use', 'admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'read-draft', 'read-mut', 'read-mut-who', 'read-recruit', 'boon', 'boon-mut', 'boon-who', 'boon-take', 'boon-pick', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→' };
