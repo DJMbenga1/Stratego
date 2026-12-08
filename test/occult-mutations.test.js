@@ -109,14 +109,20 @@ test('the Long Arm attacks over one empty square and takes the square it wins', 
   assert.ok(!movesOf(empty, 'p0').some(m => m.reach), 'it reaches only to attack');
 });
 
-test('Stone Bones defends a rank higher, and rests the turn after it moves', () => {
+test('Stone Bones defends a rank higher, and rests the turn after it attacks', () => {
   const s = hand([['major', 4, 2, Q('stoneBones')]], [['major', 3, 2], ['seer', 0, 2]]);
   s.turn = 'enemy';
   go(s, 'e0', 4, 2);
   assert.ok(Engine.byId(s, 'p0').alive, 'a 4 that defends as a 5');
   assert.ok(!Engine.byId(s, 'e0').alive);
-  const r = hand([['major', 4, 0, Q('stoneBones')], ['runner', 5, 5]], [['seer', 0, 2]]);
+  // A step tires it not (Milestone 6: the rest follows a blow).
+  const w = hand([['major', 4, 0, Q('stoneBones')], ['runner', 5, 5]], [['seer', 0, 2]]);
+  go(w, 'p0', 4, 1);
+  w.turn = 'player';
+  assert.ok(movesOf(w, 'p0').length > 0, 'it walks on after a step');
+  const r = hand([['major', 4, 0, Q('stoneBones')], ['runner', 5, 5]], [['seer', 4, 1], ['seer', 0, 2]]);
   go(r, 'p0', 4, 1);
+  assert.ok(!Engine.byId(r, 'e0').alive, 'its attack won');
   r.turn = 'player';
   assert.equal(r.moves.player, 1);
   assert.equal(movesOf(r, 'p0').length, 0, 'it rests the next turn');

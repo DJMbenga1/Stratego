@@ -98,7 +98,7 @@ function playFight(run, player, rng) {
       // The action economy (docs/ACTION_ECONOMY.md, a base rule of every descent): the bot takes a kept action, a march
       // or Overdrive as soon as one is open (a plain policy, for the Battle Laboratory, tools/playbot/lab.js). Under the
       // classic rules (a run with flags 'classic') none is held.
-      const ga = Run.experimentalOf(run) ? grantAct(run, g) : null;
+      const ga = Run.experimentalOf(run) ? grantAct(run, g, player.cfg) : null;
       if (ga) {
         const ev = Run.useAction(run, ga.id, ga.target);
         if (ev) { t.grantActs = (t.grantActs || 0) + 1; t.actions = t.actions || {}; t.actions[ga.id] = (t.actions[ga.id] || 0) + 1; tally(t, ev); record(t, g, ev, known); continue; }
@@ -642,17 +642,31 @@ function playDescent(seed, kind, cfg) {
   out.draw = { legends: (run.legendsOffered || []).slice(), pity: run.pity ? run.pity.rare : 0 };
   out.final = { relics: run.relics.slice(), army: run.army.map(u => u.type), sanity: run.sanity, silver: run.silver, stats: run.stats };
   if (run.sanityAccounts) out.accounts = run.sanityAccounts;
+  // What the descent built of the occult (the Army tab's rows, Run.occultStats).
+  if (Run.occultStats) out.occult = Object.fromEntries(Run.occultStats(run));
   return out;
 }
 
 /* One fight on a given floor with a standard party, for controlled experiments. */
 /* cfg.boss names the master to meet (and sets the floor to its own); it implies nodeKind 'boss'. */
 // The first open action of the action economy's own (js/revisions.js), with its first target.
-function grantAct(run, g) {
+function grantAct(run, g, cfg) {
+  if (cfg && cfg.keptSteps === 'none') return null;   // a diagnostic: the kept actions are never drawn
   const v = Engine.viewFor(g, 'player');
+  // cfg.keptSteps 'careful' (the Battle Laboratory's occult builds): a kept free step is taken only forward, onto a
+  // square with no horror beside it, and is otherwise kept for later, as a player would; every other kept action as
+  // before. Without it, the first target of each, at once.
+  const bank = (g.memo && g.memo.player && g.memo.player.bank) || [];
+  const careful = t => {
+    const b = bank[t.i];
+    if (!b || !b.free || t.at != null || t.with != null) return true;
+    const p = Engine.byId(v, t.by);
+    return !!p && t.r < p.r && v.pieces.every(q => q.owner === 'player' || !q.alive || Math.abs(q.r - t.r) + Math.abs(q.c - t.c) > 1);
+  };
   for (const id of ['drawBanked', 'forcedMarch', 'overdrive'].concat(run.flags && run.flags.redCatalogue ? ['redCatalogue'] : [])) {
     if (!Engine.ACTIONS[id] || !Engine.canAction(g, 'player', id)) continue;
-    const ts = Engine.ACTIONS[id].targets(v, 'player');
+    let ts = Engine.ACTIONS[id].targets(v, 'player');
+    if (cfg && cfg.keptSteps === 'careful' && id === 'drawBanked') ts = ts.filter(careful);
     if (ts.length) return { id, target: ts[0] };
   }
   return null;
@@ -673,6 +687,17 @@ function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   const extra = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],
     5: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'], 6: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'mine', 'captain'] }[floor];
   for (const t of extra) Run.addUnit(run, t);
+  // The occult builds of the Battle Laboratory (tools/playbot/lab.js --occult): units added to both arms, then the
+  // pacts, lore and rites the build holds (given, not bought: neither arm pays for them), and a state of mind (sanity
+  // set to a Lucid, Steady or Shaken share of the limit). All before the board is dealt, as the fight's start reads them.
+  for (const t of (cfg && cfg.units) || []) Run.addUnit(run, t);
+  for (const id of (cfg && cfg.pacts) || []) { if (!C.PACTS[id]) throw new Error('no pact ' + id); (run.pacts ||= []).push(id); }
+  for (const id of (cfg && cfg.lore) || []) { if (!C.LORE[id]) throw new Error('no lore ' + id); (run.lore ||= {})[id] = ((run.lore || {})[id] || 0) + 1; }
+  for (const id of (cfg && cfg.rites) || []) { if (!C.RITES[id]) throw new Error('no rite ' + id); if (!run.ritebook.includes(id)) run.ritebook.push(id); }
+  if (cfg && cfg.mind) {
+    const m = run.maxSanity;
+    run.sanity = cfg.mind === 'lucid' ? m : cfg.mind === 'shaken' ? Math.max(1, Math.ceil(m * C.SANITY.shaken) - 1) : Math.round(m / 2);
+  }
   // Controlled abilities (the Battle Laboratory, tools/playbot/lab.js): each [type, ability] goes to the first unit of
   // that type that does not hold it yet.
   for (const [type, q] of (cfg && cfg.quirks) || []) {

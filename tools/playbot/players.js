@@ -1306,6 +1306,12 @@ function makePlayer(kind, cfg) {
           run.fight.kind === 'boss' && g.turnCount <= 3 && Engine.moverCount(g, 'enemy') > Engine.moverCount(g, 'player') ? 'quietMind' : null;
         const target = id && Run.riteTargets(run, id)[0];
         if (target) return { action: { id: 'rite', target } };
+        // The Battle Laboratory's ritual builds (cfg.readRites, tools/playbot/lab.js): read the first rite of the list
+        // that has a target, as often as the fight allows.
+        for (const rid of cfg.readRites || []) {
+          const t = Run.riteTargets(run, rid)[0];
+          if (t) return { action: { id: 'rite', target: t } };
+        }
       }
       const canProd = acts && Engine.canAction(g, 'player', 'prod');
       const canFwd = acts && Engine.canAction(g, 'player', 'forward');

@@ -50,9 +50,16 @@
     const bankOf = (v, side) => ((v.memo && v.memo[side] && v.memo[side].bank) || []).filter(b => { const p = Engine.byId(v, b.by); return p && p.alive && p.owner === side && (b.until == null || ((v.moves && v.moves[side]) || 0) <= b.until); });
     const banked = (s, side, g) => bankOf(s, side).concat([g]);
     // Drawing a kept grant removes it, and with it any other of its group (one choice kept for two soldiers). A counted
-    // entry (n copies of one kept action, as an ability held many times keeps them at the fight's start) gives up one.
-    const drop = (list, i) => list[i] && list[i].n > 1 ? list.map((x, j) => j === i ? Object.assign({}, x, { n: x.n - 1 }) : x)
-      : list.filter((x, j) => j !== i && !(list[i] && list[i].group && x.group === list[i].group));
+    // entry (n copies of one kept action, as an ability held many times keeps them at the fight's start) gives up one;
+    // a counted group (n choices, each for all its soldiers: the Clear Flame, the Whispering Dark) gives up one choice,
+    // a copy from each of its entries. However many copies a side holds, the bank keeps one entry a soldier.
+    const drop = (list, i) => {
+      const b = list[i];
+      if (!b) return list;
+      const hit = (x, j) => j === i || (b.group && x.group === b.group);
+      if (b.n > 1) return list.flatMap((x, j) => !hit(x, j) ? [x] : (x.n || 1) > 1 ? [Object.assign({}, x, { n: x.n - 1 })] : []);
+      return list.filter((x, j) => !hit(x, j));
+    };
     const bankExtra = b => {
       const x = Object.assign({}, b, { lock: { only: b.by } });
       delete x.by; delete x.group; delete x.n;

@@ -290,9 +290,10 @@
           const who = s.pieces.filter(p => p.alive && p.owner === side && p.r >= 0 && mover(p) && mutationsOf(p) >= 4);
           if (!k || !who.length) return;
           const add = [];
-          for (const p of who) for (let i = 0; i < k; i++) add.push({ src: 'perfectSpecimen', type: 'move', by: p.id, noAttack: true });
+          // A counted entry, one a soldier (the copies may run to Engine.MANY).
+          for (const p of who) add.push(Object.assign({ src: 'perfectSpecimen', type: 'move', by: p.id, noAttack: true }, k > 1 ? { n: k } : {}));
           fx.memo(side, 'bank', bankOf(s, side).concat(add));
-          return { ids: who.map(p => p.id), data: { kind: 'specimen', n: add.length } };
+          return { ids: who.map(p => p.id), data: { kind: 'specimen', n: Math.min(Engine.MANY, who.length * k) } };
         },
       },
     });

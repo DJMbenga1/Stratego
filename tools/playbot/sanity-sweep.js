@@ -35,7 +35,7 @@ function job({ mode, arm, start, from, to }) {
     if (mode === 'descent') {
       const out = sim.playDescent(seed, 'smart', { start, flags, search: false });
       lines.push({ mode, arm, start, seed, floor: out.result.floor, won: !!out.result.won, final: out.final.sanity, haunts: out.sanity.haunts,
-        floorStarts: out.floorStarts.map(x => ({ floor: x.floor, share: x.sanity / x.max, mind: x.mind })), fights: out.fights.map(fight) });
+        floorStarts: out.floorStarts.map(x => ({ floor: x.floor, share: x.sanity / x.max, mind: x.mind })), fights: out.fights.map(fight), occult: out.occult || null });
     } else {
       for (let floor = 1; floor <= 6; floor++) lines.push(Object.assign({ mode, arm, start, seed }, fight(sim.playFloorFight(seed, floor, 'smart', { start, flags, search: false }, 'fight')), { floor }));
     }
