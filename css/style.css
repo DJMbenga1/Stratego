@@ -860,7 +860,8 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
 @container (min-width: 640px) { .marks { font-size: 16px; line-height: 17px; gap: 0 3px; } }
 .marks span { min-width: 9px; text-align: center; }
 .marks span.off { color: #3b3346; }
-.piece.hidden .spr.veil { opacity: .75; top: 38%; }
+/* A hidden horror stands solid on every screen (owner, 8 Dec 2026: no see-through horrors on the phone). */
+.piece.hidden .spr.veil { top: 38%; }
 .piece.deduced .ded { position: absolute; inset: 8%; border: 2px dashed rgba(230, 212, 236, .7); }
 .piece.deduced .ded .spr { width: 100%; height: 100%; top: 50%; opacity: .85; }
 .belief {
@@ -906,7 +907,7 @@ button.tab:focus-visible { outline: 2px solid var(--amber-l); outline-offset: -2
     text-shadow: 2px 0 0 var(--void), -2px 0 0 var(--void), 0 2px 0 var(--void), 0 -2px 0 var(--void); }
   .marks span { min-width: 8px; }
   .marks span.off { color: #2c2534; text-shadow: none; }
-  .piece.hidden .spr.veil { opacity: .3; top: 46%; }
+  .piece.hidden .spr.veil { top: 46%; }
   .piece .badge { top: -4px; width: 14px; height: 14px; }
   .piece .badge .spr { width: 14px; height: 14px; }
   .piece .badge .badge-mini .spr { width: 10px; height: 10px; }
@@ -1660,7 +1661,6 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
 @container (max-width: 480px) {
   .piece.fig .rk { right: -2px; bottom: -2px; }
   .piece.fig.foe .rk { bottom: 0; }
-  .piece.fig.hidden > .spr.veil { opacity: .45; }
 }
 @media (prefers-reduced-motion: reduce) { .piece.idle > .spr, .piece.idle > .ded { animation: none; } .piece.fig > .spr, .piece.fig > .ded { transition: none; } }
 
