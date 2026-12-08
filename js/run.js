@@ -4003,7 +4003,8 @@
     const flame = mindOf(run) === 'lucid' ? loreCount(run, 'clearFlame') : 0;
     const twos = mine.filter(p => INFO[p.type].mover && INFO[p.type].rank === 2);
     if (flame && twos.length) {
-      for (let i = 0; i < flame; i++) bank.push(...twos.map(p => ({ src: 'clearFlame', type: 'recon', by: p.id, group: 'flame' + i })));
+      // One counted group: each of the flame's copies is one choice of a 2 (js/revisions.js drop).
+      bank.push(...twos.map(p => Object.assign({ src: 'clearFlame', type: 'recon', by: p.id, group: 'flame' }, flame > 1 ? { n: flame } : {})));
       sev.fired.push({ rule: 'clearFlame', side: 'player', ids: twos.map(p => p.id), data: { n: flame }, seen: 'owner' });
     }
     const circle = pactCount(run, 'circleBelow');
@@ -4025,7 +4026,8 @@
     f.whispered = true;
     const list = g.pieces.filter(p => p.owner === 'player' && p.alive && p.r >= 0 && INFO[p.type].mover && Engine.mutationsOf(p) > 0);
     if (!list.length) return;
-    for (let i = 0; i < n; i++) g.memo.player.bank = (g.memo.player.bank || []).concat(list.map(p => ({ src: 'whisperingDark', type: 'move', noAttack: true, by: p.id, group: 'whisper' + i })));
+    // One counted group: each copy is one choice among the mutated soldiers (js/revisions.js drop).
+    g.memo.player.bank = (g.memo.player.bank || []).concat(list.map(p => Object.assign({ src: 'whisperingDark', type: 'move', noAttack: true, by: p.id, group: 'whisper' }, n > 1 ? { n } : {})));
     if (sev) sev.fired.push({ rule: 'whisperingDark', side: 'player', ids: list.map(p => p.id), data: { n }, seen: 'owner' });
   }
   // The gifts a master leaves, waiting on the map, a copy each: the Heretic's Gospel (a rite), the Endless Muster (a

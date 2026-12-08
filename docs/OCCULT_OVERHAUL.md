@@ -490,6 +490,14 @@ One test of stillness (`stillNow` in `js/engine.js`) now serves the three rules 
 move (the engine, Stone Bones, the Restraint's hold) and the swap; a still piece is never asked. Tested with the case
 that overflowed.
 
+A slow bank: the stack sweep's everything fight (every relic held twenty times, so every count saturates at
+`Engine.MANY`) ran at about 1.5 seconds a step against an allowance of 32 milliseconds. Bisected to Milestone 3: the
+Perfect Specimen kept one bank entry a copy, a million of them, copied on every event. Three sources kept one a copy
+(the Perfect Specimen and the Whispering Dark, relics; the Clear Flame, a lore page); each now keeps one counted entry a soldier (`n`, as the
+catalog's kept steps do), and a counted group (the Clear Flame's and the Whispering Dark's one choice for all) gives
+up a copy from each of its soldiers when one is drawn (`drop` in `js/revisions.js`). What a player holds and draws is
+unchanged; the everything fight runs at about 19 milliseconds a step. Tested in `test/occult-builds.test.js`.
+
 **Decisions made here** (the owner's "go with your gut"): the Dig's find turns up something more a quarter of the
 time, as a free draft beside the find, never instead of it; the Binding drops a mutation the keeper cannot hold
 rather than turning it into another ability (a mutation is flesh, not training); Stone Bones rests after an attack,
