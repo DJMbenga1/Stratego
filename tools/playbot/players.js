@@ -41,6 +41,11 @@ function pieceValue(type, owner, s) {
 }
 
 /* Position value from the player's side. Own losses weigh more: in a run, the dead stay dead. */
+// The play styles (cfg.style): the kinds each pushes forward.
+const STYLE = {
+  heavy: t => INFO[t] && INFO[t].mover && INFO[t].rank >= 6,
+  swarm: t => INFO[t] && INFO[t].mover && INFO[t].rank >= 1 && INFO[t].rank <= 3,
+};
 function evaluate(s, cfg) {
   if (s.phase === 'over') return s.winner === 'player' ? 60 : -60;   // a draw ends the descent like a loss
   let v = 0;
@@ -118,6 +123,14 @@ function evaluate(s, cfg) {
   if (cfg.shareWeight && clock > 0 && s.phase === 'battle') {
     const diff = Engine.strengthShare(s, 'player') - Engine.strengthShare(s, 'enemy');
     v += cfg.shareWeight * clock * clock * Math.tanh(8 * diff);
+  }
+  // A play style (cfg.style; the horrors' read of your habits is measured against it, docs/AI.md): 'heavy' pushes the
+  // player's 6s and 7s forward, 'swarm' its 1s, 2s and 3s; each piece of the style is worth cfg.styleW (1) more for
+  // each row it stands from home, as a share of the board.
+  const want = cfg.style && STYLE[cfg.style];
+  if (want) {
+    const w = cfg.styleW != null ? cfg.styleW : 1;
+    for (const p of s.pieces) if (p.alive && p.owner === 'player' && p.r >= 0 && want(p.type)) v += w * (s.rows - 1 - p.r) / Math.max(1, s.rows - 1);
   }
   for (const p of s.pieces) {
     if (!p.alive) continue;
@@ -270,6 +283,17 @@ function searchCore(g, cfg, rng, tele) {
   for (const m of pincerApproach(view, belief, scored)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   // Late in the fight, the moves that go for the Volume.
   for (const m of huntApproach(view, belief, scored, cfg)) if (!cands.some(c => c.m === m.m)) cands.push(m);
+  // A play style (cfg.style): the best three one-ply moves of its pieces are looked at too.
+  if (cfg.style && STYLE[cfg.style]) {
+    let k = 0;
+    for (const x of scored) {
+      if (k >= 3) break;
+      const p = view.pieces.find(q => q.id === x.m.pieceId);
+      if (!p || !STYLE[cfg.style](p.type)) continue;
+      k++;
+      if (!cands.some(c => c.m === x.m)) cands.push(x);
+    }
+  }
   // With the Gull Row Wards, the trap runs that set a trap beside a horror that may attack it are looked at too.
   for (const m of wardApproach(view, belief, scored, cfg)) if (!cands.some(c => c.m === m.m)) cands.push(m);
   const K = cfg.samples || 8, depth = cfg.depth || 8;

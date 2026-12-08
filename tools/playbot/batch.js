@@ -30,7 +30,8 @@ if (isMainThread) {
   if (args.horrors) cfg.horrors = args.horrors;
   if (args.skill != null) cfg.skill = +args.skill;
   if (args.search != null) cfg.search = +args.search;   // --search 0: the horrors play one ply (a quick batch)
-  if (args.temper) cfg.temper = args.temper;   // --temper hungry|patient|searching|cunning: every fight's temperament, masters' too (P8)
+  if (args.temper) cfg.temper = args.temper;
+  if (args.style) cfg.style = args.style;   // --style heavy|swarm: the player's bot pushes its 6s and 7s, or its 1s to 3s (players.js STYLE)   // --temper hungry|patient|searching|cunning: every fight's temperament, masters' too (P8)
   if (args.terror != null) cfg.terror = +args.terror;   // --terror n: the descent sets out at Terror n
   if (args['terror-only'] != null) cfg.terrorSet = [+args['terror-only']];   // --terror-only n: that rule alone
   if (args.combat === 'classic' || args.classic) cfg.combat = {};   // --combat classic (or --classic): the fights play the classic combat rules

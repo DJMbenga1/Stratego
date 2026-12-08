@@ -131,6 +131,7 @@ function playFight(run, player, rng) {
       }
       const followUp = cmbFollowUp(g, 'player');
       const turnNo = g.turnCount;
+      { const me = g.pieces.find(p => p.id === mv.pieceId); if (me) { t.movedKinds = t.movedKinds || {}; t.movedKinds[me.type] = (t.movedKinds[me.type] || 0) + 1; } }
       const ev = Run.playerMove(run, mv);
       if (ev.attack) {
         const last = t.attacks[t.attacks.length - 1];
@@ -170,6 +171,9 @@ function playFight(run, player, rng) {
     else if (b.pieces[p.id] && b.pieces[p.id].cands.length === 1) t.deducedAtEnd++;
   }
   t.myDead = g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.type);
+  // Who took each: 'victim<killer' by kind ('?' where no piece is named: a rule, a twist).
+  t.myDeadBy = g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.type + '<' + (p.killedBy || '?'));
+  t.theirDeadBy = g.pieces.filter(p => p.owner === 'enemy' && !p.alive).map(p => p.type + '<' + (p.killedBy || '?'));
   t.enemyDead = g.pieces.filter(p => p.owner === 'enemy' && !p.alive).length;
   t.turns = g.turnCount;
   t.timeout = g.phase === 'battle';
