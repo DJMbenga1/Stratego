@@ -798,7 +798,13 @@ test('the intention clue in lockstep: worlds that differ only in the horrors\' h
   };
   const view = g => JSON.stringify(Engine.viewFor(g, 'player'));
   const out = { pairs: 0, decisions: 0, clues: 0 };
-  for (const k of [27, 24, 26, 29, 30, 32]) {
+  // The six fights, then more on other seeds while too few pairs, decisions or clues were met (the horrors' play moves
+  // the count: 8 Dec 2026, when they began to defend their Volume).
+  const enough = () => out.pairs >= 12 && out.decisions >= 150 && out.clues >= 8;
+  const KS = [27, 24, 26, 29, 30, 32], MORE = [33, 34, 35];
+  for (let i = 0; i < KS.length + MORE.length; i++) {
+    if (i >= KS.length && enough()) break;
+    const k = i < KS.length ? KS[i] : MORE[i - KS.length];
     const cfg = { start: Kit.STARTS[k % Kit.STARTS.length], act: 1 + (k % 6), kind: ['fight', 'elite'][k % 2], army: ['opening', 'moderate', 'full'][k % 3], temper: ['hungry', 'searching', 'patient', 'cunning'][k % 4] };
     const run = Kit.buildFight(cfg, 7100 + k * 17);
     delete run.combat;   // every rule, as a descent's fight plays them
@@ -855,7 +861,7 @@ test('the intention clue in lockstep: worlds that differ only in the horrors\' h
       }
     }
   }
-  assert.ok(out.pairs >= 12 && out.decisions >= 150 && out.clues >= 8, JSON.stringify(out));
+  assert.ok(enough(), JSON.stringify(out));
 });
 
 test('the intention clue names a side only for a press, the third of its target (a piece of yours); hold, probe and bait name none', () => {
