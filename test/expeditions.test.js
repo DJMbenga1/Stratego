@@ -730,6 +730,40 @@ test('While Lucid, flood spreads one square and does not chain the same turn', (
   assert.equal(s.pools.length, 2, 'one square, and the new one waits');
 });
 
+test('The sanity the fight’s rites cost still counts toward the flood (both lines, never past the limit); only the player sees it', () => {
+  const fall = (n, credit) => {
+    const s = hand([['major', 5, 3], ['runner', 6, 3], ['banner', 7, 7]], [['warlord', 4, 3], ['runner', 5, 7], ['banner', 0, 0]], { player: { tidepool: true } });
+    s.sanity = { n, max: 40 };
+    if (credit != null) s.tideCredit = credit;
+    show(s, 'p0'); show(s, 'e0');
+    Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
+    return s;
+  };
+  assert.equal(fall(10).pools.length, 0, 'under half: no flood');
+  assert.equal(fall(10, 10).pools.length, 1, 'the rites’ price counted: half, and a pool');
+  assert.equal(fall(10, 9).pools.length, 0, 'one short of half');
+  // Lucid: 26 held and 4 paid for rites read as 30 of 40.
+  const lucid = credit => {
+    const s = hand([['major', 5, 3], ['runner', 6, 6], ['banner', 7, 7]], [['warlord', 4, 3], ['banner', 0, 0]], { player: { tidepool: true } });
+    s.sanity = { n: 26, max: 40 };
+    if (credit) s.tideCredit = credit;
+    show(s, 'p0'); show(s, 'e0');
+    Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
+    s.turn = 'player';
+    Engine.applyMove(s, { pieceId: 'p1', r: 6, c: 5 });
+    return s.pools.length;
+  };
+  assert.equal(lucid(0), 1, 'Steady: the flood stands still');
+  assert.equal(lucid(4), 2, 'Lucid with the rites’ price: it spreads');
+  const v = hand([['major', 5, 3]], [['warlord', 1, 3]], { player: { tidepool: true } });
+  v.sanity = { n: 39, max: 40 };
+  v.tideCredit = 30;
+  assert.equal(Engine.floodSanity(v), 40, 'never past the limit');
+  assert.ok(!Engine.mindLucid({ sanity: { n: 20, max: 40 } }) && Engine.floodLucid({ sanity: { n: 20, max: 40 }, tideCredit: 10 }), 'the mind is not lifted, only the flood');
+  assert.equal(Engine.viewFor(v, 'player').tideCredit, 30, 'the player’s own');
+  assert.ok(!('tideCredit' in Engine.viewFor(v, 'enemy')), 'never the horrors’');
+});
+
 test('Forty silver buys a hidden horror, and the pencil marks do not learn its kind', () => {
   const s = hand([['major', 6, 1], ['banner', 7, 7]], [['captain', 2, 2], ['seer', 2, 4], ['banner', 0, 0]], { player: { buyoff: 1 } });
   const armies = JSON.parse(JSON.stringify(s.armies));

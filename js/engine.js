@@ -480,6 +480,12 @@
   const mindLow = s => { const z = mindOfGame(s); return !!z && z.n * 2 < z.max; };
   const mindLucid = s => { const z = mindOfGame(s); return !!z && z.n * 4 >= z.max * 3 && z.n >= 24; };
   const mindShaken = s => { const z = mindOfGame(s); return !!z && z.n * 4 < z.max; };
+  /* The Order's flood reads the sanity its rites cost this fight as still held (owner, 8 Dec 2026): s.tideCredit is
+   * what the fight's readings paid and was not given back (kept by the run, js/run.js tideCredit), and the flood's
+   * two lines (half, Lucid) read the purse with it, never above the limit. Losses, haunts and the rout still lower it. */
+  const floodSanity = s => { const z = mindOfGame(s); return z ? Math.min(z.max, z.n + Math.max(0, s.tideCredit || 0)) : null; };
+  const floodHigh = s => { const z = mindOfGame(s); return !!z && floodSanity(s) * 2 >= z.max; };
+  const floodLucid = s => { const z = mindOfGame(s), n = floodSanity(s); return !!z && n * 4 >= z.max * 3 && n >= 24; };
   function poolAt(s, r, c) {
     if (!s.pools) return null;
     for (const p of s.pools) if (p.r === r && p.c === c) return p;
@@ -4266,7 +4272,7 @@
   const VIEW_OWN = VIEW_PUBLIC.concat(['mask', 'unit', 'kills', 'withdraws', 'moveOnce', 'lastFrom', 'borrowed', 'seatThefts', 'temp']);
   const VIEW_TOP = ['side', 'cols', 'rows', 'deployRows', 'maxTurns', 'lakeGrid', 'armies', 'mods', 'twists', 'wake', 'awake', 'awakeAt', 'awakeLoss', 'openingArmy', 'twistLoss', 'wokeTurn', 'falls', 'eyes', 'tide', 'tideDelay', 'tideTurned', 'strength',
     'phase', 'turn', 'turnCount', 'uses', 'extra', 'movedThisTurn', 'memo', 'moves', 'facts', 'factWhy', 'zones', 'pieces', 'orders',
-    'ordeals', 'ruled', 'ruledWhy', 'volumeMoves', 'pools', 'burrow', 'seizable', 'sales', 'sanity', 'silver'];
+    'ordeals', 'ruled', 'ruledWhy', 'volumeMoves', 'pools', 'burrow', 'seizable', 'sales', 'sanity', 'tideCredit', 'silver'];
   const copyMods = (m, own) => {
     const out = Object.assign({}, m, m && m.pack ? { pack: m.pack.slice() } : {});
     if (!own && out.kennel) {
@@ -4346,6 +4352,7 @@
       burrow: (s.burrow || []).map(p => p.slice()),
       // Sanity and silver are the player's purse. The horrors' view never carries them (test/sanity.test.js).
       ...(side === 'player' && s.sanity ? { sanity: { n: s.sanity.n, max: s.sanity.max } } : {}),
+      ...(side === 'player' && s.tideCredit > 0 ? { tideCredit: s.tideCredit } : {}),
       ...(side === 'player' ? { silver: s.silver || 0 } : {}),
       // The roster's soldiers not in this fight (a reserve relic, the Summoning rite): the player's own to see.
       ...(side === 'player' && s.reserveRoster ? { reserveRoster: s.reserveRoster.map(u => Object.assign({}, u, { quirks: (u.quirks || []).slice() })) } : {}),
@@ -4428,7 +4435,7 @@
     PRIVATE_MEMO, GRANT_HOOKS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
-    mindHigh, mindLow, mindLucid, mindShaken, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, burrowPairs, mouthJoined, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
+    mindHigh, mindLow, mindLucid, mindShaken, floodSanity, floodHigh, floodLucid, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, burrowPairs, mouthJoined, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
     backSquareNear, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireLinks, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.

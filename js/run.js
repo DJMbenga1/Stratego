@@ -3880,6 +3880,15 @@
     return Engine.ACTIONS.rite.targets(Engine.viewFor(g, 'player'), 'player', id);
   }
 
+  /* The Order's flood counts the sanity its rites cost this fight as still held (owner, 8 Dec 2026; Engine.floodHigh):
+   * the fight keeps what its readings took from the purse (g.tideCredit), less what was given back of a price later
+   * (the Final Chapter's refund, the Witness Below's stake). Only the flood reads it, and only the Order has a flood. */
+  function tideCredit(run, d) {
+    const g = run.fight && run.fight.game;
+    if (!g || !d) return;
+    const n = Math.max(0, (g.tideCredit || 0) + d);
+    if (n) g.tideCredit = n; else delete g.tideCredit;
+  }
   function readRite(run, target) {
     const id = target && target.id;
     if (!riteTargets(run, id).some(t => JSON.stringify(t) === JSON.stringify(target))) return null;
@@ -3895,7 +3904,10 @@
     }
     const idol = idolRefund(run, s0, cost), paid = cost - idol;
     if (idol) (ev.fired ||= []).push({ rule: 'gibberingIdol', side: 'player', ids: [], data: { kind: 'refund', back: idol, paid: true }, seen: 'owner' });
+    const held = run.sanity;
     sanity(run, -paid, 'riteReading', 'rite:' + id);
+    // What the purse actually gave (never below 0; the Last Thought's 2 back already out of it).
+    tideCredit(run, Math.max(0, held - run.sanity));
     if (run.startId === 'order') (f.ritesUsed ||= []).push(id);
     // A prayer kept (the Unfinished Breviary) is read first: the rite stays in the book.
     if (f.prayers > 0) { f.prayers--; run.prayers = Math.max(0, (run.prayers || 0) - 1); }
@@ -3921,7 +3933,7 @@
     if (run.stats) run.stats.readings = (run.stats.readings || 0) + 1;
     if (chapter) {
       f.chapterRead = (f.chapterRead || 0) + 1;
-      if (!lifted) { sanity(run, 2, 'recovery', 'finalChapter'); ev.chapterBack = 2; }
+      if (!lifted) { sanity(run, 2, 'recovery', 'finalChapter'); ev.chapterBack = 2; tideCredit(run, -2); }
       (ev.fired ||= []).push({ rule: 'finalChapter', side: 'player', ids: [], data: { kind: lifted ? 'form' : 'refund' }, seen: 'owner' });
     }
     if (id === 'witnessBelow') f.witnessPaid = paid;
@@ -4289,6 +4301,7 @@
       if (!e.data.right) continue;
       const back = (f.witnessPaid || 0) + 2;
       sanity(run, back, 'recovery', 'witnessBelow');
+      tideCredit(run, -(f.witnessPaid || 0));
       e.data.back = back;
     }
     const unchanged = loreCount(run, 'bookUnchanged');
