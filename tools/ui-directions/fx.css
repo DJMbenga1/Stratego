@@ -1,0 +1,44 @@
+/* Effects (fx.js): the overlay every effect is drawn on, the board's stains, the word and the title card.
+ * The overlay is one logical pixel to two CSS px, like every other piece of art. */
+.dv .fxo { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; z-index: 40; pointer-events: none; image-rendering: pixelated; }
+.dv .fxb { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; image-rendering: pixelated; }
+.dv .fxword { position: absolute; z-index: 41; display: none; transform-origin: 50% 100%; border-style: solid; border-image: var(--a-plq-you); border-width: var(--a-plq-you-bw);
+  padding: 5px 12px 4px; font: 400 22px/1 var(--f-disp); color: var(--plq-you-ink, #1f1e25); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; pointer-events: none; }
+.dv .fxtitle { position: absolute; z-index: 41; display: none; transform: translate(-50%, -50%); border-style: solid; border-image: var(--a-frame); border-width: var(--a-frame-bw);
+  background: var(--t-panel); background-clip: padding-box; padding: 16px 48px 14px; text-align: center; white-space: nowrap; pointer-events: none; }
+.dv .fxtitle b { display: block; font: 400 48px/1 var(--f-disp); color: var(--disp-col); text-transform: uppercase; }
+.dv .fxtitle span { display: block; margin-top: 10px; font: 400 16px/1 var(--f-lab); color: var(--sec-col); text-transform: uppercase; letter-spacing: .12em; }
+.dv .fxback, .dv .fxflash { position: absolute; z-index: 6; pointer-events: none; image-rendering: pixelated; }
+.dv .fxflash { display: none; background: #f6eed8; }
+.dv .fxword.foe { border-image: var(--a-plq-foe); border-width: var(--a-plq-foe-bw); color: var(--plq-foe-ink); }
+/* A clash's rank plates: the pieces' own plates, larger, flown to the middle. */
+.dv .fxrk { position: absolute; z-index: 42; display: none; min-width: 40px; border-style: solid; border-image: var(--a-rk-you); border-width: var(--a-rk-you-bw); padding: 6px 7px 4px;
+  font: 400 32px/24px var(--f-num, var(--f-lab)); color: var(--rk-you-ink); text-align: center; pointer-events: none; }
+.dv .fxrk.foe { border-image: var(--a-rk-foe); border-width: var(--a-rk-foe-bw); color: var(--rk-foe-ink); }
+.dv .fxtag { position: absolute; z-index: 42; display: none; pointer-events: none; white-space: nowrap; }
+/* The expedition wheel (fx-run.js): three figures on a stage, the neighbours dim at its sides, a row of stops. */
+.dv .fxwheel { position: absolute; z-index: 6; left: 50%; top: 110px; width: 700px; transform: translateX(-50%); padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+.dv .fxw-stage { position: relative; height: 176px; overflow: hidden; background: var(--t-inset, #120d18); border: 2px solid #0b0a0e; }
+.dv .fxw-g { position: absolute; left: 0; right: 0; top: 16px; display: flex; justify-content: center; gap: 8px; }
+.dv .fxw-g .pfig { width: 144px; height: 144px; }
+.dv .fxw-g .pfig img { left: 8px; width: 128px; height: 128px; }
+.dv .fxw-g .pfig .base { left: 16px; right: 16px; height: 28px; bottom: 6px; }
+.dv .fxw-mini { position: absolute; top: 56px; z-index: 1; width: 64px; height: 64px; opacity: .4; }
+.dv .fxw-mini.l { left: 10px; } .dv .fxw-mini.r { right: 10px; }
+.dv .fxw-mini img { width: 64px; height: 64px; display: block; }
+.dv .fxw-name { text-align: center; margin: 4px 0 0; }
+.dv .fxw-short { text-align: center; margin: 0; min-height: 46px; font-size: 19px; line-height: 1.2; color: var(--ink2, inherit); }
+.dv .fxw-stops { display: flex; justify-content: center; gap: 8px; }
+.dv .fxw-stops i { width: 12px; height: 12px; background: #3a3442; border: 2px solid #0b0a0e; }
+.dv .fxw-stops i.on { background: #e3b236; }
+.dv .fxw-acts { justify-content: center; }
+/* A Reading Room and a pact: a panel over the map, a dark plate for the sigil, the card beside it. */
+.dv .fxroom { position: absolute; z-index: 6; left: 50%; top: 150px; transform: translateX(-50%); padding: 14px 18px 18px; }
+.dv .fxroom-in { display: flex; gap: 20px; align-items: center; padding-top: 10px; }
+.dv .fxroom-in.one { justify-content: center; }
+.dv .fxsigil { width: 208px; height: 208px; flex: none; background: #120d18; border: 2px solid #0b0a0e; }
+.dv .fxrcard { width: 340px; }
+.dv .fxpcard { width: 360px; }
+/* The map's You plaque, lifted off its room to walk the way to the next. */
+.dv .fxyou { position: absolute; z-index: 41; display: none; pointer-events: none; white-space: nowrap; font: 400 13px/1 var(--f-lab); text-transform: uppercase; letter-spacing: .1em;
+  border-style: solid; border-image: var(--a-plq-you); border-width: var(--a-plq-you-bw); padding: 2px 6px 1px; color: var(--plq-you-ink); }

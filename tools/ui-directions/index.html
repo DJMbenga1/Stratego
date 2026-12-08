@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>None of Us May Wake: one interface, six floors</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Jacquarda+Bastarda+9&family=Jersey+10&family=Jersey+15&family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="directions.css">
+<link rel="stylesheet" href="fx.css">
+<style>
+/* The gallery round the prototypes: quiet and neutral, so it favours no direction. */
+html, body { margin: 0; background: #121116; color: #ddd6c4; font: 18px/1.35 'Jersey 10', monospace; }
+.g { max-width: 1520px; margin: 0 auto; padding: 22px 24px 80px; }
+.g h1 { font: 400 48px/1 'Jacquard 24', serif; color: #f0d98c; margin: 0 0 8px; }
+.g .lede { max-width: 92ch; color: #b8b0a0; margin: 0 0 6px; font-size: 19px; }
+.bar { position: sticky; top: 0; z-index: 50; background: #121116; padding: 10px 0; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; border-bottom: 2px solid #2a2832; margin-bottom: 18px; }
+.bar .grp { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.bar .grp > span { color: #857b6c; font-size: 15px; text-transform: uppercase; letter-spacing: .1em; margin-right: 4px; }
+.bar button { font: 18px/1 'Jersey 10', monospace; background: #24222c; color: #ddd6c4; border: 2px solid #3a3744; padding: 5px 10px; cursor: pointer; }
+.bar button.on { background: #f0d98c; color: #1a140a; border-color: #f0d98c; }
+.bar button:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+.pitch { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: baseline; margin: 0 0 14px; }
+.pitch .t { font: 400 40px/1 'Jacquard 24', serif; color: #f0d98c; grid-row: span 2; }
+.pitch h2 { margin: 0; font: 400 28px/1 'Jersey 15', monospace; color: #f4eed8; }
+.pitch p { margin: 0; color: #b8b0a0; max-width: 100ch; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr)); gap: 22px 18px; }
+.thumbs.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.th { display: grid; gap: 6px; text-decoration: none; color: inherit; }
+.th .cap { display: flex; justify-content: space-between; gap: 10px; color: #b8b0a0; font-size: 17px; }
+.th .cap b { color: #f4eed8; font-weight: 400; }
+.th .frame { position: relative; width: 100%; aspect-ratio: 1440 / 900; overflow: hidden; outline: 2px solid #2a2832; }
+.th:hover .frame, .th:focus-visible .frame { outline-color: #f0d98c; }
+.th .frame .dv { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.floorrow { display: grid; grid-template-columns: 200px 1fr 1fr; gap: 14px; align-items: start; padding: 14px 0; border-top: 2px solid #2a2832; }
+.floorrow h3 { font: 400 30px/1 'Jacquard 24', serif; color: #f0d98c; margin: 0 0 6px; }
+.floorrow .fi { font-size: 16px; color: #b8b0a0; margin: 0; }
+.floorrow .sw { display: flex; gap: 4px; margin-top: 8px; }
+.floorrow .sw i { width: 18px; height: 18px; display: block; outline: 2px solid #000; }
+.fxbar { display: flex; flex-wrap: wrap; gap: 4px 4px; margin: 0 0 10px; align-items: center; }
+.fxbar > span { color: #857b6c; font-size: 15px; text-transform: uppercase; letter-spacing: .1em; margin: 0 4px 0 10px; }
+.fxbar > span:first-child { margin-left: 0; }
+.fxbar button { font: 18px/1 'Jersey 10', monospace; background: #24222c; color: #ddd6c4; border: 2px solid #3a3744; padding: 5px 10px; cursor: pointer; }
+.fxbar button.on { background: #f0d98c; color: #1a140a; border-color: #f0d98c; }
+.fxnote { max-width: 100ch; color: #b8b0a0; margin: 0 0 12px; }
+.today img { width: 100%; display: block; outline: 2px solid #2a2832; }
+.notes { columns: 2 460px; column-gap: 32px; color: #b8b0a0; margin: 0 0 18px; }
+.notes p { margin: 0 0 10px; break-inside: avoid; }
+.notes b { color: #f4eed8; font-weight: 400; }
+body.full { background: #000; }
+body.full .g { max-width: none; padding: 0; }
+body.full .bar { position: static; padding: 8px; margin: 0; }
+body.bare .bar, body.bare .intro { display: none; }
+@media (max-width: 900px) { .thumbs.two { grid-template-columns: 1fr; } .floorrow { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="g">
+  <header class="intro">
+    <h1>One interface, six floors</h1>
+    <p class="lede">One kit for the whole interface, each part one material, so no screen looks like a separate feature. The owner chose D, Enamel &amp; Signal (8 Dec 2026); A to C stay here for comparison. Under it, each of the six floors is its own place: its passages carved through the floor's own matter on the map, its own battlefield, backdrop and light. Every screen is built from one markup and the game's own sprites and words. Effects plays the kills (blood on good ones), the finds by rarity, and the rest of the game in motion: the board, your army, and the descent between fights.</p>
+  </header>
+  <nav class="bar" aria-label="What to show">
+    <div class="grp" id="views"><span>View</span></div>
+    <div class="grp" id="dirs"><span>Direction</span></div>
+    <div class="grp" id="screens"><span>Screen</span></div>
+    <div class="grp" id="floors"><span>Floor</span></div>
+  </nav>
+  <div id="out"></div>
+</div>
+<script src="../../js/sprites.js"></script>
+<script src="../../js/art-units.js"></script>
+<script src="../../js/art-icons.js"></script>
+<script src="../../js/art-wrenhaven.js"></script>
+<script src="../../js/art-watch.js"></script>
+<script src="pixel.js"></script>
+<script src="data.js"></script>
+<script src="directions.js"></script>
+<script src="floors.js"></script>
+<script src="screens.js"></script>
+<script src="fx.js"></script>
+<script src="fx-board.js"></script>
+<script src="fx-run.js"></script>
+<script>
+(function () {
+  'use strict';
+  const DIR = UIDIR, FLO = UIFLOOR, SCR = UISCREENS, S = FD.Sprites;
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  // Every direction's and floor's art, drawn once into one stylesheet.
+  const st = document.createElement('style');
+  st.textContent = `:root{--s-eye:url(${S.url('i_eye')})}` + DIR.ids.map(DIR.css).join('\n') + FLO.ids.map(FLO.css).join('\n');
+  document.head.append(st);
+
+  const q = new URLSearchParams(location.search);
+  const state = { view: q.get('view') || 'dir', d: q.get('d') || 'enamel', s: q.get('s') || 'fight', f: +(q.get('f') || 3), full: q.has('full'), fx: q.get('fx') || 'upset', fPicked: q.get('view') === 'fx' && q.has('f') };
+  if (state.full) document.body.classList.add('full');
+  if (q.has('bare')) document.body.classList.add('bare');
+  const VIEWS = { dir: 'One direction', compare: 'Compare directions', floors: 'The six floors', fx: 'Effects', today: 'Today' };
+
+  function setUrl() {
+    const p = new URLSearchParams();
+    if (state.view !== 'dir') p.set('view', state.view);
+    p.set('d', state.d); p.set('s', state.s);
+    if (state.view !== 'fx' || state.fPicked) p.set('f', state.f);
+    if (state.view === 'fx') p.set('fx', state.fx);
+    if (state.full) p.set('full', '1');
+    history.replaceState(null, '', '?' + p);
+  }
+  function bar() {
+    const mk = (id, items, key, label) => {
+      const el = document.getElementById(id);
+      el.querySelectorAll('button').forEach(b => b.remove());
+      for (const [v, text] of items) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = text;
+        if (String(state[key]) === String(v)) b.classList.add('on');
+        b.setAttribute('aria-pressed', String(state[key]) === String(v));
+        b.onclick = () => { state[key] = key === 'f' ? +v : v; if (key === 'f' && state.view === 'fx') state.fPicked = true; draw(); };
+        el.append(b);
+      }
+    };
+    mk('views', state.full ? [['dir', 'Back to the gallery']] : Object.entries(VIEWS), 'view');
+    if (state.full) document.querySelector('#views button').onclick = () => { state.full = false; document.body.classList.remove('full'); draw(); };
+    mk('dirs', DIR.ids.map(id => [id, DIR.DIRS[id].meta.tag + '. ' + DIR.DIRS[id].meta.name]), 'd');
+    mk('screens', Object.entries(SCR.names), 's');
+    mk('floors', FLO.ids.map(n => [n, ROMAN[n - 1]]), 'f');
+  }
+  function thumb(d, s, f, caption, sub) {
+    const a = document.createElement('a');
+    a.className = 'th'; a.href = `?d=${d}&s=${s}&f=${f}&full=1`;
+    a.innerHTML = `<span class="cap"><b>${caption}</b><span>${sub || ''}</span></span><span class="frame"><span class="dvh"></span></span>`;
+    const dv = document.createElement('div');
+    a.querySelector('.dvh').replaceWith(dv);
+    SCR.render(dv, d, f, s);
+    return a;
+  }
+  function fit() {
+    if (state.view === 'fx') return;
+    document.querySelectorAll('.dv').forEach(dv => SCR.fitBoard(dv));
+    document.querySelectorAll('.th .frame').forEach(fr => { const dv = fr.querySelector('.dv'); if (dv) dv.style.transform = `scale(${fr.clientWidth / 1440})`; });
+  }
+  function pitch(d) {
+    const m = DIR.DIRS[d].meta;
+    return `<div class="pitch"><span class="t">${m.tag}</span><h2>${m.name} <span style="color:#857b6c">· ${m.material}</span></h2><p>${m.pitch}</p></div>`;
+  }
+  // The effects: one scene at a time, played in a loop (a pause at the end of each), or driven frame by frame
+  // by a recorder (?rec=1 leaves window.FXSCENE to it).
+  let fxRun = 0;
+  function fxView(out) {
+    const run = ++fxRun;
+    let grp = '';
+    const order = [...new Set(Object.values(UIFX.SCENES).map(s => s.group))];   // scenes come from three files: list them by group
+    const btns = Object.entries(UIFX.SCENES).sort((a, b) => order.indexOf(a[1].group) - order.indexOf(b[1].group)).map(([id, s]) => (s.group !== grp ? `<span>${grp = s.group}</span>` : '') + `<button type="button" data-fx="${id}" class="${id === state.fx ? 'on' : ''}">${s.name}</button>`).join('');
+    out.innerHTML = `<div class="fxbar">${btns}<button type="button" data-replay style="margin-left:10px">Replay</button></div>
+      <p class="fxnote">${UIFX.SCENES[state.fx].note}</p><div class="${state.full ? '' : 'th'}"><span class="${state.full ? '' : 'frame'}"><div class="dv"></div></span></div>`;
+    if (state.full) out.querySelector('.fxbar').style.margin = '8px';
+    const dv = out.querySelector('.dv');
+    if (!state.full) dv.style.transform = `scale(${out.querySelector('.frame').clientWidth / 1440})`;
+    out.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { state.fx = b.dataset.fx; draw(); });
+    UIFX.setup(dv, state.fx, { floor: state.fPicked ? state.f : undefined }).then(sc => {
+      if (run !== fxRun) return;
+      window.FXSCENE = sc; sc.frame(0);
+      if (q.has('rec')) return;
+      let t0 = performance.now();
+      out.querySelector('[data-replay]').onclick = () => { t0 = performance.now(); };
+      const tick = now => { if (run !== fxRun) return; const t = ((now - t0) / 1000) % (sc.dur + 1.2); sc.frame(t); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+  }
+  function draw() {
+    setUrl(); bar();
+    const out = document.getElementById('out');
+    out.innerHTML = '';
+    fxRun++;
+    if (state.view === 'fx') { fxView(out); return; }
+    if (state.full) {
+      const dv = document.createElement('div');
+      SCR.render(dv, state.d, state.f, state.s);
+      out.append(dv);
+      requestAnimationFrame(fit);
+      return;
+    }
+    if (state.view === 'dir') {
+      out.insertAdjacentHTML('beforeend', pitch(state.d));
+      const g = document.createElement('div'); g.className = 'thumbs two'; out.append(g);
+      for (const s of Object.keys(SCR.names)) g.append(thumb(state.d, s, state.f, SCR.names[s], `Floor ${ROMAN[state.f - 1]}`));
+    } else if (state.view === 'compare') {
+      const g = document.createElement('div'); g.className = 'thumbs two'; out.append(g);
+      for (const d of DIR.ids) { const m = DIR.DIRS[d].meta; g.append(thumb(d, state.s, state.f, `${m.tag}. ${m.name}`, m.material)); }
+    } else if (state.view === 'floors') {
+      out.insertAdjacentHTML('beforeend', pitch(state.d));
+      for (const n of FLO.ids) {
+        const F = FLO.F[n];
+        const row = document.createElement('section'); row.className = 'floorrow';
+        row.innerHTML = `<div><h3>${ROMAN[n - 1]}. ${F.name}</h3><p class="fi">${F.idea}</p><div class="sw"><i style="background:${F.light}"></i><i style="background:${F.accent}"></i><i style="background:${F.ink}"></i></div></div>`;
+        row.append(thumb(state.d, 'map', n, 'Map', F.map), thumb(state.d, 'fight', n, 'Battlefield', ''));
+        out.append(row);
+      }
+    } else if (state.view === 'today') {
+      out.innerHTML = `<div class="notes" id="todaynotes"></div><div class="thumbs two today">${['fight', 'map', 'spoils', 'reading', 'army', 'howto'].map(n => `<figure class="th" style="margin:0"><span class="cap"><b>${n}</b><span>the game today</span></span><img src="today/${n}.jpg" alt="The ${n} screen as the game draws it today" loading="lazy"></figure>`).join('')}</div>`;
+      document.getElementById('todaynotes').innerHTML = TODAY;
+    }
+    requestAnimationFrame(fit);
+  }
+  const TODAY = `<p><b>Five materials compete.</b> Oak and brass frames (map, army, wheel), violet stacks and drips (every room), cards on three tinted papers (blue recruits, pink relics, bone upgrades), a cream manuscript (How to play) and a green-stone board. Each was right where it was added; together they read as separate features.</p>
+    <p><b>The HUD changes shape.</b> It spans the window in a fight and shrinks to a centred bar elsewhere; the tabs say Map and Army on the map but Army overview in a fight.</p>
+    <p><b>The fight scatters its controls.</b> The fight's name, turn and log sit in the left column above your army; Start fight and the setups stack above the right column; Actions and Fight Rules are text tabs.</p>
+    <p><b>Every floor's map is the same sepia chart</b>, and every board sits in the same frame, though the floors already have their own ground and blocks.</p>`;
+  window.addEventListener('resize', fit);
+  draw();
+  document.fonts.ready.then(fit);
+})();
+</script>
+</body>
+</html>
