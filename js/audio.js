@@ -1,13 +1,21 @@
-/* None of Us May Wake: tiny WebAudio synth for sound effects, plus a quiet loop in the menus.
- * FD.Audio.play(name, opt); FD.Audio.muted = true|false; FD.Audio.setMenu(true|false). Starts on the first user gesture.
+/* None of Us May Wake: the game's sound. FD.Audio.play(name, opt); FD.Audio.muted = true|false;
+ * FD.Audio.setMenu(true|false); FD.Audio.music(floor, level); FD.Audio.musicOn = true|false. Starts on the first user
+ * gesture.
  * The menu loop plays on the title, its dialogs and the expedition picker without a break, and stops only when a descent
  * (or a single fight) begins; it starts from its beginning the next time the menus are reached.
- * No audio files but the title loop: every effect is made here. At most three effects ring at once; a fight's fanfare
- * (opt.lead) takes the voice that began first when all three are ringing, so it is never the one dropped. */
+ * The sound library (js/sound/, made and chosen in the Sound Lab, owner, 8 Dec 2026): a name that is one of its sounds
+ * (Lab.sounds: 'clash-win', 'sting-fight', ...) plays the version the owner chose (js/sound/picks.js); one chosen as
+ * silence plays nothing; one not chosen yet plays the game's older sound it replaces (its `now`), if it has one. The
+ * floor music is the library's too (one theme a floor, its level rising from the map to a fight to a master's fight),
+ * unless js/sound/music-files.js names a recording for the floor.
+ * The older sounds below (a tiny synth) stay for any name the library does not have. At most three of them ring at once;
+ * a fight's fanfare (opt.lead) takes the voice that began first when all three are ringing, so it is never the one
+ * dropped. */
 (function (root) {
   'use strict';
   const FD = root.FD = root.FD || {};
   let ctx = null, master = null;
+  let libOut = null, musicOut = null, sfxKit = null;   // the library's sounds and music (js/sound/), on their own chain
   let bus = null;   // the voice a sound is being made on now (its own gain into master, so it can be hushed)
   const out = () => bus || master;
   let menuTrack = null;
@@ -23,6 +31,144 @@
       master = ctx.createGain(); master.gain.value = 0.22; master.connect(ctx.destination);
     } catch (e) { ctx = null; }
     return ctx;
+  }
+
+  /* ---------- The sound library (js/sound/) ---------- */
+  const Lab = () => root.Lab || null;
+  // The library's sounds play at the level they were made at in the Sound Lab (matched there to the older sounds and the
+  // menu loop), through a limiter that should rarely act; the older sounds keep their own master gain.
+  function ensureLib() {
+    if (!ensure() || !Lab()) return null;
+    if (libOut) return ctx;
+    try {
+      libOut = ctx.createDynamicsCompressor();
+      libOut.threshold.value = -3; libOut.knee.value = 2; libOut.ratio.value = 12; libOut.attack.value = 0.002; libOut.release.value = 0.12;
+      libOut.connect(ctx.destination);
+      musicOut = ctx.createGain(); musicOut.gain.value = 1; musicOut.connect(libOut);
+      const fx = ctx.createGain(); fx.gain.value = 1; fx.connect(libOut);
+      sfxKit = Lab().kit(ctx, fx);
+    } catch (e) { libOut = null; return null; }
+    return ctx;
+  }
+  let byId = null;
+  const libSound = id => {
+    const L = Lab();
+    if (!L) return null;
+    if (!byId || byId.n !== L.sounds.length) { byId = { n: L.sounds.length, map: {} }; L.sounds.forEach(x => { byId.map[x.id] = x; }); }
+    return byId.map[id] || null;
+  };
+  // The version the owner chose for a sound: 'A', 'B' or 'C'; 'silence'; or null, not chosen yet.
+  function chosen(id) {
+    const L = Lab(), p = L && L.PICKS && L.PICKS[id];
+    if (!p) return null;
+    if (p.pick === 'silence') return 'silence';
+    return /^[A-C]$/.test(p.pick) ? p.pick : null;
+  }
+  // The library's voices: a sound already ringing is not begun again (unless opt.again), and no more than eight ring.
+  const LIB_VOICES = 8;
+  let libVoices = [];
+  function playLib(self, s, v, opt) {
+    if (!ensureLib()) return false;
+    const now = ctx.currentTime;
+    libVoices = libVoices.filter(x => x.end > now);
+    if (libVoices.some(x => x.id === s.id) && !(opt && opt.again)) return false;
+    if (libVoices.length >= LIB_VOICES && !(opt && opt.lead) && s.group !== 'stings') return false;
+    const len = s.len || 1;
+    libVoices.push({ id: s.id, end: now + Math.min(len, 1.5) });
+    // A sting lowers the floor music while it plays, and lets it back after.
+    if (s.group === 'stings' && musicOut) {
+      const g = musicOut.gain;
+      try { g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0.4, now + 0.25); g.setTargetAtTime(1, now + len * 0.8, 0.8); } catch (e) { /* ignore */ }
+    }
+    try { s.variants[v](sfxKit, now + 0.01, opt || {}); } catch (e) { return false; }
+    return true;
+  }
+
+  /* ---------- The floor music ---------- */
+  // The floor wanted (1 to 6, or null) and its level (0 the map and its rooms, 1 a fight, 2 a master's fight).
+  const want = { floor: null, level: 0 };
+  let playing = null;   // { floor, kind: 'synth', player } or { floor, kind: 'file', ... }
+  const MUSIC_FADE = 1.5;
+  // A floor's recording, if js/sound/music-files.js names one: { files: [map, fight, master] (a level with none plays the
+  // one below it), stems, volume }.
+  function recordingFor(floor) {
+    const F = FD.MUSIC_FILES || {}, spec = F['floor' + floor];
+    if (!spec) return null;
+    const o = typeof spec === 'string' ? { map: spec } : spec;
+    if (!o.map && !o.fight && !o.master) return null;
+    const files = [o.map, o.fight, o.master];
+    for (let i = 1; i < 3; i++) if (!files[i]) files[i] = files[i - 1];
+    for (let i = 1; i >= 0; i--) if (!files[i]) files[i] = files[i + 1];
+    const volume = Math.max(0, Math.min(1, o.volume != null ? o.volume : F.volume != null ? F.volume : MENU_VOL));
+    return { files, stems: !!o.stems, volume };
+  }
+  // Recordings fade by their elements' volume (a step every 50 ms), so a file needs no more than the menu loop does.
+  function fadeEl(el, to, secs, then) {
+    clearInterval(el.__fade);
+    const from = el.volume, steps = Math.max(1, Math.round(secs * 20));
+    let k = 0;
+    el.__fade = setInterval(() => {
+      k++;
+      try { el.volume = Math.max(0, Math.min(1, from + (to - from) * k / steps)); } catch (e) { /* ignore */ }
+      if (k >= steps) { clearInterval(el.__fade); if (then) then(); }
+    }, 50);
+  }
+  function newEl(src) {
+    try { const el = new Audio(src); el.loop = true; el.preload = 'auto'; el.volume = 0; return el; } catch (e) { return null; }
+  }
+  const playEl = el => { if (!el) return; const p = el.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); };
+  function startRecording(floor, rec, level) {
+    const it = { floor, kind: 'file', rec, level, els: {} };
+    if (rec.stems) {
+      // Stems: every level's file plays from the start together; a level fades its own in and the ones above it out.
+      [...new Set(rec.files)].forEach(src => { it.els[src] = newEl(src); playEl(it.els[src]); });
+      it.setLevel = (lv, secs) => {
+        it.level = lv;
+        const on = new Set(rec.files.slice(0, lv + 1));
+        for (const src in it.els) if (it.els[src]) fadeEl(it.els[src], on.has(src) ? rec.volume : 0, secs);
+      };
+    } else {
+      // One file at a time: a level with a file of its own crossfades to it from its beginning.
+      it.setLevel = (lv, secs) => {
+        it.level = lv;
+        const src = rec.files[lv];
+        if (it.src === src) return;
+        const old = it.src && it.els[it.src];
+        if (old) fadeEl(old, 0, secs, () => old.pause());
+        it.src = src;
+        const el = it.els[src] || (it.els[src] = newEl(src));
+        if (!el) return;
+        if (el.paused) { try { el.currentTime = 0; } catch (e) { /* ignore */ } playEl(el); }
+        fadeEl(el, rec.volume, secs);
+      };
+    }
+    it.setLevel(level, MUSIC_FADE);
+    it.stop = () => { for (const src in it.els) { const el = it.els[src]; if (el) fadeEl(el, 0, MUSIC_FADE, () => el.pause()); } };
+    return it;
+  }
+  function startSynth(floor, level) {
+    const L = Lab(), track = L && L.tracks.find(t => t.floor === floor);
+    if (!track || !ensureLib()) return null;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.connect(musicOut);
+    g.gain.setTargetAtTime(1, ctx.currentTime, MUSIC_FADE / 3);
+    const player = L.Player(ctx, g, track, { level, seed: (Math.random() * 1e9) | 0 }).start();
+    return {
+      floor, kind: 'synth', player, level,
+      setLevel(lv, secs) { this.level = lv; player.setLevel(lv, secs / 3); },
+      stop() { player.stop(MUSIC_FADE); setTimeout(() => { try { g.disconnect(); } catch (e) { /* ignore */ } }, (MUSIC_FADE + 3) * 1000); },
+    };
+  }
+  // Bring what plays in line with what is wanted (the floor and level, the mute, the Music setting, the menus).
+  function applyMusic(self) {
+    const floor = self.muted || !self.musicOn || self.menuOn ? null : want.floor;
+    if (playing && playing.floor !== floor) { playing.stop(); playing = null; }
+    if (!floor) return;
+    if (playing) { if (playing.level !== want.level) playing.setLevel(want.level, MUSIC_FADE); return; }
+    if (!ctx || ctx.state !== 'running') { ensure(); if (!ctx || ctx.state !== 'running') return; }   // until a gesture wakes the audio
+    const rec = recordingFor(floor);
+    playing = rec ? startRecording(floor, rec, want.level) : startSynth(floor, want.level);
   }
 
   function tone(freq, dur, opts) {
@@ -186,10 +332,20 @@
   FD.Audio = {
     muted: false,
     menuOn: false,
+    musicOn: true,
     // opt: what a sound takes (combo: { n }; lead: a fanfare, never dropped for want of a voice). Returns whether it
-    // played.
+    // played. A name of the library's plays the version chosen for it (above).
     play(name, opt) {
-      if (this.muted || !SOUNDS[name]) return false;
+      if (this.muted) return false;
+      const s = libSound(name);
+      if (s) {
+        const v = chosen(name);
+        if (v === 'silence') return false;
+        if (v && s.variants[v]) return playLib(this, s, v, opt);
+        if (!s.now || !SOUNDS[s.now]) return false;
+        name = s.now;
+      }
+      if (!SOUNDS[name]) return false;
       if (!ensure()) return false;
       const now = ctx.currentTime, lead = !!(opt && opt.lead);
       voices = voices.filter(v => v.end > now);
@@ -209,17 +365,40 @@
     },
     // The sounds ringing now (names, the first begun first): for tests and tools.
     ringing() { const now = ctx ? ctx.currentTime : 0; return voices.filter(v => v.end > now).map(v => v.name); },
-    // The sounds there are, and how long each rings (s): for tests and tools.
+    // The older sounds there are, and how long each rings (s): for tests and tools.
     names: () => Object.keys(SOUNDS),
     length: name => LEN[name] || 0.3,
-    unlock() { ensure(); tryMenu(this); },
+    // The library's sounds (ids), and the version chosen for one ('A', 'B', 'C', 'silence' or null): for tests and tools.
+    libraryNames: () => (Lab() ? Lab().sounds.map(x => x.id) : []),
+    chosen,
+    unlock() {
+      ensure();
+      tryMenu(this);
+      if (ctx && ctx.state !== 'running') ctx.resume().then(() => applyMusic(this)).catch(() => {});
+      else applyMusic(this);
+    },
     // on: the player is in the menus (the title, its dialogs, the expedition picker), not in a descent.
     setMenu(on) {
       const was = this.menuOn;
       this.menuOn = !!on;
       if (!on) stopMenu(was);
       else tryMenu(this);
+      applyMusic(this);
     },
+    // The floor music: floor 1 to 6 (null for none) and its level, 0 the map and its rooms, 1 a fight, 2 a master's
+    // fight. The same floor at another level changes the level (a fade); another floor fades one theme into the next.
+    // It waits for a gesture to wake the audio, for the menus to be left, for the mute and the Music setting.
+    music(floor, level) {
+      want.floor = floor >= 1 ? floor | 0 : null;
+      want.level = Math.max(0, Math.min(2, level | 0));
+      applyMusic(this);
+    },
+    // Apply the mute or the Music setting at once (the settings call it after changing either).
+    refresh() { if (this.muted) stopMenu(); else tryMenu(this); applyMusic(this); },
+    // What the floor music is doing: for tests and tools.
+    musicState: () => ({ want: Object.assign({}, want), floor: playing ? playing.floor : null, level: playing ? playing.level : null, kind: playing ? playing.kind : null }),
+    // A floor's recording as js/sound/music-files.js names it ({ files: [map, fight, master], stems, volume }), or null.
+    recordingFor,
     // The menu loop's volume (0 to 1): for tests and tools.
     menuVolume: () => MENU_VOL,
   };

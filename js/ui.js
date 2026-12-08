@@ -60,7 +60,8 @@
   // There are no experimental rules (the owner, 7 Dec 2026): every rule, relic and reward is a base rule of the game,
   // played in every descent (Engine.standardFlags is every flag), so Settings has no Experimental rules. A setting saved
   // with one (experimental) is dropped; a descent saved without a rule takes it as it loads (Run.sanitize).
-  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, anim: 'full', frames: false, lamp: true }, savedSettings || {}, { v: 5 });
+  // music: the floor music (js/sound/), apart from the rest of the sound (owner, 8 Dec 2026).
+  const settings = Object.assign({ deduce: 'off', enemyView: false, sound: true, music: true, anim: 'full', frames: false, lamp: true }, savedSettings || {}, { v: 5 });
   delete settings.experimental;
   // The base rules are the game's own: the rules pages read them before any descent is begun or loaded.
   if (C.applyRevisions) C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
@@ -68,6 +69,7 @@
   if (savedSettings && !(savedSettings.v >= 5)) store.set('facedown.settings', settings);
   const meta = Object.assign({ runs: 0, wins: 0, bestAct: 1, unlocked: {}, v: 0 }, store.get('facedown.meta', {}));
   SND.muted = !settings.sound;
+  SND.musicOn = settings.music !== false;
   const saveSettings = () => store.set('facedown.settings', settings);
   const saveMeta = () => store.set('facedown.meta', meta);
   // Once, when the old Depth ladder is still on the meta (docs/TERRORS.md 6): it carries over as open Terrors, and no seal is lit.
@@ -4126,7 +4128,16 @@
     }
     if (!modal && armyFocused && tab === 'army') restoreArmyControl(armyFocused);
     SND.setMenu(page !== 'run');   // the menu loop plays on every page before a descent
+    SND.music(...floorMusic());
     if (boardModel) gratDodge();   // Gratification: no word stays over the chosen soldier's plates
+  }
+  // The floor music for where the player is (js/audio.js, FD.Audio.music): the floor's theme on its map and rooms,
+  // risen a level in a fight and two in a master's; none in the menus or on a descent's end screen.
+  function floorMusic() {
+    if (page !== 'run' || !run || run.screen === 'over') return [null, 0];
+    const floor = Math.max(1, Math.min(6, run.act || 1));
+    if (run.screen !== 'fight' || !run.fight) return [floor, 0];
+    return [floor, run.fight.kind === 'boss' ? 2 : 1];
   }
   // What the main tab is called on each screen.
   const SCREEN_TAB = { stair: 'Stair', 'pact-stair': 'Stair', fight: 'Fight', map: 'Map', reward: 'Spoils', recruit: 'Recruit', shop: 'Trader', reading: 'Reading Room', camp: 'Rest', event: 'Event', over: 'Descent' };
@@ -6821,6 +6832,7 @@
         <label class="check" for="opt-lamp"><input type="checkbox" id="opt-lamp" data-set="lamp" ${settings.lamp ? 'checked' : ''}><span>Lantern light on the board</span></label>
         <label class="check" for="opt-enemyview"><input type="checkbox" id="opt-enemyview" data-set="enemyView" ${settings.enemyView ? 'checked' : ''}><span>Show what the horrors believe about your pieces</span></label>
         <label class="check" for="opt-sound"><input type="checkbox" id="opt-sound" data-set="sound" ${settings.sound ? 'checked' : ''}><span>Sound</span></label>
+        <label class="check" for="opt-music"><input type="checkbox" id="opt-music" data-set="music" ${settings.music !== false ? 'checked' : ''}${settings.sound ? '' : ' disabled'}><span>Floor music</span></label>
         ${inRun ? `<div class="row" style="margin-top:12px">${run.mode === 'run' && run.screen !== 'over' ? (modal.confirm ? '<button type="button" class="btn eld" data-act="abandon-yes">Yes, abandon it</button>' : '<button type="button" class="btn ghost" data-act="abandon">Abandon the descent</button>') : ''}<button type="button" class="btn ghost" data-act="title">Title screen</button></div>
           ${run.mode === 'run' ? '<p class="dim">The descent is saved in this browser. Resume it from the title screen.</p>' : ''}` : ''}`;
     } else if (modal.kind === 'sanity') {
@@ -8422,7 +8434,9 @@
       if (!k) return;
       settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
       SND.muted = !settings.sound;
+      SND.musicOn = settings.music !== false;
       SND.setMenu(page !== 'run');   // the menu loop plays on every page before a descent
+      SND.refresh();
       saveSettings();
       render();
     });
