@@ -52,6 +52,8 @@ test('every sound and floor has the owner\'s decision or waits on a round to com
   for (const t of Lab.tracks) assert.equal(P['music:' + t.id].pick, 'keep', `${t.id} kept`);
   for (const k of Object.keys(P)) assert.ok(k.startsWith('music:') ? Lab.tracks.some(t => 'music:' + t.id === k) : Lab.sounds.some(s => s.id === k), `${k} is a sound or a floor`);
   assert.equal(FD.Audio.chosen('ui-hover'), 'silence', 'the owner: "Silence."');
+  assert.equal(FD.Audio.chosen('brd-thinking'), 'silence', 'the owner: "Remove the tick while the horrors think."');
+  assert.deepEqual(plain(Lab.sounds.filter(x => P[x.id].pick === 'again').map(x => x.id)), [], 'nothing waits on a round to come');
   // A sound waiting on a round to come plays the older sound it replaces, if it has one.
   for (const s of Lab.sounds.filter(x => P[x.id].pick === 'again')) assert.ok(!s.now || FD.Audio.names().includes(s.now), `${s.id} falls back to ${s.now}`);
   // One theme a floor, each with three levels.
@@ -103,6 +105,12 @@ test('every library sound but the silent ones is played by the game (named in js
   // Every master's own waking is a master of the game's (the family's prefix builds it from the fight's master).
   const C = require('../js/content.js');
   for (const s of Lab.sounds.filter(x => /^hor-wake-/.test(x.id))) assert.ok(C.BOSSES[s.id.slice(9)], `${s.id} names a master`);
+  // The game asks the library for every sound by name: no moment is left on the older synth's beeps (round 4 gave each
+  // its own). Names built from a family's prefix are the families above.
+  const asked = [...ui.matchAll(/(?:SND\.play|cheer)\(\s*'([a-z0-9-]+)'/g)].map(m => m[1]);
+  assert.ok(asked.length > 100, 'the interface asks for its sounds by name');
+  assert.deepEqual([...new Set(asked.filter(n => !Lab.sounds.some(x => x.id === n)))], [], 'every sound asked for is in the library');
+  for (const m of ui.matchAll(/sound: '([a-z0-9-]+)'/g)) assert.ok(Lab.sounds.some(x => x.id === m[1]), `an omen's ${m[1]} is in the library`);
 });
 
 test('in the game: the floor music follows the menus, a descent\'s map and a fight, the Music setting, and a named recording', async t => {

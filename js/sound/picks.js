@@ -5,7 +5,9 @@
  * round the pick was made in (2: chosen among round 2's versions, which replaced round 1's), or the round still to come.
  * Keys are sound ids; music is keyed 'music:<track id>'. Round 2's picks came on 8 Dec 2026 ("for the floors music,
  * keep it all for now, but make it easy in the code for me to change it with external music files if I want to").
- * Round 3's picks came the same day: the seven sent back in round 2 each chosen, the floors kept. */
+ * Round 3's picks came the same day: the seven sent back in round 2 each chosen, the floors kept. Round 4 (round-4.js)
+ * was Claude's alone: "Add new sounds as you think appropriate. I don't want to review anymore. Remove the tick while
+ * the horrors think." */
 (function (root) {
   'use strict';
   const Lab = root.Lab;
@@ -74,7 +76,7 @@
     "brd-horror-step": { pick: "C", by: 'owner', round: 2 },
     "brd-your-turn": { pick: "A", by: 'owner', round: 2 },
     "brd-their-turn": { pick: "A", by: 'owner' },
-    "brd-thinking": { pick: "B", by: 'owner' },
+    "brd-thinking": { pick: "silence", by: 'owner', round: 4, note: "Remove the tick while the horrors think." },
     "brd-end-turn": { pick: "C", by: 'owner', round: 2 },
     "brd-extra": { pick: "C", by: 'owner', round: 2 },
     "brd-exploit": { pick: "C", by: 'owner', round: 2 },
@@ -236,5 +238,22 @@
     "exp-watch-ring": { pick: "B", by: 'claude', why: "lone bell and echo, haunting" },
     "exp-watch-vault": { pick: "A", by: 'claude', why: "run, leap, landing: real" },
     "exp-watch-grate": { pick: "A", by: 'claude', why: "grate dragged and dropped" },
+    // Round 4: the moments that still played the older synth sounds, one sound each, left to Claude ("Add new sounds as
+    // you think appropriate. I don't want to review anymore").
+    "brd-trade": { pick: "A", by: 'claude', round: 4, why: "two cups slid and set down" },
+    "brd-earth": { pick: "A", by: 'claude', round: 4, why: "a laden shelf dragged on stone" },
+    "brd-calling-card": { pick: "A", by: 'claude', round: 4, why: "a card flicked down, a cloth over a face" },
+    "brd-exchange": { pick: "A", by: 'claude', round: 4, why: "a ticket torn, a shop bell, a breath" },
+    "arr-relic": { pick: "A", by: 'claude', round: 4, why: "a seal pressed into wax" },
+    "arr-lens": { pick: "A", by: 'claude', round: 4, why: "a stone ring turned and set" },
+    "brd-rule": { pick: "A", by: 'claude', round: 4, why: "a pewter cup tapped, soft: it plays often" },
+    "brd-rule-major": { pick: "A", by: 'claude', round: 4, why: "a pewter bowl struck, lower" },
+    "brd-rule-rare": { pick: "A", by: 'claude', round: 4, why: "a far bell, voices rising" },
+    "clash-verdict": { pick: "A", by: 'claude', round: 4, why: "an iron seal stamped" },
+    "clash-heroic": { pick: "A", by: 'claude', round: 4, why: "a blow on a shield, a drum, a held fifth" },
+    "clash-odds": { pick: "A", by: 'claude', round: 4, why: "a blade driven home, two drums, a bell" },
+    "clash-risen": { pick: "A", by: 'claude', round: 4, why: "earth, a breath dragged in, a heart" },
+    "clash-ambush": { pick: "A", by: 'claude', round: 4, why: "a cloak thrown back, a strike, coins" },
+    "cond-tide": { pick: "A", by: 'claude', round: 4, why: "a wave into a flooded vault, pages lifting" },
   };
 })(typeof self !== 'undefined' ? self : this);

@@ -484,4 +484,7 @@
         oak(k, t + 0.5, 175, 0.07, { soft: 1500 });
       },
     });
+
+  // The building blocks, for the rounds after this one (round-4.js).
+  Lab.mat = { R, filt, out, src, burst, body, leather, felt, oak, stoneStep, iron, paper, cloth, drum, whisper, breath, farBell, play, fire, heart, tear, hone, drop };
 })(typeof self !== 'undefined' ? self : this);

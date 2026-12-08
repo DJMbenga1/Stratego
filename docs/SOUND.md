@@ -2,8 +2,9 @@
 
 The owner's sound and music pass (8 Dec 2026): "half the volume of the main menu music, and cause it to stay into all
 the menus from the main menu, including expedition selection", then "prototyping music for the floors and unique sound
-effects for all aspects of the game. I want to listen before implementation." Everything in the game was heard and
-chosen in the Sound Lab first.
+effects for all aspects of the game. I want to listen before implementation." Rounds 1 to 3 were heard and chosen by
+the owner in the Sound Lab; round 4 was left to Claude ("Add new sounds as you think appropriate. I don't want to review
+anymore"), and so is every sound after it: made in the Sound Lab, measured, and chosen by Claude (`by: 'claude'`).
 
 ## What plays
 
@@ -18,7 +19,9 @@ chosen in the Sound Lab first.
   beginning, a master waking, a fight won, flawless, lost, a master falling, the descent won and lost). A sting lowers
   the floor music while it plays.
 - **Effects**: every moment of the game that has one (the interface, the map's rooms, the lineup, the board, the clash,
-  finding out, the conditions, each expedition's actions, sanity, spoils and growth, the occult, the horrors).
+  finding out, the conditions, each expedition's actions, sanity, spoils and growth, the occult, the horrors). No moment
+  plays the older synth's beeps any more (`test/sound-library.test.js` checks that every sound the interface asks for
+  is in the library). The horrors thinking is shown, not heard (owner: "Remove the tick while the horrors think").
 
 All of it but the menu loop is made in the browser (no recordings): `js/sound/`, the Sound Lab's library.
 
@@ -30,7 +33,8 @@ All of it but the menu loop is made in the browser (no recordings): `js/sound/`,
 | `js/sound/music.js`, `music-2a.js`, `music-2b.js` | Round 1's floor music and stings; round 2's floors I to III and IV to VI (the ones played) and their stings |
 | `js/sound/sfx-a.js`, `sfx-b.js` | Round 1's effects, two versions (A, B) each |
 | `js/sound/sfx-2a.js`, `sfx-2b.js`, `sfx-2c.js` | Round 2: what the owner sent back, three versions (A, B, C) each |
-| `js/sound/round-3.js` | Round 3: what the owner sent back twice |
+| `js/sound/round-3.js` | Round 3: what the owner sent back twice; its materials are shared with later rounds (`Lab.mat`) |
+| `js/sound/round-4.js` | Round 4: one sound each for the moments still on the older synth (Claude's) |
 | `js/sound/picks.js` | **The owner's picks**: the version of each sound the game plays |
 | `js/sound/music-files.js` | **Recordings** to play in place of a floor's theme (none as shipped) |
 | `js/audio.js` | The game's sound: plays the chosen versions, the floor music, the menu loop, and the older synth |
@@ -82,6 +86,10 @@ picks** to send back.
   floor and chose 38 sounds; seven went back again.
 - Round 3: those seven, three versions each. The owner chose one of each and kept the floors: every sound now plays
   the version chosen, and nothing waits on another round.
+- Round 4 (Claude's, one version each): a relic's trade, the Pencilled Plan's shelf, the Boston Calling Card, the
+  Pawnbroker's Ticket, a relic's choice in the setup, the Masonry Lens, a rule's name by its weight (minor, major,
+  rare), the rule that decided a clash, the feats A Heroic Defence, Against the Odds and Risen, an ambush, and the tide
+  turning. The horrors' thinking tick was made silent.
 
 ## The meter
 

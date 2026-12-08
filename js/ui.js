@@ -1175,7 +1175,7 @@
     ui.tradeA = null; ui.tradeB = null;
     if (ev) {
       const fired = Engine.firedFor(ev, 'player'), e = fired.find(f => f.rule === t.src);
-      setReport([firedLine(e, C.tradeReport(t.src, at, bt, swap))].concat(fired.filter(f => f !== e).map(f => firedLine(f)))); SND.play('shuffle');
+      setReport([firedLine(e, C.tradeReport(t.src, at, bt, swap))].concat(fired.filter(f => f !== e).map(f => firedLine(f)))); SND.play('brd-trade');
       return paceFree(ev, before);
     }
     return render();
@@ -1759,10 +1759,9 @@
       if (!F.pending) hand();
       else (slide ? slide.painted : Promise.resolve()).then(() => paceAt(base(), hand, PACE.handoverWait * presK(), true));
     }
-    let tock = 0;
-    const tick = () => { if (!live() || !ui.thinking) return; cheer('brd-thinking', { again: true }); tock = setTimeout(tick, 1000); };
+    // The horrors thinking is shown, never heard (the owner, 8 Dec 2026: "Remove the tick while the horrors think").
     const hint = setTimeout(() => {
-      if (live()) { ui.thinking = true; updateFightStatus(); tick(); }
+      if (live()) { ui.thinking = true; updateFightStatus(); }
     }, (slide?.duration ?? pause) + lead + THINK.show);
     holdIdle(t);
     function slice() {
@@ -1775,7 +1774,7 @@
       else setTimeout(slice, 0);
     }
     async function finish(thought) {
-      clearTimeout(hint); clearTimeout(tock);
+      clearTimeout(hint);
       releaseIdle(t);
       paceMark('thought', { ms: performance.now() - t0, worker: !!onWorker, pause });
       if (slide) await slide.painted;
@@ -2986,13 +2985,13 @@
     sigLater(SIG.extra * k, () => el.remove());
   }
   // A feat: the title card over the board, its sound, a burst at its square and a restrained shake.
-  const FEAT_SOUND = { assassin: 'clash-assassin', heroic: 'feat-heroic', odds: 'feat-odds', stroke: 'clash-stroke', risen: 'feat-risen' };
+  const FEAT_SOUND = { assassin: 'clash-assassin', heroic: 'clash-heroic', odds: 'clash-odds', stroke: 'clash-stroke', risen: 'clash-risen' };
   // An extra action given: yours (Exploitation's step its own), or theirs.
   const extraSound = x => (x.side !== 'player' ? 'hor-extra' : x.src === 'exploit' ? 'brd-exploit' : 'brd-extra');
-  // A rule's name over a soldier: the horrors' voice, an expedition's own rule, or the older chime by its weight.
+  // A rule's name over a soldier: the horrors' voice, an expedition's own rule, or a rule's tap by its weight.
   const CARD_SOUND = { mob: 'exp-kennel-mob', kennel: 'exp-kennel-out', steam: 'exp-works-steam', bellSnare: 'exp-watch-ring' };
   const cardSound = card => (card.side === 'enemy' ? 'hor-voice' : CARD_SOUND[card.first && card.first.rule]
-    || (card.weight === 'rare' ? 'ability-rare' : card.weight === 'major' ? 'ability-major' : 'ability'));
+    || (card.weight === 'rare' ? 'brd-rule-rare' : card.weight === 'major' ? 'brd-rule-major' : 'brd-rule'));
   const FEAT_BURST = { assassin: ['ink', 'brass'], heroic: ['brass', 'dust'], odds: ['brass', 'brass'], stroke: ['scrap', 'ink'], risen: ['mote', 'mote'] };
   function sigFeatShow(f, k) {
     const housing = $('.housing'), g = game();
@@ -3022,9 +3021,9 @@
       const paid = run && run.mode === 'run' ? `+${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}` : '';
       // The relics that add to what it pays light with it.
       const relics = run ? [...new Set(run.relics || [])].filter(id => C.RELICS[id] && C.RELICS[id].run && (C.RELICS[id].run.ambushSilver || C.RELICS[id].run.ambushSanity)) : [];
-      out.push({ kind: 'ambush', words: 'Ambush!', sub: paid, side: 'player', at: ev.to || null, sound: 'ambush', relics });
+      out.push({ kind: 'ambush', words: 'Ambush!', sub: paid, side: 'player', at: ev.to || null, sound: 'clash-ambush', relics });
     }
-    if (ev.tide) out.push({ kind: 'tide', words: 'The tide turns', side: 'enemy', at: null, sound: 'reveal' });
+    if (ev.tide) out.push({ kind: 'tide', words: 'The tide turns', side: 'enemy', at: null, sound: 'cond-tide' });
     if (ev.shuffled && !ev.woke) out.push({ kind: 'shift', words: 'It shifts', side: 'enemy', at: null, sound: 'hor-twist-shuffle' });
     return out;
   }
@@ -3927,7 +3926,7 @@
       }
       for (const v of (S && S.verdict) || []) {
         clashVerdict(vs, v);
-        cheer(v.id === 'formation' ? 'exp-army-formation' : v.id === 'pack' ? 'exp-kennel-pack' : 'verdict', { again: true });
+        cheer(v.id === 'formation' ? 'exp-army-formation' : v.id === 'pack' ? 'exp-kennel-pack' : 'clash-verdict', { again: true });
         sigGlint(v.relics, SCENE.k);
         await sWait(SIG.verdict / scale);
         if (SCENE.skip) { vs.remove(); return skipped(); }
@@ -5692,7 +5691,7 @@
       if (t) {
         ui.earthMode = false; ui.earthFrom = null;
         const before = snapshot(), ev = Run.useAction(run, 'movingEarth', t);
-        if (ev) { SND.play('move'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
+        if (ev) { SND.play('brd-earth'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
         return render();
       }
     }
@@ -7882,7 +7881,7 @@
         ui.sel = null; return render();
       }
       case 'scoutmode': ui.scoutMode = !ui.scoutMode; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
-      case 'eyes': { const g = game(); Engine.deployAction(g, 'player', 'eyes', !g.mods.player.eyesTurned); SND.play('select'); return render(); }
+      case 'eyes': { const g = game(); Engine.deployAction(g, 'player', 'eyes', !g.mods.player.eyesTurned); SND.play('arr-lens'); return render(); }
       case 'prod': ui.prodMode = !ui.prodMode; ui.prodBy = ui.prodMode && ui.sel ? ui.sel : null; ui.sel = null; ui.sleightMode = false; ui.tradeMode = false; ui.fortifyMode = false; return render();
       case 'trade': {
         ui.tradeMode = !ui.tradeMode; ui.tradeB = null; ui.sleightMode = false; ui.prodMode = false; ui.fortifyMode = false;
@@ -7910,7 +7909,7 @@
         if (!t) return render();
         ui.facePick = null;
         const before = snapshot(), ev = Run.useAction(run, 'bostonCallingCard', t);
-        if (ev) { SND.play('select'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
+        if (ev) { SND.play('brd-calling-card'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
         return render();
       }
       case 'exchange-pick': {
@@ -7926,7 +7925,7 @@
         if (!ui.exchangeAsk) { ui.exchangeAsk = true; ui.exchangePick = t; return render(); }
         ui.exchangeAsk = false; ui.exchangePick = null;
         const before = snapshot(), ev = Run.useAction(run, 'cursedExchange', t);
-        if (ev) { SND.play('select'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
+        if (ev) { SND.play('brd-exchange'); setReport(Engine.firedFor(ev, 'player').map(e => firedLine(e)), null, before.turn); return paceFree(ev, before); }
         return render();
       }
       case 'raise-pick': {
@@ -8246,18 +8245,18 @@
       case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('exp-army-orders'); return render(); }
       case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
       case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('exp-works-couple'); return render(); }
-      case 'falseKing': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'falseKing', sel.id)) SND.play('select'); return render(); }
-      case 'mirrorBattalion': case 'companyOfOne': case 'centralFurnace': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', act, sel.id)) SND.play('select'); return render(); }
+      case 'falseKing': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'falseKing', sel.id)) SND.play('arr-relic'); return render(); }
+      case 'mirrorBattalion': case 'companyOfOne': case 'centralFurnace': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', act, sel.id)) SND.play('arr-relic'); return render(); }
       case 'reliquary': {
         const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
         if (!sel) return render();
         const keys = Engine.reliquaryHeld(g, 'player').concat([null]), pair = Engine.reliquaryOf(g, 'player').pairs.find(x => x.at === sel.id);
         const next = keys[(keys.indexOf(pair ? pair.key : null) + 1) % keys.length];
-        if (Engine.deployAction(g, 'player', 'reliquaryFlesh', { at: sel.id, key: next })) SND.play('select');
+        if (Engine.deployAction(g, 'player', 'reliquaryFlesh', { at: sel.id, key: next })) SND.play('arr-relic');
         return render();
       }
-      case 'parliament': { const g = game(), m = g && g.memo && g.memo.player && g.memo.player.parliament; if (m && m.offers.length) { const cur = m.pick || m.offers[0]; Engine.deployAction(g, 'player', 'parliamentFools', m.offers[(m.offers.indexOf(cur) + 1) % m.offers.length]); SND.play('select'); } return render(); }
-      case 'poachersGlove': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'poachersGlove', sel.id)) SND.play('select'); return render(); }
+      case 'parliament': { const g = game(), m = g && g.memo && g.memo.player && g.memo.player.parliament; if (m && m.offers.length) { const cur = m.pick || m.offers[0]; Engine.deployAction(g, 'player', 'parliamentFools', m.offers[(m.offers.indexOf(cur) + 1) % m.offers.length]); SND.play('arr-relic'); } return render(); }
+      case 'poachersGlove': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'poachersGlove', sel.id)) SND.play('arr-relic'); return render(); }
       case 'buyoff': {
         const before = snapshot(), ev = Run.useAction(run, 'buyoff', null);
         if (!ev) return render();

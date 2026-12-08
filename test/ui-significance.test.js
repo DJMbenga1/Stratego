@@ -152,8 +152,8 @@ test('a clash ticks your rank a step at a time, each named, its relic lit; then 
     // Its sounds (the library's ids): the support's own, then the next step's tick; the ability's; the chain's bell;
     // Exploitation's extra step.
     const snd = await page.evaluate(() => window.__snd.slice());
-    for (const n of ['clash-support', 'clash-rank-up:2', 'ability-major', 'cond-combo:3', 'brd-exploit']) assert.ok(snd.includes(n), 'sound: ' + n);
-    assert.ok(snd.indexOf('clash-support') < snd.indexOf('clash-rank-up:2') && snd.indexOf('clash-rank-up:2') < snd.indexOf('ability-major'));
+    for (const n of ['clash-support', 'clash-rank-up:2', 'brd-rule-major', 'cond-combo:3', 'brd-exploit']) assert.ok(snd.includes(n), 'sound: ' + n);
+    assert.ok(snd.indexOf('clash-support') < snd.indexOf('clash-rank-up:2') && snd.indexOf('clash-rank-up:2') < snd.indexOf('brd-rule-major'));
     assert.equal(snd.filter(n => n === 'clash-support').length, 1, 'the support sounded once, in the clash');
     // The board is open again once it has all been told, the extra move waiting.
     await ready(page);
@@ -235,7 +235,7 @@ test('a feat has its title card once a fight: your 1 strikes their 7 down (Assas
     });
     assert.ok(off, 'the soldier stays in sight');
     const snd = await page.evaluate(() => window.__snd.slice());
-    assert.ok(snd.includes('clash-assassin') && snd.includes('verdict'), 'its sounds');
+    assert.ok(snd.includes('clash-assassin') && snd.includes('clash-verdict'), 'its sounds');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
@@ -472,7 +472,7 @@ test('the seldom feats have their cards: A Heroic Defence, Against the Odds, Two
       assert.ok(B.filter(b => /fx-step|fx-verdict|ab-float/.test(b.cls)).every(b => b.t < feat.t), kind + ': the card comes last');
       if (kind === 'risen') assert.ok(B.some(b => /ab-float/.test(b.cls) && /rare/.test(b.cls) && b.t < feat.t), 'the raise named before the card');
       await page.waitForTimeout(100);
-      assert.ok((await page.evaluate(() => window.__snd.slice())).includes(kind === 'stroke' ? 'clash-stroke' : 'feat-' + kind), kind + ': its sound');
+      assert.ok((await page.evaluate(() => window.__snd.slice())).includes('clash-' + kind), kind + ': its sound');
       assert.deepEqual(errors, []);
       await page.close();
     }
@@ -518,8 +518,8 @@ test('the old big words are beats: an ambush, the tide and a shift, each on its 
       else await page.waitForFunction(() => window.__snd.includes('hor-twist-shuffle'), null, { timeout: 15000 });
       await ready(page);
       const B = await beats(page), omens = B.filter(b => /\bomen\b/.test(b.cls));
-      const snd = await page.evaluate(() => window.__snd.filter(n => ['ambush', 'reveal', 'hor-twist-shuffle'].includes(n)));
-      assert.deepEqual(snd, ['ambush', 'reveal', 'hor-twist-shuffle'], anim + ': each sounded once, in order');
+      const snd = await page.evaluate(() => window.__snd.filter(n => ['clash-ambush', 'cond-tide', 'hor-twist-shuffle'].includes(n)));
+      assert.deepEqual(snd, ['clash-ambush', 'cond-tide', 'hor-twist-shuffle'], anim + ': each sounded once, in order');
       assert.equal(await page.evaluate(() => window.__loose), 0, 'no word over the whole screen');
       if (anim === 'full') {
         assert.deepEqual(omens.map(b => [b.cls, b.text]), [['feat omen you f-ambush', 'Ambush!+6 silver'], ['feat omen foe f-tide', 'The tide turns'], ['feat omen foe f-shift', 'It shifts']]);
