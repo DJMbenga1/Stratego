@@ -515,6 +515,37 @@ test('a master\'s fall: its fanfare in place of the victory\'s, torn pages, "Mas
   } finally { await browser.close(); }
 });
 
+// The Floor II freeze (owner, 8 Dec 2026): a won fight in which a rule of yours with no icon of its own had fired (a
+// soldier's new ability, xNewAbilities) threw as the end card listed it, so the Volume was taken and no card came. The
+// card shows, its Battle details list the rule with the rules' common mark, and Continue leads on to the reward.
+test('a won fight\'s end card shows when a rule of yours with no icon of its own fired in it', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    const run = descentFight(5);
+    board(run, [
+      ['seven', 'player', q => q.type === 'warlord', 1, 6],
+      ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ['book', 'player', q => q.type === 'banner', 6, 0],
+      ['other', 'enemy', mover(), 0, 0],
+    ]);
+    run.fight.fired = { 'xNewAbilities|player': 2 };
+    const { page, errors } = await open(browser, run);
+    await ready(page);
+    await cell(page, 1, 6).click();
+    await cell(page, 0, 6).click();
+    await page.locator('.endcard').waitFor({ state: 'attached', timeout: 30000 });
+    assert.equal((await page.locator('.endcard h2').textContent()).trim(), 'Victory');
+    const rows = page.locator('.endcard .af-firings li');
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.first().textContent(), /An ability×2/);
+    assert.equal(await rows.first().locator('img.spr').count() > 0, true, 'drawn with a sprite, never a missing name');
+    await page.locator('.endcard [data-act="continue-fight"]').click();
+    await page.locator('[data-act="reward"]').first().waitFor({ timeout: 10000 });
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('the Breach and the Breaking: Held the line and its call, the Breaking near, They break; the end card names the way it was won', async t => {
   const browser = await launch(t);
   if (!browser) return;
