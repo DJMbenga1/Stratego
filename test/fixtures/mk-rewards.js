@@ -10,6 +10,9 @@
  * pool; with them taken out every case matched the record before exactly.
  * Taken again for its Milestone 5 (8 Dec 2026): seven relics of the minds with no flag joined every pool; with them
  * taken out every case matched the record before exactly.
+ * Taken again for the expedition audit (8 Dec 2026): four events joined the Dig's and the Kennel's rooms (the Fallen
+ * Gallery, the Old Trench, the Whelping Box, the Rat-Pit), so 59 of their cases meet another event; with those events
+ * taken out every case matched the record before exactly (the artefacts are never in a pool).
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-rewards.js  */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
