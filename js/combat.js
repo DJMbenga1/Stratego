@@ -497,7 +497,8 @@
           // a square that ignored one would tell the other side it is a trap. Its follow-up may be declined (Z), so one
           // with no legal move is said as passed up (popQueue), never as nothing.
           fx.memo('enemy', 'manuscript', { r: M.r, c: M.c, by: side });
-          fx.reveal(ctx.mover.id, 'rule');
+          // The Copyist's Gloves (an accession, js/accessions.js): the reader is not shown.
+          if (!(s.mods[side] && s.mods[side].copyistsGloves)) fx.reveal(ctx.mover.id, 'rule');
           queueExtra(s, side, { lock: { not: [ctx.mover.id] }, optional: true, src: 'manuscript' });
           return { ids: [ctx.mover.id], data: { kind: 'manuscript' } };
         },
@@ -544,6 +545,42 @@
       // is left alone from then on.
       return [a, b].filter(Boolean).map(x => ({ r: x.r, c: x.c, lake: Engine.isLake(s, x.r, x.c) }));
     }
+    // The passages that may change now: not gone (another rule changed one since), nothing on it; each with the state
+    // it would change to.
+    function shelvesReady(s) {
+      const S = s.memo && s.memo.enemy && s.memo.enemy.shelves, ready = [];
+      if (!S) return ready;
+      for (const x of S.cells) {
+        const lake = Engine.isLake(s, x.r, x.c);
+        if (x.gone || lake !== x.lake) continue;
+        const busy = Engine.pieceAt(s, x.r, x.c) || Engine.poolAt(s, x.r, x.c) || (s.burrow || []).some(([br, bc]) => br === x.r && bc === x.c);
+        if (!busy) ready.push({ r: x.r, c: x.c, lake: !lake });
+      }
+      // They change together if the board stays in one piece after (no passage cut off, none opening into a pocket);
+      // otherwise the first that can change alone does, and the other stays as it is this time.
+      let go = connected(s, ready) ? ready : [];
+      if (!go.length && ready.length > 1) { const one = ready.find(x => connected(s, [x])); go = one ? [one] : []; }
+      return go;
+    }
+    /* The Shelves change now: on their round (timed: the next change four rounds on), or by the Stack Key (js/accessions.js:
+     * their count of rounds goes on as it was). Returns the squares changed. */
+    function shiftShelves(s, fx, timed) {
+      const S = s.memo.enemy && s.memo.enemy.shelves;
+      if (!S) return [];
+      const go = shelvesReady(s), changed = [], cells = [];
+      for (const x of S.cells) {
+        const lake = Engine.isLake(s, x.r, x.c);
+        if (x.gone || lake !== x.lake) { cells.push(Object.assign({}, x, { gone: true })); continue; }
+        if (!go.some(y => y.r === x.r && y.c === x.c)) { cells.push(Object.assign({}, x)); continue; }
+        fx.terrain(x.r, x.c, !lake);
+        cells.push({ r: x.r, c: x.c, lake: !lake });
+        changed.push({ r: x.r, c: x.c, open: lake });
+      }
+      if (timed || changed.length) fx.memo('enemy', 'shelves', { cells, next: timed ? S.next + SHELF_EVERY : S.next, changes: (S.changes || 0) + 1 });
+      return changed;
+    }
+    Engine.shelvesReady = shelvesReady;
+    Engine.shiftShelves = shiftShelves;
     defineRule({
       id: 'shelves', mod: 'shelves',
       on: {
@@ -561,28 +598,7 @@
           // turnCount counts the round just ended until checkEnd moves it on: the change lands as round `next` begins.
           if (s.turnCount + 1 === S.next - 1) return { ids: [], data: { kind: 'shelvesWarn', next: S.next } };
           if (s.turnCount + 1 !== S.next) return;
-          // The passages that may change: not gone (another rule changed one since), nothing on it.
-          const ready = [];
-          for (const x of S.cells) {
-            const lake = Engine.isLake(s, x.r, x.c);
-            if (x.gone || lake !== x.lake) continue;
-            const busy = Engine.pieceAt(s, x.r, x.c) || Engine.poolAt(s, x.r, x.c) || (s.burrow || []).some(([br, bc]) => br === x.r && bc === x.c);
-            if (!busy) ready.push({ r: x.r, c: x.c, lake: !lake });
-          }
-          // They change together if the board stays in one piece after (no passage cut off, none opening into a
-          // pocket); otherwise the first that can change alone does, and the other stays as it is this time.
-          let go = connected(s, ready) ? ready : [];
-          if (!go.length && ready.length > 1) { const one = ready.find(x => connected(s, [x])); go = one ? [one] : []; }
-          const changed = [], cells = [];
-          for (const x of S.cells) {
-            const lake = Engine.isLake(s, x.r, x.c);
-            if (x.gone || lake !== x.lake) { cells.push(Object.assign({}, x, { gone: true })); continue; }
-            if (!go.some(y => y.r === x.r && y.c === x.c)) { cells.push(Object.assign({}, x)); continue; }
-            fx.terrain(x.r, x.c, !lake);
-            cells.push({ r: x.r, c: x.c, lake: !lake });
-            changed.push({ r: x.r, c: x.c, open: lake });
-          }
-          fx.memo('enemy', 'shelves', { cells, next: S.next + SHELF_EVERY, changes: (S.changes || 0) + 1 });
+          const changed = shiftShelves(s, fx, true);
           return changed.length ? { ids: [], data: { kind: 'shelvesShift', changed } } : undefined;
         },
       },
@@ -692,9 +708,12 @@
       for (const p of s.pieces) if (p.owner === side && !p.alive && p.type && INFO[p.type] && INFO[p.type].mover) n--;
       return Math.max(0, n) + kennelWaiting(s, side);
     }
+    // The Broken Colours (an accession): the other side's line one higher a copy, never at or past its whole army.
+    const colours = (s, sd) => Math.min(Engine.MANY, Engine.copies(s.mods[opponent(sd)], 'brokenColours'));
     function routStart(s) {
       const n = { player: routCount(s, 'player'), enemy: routCount(s, 'enemy') };
-      return { n, t: { player: routLine(n.player), enemy: routLine(n.enemy) }, near: { player: false, enemy: false }, said: false };
+      const line = sd => { const t = routLine(n[sd]), k = colours(s, sd); return k ? Math.max(t, Math.min(n[sd] - 1, t + k)) : t; };
+      return { n, t: { player: line('player'), enemy: line('enemy') }, near: { player: false, enemy: false }, said: false };
     }
     function routMemo(s) {
       const m = s.memo.enemy;

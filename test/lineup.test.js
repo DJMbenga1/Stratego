@@ -240,8 +240,9 @@ test('on an event Dismiss is never open (nothing needs room); the Kennel cannot 
 test('review: the printed lines say what the code does (depth 1, Floor VI 7s, the Gamekeeper’s Tripwire), and the slip shows only where a piece is offered', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
-  assert.ok(!/one more mover/.test(C.TERRORS[3].line));
-  assert.match(C.TERRORS[3].line, /Floor VI/);
+  // The Host Swells, a reserve since the new Terror ladder (docs/TERRORS.md 15).
+  assert.ok(!/one more mover/.test(C.TERROR_RESERVES.swell.line));
+  assert.match(C.TERROR_RESERVES.swell.line, /Floor VI/);
   for (const t of [ui, readme]) assert.match(t, /Turncoats/);
   for (const t of [C.RELICS.tripwire.howto, readme]) { assert.ok(!/keeps a trap on the board/.test(t)); }
   assert.match(C.RELICS.tripwire.howto, /lineup you lock without one stays/);

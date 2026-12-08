@@ -2,8 +2,14 @@
 
 8 December 2026. The owner asked for two audits: "audit for new relics, mutations, rites, etc. that use features that
 haven't been used yet. These will be unlockable features in the game", and "audit the terrors and see if there's any
-way to improve them". This file is both audits and a proposal. **Nothing here is built.** Every number is a first guess,
-and every name is a draft. The owner chooses what to build.
+way to improve them". This file is both audits and a proposal.
+
+**Status (8 December 2026): built.** The owner took all of it ("Add and fix it all. We can add the unlock system for
+future use but I want everything unlocked for me right now"), and asked for new Terrors in place of the old five. The
+fix pass, the Register (`docs/ACCESSIONS.md`, with `ALL_ACCESSIONS_OPEN` dealing every entry for now), the new Terror
+ladder (`docs/TERRORS.md` section 15) and all 47 accessions are in the game; `docs/ACCESSIONS.md` section 6 lists where
+each batch lives. Names and numbers below are the proposal's; where the build changed one, the code and
+`docs/ACCESSIONS.md` are right.
 
 The working reports behind it, with every file and line reference, are kept in
 `docs/design-support/unlocks-audit/` (`fight.md`, `run.md`, `terrors.md`). File and line references, here and there,
@@ -616,5 +622,5 @@ the Floor VI copy did more than its text (T5).
 3. The fix pass for the Terrors (6.4 A), and B1-B3: none of these is a balance decision. B1 moves the seeded reward
    draws.
 4. Which of the Terror revisions to take (6.4 B), and whether to add the Vault Keeps Both or They Watch Closer.
-5. Whether a variant keeps its own Terrors (5.9, item 45).
+5. Whether a variant keeps its own Terrors (5.9, item 45). Built: it shares its expedition's ladder and seals.
 6. When to close `ALL_EXPEDITIONS_OPEN` (B2).

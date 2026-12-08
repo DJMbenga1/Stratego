@@ -127,14 +127,14 @@ test('a master with an ordeal: its asleep twists go, its doctrine and wake stay;
   assert.deepEqual(w.twists, []);
   for (const id of Object.keys(C.BOSSES)) assert.deepEqual((C.BOSSES[id].twists || []).map(t => t.kind).filter(k => k !== 'climb'), [], id + ' keeps no asleep twist');
   assert.deepEqual(C.BOSSES.climber.twists, [{ kind: 'climb' }]);
-  // Light Sleepers, a reserve, brings the Turning Glass a turn sooner. Shipped Terror 3 seals it instead.
+  // Light Sleepers, a reserve, brings the Turning Glass a turn sooner. Sealed Ordeals (a reserve since 8 Dec 2026) seals it.
   const d3 = Run.newRun({ seed: 2, bot: true, reserves: ['lightSleepers'] });
   d3.bosses[6] = 'sleeper'; d3.ordeals[6] = { id: 'turningGlass', second: null, boss: 'sleeper' };
   assert.deepEqual(Run.ordealsFor(d3, 6)[0].params, { n: 1 });
-  const sealed = Run.newRun({ seed: 2, terror: 3 });
+  const sealed = Run.newRun({ seed: 2, bot: true, reserves: ['sealed'] });
   sealed.bosses[6] = 'sleeper'; sealed.ordeals[6] = { id: 'turningGlass', second: 'familyLikeness', boss: 'sleeper' };
   assert.equal(Run.ordealsFor(sealed, 6)[0].sealed, true);
-  assert.equal(Run.ordealsFor(sealed, 6).length, 1, 'the second ordeal waits for Terror 5');
+  assert.equal(Run.ordealsFor(sealed, 6).length, 1, 'the second ordeal waits for Two Ordeals');
   // The fight carries it: the lineup's preview, the locked game, and the flag its rule is held by.
   const f = K.fightRun(11, { floor: 3, kind: 'boss', boss: 'vigil' });
   assert.equal(f.fight.ordeals[0].id, 'frost');
@@ -440,8 +440,8 @@ test('saves: version 7; a version 6 save is dealt its ordeals on its own stream,
   assert.deepEqual(copy, JSON.parse(JSON.stringify(g)));
 });
 
-test('the Terrors\' hooks (built as data, off until the Terrors pass): a second ordeal, sealed until the battle begins', () => {
-  assert.deepEqual(C.ORDEAL_TERRORS, { seal: 3, second: 5 });
+test('the ordeals\' reserves: a second ordeal, sealed until the battle begins', () => {
+  assert.deepEqual(C.ORDEAL_TERRORS, { seal: 'sealed', second: 'two' });
   let run = null;
   for (let seed = 1; seed < 80 && !run; seed++) { const r = Run.newRun({ seed }); if (r.ordeals[3].id && r.ordeals[3].second) run = r; }
   assert.ok(run, 'a descent with a second ordeal dealt for Floor III');
@@ -450,15 +450,17 @@ test('the Terrors\' hooks (built as data, off until the Terrors pass): a second 
   assert.equal(two.length, 2);
   assert.ok(two.every(o => o.sealed));
   assert.match(C.ordealLines(two)[0], /^Ordeal: sealed until the battle begins/);
-  // A run with a Terror (the Terrors pass's run.terror) switches them on.
-  run.terror = 5;
+  // A run with the reserves on switches them on (no Terror does since 8 Dec 2026).
+  run.reserves = ['two'];
   assert.equal(Run.ordealsFor(run, 3).length, 2);
-  run.terror = 3;
+  run.terror = 5; run.reserves = [];
+  assert.equal(Run.ordealsFor(run, 3).length, 1, 'no Terror brings a second ordeal');
+  run.terror = 0; run.reserves = ['sealed'];
   assert.ok(Run.ordealsFor(run, 3).every(o => o.sealed));
   // The harsh forms are data: the Frost freezes two.
   assert.deepEqual(Run.ordealsFor(run, 3, { harsh: true }).find(o => o.id === 'frost' || o.id === 'lookingGlass').params, C.ORDEALS[run.ordeals[3].id].harsh || null);
-  // Sealed in the lineup, open as the battle begins (Terror 5 brings the second, sealed too under Terror 3).
-  run.terror = 5;
+  // Sealed in the lineup, open as the battle begins (Two Ordeals brings the second, sealed too under Sealed Ordeals).
+  run.reserves = ['sealed', 'two'];
   run.act = 3; run.newFloor = false; run.pos = run.map.rows[2][0].id; Run.enterNode(run, run.map.rows[3][0].id);
   assert.ok(run.fight.ordeals.every(o => o.sealed));
   assert.deepEqual(Run.ordealsShown(run), []);

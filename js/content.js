@@ -470,6 +470,15 @@
       text: 'The first time in a fight a trap would destroy it, it survives where it stood, and the trap stands. It attacks one rank lower.' },
     joinedFlesh: { name: 'The Joined Flesh', icon: 'i_joined', price: 10, flesh: true,
       text: 'Fights one rank higher beside another mutated soldier of yours, and one rank lower with none beside it.' },
+    // The Register's new flesh (docs/ACCESSIONS.md, docs/UNLOCKS_AUDIT.md 5.6): each sealed until its deed is done.
+    takenMantle: { name: 'The Taken Mantle', icon: 'i_mantle', price: 12, flesh: true, grief: 2,
+      text: 'When its attack destroys a horror that moves and outranks it, it takes that horror’s rank for the rest of the fight. Its fall costs 2 sanity more.' },
+    mirroredFlesh: { name: 'The Mirrored Flesh', icon: 'i_mirrored', price: 10, flesh: true,
+      text: 'The first time in a fight it attacks a horror that moves, it fights at its rank turned (a 7 as a 1, a 6 as a 2, a 2 as a 6). After that clash it fights one rank lower for the rest of the fight.' },
+    glassSkin: { name: 'The Glass Skin', icon: 'i_glass_skin', price: 10, flesh: true,
+      text: 'When it beats a horror that moves, attacking or defending, every hidden horror of that rank beside it is shown. It starts every fight face up.' },
+    manyMouths: { name: 'The Many Mouths', icon: 'i_many_mouths', price: 12, flesh: true, grief: 2,
+      text: 'When its attack wins, the highest shown horror beside it that moves and has a lower rank than its own falls too. It never draws back. Its fall costs 2 sanity more.' },
   };
   // Whether a mutation may join a soldier of this kind in this expedition, holding these: a mover; flesh, not one of the
   // Works' machines, for a flesh mutation; nothing it excludes; not one it holds already (a mutation never stacks).
@@ -816,7 +825,7 @@
   const abilityRuns = (q, type) => !!(QUIRKS[q] && I_(type) && (QUIRKS[q].runs ? QUIRKS[q].runs(type) : I_(type).mover));
   const EARNABLE = Object.keys(QUIRKS).filter(q => !QUIRKS[q].curse && !QUIRKS[q].only && !QUIRKS[q].flag);
   // The common pool for a run (js/run.js): EARNABLE, and each flagged ability whose flag the run holds.
-  // An expedition's own flagged abilities (only: its id) join its pool too (party: run.start). A track's own (the Order's
+  // An expedition's own flagged abilities (only: its id) join its pool too (party: run.startId). A track's own (the Order's
   // tide-marks, the Works' fittings: track) come only by their track.
   const earnableFor = (flags, party) => EARNABLE.concat(Object.keys(QUIRKS).filter(q => QUIRKS[q].flag && !QUIRKS[q].track && (!QUIRKS[q].only || QUIRKS[q].only === party) && !QUIRKS[q].curse && flags && flags[QUIRKS[q].flag]));
   // The curses are never doubled by the Copying Press (docs/STACKING.md 5.2): the engine learns which they are here.
@@ -2626,6 +2635,191 @@
       stack: { kind: 'add', line: n => `The Unquiet Champion x${n}: while Shaken or Broken, a soldier of three mutations defends ${2 * n} ranks higher.` },
       works: 'One soldier altered many times, and a mind past its quarter.', against: 'Mutations spread one to a soldier.',
       links: { with: ['broken_seal', 'black_anatomy'], against: [] } },
+    // The accessions (docs/ACCESSIONS.md, js/accessions.js): each sealed in the register until its deed is done (C.ACCESSIONS).
+    // The masters' trophies: each master's own twist, turned to your side.
+    curators_shelfmark: { name: 'The Curator’s Shelf-Mark', lore: 'A brass label-holder prised from a case in the Museum. The number in it has been changed in pencil, then changed back.', icon: 'r_curators_shelfmark', rarity: 'rare', price: 120,
+      tags: ['deceive'], mods: { shelfMark: 1 },
+      text: 'Once a fight, for 5 sanity and no move or action: your hidden pieces that have not moved, never the Volume, trade places among themselves at random, and the horrors forget what they knew of them.',
+      stack: { kind: 'add', line: n => `The Curator’s Shelf-Mark x${n}: ${n} shuffles of your unmoved hidden pieces a fight, 5 sanity each.` },
+      works: 'An army that sets up and waits, and horrors that have read it.', against: 'An army that moves early.',
+      links: { with: [], against: [] } },
+    watchmans_lamp: { name: 'The Watchman’s Lamp', lore: 'A dark-lantern with one shutter painted shut. When it opens, it opens all at once.', icon: 'r_watchmans_lamp', rarity: 'rare', price: 120,
+      tags: ['intel'], mods: { watchLamp: 1 },
+      text: 'Once a fight, for 4 sanity and no move or action: the square of nine on their side that hides the most horrors is shown.',
+      stack: { kind: 'add', line: n => `The Watchman’s Lamp x${n}: ${n} sweeps of the lamp a fight, 4 sanity each.` },
+      works: 'A purse of sanity and an attack waiting on a crowded corner.', against: 'Horrors spread thin.',
+      links: { with: [], against: [] } },
+    restorers_thread: { name: 'The Restorer’s Thread', lore: 'A spool of grey linen thread with a curved needle through it. It has mended things that were not cloth.', icon: 'r_restorers_thread', rarity: 'rare', price: 120,
+      tags: ['attrition'], mods: { restorersThread: 1 },
+      text: 'At your third fall in a fight, your strongest fallen piece stands up again, hidden, on your back row.',
+      stack: { kind: 'add', line: n => `The Restorer’s Thread x${n}: up to ${n} risings a fight, one at every third fall.` },
+      works: 'Trading pieces freely in a long fight.', against: 'A fight won before three fall.',
+      links: { with: [], against: [] } },
+    followers_glass: { name: 'The Follower’s Glass', lore: 'A pocket mirror with the silvering scratched away in a thin line, as if something had walked across it.', icon: 'r_followers_glass', rarity: 'uncommon', price: 85,
+      tags: ['intel'], mods: { followersGlass: 1 },
+      text: 'Once a fight, for 3 sanity and no move or action: the horror that moved last is shown.',
+      stack: { kind: 'add', line: n => `The Follower’s Glass x${n}: ${n} looks a fight, 3 sanity each.` },
+      works: 'Answering a horror that just came forward.', against: 'Horrors that wait.',
+      links: { with: [], against: [] } },
+    mothmothers_wick: { name: 'The Moth-Mother’s Wick', lore: 'A candle-end burnt down to the wire. Moths were found folded in the wax.', icon: 'r_mothmothers_wick', rarity: 'uncommon', price: 85,
+      tags: ['intel', 'attrition'], mods: { mothWick: 1 },
+      text: 'Where one of your pieces falls, a candle burns for the rest of the fight: a horror on its square or beside it is shown, and so is one that later ends a move there.',
+      stack: { kind: 'add', line: n => `The Moth-Mother’s Wick x${n}: each candle shows horrors within ${n} step${n === 1 ? '' : 's'}.` },
+      works: 'Holding ground where your pieces fell.', against: 'A fight with few falls.',
+      links: { with: [], against: [] } },
+    mourning_ring: { name: 'The Mourning Ring', lore: 'A jet ring with a lock of hair under glass. The hair is not the same colour twice.', icon: 'r_mourning_ring', rarity: 'rare', price: 120, floorMin: 2,
+      tags: ['intel'], run: { mourningRing: 1 },
+      text: 'In a fight, each time one change of sanity takes 4 or more from you, a hidden horror drawn at random is shown.',
+      stack: { kind: 'add', line: n => `The Mourning Ring x${n}: ${n} hidden horror${n === 1 ? '' : 's'} shown at each heavy loss.` },
+      works: 'Paying dear prices on purpose.', against: 'A full and quiet purse.',
+      links: { with: [], against: [] } },
+    // Ways to win.
+    trespass_warrant: { name: 'The Trespass Warrant', lore: 'A warrant to enter, stamped by a court that sat once and never again.', icon: 'r_trespass_warrant', rarity: 'rare', price: 120,
+      tags: ['flank'], run: { trespass: 1 },
+      text: 'Every ordinary or elite fight dealt no objective holds the Breach, for both sides.',
+      stack: { kind: 'custom', max: 1, line: n => `The Trespass Warrant x${n}: every fight with no objective holds the Breach. Further copies add nothing.` },
+      works: 'Runners and a lane to their back row.', against: 'A back row of your own left open.',
+      links: { with: [], against: [] } },
+    broken_colours: { name: 'The Broken Colours', lore: 'A regimental flag cut from its pole. Whoever carried it last did not stop to roll it.', icon: 'r_broken_colours', rarity: 'uncommon', price: 85,
+      tags: ['attrition'], mods: { brokenColours: 1 },
+      text: 'In a fight that holds the Breaking, their army breaks one fall sooner.',
+      stack: { kind: 'add', line: n => `The Broken Colours x${n}: their army breaks ${n} fall${n === 1 ? '' : 's'} sooner.` },
+      works: 'Trading pieces where the Breaking stands.', against: 'Fights with no objective.',
+      links: { with: [], against: [] } },
+    // The battlefield conditions.
+    stack_key: { name: 'The Stack Key', lore: 'A long iron key for the rolling stacks. The stacks move when it turns, whether or not it fits.', icon: 'r_stack_key', rarity: 'uncommon', price: 85,
+      tags: ['tempo'], mods: { stackKey: 1 },
+      text: 'Once a fight, for no move or action: the Shifting Shelves change now, and their count of rounds goes on as it was.',
+      stack: { kind: 'add', line: n => `The Stack Key x${n}: the Shelves changed ${n} time${n === 1 ? '' : 's'} a fight at your word.` },
+      works: 'Opening a lane the moment you need it.', against: 'Fights without the Shifting Shelves.',
+      links: { with: [], against: [] } },
+    copyists_gloves: { name: 'The Copyist’s Gloves', lore: 'White cotton gloves, the fingertips grey with ink that was never wet.', icon: 'r_copyists_gloves', rarity: 'common', price: 55,
+      tags: ['deceive'], mods: { copyistsGloves: 1 },
+      text: 'A piece of yours that reads the Forbidden Manuscript is not shown.',
+      stack: { kind: 'custom', max: 1, line: n => `The Copyist’s Gloves x${n}: your Manuscript reader stays hidden. Further copies add nothing.` },
+      works: 'A hidden officer sent for the Manuscript.', against: 'Fights without the Manuscript.',
+      links: { with: [], against: [] } },
+    // Events and actions.
+    sealed_muster_roll: { name: 'The Sealed Muster-Roll', lore: 'A roll of names under a wax seal no one has broken. It is heavier after every fight.', icon: 'r_sealed_muster_roll', rarity: 'common', price: 55,
+      tags: ['deceive'], run: { musterRoll: 3 },
+      text: 'When a fight ends won, 3 silver for each of your pieces the horrors never saw.',
+      stack: { kind: 'add', line: n => `The Sealed Muster-Roll x${n}: ${3 * n} silver for each piece never seen.` },
+      works: 'Winning with most of your army still hidden.', against: 'An army that shows itself.',
+      links: { with: [], against: [] } },
+    sounding_cane: { name: 'The Sounding Cane', lore: 'A blind man’s cane with a brass ferrule worn flat on one side, from tapping on doors.', icon: 'r_sounding_cane', rarity: 'uncommon', price: 85,
+      tags: ['probe'], mods: { soundingCane: 1 },
+      text: 'You may Probe one more time in each fight.',
+      stack: { kind: 'add', line: n => `The Sounding Cane x${n}: ${n} more Probe${n === 1 ? '' : 's'} each fight.` },
+      works: 'Probing before every attack you are unsure of.', against: 'An army that attacks blind.',
+      links: { with: [], against: [] } },
+    warded_tome: { name: 'The Warded Tome', lore: 'A book bound in boards with a hasp, and a ward pressed into the cover that the hasp does not need.', icon: 'r_warded_tome', rarity: 'rare', price: 120,
+      tags: ['fort'], mods: { tomeWarded: 1 },
+      text: 'An assassin that attacks your Volume falls, and your Volume stands.',
+      stack: { kind: 'custom', max: 1, flags: ['tomeWarded'], line: n => `The Warded Tome x${n}: an assassin falls at your Volume. Further copies add nothing.` },
+      works: 'A Volume left with few guards.', against: 'Horrors that send their 7 instead.',
+      links: { with: [], against: [] } },
+    // Feats.
+    gallantry_medal: { name: 'The Medal for Gallantry', lore: 'A bronze cross on a faded ribbon. The citation was for holding a doorway.', icon: 'r_gallantry_medal', rarity: 'uncommon', price: 85,
+      tags: ['elite'], mods: { gallantryMedal: 1 },
+      text: 'Each Heroic Defence (one of yours of lower printed rank holds against a horror that attacked it) restores 2 sanity, and that soldier keeps a free step.',
+      stack: { kind: 'add', line: n => `The Medal for Gallantry x${n}: each Heroic Defence restores ${2 * n} sanity and keeps a step.` },
+      works: 'Low ranks that hold well: walls, cover, abilities that defend.', against: 'An army that never defends.',
+      links: { with: [], against: [] } },
+    reapers_ledger: { name: 'The Reaper’s Ledger', lore: 'A clerk’s ledger with two columns, and in the second only ticks.', icon: 'r_reapers_ledger', rarity: 'rare', price: 120,
+      tags: ['tempo', 'attrition'], mods: { reapersLedger: 1 },
+      text: 'When two or more horrors fall to one move or action of yours, another soldier may move or attack at once (a Command).',
+      stack: { kind: 'add', line: n => `The Reaper’s Ledger x${n}: ${n} Command${n === 1 ? '' : 's'} when two fall at a stroke.` },
+      works: 'Traps that take two, and clashes that end in both falling.', against: 'One clean kill at a time.',
+      links: { with: [], against: [] } },
+    parley_flag: { name: 'The Parley Flag', lore: 'A white flag gone grey, folded small. Someone always answers it.', icon: 'r_parley_flag', rarity: 'rare', price: 120,
+      tags: ['probe', 'intel'], mods: { parleyFlag: 1 },
+      text: 'Once a fight, for no move or action: show one of your hidden pieces, then learn how a hidden horror beside it compares with it (above, level or below), as a Probe does.',
+      stack: { kind: 'add', line: n => `The Parley Flag x${n}: ${n} parleys a fight.` },
+      works: 'A piece the horrors have nearly read already.', against: 'An army that must stay hidden.',
+      links: { with: [], against: [] } },
+    // The descent.
+    quartermasters_chit: { name: 'The Quartermaster’s Chit', lore: 'A requisition slip signed in advance. The amount is left blank.', icon: 'r_quartermasters_chit', rarity: 'common', price: 55,
+      tags: ['tempo'], run: { chit: 1 },
+      text: 'The Quartermaster shows one more card.',
+      stack: { kind: 'add', line: n => `The Quartermaster’s Chit x${n}: ${n} more card${n === 1 ? '' : 's'} at the Quartermaster.` },
+      works: 'A route through the Quartermaster.', against: 'A floor without one.',
+      links: { with: [], against: [] } },
+    bell_rope: { name: 'The Bell-Rope', lore: 'A length of church bell-rope with the sally still on it. Pulling it makes no sound you can hear.', icon: 'r_bell_rope', rarity: 'common', price: 55,
+      tags: ['attrition'], run: { bellRope: 1 },
+      text: 'As you come down to each new floor, one Haunt leaves you.',
+      stack: { kind: 'add', line: n => `The Bell-Rope x${n}: ${n} Haunt${n === 1 ? '' : 's'} leave${n === 1 ? 's' : ''} you on each new floor.` },
+      works: 'A descent that lets the house follow it.', against: 'Few Haunts.',
+      links: { with: [], against: [] } },
+    gamblers_rosary: { name: 'The Gambler’s Rosary', lore: 'A rosary of dice, one bead short. Whoever owned it prayed to the odds.', icon: 'r_gamblers_rosary', rarity: 'common', price: 55,
+      tags: ['elite'], run: { ambushSanity: 2 },
+      text: 'Each ambush (a win your odds made unlikely) restores 2 sanity.',
+      stack: { kind: 'add', line: n => `The Gambler’s Rosary x${n}: ${2 * n} sanity for each ambush.` },
+      works: 'Attacking when the odds are against you.', against: 'Sure attacks only.',
+      links: { with: [], against: [] } },
+    burial_club_card: { name: 'The Burial Club Card', lore: 'A penny-a-week card, paid up. The club still pays, though the club is gone.', icon: 'r_burial_club_card', rarity: 'common', price: 55,
+      tags: ['attrition'], run: { silverPerDeath: 4 },
+      text: 'Each of your pieces that falls pays 4 silver.',
+      stack: { kind: 'add', line: n => `The Burial Club Card x${n}: ${4 * n} silver for each piece that falls.` },
+      works: 'An army that trades freely.', against: 'An army that loses little.',
+      links: { with: [], against: [] } },
+    // Sanity.
+    hearth_stone: { name: 'The Hearth-Stone', lore: 'A smoke-blackened stone from a cottage fireplace. It is warm to the hand in a cold room.', icon: 'r_hearth_stone', rarity: 'uncommon', price: 85,
+      tags: ['attrition'], run: { hearthStone: 1 },
+      text: 'Each won fight gives back half the sanity the house took in it (the stare, the Eyes).',
+      stack: { kind: 'custom', max: 2, line: n => n >= 2 ? `The Hearth-Stone x${n}: each won fight gives back all the house took. Further copies add nothing.` : 'The Hearth-Stone: half of what the house took, back after a won fight.' },
+      works: 'Long fights on floors that stare.', against: 'Quick fights.',
+      links: { with: [], against: [] } },
+    plumb_line: { name: 'The Plumb-Line', lore: 'A lead bob on a waxed line. Held up, it hangs straight even on a ship.', icon: 'r_plumb_line', rarity: 'uncommon', price: 85,
+      tags: ['attrition'], run: { plumbLine: 1 },
+      text: 'While you are Steady as a fight begins, the first of your pieces to fall in it costs no sanity.',
+      stack: { kind: 'add', line: n => `The Plumb-Line x${n}: while Steady at the start, your first ${n} fall${n === 1 ? '' : 's'} cost no sanity.` },
+      works: 'A mind kept level.', against: 'A mind run high or low.',
+      links: { with: [], against: [] } },
+    // A cursed relic, taken only as a bargain (C.BARGAINS.boundThing): never sold, never eaten, never dealt.
+    hand_of_glory: { name: 'The Hand of Glory', lore: 'A dried hand holding a candle in its fingers. While it burns, no one in the house wakes to look.', icon: 'r_hand_of_glory', rarity: 'legendary', price: 0, curse: true,
+      tags: ['deceive'], mods: { handOfGlory: 1 }, run: { gloryCurse: 1 },
+      text: 'Your pieces are shown only by a clash, or by an act of yours that pays with a face; never by a rule, a twist or the horrors. Cursed: a night’s rest restores half.',
+      stack: { kind: 'custom', max: 1, line: n => `The Hand of Glory x${n}: your pieces are shown only by a clash. Further copies add nothing.` },
+      works: 'An army that hides and strikes.', against: 'A mind that rests often.',
+      links: { with: [], against: [] } },
+    // The accessions, batch C (js/accessions.js; the map's in js/run.js): three more masters' twists turned to your side,
+    // the signature told twice, and the elites on the map.
+    lodgers_rentbook: { name: 'The Lodger’s Rent-Book', lore: 'A rent-book with every room let twice over. The tenants were never told.', icon: 'r_lodgers_rentbook', rarity: 'rare', price: 120,
+      tags: ['deceive'], mods: { rentBook: 1 },
+      text: 'For every 2 horrors their host loses, you may swap two of their pieces that stand side by side, as a free action. Kept until used.',
+      stack: { kind: 'add', line: n => `The Lodger’s Rent-Book x${n}: ${n} swaps of their pieces for every 2 they lose.` },
+      works: 'Pulling a known horror out of a lane, or a guard off a square you want.', against: 'A short fight.',
+      links: { with: [], against: [] } },
+    unpickers_needle: { name: 'The Unpicker’s Needle', lore: 'A seam-ripper with a bone handle. It has unpicked more than seams.', icon: 'r_unpickers_needle', rarity: 'rare', price: 120,
+      tags: ['trap'], mods: { unpickersNeedle: 1 },
+      text: 'While a horror that has moved stands beside a trap of yours they have seen, their move must be an attack, by any horror. With no attack, they move freely.',
+      stack: { kind: 'custom', max: 2, line: n => `The Unpicker’s Needle x${n}: beside any piece of yours they have seen, their move must be an attack. Further copies add nothing.` },
+      works: 'Traps that have already struck once.', against: 'Traps never found.',
+      links: { with: [], against: [] } },
+    mares_bridle: { name: 'The Mare’s Bridle', lore: 'A bridle of plaited hair, the bit worn smooth. Whatever wore it was ridden hard.', icon: 'r_mares_bridle', rarity: 'legendary', price: 190,
+      tags: ['tempo'], mods: { maresBridle: 1 },
+      text: 'For every 2 horrors their host loses, you may name, as a free action, a horror that has moved with an open square or one of yours beside it: their next move must be its move. If it cannot move, it is shown and their turn is free. One a turn.',
+      stack: { kind: 'add', line: n => `The Mare’s Bridle x${n}: ${n} horrors named for every 2 they lose, one a turn.` },
+      works: 'Dragging a known horror onto your trap or your strongest piece.', against: 'Horrors that never move.',
+      links: { with: [], against: [] } },
+    twice_told_tale: { name: 'The Twice-Told Tale', lore: 'A chapbook whose last page is its first. Children are told not to finish it.', icon: 'r_twice_told_tale', rarity: 'legendary', price: 190,
+      tags: ['tempo'], mods: { twiceTold: 1 },
+      text: 'Once your signature is spent in a fight, it may be used once more, for 4 sanity.',
+      stack: { kind: 'add', line: n => `The Twice-Told Tale x${n}: your signature ${n} times more a fight, 4 sanity each.` },
+      works: 'An expedition built on its signature.', against: 'A thin purse of sanity.',
+      links: { with: [], against: [] } },
+    annotated_floorplan: { name: 'The Annotated Floor-Plan', lore: 'A surveyor’s plan with rooms pencilled in that the house does not have. Yet.', icon: 'r_annotated_floorplan', rarity: 'rare', price: 120,
+      tags: ['tempo'], run: { floorPlan: 1 },
+      text: 'On each new floor, you may turn one fight of its first two rows into an elite, or an elite into a fight.',
+      stack: { kind: 'add', line: n => `The Annotated Floor-Plan x${n}: ${n} rooms of the first two rows changed on each new floor.` },
+      works: 'Seeking elites for their spoils, or avoiding one.', against: 'A floor you are leaving.',
+      links: { with: [], against: [] } },
+    garrison_diary: { name: 'The Garrison Diary', lore: 'A diary kept by every officer of a garrison in turn. The entries agree on everything but the date.', icon: 'r_garrison_diary', rarity: 'uncommon', price: 85,
+      tags: ['elite'], run: { garrisonDiary: 1 },
+      text: 'Each elite fight you win leaves a lesson on the map: a soldier may learn one of two abilities.',
+      stack: { kind: 'add', line: n => `The Garrison Diary x${n}: ${n} lessons for each elite fight won.` },
+      works: 'Elite fights.', against: 'A descent that avoids elites.',
+      links: { with: [], against: [] } },
   };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
@@ -2717,7 +2911,8 @@
    * sweeps) every relic named plays. */
   function relicEffects(ids, partyId, flags) {
     const mods = {}, run = {};
-    const P = partyId && STARTS[partyId];
+    // partyId: an expedition's id, or its record as a descent plays it (startOf: a variant laid over it).
+    const P = partyId && (typeof partyId === 'object' ? partyId : STARTS[partyId]);
     if (P) {
       for (const [k, v] of Object.entries(P.mods || {})) mods[k] = typeof v === 'number' ? (mods[k] || 0) + v : v;
       for (const [k, v] of Object.entries(P.run || {})) run[k] = typeof v === 'number' ? (run[k] || 0) + v : v;
@@ -2809,6 +3004,12 @@
     hourWithoutEnd: { name: 'The Hour Without End', buy: 7, read: 8, kind: 'free', icon: 'i_rite_hour', grade: 'forbidden', text: 'This turn, you keep a move without attacking and a move that may attack, each for any soldier of yours.' },
     namelessPursuit: { name: 'The Nameless Pursuit', buy: 6, read: 6, kind: 'free', icon: 'i_rite_pursuit', grade: 'forbidden', text: 'Name a soldier on the board: it is shown, and keeps a move followed by an attack, for later in the fight.' },
     unnaturalHost: { name: 'The Unnatural Host', buy: 6, read: 6, kind: 'free', icon: 'i_rite_host', grade: 'forbidden', text: 'Two shown 1s of the host stand up on your rows for this fight only. They are never soldiers of your roster.' },
+    // The accessions (docs/ACCESSIONS.md; js/rites.js): each sealed until its deed is done.
+    thinnedVeil: { name: 'The Thinned Veil', buy: 3, read: 3, kind: 'deploy', icon: 'i_rite_veil', text: 'Read at placement. As the fight begins, the two soldiers of your front row nearest its centre step out onto the row ahead where it is open: never a runner, a trap or the Volume. Each reading again: one soldier more.' },
+    vigilsFrost: { name: 'The Vigil’s Frost', buy: 4, read: 5, kind: 'free', icon: 'i_rite_frost', grade: 'developed', text: 'A rank of theirs is drawn at random and named: its horrors cannot move or attack until two more horrors have fallen. They still defend. Read again: another rank, never all of them.' },
+    climbersRope: { name: 'The Climber’s Rope', buy: 6, read: 8, kind: 'free', icon: 'i_rite_rope', grade: 'forbidden', text: 'When half the horrors of their host that move have fallen, their Volume is shown. Read again: a quarter sooner.' },
+    spentDream: { name: 'The Spent Dream', buy: 7, read: 9, kind: 'free', icon: 'i_rite_dream', grade: 'forbidden', text: 'After every 3 falls of yours from now, their highest shown horror of rank 5 or more falls (among equals, the one nearest your back row, then the leftmost). Read again: one fall sooner, never under 1.' },
+    headlessHost: { name: 'The Headless Host', buy: 6, read: 7, kind: 'free', icon: 'i_rite_headless', grade: 'forbidden', text: 'From now, when every horror of their host’s highest rank has fallen, you win as their turn ends.' },
   };
   /* The developed forms of the six first rites (docs/OCCULT_OVERHAUL.md section 6): Inscribed (form 1) and Forbidden
    * (form 2, from Floor III). Each form keeps the rite's whole effect and its risk, and adds its line. */
@@ -2857,6 +3058,11 @@
     hourWithoutEnd: ['battle', false, 'Move and Act', null, 'nothing (any soldier)', 'this turn'],
     namelessPursuit: ['battle', false, 'Advance', null, 'a soldier on the board', 'the fight'],
     unnaturalHost: ['battle', false, null, 'two fresh 1s', 'nothing', 'the fight'],
+    thinnedVeil: ['deploy', false, null, null, 'nothing (your front row nearest its centre)', 'at once'],
+    vigilsFrost: ['battle', false, null, 'a rank frozen', 'nothing (a rank drawn at random)', 'until two more horrors fall'],
+    climbersRope: ['battle', false, null, 'the rope waits', 'nothing', 'the fight'],
+    spentDream: ['battle', false, null, 'the dream counts', 'nothing', 'the fight'],
+    headlessHost: ['battle', false, null, 'a way to win', 'nothing', 'the fight'],
   };
   const RITE_GRADE_FLOOR = { ordinary: 1, developed: 2, forbidden: 3 };
   // The copperplate print each rite shows (js/skin.js draws the six first rites'): a later rite shows its kin's.
@@ -2864,7 +3070,8 @@
     unwrittenRank: 'trueName', borrowedFace: 'exchangedFaces', severedThread: 'misplacedBook', witnessBelow: 'trueName', warpedAisle: 'clearedAisle',
     teethBeneath: 'clearedAisle', finalOffering: 'trueName', summoning: 'misplacedBook', stolenSecond: 'lateHour', unfinishedGesture: 'trueName',
     borrowedEye: 'exchangedFaces', procession: 'quietMind', circleOfAsh: 'quietMind', unholyMuster: 'quietMind', hourWithoutEnd: 'lateHour',
-    namelessPursuit: 'clearedAisle', unnaturalHost: 'exchangedFaces' };
+    namelessPursuit: 'clearedAisle', unnaturalHost: 'exchangedFaces', thinnedVeil: 'clearedAisle', vigilsFrost: 'lateHour', climbersRope: 'misplacedBook',
+    spentDream: 'quietMind', headlessHost: 'trueName' };
   for (const [id, [when, attack, grants, ongoing, targets, lasts]] of Object.entries(RITE_CLASS)) {
     const rite = RITES[id];
     rite.grade = rite.grade || 'ordinary';
@@ -2899,16 +3106,33 @@
     openVein: { name: 'The Doctrine of the Open Vein', icon: 'i_lore_vein', limit: 5, text: 'Once a fight, when you pay 5 sanity or more at once in battle, a soldier of yours with a mutation keeps a move without attacking or a Recon.' },
     bookUnchanged: { name: 'The Book of the Unchanged', icon: 'i_lore_unchanged', limit: 4, text: 'Once a fight, when a soldier of yours with no mutation destroys a horror, recover 2 sanity.' },
     geometryTeeth: { name: 'The Geometry of Teeth', icon: 'i_lore_teeth', limit: 4, needs: 'traps', text: 'Once a fight, when a trap of yours destroys a horror, that trap keeps a free step.' },
+    // The accessions (docs/ACCESSIONS.md).
+    grammarWaking: { name: 'The Grammar of Waking', icon: 'i_lore_waking', limit: 5, text: 'Each master you slay after it woke raises your sanity limit by 2.' },
+    bookExchanges: { name: 'The Book of Exchanges', icon: 'i_lore_exchanges', limit: 5, text: 'Once a fight, after one of your pieces is shown, it keeps a Swap.' },
+    // The expeditions' own pages (docs/ACCESSIONS.md 4), each sealed with its gilt badges until its Terror 5 seal, and
+    // shelved only for its own expedition.
+    regimentalHistory: { name: 'The Regimental History', icon: 'i_lore_regiment', limit: 4, party: 'grandarmy', unlock: 'gilt:grandarmy', text: 'Field promotions come one horror sooner: every second horror destroyed, not every third.' },
+    siteNotebook: { name: 'The Site Notebook', icon: 'i_lore_site', limit: 4, party: 'dig', unlock: 'gilt:dig', text: 'Each fight buries one more find.' },
+    fencesDaybook: { name: 'The Fence’s Daybook', icon: 'i_lore_fence', limit: 4, party: 'burglars', unlock: 'gilt:burglars', text: 'Each fight you win pays 10 more silver.' },
+    tideTables: { name: 'The Tide Tables', icon: 'i_lore_tides', limit: 4, party: 'order', needs: 'raising', unlock: 'gilt:order', text: 'Raising a fallen soldier costs 2 sanity less, never under 1.' },
+    studBook: { name: 'The Stud Book', icon: 'i_lore_stud', limit: 4, party: 'kennel', unlock: 'gilt:kennel', text: 'Each litter is one Terrier larger.' },
+    fenwickCasebook: { name: 'Dr. Fenwick’s Casebook', icon: 'i_lore_casebook', limit: 4, party: 'asylum', unlock: 'gilt:asylum', text: 'One more case file is open as each fight begins.' },
+    patternBook: { name: 'The Pattern Book', icon: 'i_lore_pattern', limit: 4, party: 'works', unlock: 'gilt:works', text: 'Each fight you win pays 1 more part.' },
+    nightRoster: { name: 'The Night Roster', icon: 'i_lore_roster', limit: 4, party: 'watch', unlock: 'gilt:watch', text: 'Each fight you win pays 1 more salvage.' },
   };
+  // Each expedition's page, by its id.
+  const GILT_LORE = { grandarmy: 'regimentalHistory', dig: 'siteNotebook', burglars: 'fencesDaybook', order: 'tideTables', kennel: 'studBook', asylum: 'fenwickCasebook', works: 'patternBook', watch: 'nightRoster' };
   const BARGAINS = {
     tradeOrdeal: { name: 'Trade the ordeal', icon: 'i_bargain_trade', price: 8, text: 'Redeal the master’s ordeal from its own deck.' },
     buySleep: { name: 'Buy its sleep', icon: 'i_bargain_sleep', price: 6, max: 1, turn: 20, text: 'Suppress the master’s opening burst when it wakes.' },
     sellFace: { name: 'Sell it a face', icon: 'i_bargain_face', price: -10, text: 'The master learns one of your hidden pieces at the start. If it cannot take a face, it takes 10 sanity.' },
     sellHour: { name: 'Sell it an hour', icon: 'i_bargain_hour', price: -8, turn: 10, min: 20, text: 'At half your starting field, the master reveals your last moved piece.' },
     // The four Terror reserves, kept as choices (the switches stay off). Each is this floor's master fight only.
-    lightSleep: { name: 'Let it sleep light', icon: 'i_bargain_light', price: -8, text: 'This master’s recurring twists need one fewer loss, and its ordeal may trigger sooner.' },
+    lightSleep: { name: 'Let it sleep light', icon: 'i_bargain_light', price: -8, text: 'This master’s recurring twists need one fewer loss, and its ordeals may trigger sooner.' },
     nameFaces: { name: 'Name two faces', icon: 'i_bargain_faces', price: -14, short: 10, text: 'This master learns two of your pieces at the start, never your Lullaby, a disguised piece or a Lidless one. Each face it cannot take costs 10 sanity.' },
-    harshForm: { name: 'Take the harsh form', icon: 'i_bargain_harsh', price: -8, max: 1, text: 'This master’s ordeal takes its harsh form.' },
+    harshForm: { name: 'Take the harsh form', icon: 'i_bargain_harsh', price: -8, max: 1, text: 'This master’s ordeals take their harsh form.' },
+    // The Hand of Glory's (docs/ACCESSIONS.md): sealed with it in the register.
+    boundThing: { name: 'Take the bound thing', icon: 'i_bargain_bound', price: -8, max: 1, relic: 'hand_of_glory', unlock: 'hand_of_glory', text: 'Gain the Hand of Glory, a cursed relic: your pieces are shown only by a clash, and a night’s rest restores half.' },
     dreadToll: { name: 'Pay the dread', icon: 'i_bargain_dread', price: -6, text: 'In this master’s fight, seeing a horror that already costs sanity costs 1 more.' },
   };
   const PACTS = {
@@ -2928,10 +3152,16 @@
     borrowedHourglass: { name: 'The Borrowed Hourglass', icon: 'i_pact_hourglass', upkeep: 4, when: 'fight', needs: 'rites', text: 'One more rite reading each fight.' },
     circleBelow: { name: 'The Circle Below', icon: 'i_pact_circle', upkeep: 3, when: 'fight', needs: 'traps', text: 'As each fight begins, your trap nearest the horrors keeps a free step.' },
     lastCovenant: { name: 'The Last Covenant', icon: 'i_pact_covenant', upkeep: 5, when: 'floor', text: 'As you come down to each new floor, choose a mutation of three for a soldier, for that floor only. Its drawback stands.' },
+    // The accessions (docs/ACCESSIONS.md): pacts that pay at an elite, a rest site and an unknown room.
+    huntersCovenant: { name: 'The Hunter’s Covenant', icon: 'i_pact_hunter', upkeep: 5, when: 'elite', text: 'Each elite’s spoils show one more relic.' },
+    nightSexton: { name: 'The Night-Sexton’s Bargain', icon: 'i_pact_sexton', upkeep: 4, when: 'rest', text: 'A rest site’s night may be spent twice.' },
+    wanderersOath: { name: 'The Wanderer’s Oath', icon: 'i_pact_wanderer', upkeep: 2, when: 'event', text: 'An unknown room is a rare one more often, and the rare rooms may come again.' },
+    marshalBelow: { name: 'The Marshal Below', icon: 'i_pact_marshal', upkeep: 3, when: 'fight', text: 'Your first kill in each fight lets another soldier move or attack at once (a Command).' },
   };
   for (const id of ['hungryShelf', 'longTable', 'borrowedHours']) PACTS[id].when = 'fight';
   // When a pact first pays (its card prints it). Its upkeep is paid as it is signed and at every stair after.
-  const PACT_WHEN = { fight: 'From your next fight.', master: 'After each master you defeat.', floor: 'From the next floor down.', room: 'In every Reading Room.' };
+  const PACT_WHEN = { fight: 'From your next fight.', master: 'After each master you defeat.', floor: 'From the next floor down.', room: 'In every Reading Room.',
+    elite: 'At each elite you defeat.', rest: 'At every rest site.', event: 'In every unknown room.' };
   const STACK_LINES = {
     secondCatalogue: n => `The Second Catalogue x${n}: read ${n} squares behind a hidden horror your attack destroys.`,
     grammarGrief: n => `The Grammar of Grief x${n}: the masters’ threshold remains 3 sanity.`,
@@ -2971,6 +3201,21 @@
     lastCovenant: n => `The Last Covenant x${n}: ${n} mutation${n === 1 ? '' : 's'} lent for each floor, with ${5 * n} sanity upkeep.`,
     clearFlame: n => `The Clear Flame x${n}: while Lucid, ${n} Recon${n === 1 ? '' : 's'} for your 2s as each fight begins.`,
     lastThought: n => `The Last Thought x${n}: while Shaken, the first ${n} payment${n === 1 ? '' : 's'} of your own will each fight return 2 each.`,
+    grammarWaking: n => `The Grammar of Waking x${n}: each master slain after it woke raises your sanity limit by ${2 * n}.`,
+    bookExchanges: n => `The Book of Exchanges x${n}: up to ${n} Swap${n === 1 ? '' : 's'} a fight, one as each of your pieces is shown.`,
+    regimentalHistory: n => `The Regimental History x${n}: field promotions come ${n} horror${n === 1 ? '' : 's'} sooner, never sooner than every one.`,
+    siteNotebook: n => `The Site Notebook x${n}: each fight buries ${n} more find${n === 1 ? '' : 's'}.`,
+    fencesDaybook: n => `The Fence’s Daybook x${n}: each fight you win pays ${10 * n} more silver.`,
+    tideTables: n => `The Tide Tables x${n}: raising a fallen soldier costs ${2 * n} sanity less, never under 1.`,
+    studBook: n => `The Stud Book x${n}: each litter is ${n} Terrier${n === 1 ? '' : 's'} larger.`,
+    fenwickCasebook: n => `Dr. Fenwick’s Casebook x${n}: ${n} more case file${n === 1 ? ' is' : 's are'} open as each fight begins.`,
+    patternBook: n => `The Pattern Book x${n}: each fight you win pays ${n} more part${n === 1 ? '' : 's'}.`,
+    nightRoster: n => `The Night Roster x${n}: each fight you win pays ${n} more salvage.`,
+    boundThing: n => `Take the bound thing x${n}: the Hand of Glory. Further copies add nothing.`,
+    huntersCovenant: n => `The Hunter’s Covenant x${n}: ${n} more relic${n === 1 ? '' : 's'} in each elite’s spoils, with ${5 * n} sanity upkeep.`,
+    nightSexton: n => `The Night-Sexton’s Bargain x${n}: a rest site’s night spent ${n + 1} times, with ${4 * n} sanity upkeep.`,
+    wanderersOath: n => `The Wanderer’s Oath x${n}: rare rooms ${n + 1} times as likely and met again, with ${2 * n} sanity upkeep.`,
+    marshalBelow: n => `The Marshal Below x${n}: your first ${n === 1 ? 'kill' : countWord(n) + ' kills'} in each fight keep${n === 1 ? 's' : ''} a Command, with ${3 * n} sanity upkeep.`,
   };
   for (const [id, item] of Object.entries({ ...LORE, ...BARGAINS, ...PACTS })) {
     item.stack = { kind: item.max ? 'custom' : 'add', max: item.max, line: STACK_LINES[id] };
@@ -3698,10 +3943,10 @@
     gate: ['frost', 'pinning', 'wearyFeet', 'noRetreat', 'undertow', 'rider'] };
   // Pairs never dealt together ('wall': any walled master; 'brand:sapper': the Brand on your 3s).
   const ORDEAL_EXCLUDE = [['familyLikeness', 'seenIsSpent'], ['brand:sapper', 'wall'], ['brand:mine', 'wall']];
-  /* The Terrors' hooks (docs/TERRORS.md 14, built as data for the Terrors pass to switch on): at Terror 3 a master's
-   * ordeals are sealed (its deck shown) until the battle begins, after the lineup is locked; at Terror 5 every master
-   * brings a second ordeal from its deck (or its floor's pool), sealed too under Terror 3. */
-  const ORDEAL_TERRORS = { seal: 3, second: 5 };
+  /* The ordeals' reserves (docs/TERRORS.md 15; once Terrors 3 and 5): Sealed Ordeals hides a master's ordeals (its deck
+   * shown) until the battle begins, after the lineup is locked; Two Ordeals brings a second from its deck (or its
+   * floor's pool), sealed too while Sealed Ordeals is on. Each is a reserve id (C.TERROR_RESERVES). */
+  const ORDEAL_TERRORS = { seal: 'sealed', second: 'two' };
   const ordealLine = (o) => { const O = ORDEALS[o.id]; return O ? O.line(o.params || O.params || null) : ''; };
   // The ordeal's state for the fight bar ('' when it has none).
   const ordealState = (o, g) => { const O = ORDEALS[o.id]; return O && O.state ? O.state(g, o) : ''; };
@@ -3714,7 +3959,8 @@
       if (!O) continue;
       if (o.sealed) {
         const may = (o.deck || []).filter(id => ORDEALS[id] && ORDEALS[id].built).map(id => ORDEALS[id].name);
-        out.push(may.length > 1 ? `Ordeal: sealed until the battle begins: ${may.slice(0, -1).join(', ')} or ${may[may.length - 1]}.` : 'Ordeal: sealed until the battle begins.');
+        out.push(may.length > 1 ? `Ordeal: sealed until the battle begins: ${may.slice(0, -1).join(', ')} or ${may[may.length - 1]}.`
+          : may.length ? `Ordeal: sealed until the battle begins, though it can only be ${may[0]}.` : 'Ordeal: sealed until the battle begins.');
         continue;
       }
       out.push(`Ordeal: ${O.name}. ${ordealLine(o)}`);
@@ -3732,19 +3978,32 @@
   const bossText = b => b.text;
   const BOSS_POOL = { 1: ['curator', 'watchman'], 2: ['restorer', 'lodger'], 3: ['vigil', 'follower'], 4: ['mourner', 'unpicker'], 5: ['climber', 'mothmother'], 6: ['sleeper', 'mare'] };
 
-  /* Terrors (docs/TERRORS.md 14, which overrides section 2). Five rules, one added at each Terror, kept by
-   * the ones below. A win at Terror n with an expedition opens Terror n+1 for that expedition only. */
-  const TERROR = { rest: 5, sanity: 6, scale: 1.1, over: 2, inn: 5 };
+  /* Terrors (docs/TERRORS.md 15, which overrides sections 2 and 14; the owner, 8 Dec 2026: the first five felt weak and
+   * outdated). Five rules, one added at each Terror and kept by the ones below; each bends what the game is about (who
+   * strikes, what you carry down, how you set up, what stays dead, how the descent ends) rather than a number. A win at
+   * Terror n with an expedition opens Terror n+1 for that expedition only. */
+  const TERROR = {
+    rest: 5, sanity: 6, scale: 1.1, over: 2, inn: 5,          // the reserves' numbers (Lean Nights, The Host Swells)
+    tithe: { sanity: 8, silver: 40 },                         // The Tithe's prices at each stair
+    unquiet: [1, 1, 1, 2, 2, 2],                              // The Unquiet Host: horrors that rise again, by floor
+    remember: { elite: 1, boss: 3 },                          // They Remember: how many of your last setups each recalls
+  };
   const TERRORS = [
-    { n: 1, id: 'crowded', name: 'Crowded Halls', line: 'Every floor holds one more elite fight.' },
-    { n: 2, id: 'lean', name: 'Lean Nights', line: 'You go down with 6 less sanity, a night’s rest restores 5 less, and the inn restores 7.' },
-    { n: 3, id: 'sealed', name: 'Sealed Ordeals', line: 'A master’s ordeal is hidden, its deck shown, until the battle begins.' },
-    { n: 4, id: 'swell', name: 'The Host Swells', line: 'The horrors bring stronger hosts, masters included. A Floor VI master raises one copied piece a rank.' },
-    { n: 5, id: 'two', name: 'Two Ordeals', line: 'Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force.' },
+    { n: 1, id: 'press', name: 'The Press', line: 'In every fight the horrors’ strongest piece fights with Relentless (once a fight, after it wins an attack, it attacks again). In an elite or master fight their two strongest do.' },
+    { n: 2, id: 'tithe', name: 'The Tithe', line: `At each stair down the house takes a tithe of your choosing: one of your relics, ${TERROR.tithe.sanity} sanity, ${TERROR.tithe.silver} silver, or a soldier, who sits out the floor below.` },
+    { n: 3, id: 'remember', name: 'They Remember', line: 'Old Habits stands in every elite and master fight: a piece of yours set where a piece of its rank (or a trap, or your Lullaby) stood at the start of your last fight starts face up. A master remembers your last three.' },
+    { n: 4, id: 'unquiet', name: 'The Unquiet Host', line: 'In every fight the first horror to fall rises again, hidden, on their back row. From Floor IV, the first two.' },
+    { n: 5, id: 'both', name: 'The Vault Keeps Both', line: 'On Floor VI both masters wait. When the first falls the second wakes at once, with no rest between; a piece that fell to the first cannot be fielded against the second, and both masters’ ordeals take their harsh form.' },
   ];
-  // Reserves (docs/TERRORS.md 14 and section 2). All off. A bot run may name them in opts.reserves.
-  // The four ideas are in the game as Reading Room bargains (lightSleep, nameFaces, harshForm, dreadToll), this floor's master only.
+  // Reserves (docs/TERRORS.md 15). All off. A bot run may name them in opts.reserves. The first five were the Terrors
+  // until 8 Dec 2026; the last four are in the game as Reading Room bargains (lightSleep, nameFaces, harshForm,
+  // dreadToll), this floor's master only.
   const TERROR_RESERVES = {
+    crowded: { on: false, name: 'Crowded Halls', line: 'Every floor holds one more elite fight.' },
+    lean: { on: false, name: 'Lean Nights', line: `You go down with ${TERROR.sanity} less sanity, a night’s rest restores ${TERROR.rest} less, and the inn restores ${INN.restore - TERROR.inn}.` },
+    sealed: { on: false, name: 'Sealed Ordeals', line: 'A master’s ordeal is hidden, its deck shown, until the battle begins.' },
+    swell: { on: false, name: 'The Host Swells', line: 'The horrors bring stronger hosts, masters included. A Floor VI master raises one copied piece a rank.' },
+    two: { on: false, name: 'Two Ordeals', line: 'Every master brings a second ordeal, sealed as well while Sealed Ordeals is in force.' },
     lightSleepers: { on: false, name: 'Light Sleepers', line: 'Masters’ recurring twists and some ordeals trigger after fewer losses.' },
     knownFaces: { on: false, name: 'Known Faces', line: 'Every elite and master starts the fight knowing two of your pieces, never your Lullaby and never a disguised piece.' },
     dread: { on: false, name: 'Dread', line: 'Seeing a horror that already costs sanity costs 1 more.' },
@@ -3855,7 +4114,7 @@
       doctrine: { name: 'Unreadable', text: 'They learn nothing from your moves. A horror beside two of yours can only attack. Under half sanity, once a fight, move one horror, even into its own side (4 sanity; free while Shaken).' },
       signature: { id: 'restraint', name: 'The Restraint', key: 'G', text: 'Once a fight, free: a revealed horror cannot act until its army loses another piece. If it survives, you may commit it to fight for you (4 sanity) or let it go.' },
       track: { name: 'Case files and Treatment', text: 'Each master: one more horror revealed per fight (up to 3). +2 sanity per held horror destroyed. Sightings cost half.' },
-      mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, treatment: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
+      mods: { unreadable: true, holdDown: true, restraint: true, treatment: true , committal: true, seize: true}, run: { caseFiles: true, sightHalf: true, toll: { free: ['runner', 'seer', 'assassin'], staff: 2 } },
       units: ['warlord', 'major', 'sapper', 'runner', 'seer', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 48 },
     works: { name: 'The Machinist’s Works', unlock: { win: true }, short: "Machinists of the Tide Engine, sending their own creations into the depths.", cap: 10,
       text: 'Machinists from the Tide Engine’s own shop descend with a walking engine, hoping to put the newly discovered power to industrial use.',
@@ -3877,6 +4136,60 @@
       units: ['mine', 'mine', 'warlord', 'sapper', 'runner', 'assassin'], relics: ['pallid_mask'], silver: 40, sanity: 40 },
   };
   STARTS.library = STARTS.grandarmy;   // old saves
+  /* The variants (docs/ACCESSIONS.md 4, docs/UNLOCKS_AUDIT.md 5.9): a second face of each expedition, sealed until its
+   * Terror 3 seal (the Register's 'variant:<id>'), chosen on the wheel (V). A variant names only what it changes:
+   * cap, units, silver and sanity replace; mods and run are laid over the expedition's (a false or a 0 takes a rule
+   * away); doctrine, signature (null: none) and track replace the printed lines. It keeps its expedition's names, art
+   * and Terror seals. `changes` is the one line the wheel prints. */
+  const VARIANTS = {
+    grandarmy: { id: 'colourParty', name: 'The Colour Party', short: 'The post’s colour guard, sent down without its colonel.',
+      changes: 'Two 5s and no 7. The order of the day is dealt before each fight, never chosen.',
+      units: ['colonel', 'colonel', 'major', 'sapper', 'runner', 'assassin', 'mine'], mods: { ordersDealt: true },
+      doctrine: { name: 'Formation', text: 'Ties won beside a friend. A friend on a diagonal of the horror supports your attack too. Forward! once a fight. Before each fight, an order of the day is dealt you, secret from the horrors: you never choose it. When a veteran (3 kills) destroys a horror, the horrors beside it falter: no attack on their next turn.' } },
+    dig: { id: 'excavation', name: 'The Excavation', short: 'The Society’s full excavation: no shaft sunk, but the ground of every fight is chosen.',
+      changes: 'No Shaft. Until each fight begins, choose its ground from the floor’s three (Ground, in Actions).',
+      mods: { shaft: false, groundPick: true }, signature: null },
+    burglars: { id: 'longFirm', name: 'The Long Firm', short: 'A crew that buys its way in: every hand is hired, and every horror has a price.',
+      changes: '150 silver. Every recruit card is a purchase, at the trader’s price. A horror bought costs half.',
+      silver: 150, run: { longFirm: true },
+      doctrine: { name: 'Every face a lie', text: 'Three free disguises, which hold when moving. Sleight once a fight. 1s and 3s step two. An attack from behind fights two ranks higher. Once a fight, 20 silver buys one hidden horror onto your side for the fight. You do not learn what it is. At 50 silver, twice. Not the Volume.' },
+      track: { name: 'The take', text: 'Silver ×1.5. Traders 25% off, buy what you sell them, and keep one stolen relic under the counter. Every recruit is bought.' } },
+    order: { id: 'hollowChoir', name: 'The Hollow Choir', short: 'The Order’s choir, who raise no one: their dead come back singing.',
+      changes: 'No raising. Every piece of yours that falls rises once a fight, face up, on your back row as your next turn ends.',
+      run: { raise: 0, rites: false }, mods: { hollowChoir: true, offerings: false },
+      doctrine: { name: 'The choir', text: 'Every piece of yours that falls rises once a fight, face up, on your back row as your next turn ends (where the row is full, it stays down). At or above half sanity, a piece of yours that falls leaves flood you can walk. The first horror to enter it falls, and the flood dries. While Lucid, each pool spreads one square at the end of your turn.' },
+      track: { name: 'Bindings', text: 'Rest sites: bind two pieces into one, marked by the tide.' } },
+    kennel: { id: 'ratPit', name: 'The Rat Pit', short: 'The whole pit let loose: twenty-four set loose, none bigger than a 4.',
+      changes: 'Fields 24, and no piece above a 4: none is offered, promoted or fitted past it.',
+      cap: 24, units: ['major', 'major', 'sapper', 'runner', 'runner', 'runner', 'runner', 'assassin', 'martyr', 'martyr', 'mine'], run: { rankCeiling: 4 } },
+    asylum: { id: 'bedlam', name: 'Bedlam', short: 'The wards thrown open: every patient wears another face.',
+      changes: 'They read your moves again, but each hidden soldier of yours starts every fight wearing the face of another of your kinds.',
+      mods: { unreadable: false, bedlam: true, masksHold: true },
+      doctrine: { name: 'Bedlam', text: 'Each hidden soldier of yours starts every fight wearing the face of another kind your army fields: the face holds when it moves and comes off in a fight. A horror beside two of yours can only attack. Under half sanity, once a fight, move one horror, even into its own side (4 sanity; free while Shaken).' } },
+    works: { id: 'foundry', name: 'The Foundry', short: 'The foundry floor: seven engines and the furnace roaring.',
+      changes: 'Fields 7. Every machine is an engine. Steam builds twice as fast.',
+      cap: 7, units: ['warlord', 'captain', 'colonel', 'runner', 'assassin'], mods: { engines: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'], foundry: true },
+      doctrine: { name: 'The Foundry', text: 'Every machine is an engine: immune to 1s and martyrs, it moves every other turn. One that waits builds two steam for each action of that turn; at 3, a winning attack moves again. At four engines, couple a line of them into one train. It still moves every other turn. If one falls, the train splits.' } },
+    watch: { id: 'lamplighters', name: 'The Lamplighters', short: 'The Watch’s lamplighters: no wire, but a lantern on every trap.',
+      changes: 'No wire. The strongroom needs one shown trap. The cache gives a Bell Snare for every 3 salvage.',
+      mods: { drawWire: false, strongroomOne: true }, run: { cache: 3 }, signature: null,
+      doctrine: { name: 'The line advances', text: 'Bell Snares mark nearby horrors when they kill. Drop Grates can move once a fight. Spend 1 salvage to lay a Bell Snare behind a step, or vault either trap to strike beyond. The strongroom: with one of your traps shown beside your Lullaby, an attack on it fails and the attacker falls.' },
+      track: { name: 'Salvage', text: 'Start with 2 salvage. Gain 1 per trap the horrors clear in a fight you win. Spend it on portable traps or refits at rest. The cache: for every 3 salvage you hold as a fight begins, a hidden Bell Snare joins your setup rows for that fight, and the salvage is kept.' } },
+  };
+  for (const [id, V] of Object.entries(VARIANTS)) STARTS[id].variant = Object.assign(V, { of: id });
+  // An expedition as a descent plays it: its own record, or its variant laid over it (kept, so a run's effects read one object).
+  const STARTS_OF = {};
+  function startOf(id, variant) {
+    const P = STARTS[id] || STARTS.grandarmy, V = variant && P.variant;
+    if (!V) return P;
+    if (STARTS_OF[id]) return STARTS_OF[id];
+    return (STARTS_OF[id] = Object.assign({}, P, {
+      variantOf: id, variantId: V.id, name: V.name, short: V.short, cap: V.cap || P.cap, units: V.units || P.units,
+      silver: V.silver != null ? V.silver : P.silver, sanity: V.sanity != null ? V.sanity : P.sanity,
+      doctrine: V.doctrine || P.doctrine, signature: 'signature' in V ? V.signature : P.signature, track: V.track || P.track,
+      mods: Object.assign({}, P.mods, V.mods), run: Object.assign({}, P.run, V.run),
+    }));
+  }
 
   /* The party whose names are in use. The UI sets it when a descent starts or resumes. */
   const BASE_NAMES = Object.assign({}, NAMES.player), BASE_MARKS = Object.assign({}, MARKS.player);
@@ -4002,6 +4315,31 @@
           apply: (run, R) => { R.sanity(run, -8); R.addUnit(run, 'martyr').quirks.push('drowned'); return 'The lid slides aside. The Offering steps over it without breaking the hymn.'; } },
         { label: 'Leave it to the tide', hint: 'Recover 3 sanity.', apply: (run, R) => { R.sanity(run, 3); return 'The knocking keeps time as you walk away.'; } },
       ] },
+    // The three expeditions that had no room of their own (docs/ACCESSIONS.md 4), each sealed until its Terror 1 seal.
+    { id: 'regimentalReunion', title: 'The Regimental Reunion', icon: 'i_steel', when: run => run.startId === 'grandarmy',
+      text: "A mess table has been laid in the stacks, a place set for every man of the regiment and a card at each place. Most of the cards are in a hand you know. The old soldier at the head of the table keeps the place beside him for the youngest of you.",
+      options: [
+        { label: 'Let the old soldier teach', hint: 'Spend 6 sanity. Your newest soldier learns an ability one of your veterans knows.',
+          when: (run, R) => run.sanity > 6 && !!R.reunion(run),
+          apply: (run, R) => { R.sanity(run, -6); const t = R.reunion(run); t.u.quirks.push(t.q); return `Your ${label('player', t.from.type)} shows your ${label('player', t.u.type)} how it was done at the last war: it learns ${QUIRKS[t.q].name}.`; } },
+        { label: 'Drink to the absent', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'You stand for the toast. Down the table, the cards stand too.'; } },
+      ] },
+    { id: 'lockedCase', title: 'The Locked Reading Case', icon: 'i_rite', when: run => run.startId === 'burglars',
+      text: "A reading case stands alone in a bay of the stacks, its glass whole and its lock a good one. Under the glass a grimoire lies open at a rite. The house has chained the case to the floor, which tells you it is worth the trouble.",
+      options: Object.keys(RITES).map(id => ({
+        show: (run, R) => R.caseRites(run).includes(id),
+        label: 'Lift ' + RITES[id].name, hint: 'Spend 30 silver. Add this rite to your book.', when: r => r.silver >= 30 && !r.ritebook.includes(id),
+        apply: (r, api) => { api.silver(r, -30); r.ritebook.push(id); return 'The lock gives on the third pick. You copy the page by the light of the case and leave the book open where it was.'; },
+      })).concat({ label: 'Leave the glass whole', hint: 'Recover 3 sanity.', apply: (r, api) => { api.sanity(r, 3); return 'You leave the case as you found it. The page turns over behind you.'; } }) },
+    { id: 'seizedBoiler', title: 'The Seized Boiler', icon: 'i_gear', when: run => run.startId === 'works',
+      text: "A boiler has seized in the stacks, its gauge stopped past any pressure a boiler survives. Its fittings are good brass, and still too hot to touch. Something inside is knocking to be let out.",
+      options: [
+        { label: 'Strip the fittings', hint: 'Spend 5 sanity. Gain 3 parts.', when: run => run.sanity > 5,
+          apply: (run, R) => { R.sanity(run, -5); run.parts = (run.parts || 0) + 3; return 'The fitters work with their sleeves over their hands. The knocking follows the brass out.'; } },
+        { label: 'Strip it to the plates', hint: 'Spend 10 sanity. Gain 7 parts.', when: run => run.sanity > 10,
+          apply: (run, R) => { R.sanity(run, -10); run.parts = (run.parts || 0) + 7; return 'By the time the last plate comes away, there is nothing inside it. The knocking goes on in the stacks.'; } },
+        { label: 'Bleed the valve', hint: 'Recover 4 sanity.', apply: (run, R) => { R.sanity(run, 4); return 'The steam comes out in a long breath, then a word, then nothing.'; } },
+      ] },
     { id: 'catalogue', title: 'The Card Catalogue',
       text: "The drawers are marked with the surnames of Wrenhaven. The brass handle on your family’s drawer is bright from use. Nobody in your party will admit to having opened it.",
       options: [
@@ -4024,7 +4362,7 @@
           apply: (run, R) => { R.sanity(run, -4); R.haunt(run); R.giveRelic(run, 'grimoire'); return 'Their notes in the margins will be useful. Their handwriting has changed.'; } },
         // A 3 becomes a 6, keeping every ability the 6 can run (R.becomes, as a promotion).
         { label: 'Let them take up its calling', hint: 'Lose 8 sanity, a rank 3 becomes a rank 6',
-          when: run => run.army.some(u => u.type === 'sapper'),
+          when: (run, R) => run.army.some(u => u.type === 'sapper') && (!R || !R.rankFits || R.rankFits(run, 'captain')),
           apply: (run, R) => { R.sanity(run, -8); const u = run.army.find(x => x.type === 'sapper'); const r = R.becomes(run, u, 'captain'); return `Your ${name('player', 'sapper')} reads until the tide turns, and ties a cord at the wrist: now a ${label('player', u.type)}.${R.changedText(r)}`; } },
         { label: 'Burn it', hint: 'Recover 6 sanity', apply: (run, R) => { R.sanity(run, 6); return 'It burns slowly, page by page, as if it had time. You sleep well, after.'; } },
       ] },
@@ -4574,6 +4912,15 @@
       unnaturalHost: () => 'The Unnatural Host: two 1s stand up for this fight.',
       riteResolved: () => 'A rite resolves.',
       geometryTeeth: () => 'The Geometry of Teeth: the trap keeps a free step.',
+      // The accessions' rites (js/rites.js; the Thinned Veil's step in js/run.js).
+      thinnedVeil: e => e.data.kind === 'stepped' ? (e.ids.length ? `The Thinned Veil: ${e.ids.length === 1 ? 'a soldier steps' : e.ids.length + ' soldiers step'} out of your front row.` : 'The Thinned Veil: no soldier of your front row could step out.')
+        : `The Thinned Veil: as the fight begins, ${e.data.n} soldiers of your front row step out.`,
+      vigilsFrost: (e, o) => `The Vigil’s Frost: ${e.side === o ? 'their' : 'your'} ${e.data.rank}s cannot move or attack until two more ${e.side === o ? 'horrors' : 'of yours'} fall.`,
+      vigilsFrostGate: (e, o) => e.data.kind === 'lapse' ? `The Vigil’s Frost gives way: nothing else of ${e.side === o ? 'yours' : 'theirs'} could move.` : 'The Vigil’s Frost holds.',
+      climbersRope: e => e.data.kind === 'climbed' ? 'The Climber’s Rope: half their host has fallen, and their Volume is shown.' : 'The Climber’s Rope waits on their falls.',
+      spentDream: (e, o) => e.data.kind === 'spent' ? `The Spent Dream: ${e.side === o ? 'their' : 'your'} ${short(e.side === 'player' ? 'enemy' : 'player', e.data.type)} falls.`
+        : e.data.kind === 'none' ? 'The Spent Dream finds no shown horror of rank 5 or more.' : `The Spent Dream: after every ${e.data.every === 1 ? 'fall' : e.data.every + ' falls'} of yours, their highest shown horror falls.`,
+      headlessHost: e => e.data.kind === 'headlessWin' ? 'The Headless Host: every horror of their highest rank has fallen.' : 'The Headless Host: when every horror of their highest rank has fallen, you win as their turn ends.',
       finalChapter: e => e.data.kind === 'form' ? 'The Final Chapter: the rite is read one form higher.' : 'The Final Chapter returns 2 sanity.',
       bookUnchanged: e => `The Book of the Unchanged: +${e.data.back} sanity.`,
       orderedMind: () => 'The Ordered Mind: a soldier beside the officer keeps an act.',
@@ -4740,6 +5087,25 @@
   });
   Object.assign(RULE_NAMES, { borrowedLimbs: 'Borrowed Limbs', borrowedSkin: 'Borrowed Skin', echoFlesh: 'Echo Flesh', unseenMouth: 'The Unseen Mouth', emptyFlesh: 'Empty Flesh',
     theDeathless: 'The Deathless', hollowCarapace: 'The Hollow Carapace', blackAnatomy: 'The Black Anatomy', perfectSpecimen: 'The Perfect Specimen' });
+  // The Register's new flesh (js/occult.js). Every piece named is one the clash or the rule has shown.
+  Object.assign(FIRED, {
+    takenMantle: (e, o) => `The Taken Mantle: ${yo(e, o)} soldier takes the rank of the ${e.data.rank} it destroyed, for the rest of the fight.`,
+    mirroredFlesh: (e, o) => `The Mirrored Flesh: ${yo(e, o)} soldier fought as a ${e.data.turned}, and fights one rank lower for the rest of the fight.`,
+    glassSkin: (e, o) => e.data.kind === 'glassShown' ? `The Glass Skin: ${yo(e, o)} soldier starts face up.`
+      : `The Glass Skin: ${e.data.n === 1 ? 'a hidden horror' : e.data.n + ' hidden horrors'} of rank ${e.data.rank} beside ${yo(e, o)} soldier ${e.data.n === 1 ? 'is' : 'are'} shown.`,
+    manyMouths: (e, o, g) => `The Many Mouths: ${yo(e, o)} soldier devours ${e.side === o ? 'a' : 'your'} shown ${nm(g, e.ids[1])} beside it.`,
+  });
+  // The variants' fight rules (js/accessions.js).
+  Object.assign(FIRED, {
+    hollowChoir: (e, o) => e.data.kind === 'choirWaits' ? `The Hollow Choir: ${e.side === o ? 'your' : 'their'} fallen will rise as ${e.side === o ? 'your' : 'their'} next turn ends.`
+      : `The Hollow Choir: ${e.data.n === 1 ? 'a fallen piece rises' : e.data.n + ' fallen pieces rise'}, face up, on ${e.side === o ? 'your' : 'their'} back row.`,
+    bedlam: (e, o) => `Bedlam: ${e.data.n === 1 ? 'one of your soldiers wears' : e.data.n + ' of your soldiers wear'} the face of another kind.`,
+  });
+  Object.assign(RULE_NAMES, { hollowChoir: 'The Hollow Choir', bedlam: 'Bedlam' });
+  Object.assign(RULE_ICON, { hollowChoir: 'i_rite', bedlam: 'i_mask' });
+  Object.assign(RULE_NAMES, { takenMantle: 'The Taken Mantle', mirroredFlesh: 'The Mirrored Flesh', glassSkin: 'The Glass Skin', manyMouths: 'The Many Mouths' });
+  Object.assign(FIRED_KIND, { glassSkin: 'reveal' });
+  Object.assign(RULE_ICON, { takenMantle: 'i_mantle', mirroredFlesh: 'i_mirrored', glassSkin: 'i_glass_skin', manyMouths: 'i_many_mouths' });
   FIRED.emergencyValve = (e, o) => `Emergency Valve: ${e.side === o ? 'your' : 'their'} engine vents its steam and draws back.`;
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'The Gatling Crank: a horror is held between two of your pieces.' : 'The Gatling Crank: one of your pieces is held between two of theirs.';
@@ -4783,6 +5149,10 @@
     return `The sea comes in.${drown}${d.floated ? ` ${d.floated > 1 ? 'The Volumes float' : 'A Volume floats'} forward, shown.` : ''}`;
   };
   // Turncoats: as the battle begins (e.data.types: the turned pieces' kinds).
+  // The Terrors in the fight (docs/TERRORS.md 15, js/terrors.js). e.side holds the rule: the horrors'.
+  FIRED.unquiet = (e, o) => { const t = (e.data && e.data.types) || []; const who = e.side === o ? 'your' : 'their';
+    return `The Unquiet Host: ${list1(t.map(x => `${who} fallen ${short(e.side, x)}`))} ${t.length > 1 ? 'rise' : 'rises'} again, face down, on ${who} back row.`; };
+  RULE_NAMES.unquiet = 'The Unquiet Host'; RULE_ICON.unquiet = 'i_skull'; FIRED_KIND.unquiet = 'other';
   FIRED.turncoats = (e, o) => { const t = (e.data && e.data.types) || []; return `Turncoats: ${list1(t.map(x => `${e.side === o ? 'their' : 'your'} ${short(e.side === o ? Engine.opponent(o) : o, x)}`))} ${t.length > 1 ? 'fight' : 'fights'} for the horrors.`; };
   FIRED.turningGlass = (e, o) => e.data && e.data.kind === 'righted' ? `The glass turns back: ${e.side === o ? 'your' : 'their'} ranks fight as printed.`
     : `The glass turns: ${e.side === o ? 'your' : 'their'} ranks fight upside down, 7 as 1 and 1 as 7.`;
@@ -5481,10 +5851,79 @@
       },
     });
   })();
+  /* The accessions in the fight (js/accessions.js; docs/ACCESSIONS.md): names, icons, tips and what each says. */
+  Object.assign(RULE_NAMES, {
+    shelfMark: 'The Curator’s Shelf-Mark', watchLamp: 'The Watchman’s Lamp', restorersThread: 'The Restorer’s Thread', followersGlass: 'The Follower’s Glass',
+    mothWick: 'The Moth-Mother’s Wick', soundingCane: 'The Sounding Cane', gallantryMedal: 'The Medal for Gallantry', reapersLedger: 'The Reaper’s Ledger',
+    marshalBelow: 'The Marshal Below', parleyFlag: 'The Parley Flag', stackKey: 'The Stack Key', bookExchanges: 'The Book of Exchanges', mourningRing: 'The Mourning Ring',
+    vigilsFrostGate: 'The Vigil’s Frost', climbersRopeWatch: 'The Climber’s Rope', spentDreamWatch: 'The Spent Dream',
+    rentBook: 'The Lodger’s Rent-Book', rentBookEarned: 'The Lodger’s Rent-Book', bridle: 'The Mare’s Bridle', bridleEarned: 'The Mare’s Bridle',
+    bridleGate: 'The Mare’s Bridle', needleGate: 'The Unpicker’s Needle', twiceTold: 'The Twice-Told Tale',
+  });
+  Object.assign(RULE_ICON, {
+    shelfMark: 'r_curators_shelfmark', watchLamp: 'r_watchmans_lamp', restorersThread: 'r_restorers_thread', followersGlass: 'r_followers_glass',
+    mothWick: 'r_mothmothers_wick', soundingCane: 'r_sounding_cane', gallantryMedal: 'r_gallantry_medal', reapersLedger: 'r_reapers_ledger',
+    marshalBelow: 'i_pact_marshal', parleyFlag: 'r_parley_flag', stackKey: 'r_stack_key', bookExchanges: 'i_lore_exchanges', mourningRing: 'r_mourning_ring',
+    vigilsFrostGate: 'i_rite_frost', climbersRopeWatch: 'i_rite_rope', spentDreamWatch: 'i_rite_dream',
+    rentBook: 'r_lodgers_rentbook', rentBookEarned: 'r_lodgers_rentbook', bridle: 'r_mares_bridle', bridleEarned: 'r_mares_bridle',
+    bridleGate: 'r_mares_bridle', needleGate: 'r_unpickers_needle', twiceTold: 'r_twice_told_tale',
+  });
+  Object.assign(RULE_TIPS, {
+    shelfMark: RELICS.curators_shelfmark.text, watchLamp: RELICS.watchmans_lamp.text, restorersThread: RELICS.restorers_thread.text,
+    followersGlass: RELICS.followers_glass.text, mothWick: RELICS.mothmothers_wick.text, soundingCane: RELICS.sounding_cane.text,
+    gallantryMedal: RELICS.gallantry_medal.text, reapersLedger: RELICS.reapers_ledger.text, parleyFlag: RELICS.parley_flag.text,
+    stackKey: RELICS.stack_key.text, mourningRing: RELICS.mourning_ring.text, marshalBelow: PACTS.marshalBelow.text, bookExchanges: LORE.bookExchanges.text,
+    rentBook: RELICS.lodgers_rentbook.text, bridle: RELICS.mares_bridle.text, bridleGate: RELICS.mares_bridle.text, needleGate: RELICS.unpickers_needle.text,
+    twiceTold: RELICS.twice_told_tale.text,
+  });
+  Object.assign(FIRED_KIND, {
+    shelfMark: 'other', watchLamp: 'reveal', restorersThread: 'other', followersGlass: 'reveal', mothWick: 'reveal', soundingCane: 'other',
+    gallantryMedal: 'other', reapersLedger: 'other', marshalBelow: 'other', parleyFlag: 'reveal', stackKey: 'other', bookExchanges: 'other', mourningRing: 'reveal',
+     climbersRope: 'reveal', spentDream: 'other', vigilsFrost: 'other', headlessHost: 'other', thinnedVeil: 'other',
+    rentBook: 'other', rentBookEarned: 'other', bridle: 'other', bridleEarned: 'other', bridleGate: 'reveal', needleGate: 'fact', twiceTold: 'other',
+  });
+  (() => {
+    const CMP = { above: 'above', equal: 'level with', below: 'below' };
+    const nm = (g, id) => { const p = g && id ? Engine.byId(g, id) : null; return p ? short(p.owner, p.type) : 'piece'; };
+    const yours = (e, o) => (e.side === o ? 'your' : 'their');
+    // A piece as the observer knows it: its rank when it is the observer's or shown, else only that it is hidden.
+    const seen = (g, id, o) => { const p = g && id ? Engine.byId(g, id) : null; return !p ? 'piece' : p.owner === o || p.revealed ? short(p.owner, p.type) : 'hidden piece'; };
+    Object.assign(FIRED, {
+      shelfMark: (e, o) => e.side === o ? `The Curator’s Shelf-Mark: your ${e.data.n} unmoved hidden pieces trade places, and the horrors forget them.` : 'The Curator’s Shelf-Mark: their unmoved hidden pieces trade places.',
+      watchLamp: (e, o) => `The Watchman’s Lamp: ${e.data.n === 1 ? 'one hidden piece' : countWord(e.data.n) + ' hidden pieces'} of ${e.side === o ? 'theirs' : 'yours'} shown.`,
+      restorersThread: (e, o, g) => `The Restorer’s Thread: ${yours(e, o)} ${nm(g, e.ids[0])} stands up again on the back row, hidden.`,
+      followersGlass: (e, o, g) => `The Follower’s Glass: the ${nm(g, e.ids[0])} that moved last is shown.`,
+      mothWick: (e, o, g) => e.data.kind === 'candle'
+        ? (e.ids.length ? `The Moth-Mother’s Wick: a candle burns where ${yours(e, o)} piece fell, and shows ${e.ids.length === 1 ? 'the ' + nm(g, e.ids[0]) : countWord(e.ids.length) + ' pieces'} near it.` : `The Moth-Mother’s Wick: a candle burns where ${yours(e, o)} piece fell.`)
+        : `The Moth-Mother’s Wick: the ${nm(g, e.ids[0])} comes into the candlelight, and is shown.`,
+      soundingCane: () => 'The Sounding Cane: one more Probe this fight.',
+      gallantryMedal: (e, o, g) => e.side === o ? `The Medal for Gallantry: your ${nm(g, e.ids[0])} held, and keeps a free step.` : `The Medal for Gallantry: their ${nm(g, e.ids[0])} held.`,
+      reapersLedger: (e, o) => e.side === o ? `The Reaper’s Ledger: ${countWord(e.data.n)} fell at a stroke. Another soldier may move or attack at once.` : 'The Reaper’s Ledger: they may move another soldier at once.',
+      marshalBelow: (e, o) => e.side === o ? 'The Marshal Below: your first kill. Another soldier may move or attack at once.' : 'The Marshal Below: they may move another soldier at once.',
+      parleyFlag: (e, o, g) => {
+        const w = CMP[e.data && e.data.answer];
+        if (e.side !== o) return `The Parley Flag: their ${nm(g, e.ids[0])} shows itself to feel out one of yours.`;
+        return w ? `The Parley Flag: your ${nm(g, e.ids[0])} is shown; if the hidden horror moves at all, it ranks ${w} it.` : `The Parley Flag: your ${nm(g, e.ids[0])} is shown.`;
+      },
+      stackKey: (e, o) => `The Stack Key: ${e.side === o ? 'you turn' : 'they turn'} the key, and the Shifting Shelves change.`,
+      bookExchanges: (e, o, g) => `The Book of Exchanges: ${yours(e, o)} ${nm(g, e.ids[0])} is shown, and keeps a Swap.`,
+      mourningRing: (e, o, g) => `The Mourning Ring: grief shows a hidden ${nm(g, e.ids[0])}.`,
+      // Batch C (js/accessions.js).
+      rentBook: (e, o, g) => e.side === o ? `The Lodger’s Rent-Book: you swap their ${seen(g, e.ids[0], o)} and ${seen(g, e.ids[1], o)}.` : `The Lodger’s Rent-Book: they swap your ${seen(g, e.ids[0], o)} and ${seen(g, e.ids[1], o)}.`,
+      rentBookEarned: e => `The Lodger’s Rent-Book: ${e.data.n === 1 ? 'a swap' : e.data.n + ' swaps'} of their pieces kept.`,
+      bridle: (e, o, g) => e.side === o ? `The Mare’s Bridle: their next move must be their ${seen(g, e.ids[0], o)}’s.` : `The Mare’s Bridle: your next move must be your ${seen(g, e.ids[0], o)}’s.`,
+      bridleEarned: e => `The Mare’s Bridle: ${e.data.n === 1 ? 'a horror' : e.data.n + ' horrors'} to name kept.`,
+      bridleGate: (e, o, g) => e.data && e.data.kind === 'lapse' ? `The bridle gives way: the named piece could not move, and is shown. ${e.side === o ? 'Your' : 'Their'} turn is free of it.` : 'The Mare’s Bridle holds.',
+      needleGate: (e, o) => e.data && e.data.kind === 'lapse' ? `The Unpicker’s Needle gives way: ${e.side === o ? 'none of yours' : 'none of theirs'} could attack.` : 'The Unpicker’s Needle holds.',
+      twiceTold: () => 'The Twice-Told Tale: your signature may be used once more, for its sanity.',
+    });
+  })();
   /* A fight's end reason in words, for the reasons the objectives add (the end card): null for any other reason. */
   const END_REASONS = {
     breach: w => (w === 'player' ? 'One of your soldiers held their back row through a whole turn of theirs.' : 'One of theirs held your back row through a whole turn of yours.'),
     rout: w => (w === 'player' ? 'Their army fell to a third of its movers, and broke.' : w === 'enemy' ? 'Your army fell to a third of its movers, and broke.' : 'Both armies broke at once.'),
+    // The Headless Host (a rite; js/rites.js).
+    headless: w => (w === 'player' ? 'Every horror of their highest rank fell, and the host lost its head.' : 'Every soldier of your highest rank fell, and your army lost its head.'),
   };
   const endReason = (reason, winner) => (END_REASONS[reason] ? END_REASONS[reason](winner) : null);
 
@@ -5523,7 +5962,101 @@
     return `How they play here. ${aiSay(aiSkillOf(act, 'fight'))} Elites play a step sharper, the master two steps.`;
   }
 
+  /* ---------- The accessions register (docs/ACCESSIONS.md; docs/UNLOCKS_AUDIT.md 4) ----------
+   * An accession is content sealed until its deed is done once, in any descent, won or lost (meta.accessions). Sealed,
+   * it is in no pool, so a descent with nothing accessioned plays as it did; open, it is one more card that may be dealt,
+   * held, stacked and doubled like any other. family: the table it is in; id: its record; deed: the words printed on
+   * the sealed entry (a goal, never advice); done(d): whether a descent's deeds did it (d: Run.deedsOf, with the seals
+   * of the meta). An expedition's own accession is dealt only in that expedition's descents (its record's `only`). */
+  const at = (k, n = 1) => d => (d[k] || 0) >= n;
+  const sealed = (id, t) => d => (d['seal:' + id] == null ? -1 : d['seal:' + id]) >= t;
+  const ACCESSIONS = {
+    // The masters' trophies: slay that master.
+    curators_shelfmark: { family: 'relic', id: 'curators_shelfmark', deed: 'Slay the Curator.', done: at('slay:curator') },
+    watchmans_lamp: { family: 'relic', id: 'watchmans_lamp', deed: 'Slay the Watchman.', done: at('slay:watchman') },
+    restorers_thread: { family: 'relic', id: 'restorers_thread', deed: 'Slay the Restorer.', done: at('slay:restorer') },
+    lodgers_rentbook: { family: 'relic', id: 'lodgers_rentbook', deed: 'Slay the Lodger.', done: at('slay:lodger') },
+    vigilsFrost: { family: 'rite', id: 'vigilsFrost', deed: 'Slay the Vigil.', done: at('slay:vigil') },
+    followers_glass: { family: 'relic', id: 'followers_glass', deed: 'Slay the Follower.', done: at('slay:follower') },
+    mourning_ring: { family: 'relic', id: 'mourning_ring', deed: 'Slay the Mourner.', done: at('slay:mourner') },
+    unpickers_needle: { family: 'relic', id: 'unpickers_needle', deed: 'Slay the Unpicker.', done: at('slay:unpicker') },
+    climbersRope: { family: 'rite', id: 'climbersRope', deed: 'Slay the Climber.', done: at('slay:climber') },
+    mothmothers_wick: { family: 'relic', id: 'mothmothers_wick', deed: 'Slay the Moth-Mother.', done: at('slay:mothmother') },
+    spentDream: { family: 'rite', id: 'spentDream', deed: 'Slay the Sleeper.', done: at('slay:sleeper') },
+    mares_bridle: { family: 'relic', id: 'mares_bridle', deed: 'Slay the Mare.', done: at('slay:mare') },
+    // Ways to win.
+    trespass_warrant: { family: 'relic', id: 'trespass_warrant', deed: 'Win a fight by the Breach.', done: at('winBy:breach') },
+    broken_colours: { family: 'relic', id: 'broken_colours', deed: 'Win a fight by the Rout.', done: at('winBy:rout') },
+    headlessHost: { family: 'rite', id: 'headlessHost', deed: 'Win a fight in which a 1 of yours struck down their 7.', done: at('oneStruckSeven') },
+    // The battlefield conditions.
+    stack_key: { family: 'relic', id: 'stack_key', deed: 'Win a fight in which the Shifting Shelves changed twice.', done: at('shelvesTwice') },
+    copyists_gloves: { family: 'relic', id: 'copyists_gloves', deed: 'Read the Forbidden Manuscript in three fights of one descent.', done: at('manuscript', 3) },
+    // Events and actions.
+    sealed_muster_roll: { family: 'relic', id: 'sealed_muster_roll', deed: 'Win a fight with five of your pieces still unseen.', done: at('unseenFive') },
+    twice_told_tale: { family: 'relic', id: 'twice_told_tale', deed: 'Slay a master in a fight in which you used your signature.', done: at('signatureMaster') },
+    sounding_cane: { family: 'relic', id: 'sounding_cane', deed: 'Win a fight in which a horror you Probed then fell to you.', done: at('probedFell') },
+    warded_tome: { family: 'relic', id: 'warded_tome', deed: 'Win a fight in which one of their 1s fell to a trap of yours.', done: at('trapTookOne') },
+    // Feats, information and setup.
+    gallantry_medal: { family: 'relic', id: 'gallantry_medal', deed: 'Make three Heroic Defences in one descent.', done: at('heroic', 3) },
+    reapers_ledger: { family: 'relic', id: 'reapers_ledger', deed: 'Fell two horrors at a stroke.', done: at('stroke') },
+    parley_flag: { family: 'relic', id: 'parley_flag', deed: 'Win a fight in which every piece you fielded was shown.', done: at('allShown') },
+    thinnedVeil: { family: 'rite', id: 'thinnedVeil', deed: 'Win a fight by the Breach within ten rounds.', done: at('breachTen') },
+    // New flesh.
+    takenMantle: { family: 'mutation', id: 'takenMantle', deed: 'Slay the Restorer.', done: at('slay:restorer') },
+    mirroredFlesh: { family: 'mutation', id: 'mirroredFlesh', deed: 'Slay a master under the Looking-Glass or the Turning Glass.', done: at('masterGlass') },
+    glassSkin: { family: 'mutation', id: 'glassSkin', deed: 'Win a fight under Family Likeness.', done: at('familyWin') },
+    manyMouths: { family: 'mutation', id: 'manyMouths', deed: 'Fell two horrors at a stroke.', done: at('stroke') },
+    // The descent.
+    annotated_floorplan: { family: 'relic', id: 'annotated_floorplan', deed: 'Win four elite fights in one descent.', done: at('eliteWon', 4) },
+    quartermasters_chit: { family: 'relic', id: 'quartermasters_chit', deed: 'Visit the Quartermaster in a descent.', done: at('quartermaster') },
+    garrison_diary: { family: 'relic', id: 'garrison_diary', deed: 'Win an elite fight on four floors of one descent.', done: at('eliteFloors', 4) },
+    bell_rope: { family: 'relic', id: 'bell_rope', deed: 'Reach Floor IV carrying three Haunts.', done: at('hauntsDeep') },
+    gamblers_rosary: { family: 'relic', id: 'gamblers_rosary', deed: 'Make three ambushes in one fight.', done: at('ambushThree') },
+    burial_club_card: { family: 'relic', id: 'burial_club_card', deed: 'Win a fight in which five of your pieces fell.', done: at('fiveFellWon') },
+    // Sanity, pacts and lore.
+    hearth_stone: { family: 'relic', id: 'hearth_stone', deed: 'Win a fight in which the house took 8 sanity or more.', done: at('houseEight') },
+    plumb_line: { family: 'relic', id: 'plumb_line', deed: 'Begin ten fights of one descent Steady.', done: at('steadyStart', 10) },
+    grammarWaking: { family: 'lore', id: 'grammarWaking', deed: 'Slay three masters in one descent after they woke.', done: at('wokeSlain', 3) },
+    huntersCovenant: { family: 'pact', id: 'huntersCovenant', deed: 'Come back up at Terror 1 with any expedition.', done: sealed('any', 1) },
+    nightSexton: { family: 'pact', id: 'nightSexton', deed: 'Rest at six rest sites in one descent.', done: at('rested', 6) },
+    wanderersOath: { family: 'pact', id: 'wanderersOath', deed: 'Meet a rare room.', done: at('rareRoom') },
+    bookExchanges: { family: 'lore', id: 'bookExchanges', deed: 'Win a fight in which you made three tactical swaps.', done: at('swapsThree') },
+    marshalBelow: { family: 'pact', id: 'marshalBelow', deed: 'Win a fight in which you took three earned actions in one turn.', done: at('earnedTurn') },
+    hand_of_glory: { family: 'relic', id: 'hand_of_glory', deed: 'Strike four bargains in one descent.', done: at('bargains', 4) },
+  };
+  // The expeditions' accessions (docs/ACCESSIONS.md 4): a variant at each one's Terror 3 seal, an event of its own at
+  // its Terror 1 seal (the three that had none), and its badges in gilt with a page of its lore at its Terror 5 seal.
+  const SEAL_PARTIES = ['grandarmy', 'dig', 'burglars', 'order', 'kennel', 'asylum', 'works', 'watch'];
+  const PARTY_WORD = { grandarmy: 'the Grand Army', dig: 'the Dig', burglars: 'the Burglars', order: 'the Order', kennel: 'the Kennel', asylum: 'the Asylum', works: 'the Works', watch: 'the Watch' };
+  for (const id of SEAL_PARTIES) {
+    ACCESSIONS['variant:' + id] = { family: 'variant', id, party: id, deed: `Come back up at Terror 3 with ${PARTY_WORD[id]}.`, done: sealed(id, 3) };
+    ACCESSIONS['gilt:' + id] = { family: 'badge', id, party: id, deed: `Come back up at Terror 5 with ${PARTY_WORD[id]}.`, done: sealed(id, 5) };
+  }
+  for (const [id, ev] of [['grandarmy', 'regimentalReunion'], ['burglars', 'lockedCase'], ['works', 'seizedBoiler']])
+    ACCESSIONS['event:' + ev] = { family: 'event', id: ev, party: id, deed: `Come back up at Terror 1 with ${PARTY_WORD[id]}.`, done: sealed(id, 1) };
+  for (const [k, A] of Object.entries(ACCESSIONS)) A.key = k;
+  // The record an accession seals ({} where it is no record of a table: a badge).
+  function accessionRecord(A) {
+    if (!A) return null;
+    if (A.family === 'relic') return RELICS[A.id] || null;
+    if (A.family === 'rite') return RITES[A.id] || null;
+    if (A.family === 'mutation') return MUTATIONS[A.id] || null;
+    if (A.family === 'pact') return PACTS[A.id] || null;
+    if (A.family === 'lore') return LORE[A.id] || null;
+    if (A.family === 'event') return EVENTS.find(e => e.id === A.id) || null;
+    if (A.family === 'variant') return (STARTS[A.id] && STARTS[A.id].variant) || null;
+    // the gilt badges come with a page of the expedition's own lore
+    if (A.family === 'badge') return LORE[GILT_LORE[A.id]] || null;
+    return null;
+  }
+  const accessionName = A => { const r = accessionRecord(A); if (A.family === 'badge') { const w = PARTY_WORD[A.id].replace(/^the /, 'The '); return `${w}${/s$/.test(w) ? '’' : '’s'} gilt badges`; } return r ? (r.name || r.title || A.id) : A.id; };
+  // Each record names its accession (rec.unlock), read by the draws (Run.unlockOpen).
+  for (const A of Object.values(ACCESSIONS)) { const r = accessionRecord(A); if (r && !r.unlock) r.unlock = A.key; }
+  /* Which accessions a descent's deeds open: d, the deeds (run.deeds and the seals); open, those already open. */
+  const accessionsDone = (d, open) => Object.values(ACCESSIONS).filter(A => !(open && open[A.key]) && A.done(d || {})).map(A => A.key);
+
   return {
+    ACCESSIONS, accessionRecord, accessionName, accessionsDone, SEAL_PARTIES, PARTY_WORD, VARIANTS, startOf, GILT_LORE,
     applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,

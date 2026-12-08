@@ -297,6 +297,80 @@
         },
       },
     });
+    /* ---------- The Register's new flesh (docs/ACCESSIONS.md, docs/UNLOCKS_AUDIT.md 5.6) ----------
+     * The Taken Mantle and the Mirrored Flesh mark the soldier for the fight (combatMark, public once the clash has shown
+     * it; the engine's growth reads it, js/engine.js); the Glass Skin and the Many Mouths act on a clash's end. A copy
+     * past the first adds nothing (one change of the flesh). */
+    const rankOf = q => (q && INFO[q.type] && INFO[q.type].rank) || 0;
+    // A soldier's rank as the Mantle left it (never lower than its own).
+    const wornRank = p => Math.max(rankOf(p), (p.combatMark && p.combatMark.mantle) || 0);
+    defineRule({
+      id: 'takenMantle', always: true, seen: 'all',
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const p = ctx.attacker, foe = ctx.defender;
+          if (ctx.side !== side || !p || p.owner !== side || !foe || s.phase !== 'battle') return;
+          const out = [];
+          // The Mirrored Flesh: its first clash with a horror that moves is fought (whatever came of it); one rank lower after.
+          if (held(s, p, 'mirroredFlesh') && mover(foe) && !(p.combatMark && p.combatMark.mirror)) {
+            fx.combatMark(p.id, { mirror: 1 });
+            out.push({ rule: 'mirroredFlesh', ids: [p.id, foe.id], data: { kind: 'mirror', turned: 8 - rankOf(p) } });
+          }
+          if (ctx.result === 'attacker' && held(s, p, 'takenMantle') && mover(foe) && rankOf(foe) > wornRank(p)) {
+            fx.combatMark(p.id, { mantle: rankOf(foe) });
+            out.push({ ids: [p.id, foe.id], data: { kind: 'mantle', rank: rankOf(foe) } });
+          }
+          return out;
+        },
+      },
+    });
+    defineRule({ id: 'mirroredFlesh', quirk: 'mirroredFlesh', seen: 'all' });
+
+    /* The Glass Skin: it starts every fight face up (as Pale Hunger: a Lidless one too); when it beats a horror that moves,
+     * attacking or defending, every hidden horror of that rank beside where it stands is shown. */
+    defineRule({
+      id: 'glassSkin', always: true, seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) {
+          const who = s.pieces.filter(p => p.alive && p.owner === side && p.r >= 0 && !p.revealed && held(s, p, 'glassSkin'));
+          if (!who.length) return;
+          for (const p of who) fx.reveal(p.id, 'paleHunger');
+          return { ids: who.map(p => p.id), data: { kind: 'glassShown' } };
+        },
+        afterMove(s, ctx, side, fx) {
+          if (!ctx.attack || s.phase !== 'battle') return;
+          let p, beaten;
+          if (ctx.side === side && ctx.attackResult === 'attacker') { p = ctx.mover; beaten = ctx.defeated; }
+          else if (ctx.side !== side && ctx.attackResult === 'defender') { p = ctx.defenderId && Engine.byId(s, ctx.defenderId); beaten = ctx.mover && ctx.mover.type; }
+          if (!p || p.owner !== side || !p.alive || p.r < 0 || !held(s, p, 'glassSkin') || !beaten || !INFO[beaten] || !INFO[beaten].mover) return;
+          const r = INFO[beaten].rank;
+          const shown = hiddenFoes(s, p, side).filter(q => mover(q) && rankOf(q) === r);
+          if (!shown.length) return;
+          for (const q of shown) fx.reveal(q.id, 'rule');
+          return { ids: [p.id].concat(shown.map(q => q.id)), data: { kind: 'glass', rank: r, n: shown.length } };
+        },
+      },
+    });
+
+    /* The Many Mouths: when its attack wins, the highest shown horror beside it that moves and has a lower rank than its
+     * own (the Mantle's, if it took one) falls too, by its hand (a tie of ranks: the first in reading order). It never
+     * draws back (js/rules.js, js/engine.js). */
+    defineRule({
+      id: 'manyMouths', always: true, seen: 'all',
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !ctx.attack || ctx.attackResult !== 'attacker' || !p || !p.alive || p.r < 0 || s.phase !== 'battle' || !held(s, p, 'manyMouths')) return;
+          const mine = wornRank(p);
+          const prey = foesBeside(s, p, side).filter(q => q.revealed && !q.mask && mover(q) && rankOf(q) < mine)
+            .sort((a, b) => rankOf(b) - rankOf(a) || a.r - b.r || a.c - b.c)[0];
+          if (!prey) return;
+          fx.slay(prey.id, p.id, 'manyMouths');
+          return { ids: [p.id, prey.id], data: { kind: 'mouths', type: prey.type } };
+        },
+      },
+    });
+
     Engine.mutationsOf = Engine.GRANT_HOOKS.mutationsOf = mutationsOf;
 
     Engine.OCCULT = { held, hiddenFoes };

@@ -83,10 +83,11 @@ test('every rite prints its grade, floor, forms and classification; each new rit
     assert.equal(r.cls.baseline, false, 'no rite is a baseline action');
     assert.ok(C.RULE_NAMES[id], id + ' names its rule');
   }
+  // Milestone 4's nineteen and the accessions' four read in battle (the Thinned Veil is read at placement, in js/run.js).
   const ids = Object.keys(Engine.RITE_DEFS);
-  assert.equal(ids.length, 19);
+  assert.equal(ids.length, 23);
   const count = g => ids.filter(id => C.RITES[id].grade === g).length;
-  assert.deepEqual([count('ordinary'), count('developed'), count('forbidden')], [8, 7, 4]);
+  assert.deepEqual([count('ordinary'), count('developed'), count('forbidden')], [8, 8, 7]);
   for (const id of FIRST) assert.ok(C.RITES[id].forms >= 1, id + ' develops');
   assert.equal(C.RITES.misplacedBook.forms, 1);
   assert.deepEqual(C.RITE_FORM_NAMES, { 1: 'Inscribed', 2: 'Forbidden' });

@@ -433,7 +433,7 @@
       text: 'Win a fight by taking the Volume or meeting its objective and earn 18 silver (each copy adds 18). Wiping out every horror earns nothing more.' });
     revision('perfectExpedition', { relic: 'perfect_expedition', name: 'The Unmarked Casualty Return: few graves',
       text: 'Win a fight losing at most one piece and earn 12 silver; losing none, 18 (each copy adds as much again).' });
-    const huntPays = reason => reason === 'banner' || reason === 'breach' || reason === 'rout' || reason === 'objective';
+    const huntPays = reason => reason === 'banner' || reason === 'breach' || reason === 'rout';
 
     /* ---------- The expeditions' prototypes (docs/ACTION_ECONOMY.md section 6) ----------
      * One action engine for each expedition, each by its own road, each behind its own flag (group 'faction'). */

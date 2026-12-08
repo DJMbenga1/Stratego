@@ -474,3 +474,36 @@ Built 3 December 2026 (saves version 13). The five rules below are in the game, 
    Light Sleepers and Known Faces move to the reserves. Terrors 3 and 5 need the Ordeals built first, so the Ordeals pass comes before the Terror rules.
 4. **Longer floors** ("the floors should probably be 1-2 nodes longer per route. Floor 1 can stay shorter"): rows of rooms before the master by floor: I 3, II-III 4, IV-VI 5 (`C.FLOOR_ROWS`), built with the host curve (P6) and tuned with it.
 5. **Stacking** (STACKING.md) lands before all of this; every Terror and Ordeal rule declares how it reads counts where it touches relics or abilities.
+
+## 15. The new ladder (owner, 8 December 2026)
+
+The owner: "think of creative alternative terrors to use instead since they feel weak/outdated now." The first five
+asked the player for nothing new: one more elite, a smaller purse, a hidden ordeal, a bigger host, a second ordeal.
+Each was a number turned up. The new five each change a decision the player makes: how to spend a turn, what to give
+up at a stair, where to set up, when a horror is really gone, and how to pace Floor VI. They stay additive (Terror 3
+plays the first three), and each is written in `C.TERRORS` with its one printed line. The audit behind the change is
+`docs/UNLOCKS_AUDIT.md` section 6.
+
+| n | Terror | What it does | Where |
+|---|---|---|---|
+| 1 | **The Press** | In every fight the horrors' strongest piece fights with Relentless (after it wins an attack, it attacks again, once a fight); in an elite or master fight their two strongest do. The horrors' own grants already make an elite's or master's strongest Relentless, so there the Press adds the next. | `Engine.terrorPress` (js/terrors.js), from `Run.beginFight` |
+| 2 | **The Tithe** | At each stair down you choose what the house takes: one of your relics, 8 sanity, 40 silver, or a soldier, who sits out the floor below (benched, never lost). A price you cannot pay is not offered; when nothing can be paid, nothing is taken. | `Run.titheOptions`, `Run.payTithe`, the `tithe` screen |
+| 3 | **They Remember** | Old Habits (an ordeal) stands in every elite and master fight: a piece of yours set where one of its rank (or a trap, or your Lullaby) stood at the start of your last fight starts face up. A master remembers your last three setups. The set-up you vary is the counter, as the ordeal's own text says. | `Run.rememberOrdeal`, `C.TERROR.remember` |
+| 4 | **The Unquiet Host** | In every fight the first horror to fall rises again, hidden, on their back row; from Floor IV, the first two (`C.TERROR.unquiet`). It rises once the move that felled it has ended. You saw it fall, so your notes keep what it is. | the `unquiet` rule (js/terrors.js), `mods.enemy.terror_unquiet` |
+| 5 | **The Vault Keeps Both** | Floor VI keeps both its masters. When the first falls, the second wakes at once with no rest between. A piece that fell to the first cannot be fielded against the second, and both masters' ordeals take their harsh form. | `Run.vaultSecond`, `run.lastFell` |
+
+**Honesty.** Every one of them is public: the line is printed on the expedition picker, How to play lists all five,
+and the fight's rules column names the Press and the Unquiet Host when they act. The horrors learn nothing from them
+that they could not see.
+
+**The old five are reserves** (`C.TERROR_RESERVES`: Crowded Halls, Lean Nights, Sealed Ordeals, The Host Swells, Two
+Ordeals), with the four older ones (Light Sleepers, Known Faces, Dread, Harsh Ordeals). The bots may still name any of
+them (`opts.reserves`), so a balance comparison with the old ladder stays possible. A descent saved under the old
+ladder keeps its Terror number and plays the new rules from its next fight.
+
+**Fixed with the change** (`docs/UNLOCKS_AUDIT.md` 6.3): a sealed ordeal's Turncoats no longer show in the host column
+before the battle; ordeals already met earlier in a descent are not dealt again as a second; the old Terror 5's harsh
+forms reach the last floor only; and a lineup screen never lists a soldier the Tithe benched.
+
+**Measuring.** The gates of section 14 item 1 stand, unmeasured, for the new five as for the old: the owner playtests.
+`node tools/playbot/batch.js --mode descent --terror 5 --runs 40` measures a Terror; `--terror-only n` measures one alone.

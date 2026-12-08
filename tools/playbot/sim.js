@@ -517,7 +517,10 @@ function terrorOpts(cfg) {
   const terror = cfg.terror != null ? cfg.terror : cfg.runDepth;
   const bot = !!(cfg.terrorSet || cfg.reserves);
   // cfg.combat: the combat rules the fights play instead of the game's (Run.combatOf), {} for the classic rules.
-  return Object.assign({ terror, bot, terrorSet: cfg.terrorSet, reserves: cfg.reserves }, cfg.combat && typeof cfg.combat === 'object' ? { combat: cfg.combat } : {});
+  // cfg.unlocks: the accessions open to the descent ('all', or a map of keys; docs/ACCESSIONS.md), none when unset.
+  // cfg.variant: the expedition's variant (docs/EXPEDITIONS.md, Variants), where the accessions open it.
+  return Object.assign({ terror, bot, terrorSet: cfg.terrorSet, reserves: cfg.reserves }, cfg.combat && typeof cfg.combat === 'object' ? { combat: cfg.combat } : {},
+    cfg.unlocks ? { unlocks: cfg.unlocks } : {}, cfg.variant ? { variant: true } : {});
 }
 
 /* A whole descent. */
@@ -589,6 +592,11 @@ function playDescent(seed, kind, cfg) {
       out.offers.push({ screen: 'shop', floor: run.act, cards, pick: sold });
       // The Provisions shelf (pass 4): what each visit showed and bought, for the share of descents buying each.
       out.provisions = (out.provisions || []).concat(prov.map((o, i) => ({ floor: run.act, id: o.id, price: o.price, bought: (p.sold || []).indexOf('provision' + i) >= 0 })));
+    } else if (run.screen === 'tithe') {
+      // The Tithe (Terror 2): the silver, else the sanity, else the weakest soldier, else the least relic.
+      const d = Run.titheDefault(run);
+      out.tithes = (out.tithes || []).concat([d ? d[0] : 'none']);
+      if (!d || !Run.payTithe(run, d[0], d[1])) { run.pending = null; run.screen = 'map'; }
     } else if (run.screen === 'pact-stair') {
       Run.settlePacts(run);
     } else if (run.screen === 'reading') {

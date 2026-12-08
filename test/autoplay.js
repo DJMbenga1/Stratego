@@ -78,6 +78,9 @@ function autoplay(seed, opts) {
       for (let i = 0; i < p.units.length; i++) if (smart ? movers() < 8 : rng() < 0.4) Run.buy(run, 'unit', i);
       for (let i = 0; i < p.relics.length; i++) if (rng() < 0.4) Run.buy(run, 'relic', i);
       Run.leave(run);
+    } else if (run.screen === 'tithe') {
+      const d = Run.titheDefault(run);
+      if (!d || !Run.payTithe(run, d[0], d[1])) { run.pending = null; run.screen = 'map'; }
     } else if (run.screen === 'pact-stair') {
       Run.settlePacts(run);
     } else if (run.screen === 'reading') {

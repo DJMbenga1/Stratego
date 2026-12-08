@@ -22,7 +22,7 @@ let page = between('<!-- artifact:start -->', '<!-- artifact:end-head -->') +
 page = page.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, href) =>
   '<style>\n' + fs.readFileSync(path.join(root, href), 'utf8') + '</style>');
 // The bundle has no sibling files. Include the worker and its dependencies so it can start from a Blob.
-const workerSources = ['engine', 'rules', 'combat', 'grants', 'revisions', 'expansions', 'catalog-relics', 'occult', 'rites', 'minds', 'fieldwork', 'deduce', 'ai', 'search', 'content', 'run', 'horror-worker'];
+const workerSources = ['engine', 'rules', 'combat', 'grants', 'revisions', 'expansions', 'catalog-relics', 'occult', 'rites', 'minds', 'fieldwork', 'terrors', 'accessions', 'deduce', 'ai', 'search', 'content', 'run', 'horror-worker'];
 const worker = workerSources.map(name => fs.readFileSync(path.join(root, 'js', name + '.js'), 'utf8')).join('\n');
 const workerScript = '<script type="application/json" id="horror-worker-source">' +
   JSON.stringify(worker).replace(/</g, '\\u003c') + '</script>';

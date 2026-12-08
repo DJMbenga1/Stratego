@@ -319,15 +319,15 @@ test('every deck is complete and every asleep twist retired; the masters\' texts
   }
 });
 
-test('the Terrors\' dealing: sealed at 3, a second at 5, the true one always among those named, never a pair that may not stand together', () => {
-  assert.deepEqual(C.ORDEAL_TERRORS, { seal: 3, second: 5 });
+test('the ordeals\' reserves dealt: sealed, a second, the true one always among those named, never a pair that may not stand together', () => {
+  assert.deepEqual(C.ORDEAL_TERRORS, { seal: 'sealed', second: 'two' });
   let seconds = 0;
   for (let seed = 1; seed <= 150; seed++) {
     const run = Run.newRun({ seed });
     assert.equal(run.terror, 0);
     for (const act of [1, 2, 3, 4, 5, 6]) {
-      const t0 = Run.ordealsAtTerror(run, act, 0), t3 = Run.ordealsAtTerror(run, act, 3), t5 = Run.ordealsAtTerror(run, act, 5);
-      assert.deepEqual(t0.map(o => o.id), Run.ordealsFor(run, act).map(o => o.id), 'Terror 0 is the game as it is');
+      const t0 = Run.ordealsAtTerror(run, act, []), t3 = Run.ordealsAtTerror(run, act, ['sealed']), t5 = Run.ordealsAtTerror(run, act, ['sealed', 'two']);
+      assert.deepEqual(t0.map(o => o.id), Run.ordealsFor(run, act).map(o => o.id), 'no reserve is the game as it is');
       assert.ok(t0.every(o => !o.sealed) && t3.every(o => o.sealed) && t5.every(o => o.sealed));
       assert.equal(t3.length, 1);
       for (const o of t5) assert.ok(o.deck.includes(o.id), `${seed} ${act}: the sealed ${o.id} is among those named`);

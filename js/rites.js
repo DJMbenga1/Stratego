@@ -44,6 +44,23 @@
     // The fallen of a side that may stand up again: never the Volume, a piece of a fight only, or the Vessel.
     const fallen = (s, side) => s.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner' && !p.temp && !Engine.abilityHeld(s, p, 'theVessel'));
     const doorShut = (s, side) => !!(s.mods[side] && s.mods[side].doorThatCloses);
+    // The accessions' rites: a side's fallen (never the Volume or a piece of a fight only), its frost, its rope, its top rank.
+    const fallenOf = (s, side) => s.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner' && !p.temp).length;
+    // The Vigil's Frost: the reader's list of frosts, those still holding (their ranks), the ranks still to freeze.
+    const frostList = (s, side) => memoOf(s, side).vigil || [];
+    const frostNow = (s, side) => { const n = fallenOf(s, opponent(side)); return frostList(s, side).filter(V => n < V.until).map(V => V.rank); };
+    const frostOpen = (s, side) => { const ranks = Engine.liveRanksPublic(s, opponent(side)), held = frostNow(s, side); const open = ranks.filter(r => held.indexOf(r) < 0); return ranks.length - open.length + 1 < ranks.length ? open : []; };
+    const hostMovers = (s, side) => s.pieces.filter(p => p.owner === side && !p.temp && mover(p));
+    const topRank = (s, side) => hostMovers(s, side).reduce((m, p) => Math.max(m, INFO[p.type].rank), 0);
+    // R: the rope as it now stands (a reading's own, before its memo is written; else the memo's).
+    function ropeClimb(s, side, fx, R = memoOf(s, side).rope) {
+      const foe = opponent(side), all = hostMovers(s, foe);
+      if (!R || R.done || !all.length || all.filter(p => !p.alive).length < R.frac * all.length) return [];
+      fx.memo(side, 'rope', { done: true });
+      const out = [];
+      for (const b of s.pieces) if (b.owner === foe && b.alive && b.type === 'banner' && !b.revealed && fx.reveal(b.id, 'rule')) out.push(b.id);
+      return out;
+    }
 
     const RITE_DEFS = {
       /* ---------- Ordinary rites ---------- */
@@ -257,6 +274,54 @@
           return { ids: [p.id], data: { kept: 'advance' } };
         },
       },
+      /* ---------- The accessions' rites (docs/ACCESSIONS.md; docs/UNLOCKS_AUDIT.md section 5) ---------- */
+      // The Vigil's Frost (developed): one rank of theirs on the board, drawn at random (never their last), may not move
+      // until two more of theirs have fallen (the gate below, held on their side as frostGate: js/run.js sets it).
+      // Read again in the fight, another rank (never all of their ranks at once).
+      vigilsFrost: {
+        targets: (v, side) => (frostOpen(v, side).length ? [{ id: 'vigilsFrost' }] : []),
+        apply(s, side, t, fx) {
+          const foe = opponent(side), open = frostOpen(s, side);
+          if (!open.length) return null;
+          const rank = open[Math.floor(fx.rand() * open.length)];
+          fx.memo(side, 'vigil', frostList(s, side).concat([{ rank, until: fallenOf(s, foe) + 2 }]));
+          return { ids: [], data: { kind: 'frozen', rank } };
+        },
+      },
+      // The Climber's Rope (forbidden): when half their movers have fallen, their Volume is shown (the watch below).
+      // Read again in the fight, a quarter sooner each time.
+      climbersRope: {
+        targets: (v, side) => { const R = memoOf(v, side).rope; return R && (R.done || R.frac <= 0) ? [] : [{ id: 'climbersRope' }]; },
+        apply(s, side, t, fx) {
+          const R = memoOf(s, side).rope;
+          if (R && (R.done || R.frac <= 0)) return null;
+          const rope = { done: false, frac: R ? Math.max(0, R.frac - 0.25) : 0.5 };
+          fx.memo(side, 'rope', rope);
+          const shown = ropeClimb(s, side, fx, rope);
+          return { ids: shown, data: { kind: shown.length ? 'climbed' : 'rope' } };
+        },
+      },
+      // The Spent Dream (forbidden): after every 3 falls of yours from now, their highest shown horror of rank 5 or more
+      // falls. Read again in the fight, one fall sooner each time (never under 1).
+      spentDream: {
+        targets: () => [{ id: 'spentDream' }],
+        apply(s, side, t, fx) {
+          const D = memoOf(s, side).dream;
+          const every = D ? Math.max(1, D.every - 1) : 3;
+          fx.memo(side, 'dream', { every, base: D ? D.base : fallenOf(s, side), done: D ? D.done : 0 });
+          return { ids: [], data: { kind: 'dream', every } };
+        },
+      },
+      // The Headless Host (forbidden): from now, when every horror of their highest printed rank has fallen, you win as
+      // their turn ends (the victory below). Their host's kinds are public and the fallen lie face up.
+      headlessHost: {
+        targets: (v, side) => (memoOf(v, side).headless ? [] : [{ id: 'headlessHost' }]),
+        apply(s, side, t, fx) {
+          if (memoOf(s, side).headless) return null;
+          fx.memo(side, 'headless', true);
+          return { ids: [], data: { kind: 'headless', rank: topRank(s, opponent(side)) } };
+        },
+      },
       // The Unnatural Host: two shown 1s for this fight only (p.temp: no unit, no toll, no rout, no reward of the run's).
       unnaturalHost: {
         targets: (v, side) => (!doorShut(v, side) && Engine.entryFree(v, side).length ? [{ id: 'unnaturalHost' }] : []),
@@ -395,6 +460,75 @@
         },
       },
     });
+
+    /* ---------- The accessions' rites, later in the fight ---------- */
+    // The Vigil's Frost: held on the frozen side (frostGate), read from the reader's memo (public: the frozen rank is said).
+    defineRule({
+      id: 'vigilsFrostGate', mod: 'frostGate', seen: 'all',
+      // A frozen piece neither moves nor attacks; it defends as ever (as the Frost's).
+      gate: (s, p, move, type) => !INFO[type] || !INFO[type].mover || frostNow(s, opponent(p.owner)).indexOf(INFO[type].rank) < 0,
+      // A hidden piece that moves is not of the frozen rank (movement evidence; the Frost's honest rule).
+      learns(s, p) {
+        const fr = frostNow(s, opponent(p.owner));
+        return fr.length ? { out: Engine.TYPES.filter(t => INFO[t].mover && fr.indexOf(INFO[t].rank) >= 0), data: { ranks: fr.slice() } } : null;
+      },
+    });
+    defineRule({
+      id: 'climbersRopeWatch', mod: 'rite', seen: 'all', depth: 1, each: 'piece',
+      on: { killed(s, ctx, side, fx) {
+        if (s.phase !== 'battle' || !memoOf(s, side).rope) return;
+        const ids = ropeClimb(s, side, fx);
+        return ids.length ? { rule: 'climbersRope', ids, data: { kind: 'climbed' } } : undefined;
+      } },
+    });
+    // The Spent Dream: one horror a pulse that is due (a fall of yours, or a turn's end, takes the next one owed).
+    function dreamPulse(s, side, fx) {
+      const D = memoOf(s, side).dream;
+      if (!D || s.phase !== 'battle') return;
+      const due = Math.floor(Math.max(0, fallenOf(s, side) - D.base) / D.every);
+      if (due <= D.done) return;
+      fx.memo(side, 'dream', Object.assign({}, D, { done: D.done + 1 }));
+      const q = Engine.spentNext(s, opponent(side));
+      if (!q) return { rule: 'spentDream', ids: [], data: { kind: 'none' } };
+      fx.slay(q.id, null, 'spent');
+      return { rule: 'spentDream', ids: [q.id], data: { kind: 'spent', type: q.type } };
+    }
+    defineRule({
+      id: 'spentDreamWatch', mod: 'rite', seen: 'all', depth: 1, each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) { return ctx.piece && ctx.piece.owner === side ? dreamPulse(s, side, fx) : undefined; },
+        turnEnd(s, ctx, side, fx) { return dreamPulse(s, side, fx); },
+      },
+    });
+    if (!Engine.VICTORIES.some(v => v.id === 'headlessHost')) Engine.defineVictory({
+      id: 'headlessHost', mod: 'rite', order: 35, at: 'turnEnd',
+      check(s, ev, me, when) {
+        if (when !== 'ending') return null;
+        for (const side of ['player', 'enemy']) {
+          const foe = opponent(side);
+          if (me !== foe || !memoOf(s, side).headless) continue;
+          const top = topRank(s, foe), heads = hostMovers(s, foe).filter(p => INFO[p.type].rank === top);
+          if (heads.length && heads.every(p => !p.alive)) return { winner: side, reason: 'headless', ids: [], data: { kind: 'headlessWin', rank: top } };
+        }
+        return null;
+      },
+    });
+    // The Thinned Veil (an ordinary deploy rite, read at placement in js/run.js): as the fight begins, up to n movers of
+    // the side's front row (never a runner), those nearest the centre first (then the left), step out onto the first
+    // middle row where it is open. Returns the ids that stepped.
+    defineRule({ id: 'thinnedVeil', seen: 'all' });
+    Engine.veilStep = function veilStep(s, side, n) {
+      const front = Engine.frontRow(s, side), ahead = Engine.forwardRow(s, side), mid = (s.cols - 1) / 2, out = [];
+      const list = s.pieces.filter(p => p.owner === side && p.alive && p.r === front && mover(p) && !INFO[p.type].far)
+        .sort((a, b) => Math.abs(a.c - mid) - Math.abs(b.c - mid) || a.c - b.c);
+      for (const p of list) {
+        if (out.length >= n) break;
+        if (!Engine.inBounds(s, ahead, p.c) || Engine.isLake(s, ahead, p.c) || Engine.pieceAt(s, ahead, p.c)) continue;
+        p.r = ahead;
+        out.push(p.id);
+      }
+      return out;
+    };
 
     Engine.RITE_DEFS = RITE_DEFS;
     Engine.RITE_FORM_HOOKS = RITE_FORM_HOOKS;

@@ -44,7 +44,8 @@ test('the registry holds the classic wins in their order: the Volume, no movers;
   assert.deepEqual(at('move'), ['banner', 'movers']);
   // A board cut in two ('apart', review 7 Dec 2026) is asked last, once the turn has passed.
   assert.deepEqual(at('turnEnd'), ['turns', 'stuck', 'apart']);
-  assert.deepEqual(Engine.VICTORIES.filter(v => v.mod).map(v => v.id).sort(), ['breach', 'rout']);
+  // The objectives, and the Headless Host (a rite: held while the side reads rites, js/rites.js).
+  assert.deepEqual(Engine.VICTORIES.filter(v => v.mod).map(v => v.id).sort(), ['breach', 'headlessHost', 'rout']);
   assert.throws(() => Engine.defineVictory({ id: 'banner', at: 'move', check: () => null }), /repeated/);
   assert.throws(() => Engine.defineVictory({ id: '__x', at: 'sometime', check: () => null }), /Bad/);
 });

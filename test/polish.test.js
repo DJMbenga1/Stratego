@@ -7,8 +7,9 @@ const C = require('../js/content.js');
 const E = require('../js/engine.js');
 
 test('narrative coverage preserves event choices, masters and six floors', () => {
-  // Four of an expedition's own joined on 8 Dec 2026 (the Dig's and the Kennel's, docs/EXPEDITION_AUDIT.md).
-  assert.equal(C.EVENTS.filter(e => !e.rare).length, 20); assert.equal(C.EVENTS.filter(e => e.rare).length, 2);
+  // Four of an expedition's own joined on 8 Dec 2026 (the Dig's and the Kennel's, docs/EXPEDITION_AUDIT.md), and three
+  // more the same day (the Grand Army's, the Burglars' and the Works', accessions: docs/ACCESSIONS.md 4).
+  assert.equal(C.EVENTS.filter(e => !e.rare).length, 23); assert.equal(C.EVENTS.filter(e => e.rare).length, 2);
   assert.equal(Object.keys(C.BOSSES).length, 12);
   assert.equal(C.ACTS.length, 6);
   for (const e of C.EVENTS) {

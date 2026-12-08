@@ -96,7 +96,7 @@
    * (owner, 1 Dec 2026: the coach that popped up in play is gone; whoever wants to learn more opens the page). */
   const TIPS = {
     visitReading: () => 'Buying a rite and reading it are two separate prices. Save enough to read it in the fight where it matters.',
-    terrorOpen: () => 'You came back up. This expedition can now set out at Terror 1: one more rule against you. Win at a Terror to open the next, up to 5. Each expedition keeps its own.',
+    terrorOpen: () => `You came back up. This expedition can now set out at Terror 1, ${C.TERRORS[0].name}: one more rule against you. Win at a Terror to open the next, up to 5. Each expedition keeps its own.`,
     terrorRun: () => 'A Terror’s rules are under Rules in force (T), and on the floor’s card.',
     haunted: () => 'Each Haunt drains sanity as soon as you enter a room. A night’s rest clears them all.',
     tideBook: () => 'The Tide-Book keeps its pages. Raise a piece that can live through the fight and Evensong pays one sanity back.',
@@ -216,7 +216,7 @@
   /* The optional lineup editor shows the board and both armies before placement, rebuilt when the lineup changes. */
   let preview = null;
   function lineupGame() {
-    const f = run.fight, key = `${f.nodeId}|${f.seed}|${f.lineup.join(',')}`;
+    const f = run.fight, key = `${f.nodeId}|${f.seed}|${f.board}|${f.lineup.join(',')}`;
     if (!preview || preview.key !== key) preview = { key, game: Run.previewGame(run) };
     return preview.game;
   }
@@ -347,7 +347,7 @@
     meta.terrors = meta.terrors || {};
     meta.terrors[startId] = { won: row.won, pick: n, carried: row.carried };
     delete meta.terrorNote;
-    run = Run.newRun({ start: startId, terror: n, first: !meta.runs });
+    run = Run.newRun({ start: startId, terror: n, first: !meta.runs, variant: variantPicked(startId), unlocks: ALL_ACCESSIONS_OPEN ? 'all' : Object.assign({}, meta.accessions) });
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
     meta.runs++; saveMeta();
     SND.play('sting-set-out');
@@ -543,7 +543,7 @@
   function arrangeUnit(uid, keyboard) {
     if (ui.lastFight || !Run.canEditLineup(run)) return;
     const f = run.fight, unit = run.army.find(u => u.uid === uid);
-    if (!unit || Run.relapses(run, unit)) return;
+    if (!unit || Run.benched(run, unit)) return;
     const was = f.lineup.slice(), bench = f.bench.slice(), fielded = was.includes(uid);
     const incoming = ui.luSel;
     if (!Run.editLineup(run)) return;
@@ -588,7 +588,7 @@
   }
   // The keyboard's cursor over the lineup's chips: two rows, the lineup and the bench.
   function lineupRows() {
-    return [lineupUnits(), benchUnits()].map(units => units.filter(u => !Run.relapses(run, u)).sort(byUnit).map(u => u.uid));
+    return [lineupUnits(), benchUnits()].map(units => units.filter(u => !Run.benched(run, u)).sort(byUnit).map(u => u.uid));
   }
   function lineupCursorAt(rows, uid) {
     const row = rows.findIndex(list => list.includes(uid));
@@ -1259,8 +1259,17 @@
   /* The expeditions' signatures and the Dig's Pick and shovel (docs/EXPEDITIONS.md), one picker for all: a target is
    * a piece of yours (the Hymn) or of theirs (the Restraint), a square (the Whistle), or a piece of yours `by` and then
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
-  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine', 'minersLamp', 'curseTablet'];
+  // The actions used at once with no target, each with what it does (the action bar's line).
+  const ARTEFACT_SAYS = {
+    smokedMirror: 'Learn which row the horrors’ Volume stands on.',
+    shelfMark: 'Your hidden pieces that have not moved trade places at random; the horrors forget what they knew of them.',
+    watchLamp: 'Show the square of nine on their side that hides the most horrors.',
+    followersGlass: 'Show the horror that moved last.',
+    stackKey: 'The Shifting Shelves change now.',
+  };
+  const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine', 'minersLamp', 'curseTablet', 'bridle'];
   const SIG_HINT = {
+    bridle: ['The Mare’s Bridle: choose a lit horror. Their next move must be its move.'],
     minersLamp: ['Choose a soldier of yours to lift the lamp. It is shown.'],
     curseTablet: ['Choose a horror to curse.'],
     emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
@@ -1396,7 +1405,9 @@
    * Each picks a pair on the board, read from your own view. Probe: one of your soldiers, then a lit hidden horror
    * beside it; or the horror first, probed at once when one soldier stands beside it. The swap: two of your soldiers
    * side by side, either one first. Escape, a right-click or a square outside the pair cancels. */
-  const PAIR_ACTS = ['probe', 'swap'];
+  // The Parley Flag (an accession) picks its pair as a Probe does: one of your hidden soldiers, then a hidden horror beside it.
+  // The Lodger's Rent-Book (an accession) picks two of their pieces side by side, either one first.
+  const PAIR_ACTS = ['probe', 'swap', 'parleyFlag', 'rentBook'];
   function pairTargets(id) {
     const g = game();
     if (!g || PAIR_ACTS.indexOf(id) < 0 || !Engine.canAction(g, 'player', id)) return [];
@@ -1405,7 +1416,7 @@
     return A.targets(v, 'player').filter(t => !Engine.coordAllowsAction || Engine.coordAllowsAction(v, 'player', A, t));
   }
   // Every order a pair may be picked in: [first, second, target].
-  const pairList = id => pairTargets(id).flatMap(t => id === 'probe' ? [[t.by, t.at, t], [t.at, t.by, t]] : [[t.a, t.b, t], [t.b, t.a, t]]);
+  const pairList = id => pairTargets(id).flatMap(t => t.by ? [[t.by, t.at, t], [t.at, t.by, t]] : [[t.a, t.b, t], [t.b, t.a, t]]);
   const pairSide = id => (byId(id) || {}).owner === 'player' ? 'can-gaze' : 'can-attack';
   function pairOpen(id) {
     const was = ui.pairMode === id;
@@ -1452,6 +1463,8 @@
     if (ui.pairMode !== id) return '';
     const by = ui.pairBy && byId(ui.pairBy);
     if (id === 'probe') return !by ? 'Choose the soldier that probes, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that probes it.';
+    if (id === 'parleyFlag') return !by ? 'Choose the hidden soldier that parleys, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that parleys with it.';
+    if (id === 'rentBook') return by ? 'Choose the lit piece of theirs beside it: the two swap squares.' : 'Choose one of two pieces of theirs side by side.';
     return by ? 'Choose the soldier beside it to trade squares with.' : 'Choose one of two soldiers side by side.';
   }
   /* Two actions a turn, from your own view (the turn's actions are public): what is left of your turn once its first
@@ -3432,11 +3445,13 @@
     const before = Object.keys(C.STARTS).filter(id => id !== 'library' && partyOpen(id));
     meta.bestAct = Math.max(meta.bestAct || 1, o.act);
     if (o.act >= 3) meta.unlocked.deep = true;
-    const beforeMeta = JSON.parse(JSON.stringify(meta));
-    Object.assign(meta, Run.metaAfterEnd(meta, { startId: run.startId, terror: Run.terror(run), won: !!o.won, act: o.act }));
-    o.terrorLine = o.won ? (Run.terror(run) >= 5 ? `${run.startName.replace(/^The /, 'The ')} has come back up from every Terror.` : `Terror ${Math.min(5, Run.terror(run) + 1)} opens for ${run.startName.replace(/^The /, 'the ')}.`) : (run.migratedTerror ? `This descent began before the Terrors; it counts as Terror ${Run.terror(run)}.` : '');
-    if (!o.won) Object.assign(meta, beforeMeta);
+    // What the descent opens is written won or lost (a lost descent keeps what it accessioned); the end card names a
+    // Terror only when one opened.
+    const metaBefore = JSON.parse(JSON.stringify(meta));
+    Object.assign(meta, Run.metaAfterEnd(meta, { startId: run.startId, terror: Run.terror(run), won: !!o.won, act: o.act, deeds: Run.deedsOf ? Run.deedsOf(run) : null }));
+    o.terrorLine = Run.terrorEndLine(metaBefore, meta, run, !!o.won);
     run.newlyOpen = Object.keys(C.STARTS).filter(id => id !== 'library' && partyOpen(id) && before.indexOf(id) < 0);
+    run.accessioned = (meta.lastAccessioned || []).slice();
     saveMeta();
     store.del('facedown.run');
   }
@@ -4212,6 +4227,7 @@
       else if (run.screen === 'camp') html += renderCamp();
       else if (run.screen === 'stair') html += renderStair();
       else if (run.screen === 'pact-stair') html += renderPactStair();
+      else if (run.screen === 'tithe') html += renderTithe();
       else if (run.screen === 'event') html += renderEvent();
       else if (run.screen === 'over') html += renderOver();
     }
@@ -4283,7 +4299,7 @@
     return [floor, run.fight.kind === 'boss' ? 2 : 1];
   }
   // What the main tab is called on each screen.
-  const SCREEN_TAB = { stair: 'Stair', 'pact-stair': 'Stair', fight: 'Fight', map: 'Map', reward: 'Spoils', recruit: 'Recruit', shop: 'Trader', reading: 'Reading Room', camp: 'Rest', event: 'Event', over: 'Descent' };
+  const SCREEN_TAB = { stair: 'Stair', 'pact-stair': 'Stair', tithe: 'Stair', fight: 'Fight', map: 'Map', reward: 'Spoils', recruit: 'Recruit', shop: 'Trader', reading: 'Reading Room', camp: 'Rest', event: 'Event', over: 'Descent' };
   function tabsHtml() {
     const main = ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map';
     if (ui.lastFight || run.screen === 'fight') {
@@ -4349,6 +4365,7 @@
         <button type="button" class="btn ${canContinue ? 'ghost' : ''}" data-act="starts">Begin a new descent</button>
         <button type="button" class="btn ghost" data-act="quick" data-id="skirmish">Quick skirmish</button>
         <button type="button" class="btn ghost" data-act="howto">How to play</button>
+        <button type="button" class="btn ghost" data-act="register">The Register</button>
         <button type="button" class="btn ghost" data-act="menu">Settings</button>
       </div>
       ${oldSave ? `<p class="meta-line">${esc(Run.OLD_SAVE)}</p>` : ''}
@@ -4356,6 +4373,24 @@
     </section>`;
   }
 
+  /* The accessions register (docs/ACCESSIONS.md): every entry, open or sealed, with its deed. Off the title, never in
+   * play. */
+  const FAMILY_WORD = { relic: 'Relics', rite: 'Rites', mutation: 'Mutations', pact: 'Pacts', lore: 'Lore', event: 'Rooms', variant: 'Expeditions', badge: 'Gilt' };
+  function renderRegister() {
+    const open = meta.accessions || {}, all = Object.values(C.ACCESSIONS);
+    const n = all.filter(A => open[A.key]).length;
+    const groups = Object.keys(FAMILY_WORD).map(f => {
+      const list = all.filter(A => A.family === f);
+      if (!list.length) return '';
+      return `<h3>${FAMILY_WORD[f]}</h3><ul class="register">${list.map(A => {
+        const got = !!open[A.key], rec = C.accessionRecord(A);
+        const say = A.family === 'badge' && rec ? `Its rank badges in gilt on every card, and a page of its own: ${rec.name}. ${rec.text}` : (rec && (rec.text || rec.line || rec.changes)) || '';
+        const what = got || ALL_ACCESSIONS_OPEN ? `<b>${esc(C.accessionName(A))}.</b> ${esc(say)}` : '<b>Sealed.</b>';
+        return `<li class="${got ? 'open' : 'sealed'}">${what} <span class="small">${got ? 'Accessioned.' : esc(A.deed)}</span></li>`;
+      }).join('')}</ul>`;
+    }).join('');
+    return `<h2>The Register</h2><p>What the descents have recovered from under Wrenhaven. An entry is sealed until its deed is done once, in any descent, won or lost; from then on it may be dealt in every descent. ${n} of ${all.length} accessioned.${ALL_ACCESSIONS_OPEN ? ' For now every entry is dealt, sealed or not.' : ''}</p>${groups}`;
+  }
   function terrorBlurb() {
     const won = Object.keys(C.STARTS).filter(id => id !== 'library').map(id => {
       const t = Run.terrorRow(meta, id);
@@ -4375,6 +4410,14 @@
   }
   // Temporary playtesting switch: retain the normal unlock requirements and earned progress.
   const ALL_EXPEDITIONS_OPEN = true;
+  // The same for the accessions register (the owner, 8 Dec 2026: "I want everything unlocked for me right now"): every
+  // accession is dealt; the deeds are still kept and the register still opens entries, for when it is switched off.
+  const ALL_ACCESSIONS_OPEN = true;
+  // An expedition's variant (docs/ACCESSIONS.md 4): open with its Terror 3 seal's accession; chosen on the wheel (V).
+  const variantOpen = id => !!(C.STARTS[id] && C.STARTS[id].variant && (ALL_ACCESSIONS_OPEN || (meta.accessions && meta.accessions['variant:' + id])));
+  const variantPicked = id => variantOpen(id) && !!(meta.variantPick && meta.variantPick[id]);
+  // An expedition's gilt badges (its Terror 5 seal's accession).
+  const giltOpen = id => !!(FD.Skin && FD.Skin.I['rkg-' + id]) && (ALL_ACCESSIONS_OPEN || !!(meta.accessions && meta.accessions['gilt:' + id]));
   function partyOpen(id) {
     if (ALL_EXPEDITIONS_OPEN && C.STARTS[id]) return true;
     const u = C.STARTS[id] && C.STARTS[id].unlock;
@@ -4568,15 +4611,19 @@
     </button>`;
   }
   function wheelDetails(id, measure = false) {
-    const s = C.STARTS[id], open = partyOpen(id);
+    const open = partyOpen(id), alt = open && variantOpen(id), picked = alt && variantPicked(id), s = C.startOf(id, picked);
     const details = measure ? '' : `data-act="expedition-details" data-id="${id}"`;
     const begin = measure ? '' : `data-act="begin" data-id="${id}"`;
+    // The variant (docs/ACCESSIONS.md 4): the card's second face, turned with V; its one line of changes under the name.
+    const face = alt ? `<button type="button" class="btn ghost" ${measure ? '' : `data-act="variant" data-id="${id}" data-k="V"`} aria-pressed="${picked}">${esc(picked ? C.STARTS[id].name : C.STARTS[id].variant.name)}${measure ? '<kbd class="hk">V</kbd>' : ''}</button>` : '';
     return `<div class="wheel-copy">
         <h2 ${measure ? '' : 'id="expedition-name" tabindex="-1"'}>${esc(s.name)}</h2>
         <p>${esc(s.short)}</p>
+        ${picked ? `<p class="wheel-variant">${esc(C.STARTS[id].variant.changes)}</p>` : ''}
         ${open ? sealRow(id) : ''}
       </div>
       <div class="wheel-actions">
+        ${face}
         <button type="button" class="btn ghost" ${details}>Details${measure ? '<kbd class="hk">I</kbd>' : ''}</button>
         ${open ? `<button type="button" class="btn wheel-begin" ${begin}>Set out${measure ? '<kbd class="hk">↵</kbd>' : ''}</button>` : `<p ${measure ? '' : 'class="wheel-lock"'}>${unlockText(s.unlock)}</p>`}
       </div>`;
@@ -4785,7 +4832,7 @@
   /* The gifts that wait on the map until chosen or left (docs/OCCULT_OVERHAUL.md sections 5 and 7): a free mutation the
    * Anatomist's Notes or the Flesh Covenant offers, a recruit the Flesh Remembers lets take one, a rite, the Endless
    * Muster's recruits, the Unseen Patron's relics, the Last Covenant's mutation lent for the floor. */
-  const boonGiver = b => (b.src === 'digFind' && C.DIG_FIND) || C.PACTS[b.src] || C.LORE[b.src] || (b.kind === 'notes' ? C.RELICS.anatomists_notes : b.kind === 'rite' ? C.LORE.endlessVerse : C.RELICS.flesh_remembers);
+  const boonGiver = b => (b.src === 'digFind' && C.DIG_FIND) || C.PACTS[b.src] || C.LORE[b.src] || C.RELICS[b.src] || (b.kind === 'notes' ? C.RELICS.anatomists_notes : b.kind === 'rite' ? C.LORE.endlessVerse : C.RELICS.flesh_remembers);
   function boonBox() {
     const boons = Run.boonsOf(run);
     if (!boons.length) return '';
@@ -4796,6 +4843,8 @@
       if (b.kind === 'recruit') return head + 'a recruit, free';
       if (b.kind === 'relic') return head + 'a relic, free';
       if (b.kind === 'covenant') return head + 'a mutation for this floor';
+      if (b.kind === 'plan') return head + 'change a room of this floor';
+      if (b.kind === 'lesson') { const u = run.army.find(x => x.uid === b.uid); return head + `${u ? esc(Run.roleName(u)) : 'a soldier'} may learn an ability`; }
       const u = run.army.find(x => x.uid === b.uid);
       return head + `${u ? esc(Run.roleName(u)) : 'a recruit'} may take a mutation`;
     };
@@ -4836,13 +4885,14 @@
   }
   function renderArmy() {
     const view = armyView(), f = run.fight, g = f?.game;
-    const s = C.STARTS[run.startId];
+    const s = Run.startOf(run);
     const lineup = f?.lineup || run.lineup ? new Set(f?.lineup || run.lineup) : null;
     const pieces = new Map((g?.pieces || []).filter(p => p.owner === 'player').map(p => [p.unit, p]));
     const status = u => {
       if (!lineup) return '';
       const p = pieces.get(u.uid);
       if (f?.stage === 'lineup' && Run.relapses(run, u)) return 'Relapsed to the horrors';
+      if (f?.stage === 'lineup' && Run.sitsOut(run, u)) return run.vault && run.vault.second && (run.vault.fallen || []).includes(u.uid) ? 'Fell to the first master' : 'Sits out this floor';
       if (!f || f.stage === 'lineup' || g?.phase === 'deploy') return lineup.has(u.uid) ? 'In the lineup' : 'In reserve';
       if (!lineup.has(u.uid) && !p) return 'In reserve';
       return p ? (p.alive ? 'On the board' : 'Fallen this fight') : 'Fielded this fight';
@@ -5074,8 +5124,8 @@
     const rk = INFO[u.type].mover ? `<span class="pc-rk">${INFO[u.type].rank}</span>` : '';
     // Under an ordeal that bends ranks, the rank it would fight at, in chalk.
     const fa = chalk(fightsAs(game(), { owner: 'player', r: 0, c: 0, type: u.type }, u.type), 'pc-chalk');
-    const relapsed = Run.relapses(run, u);
-    const where = relapsed ? 'relapsed to the horrors' : row === 2 ? 'committed reinforcement: send to the bench' : row === 0 ? 'starting on the board: send to the bench' : 'on the bench: take the field';
+    const relapsed = Run.benched(run, u);
+    const where = Run.relapses(run, u) ? 'relapsed to the horrors' : relapsed ? 'sitting out' : row === 2 ? 'committed reinforcement: send to the bench' : row === 0 ? 'starting on the board: send to the bench' : 'on the bench: take the field';
     return `<button type="button" class="pc you lu-chip ${ui.luSel === u.uid ? 'sel' : ''} ${cur ? 'cursor' : ''}" data-act="${inLineup() ? 'lu' : 'arrange-unit'}" data-id="${u.uid}" data-tip="unit:${u.uid}" aria-label="${esc(`Your ${Run.roleName(u)}${unitNote(u) ? ' (' + unitNote(u) + ')' : ''}, ${where}${isWitness(u.uid) ? ', witness pledged' : ''}`)}" ${relapsed ? 'disabled' : ''}>${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${rk}${fa}${badge}${witnessPin(u.uid)}${u.admitted ? '<span class="admission-strap"></span>' : ''}</button>`;
   }
   function lineupActions() {
@@ -5088,6 +5138,9 @@
     if (run.fight.bench.length || run.alternateLineup) actions.push(fightAction('lineup-save', 'Save alternate lineup'));
     if (run.alternateLineup) actions.push(fightAction('lineup-switch', 'Switch lineup'));
     if (run.fight.game) actions.push(fightAction('lineup-cancel', 'Cancel', { core: true }));
+    // The Excavation (a variant): the fight's ground, one of the floor's layouts (L cycles).
+    const grounds = Run.groundChoices(run);
+    if (grounds.length > 1) actions.push(fightAction('ground', `Ground ${grounds.indexOf(run.fight.board) + 1} of ${grounds.length}`, { icon: C.RULE_ICON.lay, key: 'L', core: true, why: 'The Excavation: choose this fight’s ground from the floor’s layouts.' }));
     return { hint: (hint || pa) ? `<span class="hint ${hint ? 'warn' : ''}">${esc(hint || pa)}</span>` : '', extra: '', actions };
   }
   /* The army columns in the lineup step: yours as the lineup stands, theirs as that lineup would meet them, by rank
@@ -5113,7 +5166,7 @@
     const small = you ? `<span class="${rolled('lineup', run.fight.lineup.length)}">${run.fight.lineup.length}/${Run.fieldCap(run)}</span> fielded` : `${total} pieces`;
     const bench = you ? benchUnits().sort(byUnit) : [];
     const reserve = you && run.relics.some(id => ['reserve_battalion', 'second_line', 'emergency_commission', 'final_muster'].includes(id))
-      ? bench.filter(u => INFO[u.type].mover && !Run.relapses(run, u)) : [];
+      ? bench.filter(u => INFO[u.type].mover && !Run.benched(run, u)) : [];
     const priority = reserve.length ? `<label class="small">First reserve
       <select data-reserve-lead><option value="">Roster order</option>${reserve.map(u =>
         `<option value="${esc(u.uid)}" ${u.uid === run.reserveLead ? 'selected' : ''}>${esc(Run.roleName(u))}</option>`).join('')}</select></label>` : '';
@@ -5526,7 +5579,7 @@
    * The screens between fights (spoils, the trader, recruits, the stair, a find, a rest, an event) stand on the plain
    * enamel ground (owner, 8 Dec 2026: Enamel & Signal), with eyes that blink in the dark behind them. The damp, the
    * mould, the RESTRICTED stamp and the manuscript's burn of the restricted stacks (2 Dec 2026) went with the paper. */
-  const STACK_SCREENS = new Set(['reward', 'reading', 'pact-stair', 'shop', 'recruit', 'stair', 'find', 'camp', 'event']);
+  const STACK_SCREENS = new Set(['reward', 'reading', 'pact-stair', 'tithe', 'shop', 'recruit', 'stair', 'find', 'camp', 'event']);
   const stacksScreen = () => page === 'run' && !!run && run.mode === 'run' && tab === 'game' && !ui.lastFight && STACK_SCREENS.has(run.screen);
   function restrictedStacks() {
     const on = stacksScreen();
@@ -5738,6 +5791,9 @@
       }
       const actions = [fightAction('start', 'Start fight', { core: true, primary: true })];
       actions.push(fightAction('shuffle', 'Shuffle', { core: true }));
+      // The Excavation (a variant): the fight's ground, until the fight begins.
+      const grounds = Run.groundChoices(run);
+      if (grounds.length > 1 && !ui.maskMode && !ui.scoutMode && !ui.layMode) actions.push(fightAction('ground', `Ground ${grounds.indexOf(run.fight.board) + 1} of ${grounds.length}`, { icon: C.RULE_ICON.lay, key: 'L', why: 'The Excavation: choose this fight’s ground from the floor’s layouts. Your pieces are set out again on it.' }));
       // Interaction: this board's remembered setup (this expedition's), when the board does not stand so already.
       const form = formationOf(g);
       if (form && !ui.maskMode && !ui.scoutMode && !ui.layMode && !formationShown(g, form)) {
@@ -5773,7 +5829,9 @@
       // The Grand Army's order of the day (O, cycles), the Dig's walls (J): choices made at placement.
       if (g.mods.player.orders) {
         const o = (g.orders && g.orders.player) || 'hold';
-        actions.push(fightAction('order', ORDER_NAME[o], { icon: C.RULE_ICON.orders, key: 'O', why: ORDER_TEXT[o] }));
+        // The Colour Party's order is dealt: shown, never changed.
+        const dealt = !!g.mods.player.ordersDealt;
+        actions.push(fightAction('order', ORDER_NAME[o], { icon: C.RULE_ICON.orders, key: 'O', disabled: dealt, why: dealt ? `${ORDER_TEXT[o]} Dealt for this fight.` : ORDER_TEXT[o] }));
       }
       if (g.mods.player.layWalls) {
         const left = g.mods.player.layWalls - (((g.memo && g.memo.player && g.memo.player.lay) || {}).n || 0);
@@ -5877,7 +5935,9 @@
           // Probe (free, once a fight) and the tactical swap (a maneuver) pick their pair on the board.
           const active = ui.pairMode === A.id, can = myTurn && Engine.canAction(g, 'player', A.id);
           acts.push(fightAction('pair', C.RULE_NAMES[A.id] || A.id, { id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: A.id === 'probe',
-            active, pressed: active, disabled: !can && !active, uses: A.id === 'probe' ? uses.probe || 0 : null, prompt: pairPrompt(A.id) }));
+            active, pressed: active, disabled: !can && !active, uses: A.id === 'swap' ? null : uses[A.id] || 0, prompt: pairPrompt(A.id),
+            why: A.id === 'parleyFlag' ? 'Show one of your hidden soldiers; learn how a hidden horror beside it compares with it.'
+              : A.id === 'rentBook' ? 'Swap two of their pieces that stand side by side. Earned for every 2 they lose.' : undefined }));
           continue;
         }
         if (A.id === 'forward') {
@@ -5959,7 +6019,7 @@
         } else if (A.id === 'steel') {
           // Steel (Nerve): once a fight, for sanity by floor; lit while it is armed for this turn's attack.
           const on = Engine.steeled(g, 'player'), why = run.mode === 'run' ? Run.steelWhy(run) : (Engine.canAction(g, 'player', 'steel') ? null : 'Not now.');
-          const can = myTurn && !why, cost = run.mode === 'run' ? Run.steelCost(run) : 0, spent = !on && !(Engine.usesLeft(g, 'player', 'steel') > 0);
+          const can = myTurn && !why, cost = run.mode === 'run' ? Run.steelCost(run) + (Run.taleDue(run, 'steel') ? Run.TWICE_TOLD : 0) : 0, spent = !on && !(Engine.usesLeft(g, 'player', 'steel') > 0);
           if (on) hint = 'This turn, a losing attack draws back.';
           acts.push(fightAction('steel', on ? 'Steeled' : 'Steel', {
             icon: C.RULE_ICON.steel, key, preferred: true, active: on, pressed: on, disabled: !(can || (on && myTurn)),
@@ -5971,13 +6031,15 @@
             id: A.id, icon: C.RULE_ICON[A.id], key, uses: left, disabled: !myTurn || !Engine.canAction(g, 'player', A.id),
           }));
         } else if (SIGS.indexOf(A.id) >= 0) {
-          const paid = A.id === 'overhaul' ? Run.overhaulWhy : A.id === 'authorise' ? Run.authoriseWhy : Run.ARTEFACT_PRICE[A.id] ? (r => Run.artefactWhy(r, A.id)) : null;
+          // The Twice-Told Tale (an accession): the signature's use it gave is paid as it is used.
+          const tale = run.mode === 'run' && Run.taleDue(run, A.id);
+          const paid = tale ? Run.taleWhy : A.id === 'overhaul' ? Run.overhaulWhy : A.id === 'authorise' ? Run.authoriseWhy : Run.ARTEFACT_PRICE[A.id] ? (r => Run.artefactWhy(r, A.id)) : null;
           const can = myTurn && Engine.canAction(g, 'player', A.id) && !(paid && run.mode === 'run' && paid(run));
           const why = paid && run.mode === 'run' ? paid(run) : null;
           const active = ui.sigMode === A.id, targets = active ? sigTargets(A.id) : [], prompts = sigHint(g, A.id);
           const prompt = active ? turnWords(g, prompts[sigHasBy(targets) && sigBy(targets) ? 1 : 0] || prompts[0] || '') : '';
           const left = A.uses ? Engine.usesLeft(g, 'player', A.id) : 0;
-          const cost = A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : A.id === 'authorise' && run.mode === 'run' ? `${C.SANITY.committal} sanity`
+          const cost = tale ? `${Run.TWICE_TOLD} sanity` : A.id === 'overhaul' && run.mode === 'run' ? `${Run.overhaulCost(run)} parts` : A.id === 'seize' && run.mode === 'run' && Run.seizeCost(run) ? `${Run.seizeCost(run)} sanity` : A.id === 'authorise' && run.mode === 'run' ? `${C.SANITY.committal} sanity`
             : Run.ARTEFACT_PRICE[A.id] && run.mode === 'run' ? `${Run.ARTEFACT_PRICE[A.id]} sanity` : '';
           acts.push(fightAction('sig', C.RULE_NAMES[A.id], {
             id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: true, active, pressed: active,
@@ -5988,11 +6050,13 @@
           const why = run.mode === 'run' ? Run.omniscientWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
             cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Show every hidden horror mover.' }));
-        } else if (A.id === 'smokedMirror') {
-          // The Smoked Mirror (a Dig artefact): the row of the horrors' Volume, for its sanity.
-          const why = run.mode === 'run' ? Run.artefactWhy(run, A.id) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
+        } else if (ARTEFACT_SAYS[A.id]) {
+          // The Smoked Mirror (a Dig artefact): the row of the horrors' Volume, for its sanity. The accessions' looks and
+          // shuffles (the Shelf-Mark, the Lamp, the Follower's Glass, the Stack Key) are used the same way, at once.
+          const priced = Run.ARTEFACT_PRICE[A.id] && run.mode === 'run';
+          const why = priced ? Run.artefactWhy(run, A.id) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
-            cost: run.mode === 'run' ? `${Run.ARTEFACT_PRICE[A.id]} sanity` : '', why: why || 'Learn which row the horrors’ Volume stands on.' }));
+            uses: A.uses ? Engine.usesLeft(g, 'player', A.id) : null, cost: priced ? `${Run.ARTEFACT_PRICE[A.id]} sanity` : '', why: why || ARTEFACT_SAYS[A.id] }));
         } else if (A.id === 'collectiveDelusion') {
           // The Night Nurse’s Report (the revised catalog, batch I5): every shown horror two of yours stand beside, strapped
           // down at once, for its sanity.
@@ -6037,7 +6101,7 @@
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;
-          acts.push(fightAction('buyoff', 'Buy', { icon: C.RULE_ICON.buyoff, key, disabled: !can, cost: '40 silver', why: why || 'Buy one hidden horror onto your side. You do not learn what it is.' }));
+          acts.push(fightAction('buyoff', 'Buy', { icon: C.RULE_ICON.buyoff, key, disabled: !can, cost: `${run.mode === 'run' ? Run.buyoffPrice(run) : 40} silver`, why: why || 'Buy one hidden horror onto your side. You do not learn what it is.' }));
         } else if (A.id === 'raise' && run.mode === 'run') {
           const t = Run.raiseTarget(run, ui.raisePick);
           acts.push(fightAction('raise', t ? `Raise ${nm('player', t.type)}` : 'Raise', {
@@ -6397,7 +6461,8 @@
     ? SPARKS.slice(0, rarity === 'legendary' ? 6 : 3).map(([x, y], i) => `<span class="spark" aria-hidden="true" style="left:${x}%;top:${y}%;animation-delay:${-i * 0.37 - (x % 5) * 0.11}s"></span>`).join('') : '';
   // A role's rules on a card, without the "Rank 6." the art's corner and the title already show.
   // A piece's art with its rank on its expedition's badge in the corner, as on the board.
-  const rankedArt = (type, p) => `${p ? pieceSpr('player', p) : unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank" style="--n:${INFO[type].rank};--rk:var(--sk-rk-${badgeId()})">${INFO[type].rank}</span>` : ''}`;
+  // Off the fight, an expedition whose gilt badges are accessioned (its Terror 5 seal) wears them (js/skin.js rkg-*).
+  const rankedArt = (type, p) => `${p ? pieceSpr('player', p) : unitSpr('player', type)}${INFO[type].mover ? `<span class="art-rank" style="--n:${INFO[type].rank};--rk:var(--sk-rk${giltOpen(badgeId()) ? 'g' : ''}-${badgeId()})">${INFO[type].rank}</span>` : ''}`;
   /* One card. A card with choices (Teach's two abilities, a promotion's callings, the Works' refits) has a button
    * for each, data-id "index.choice"; the rest one button. `sold` marks a card already taken (the trader's sold,
    * the stair's taken). No details card opens over an offer: the card says all it needs. */
@@ -6589,6 +6654,24 @@
     return `<span class="art pact-emblem${broken ? ' broken' : ''}"><span class="pact-scene${motion}" style="--pact-scene:var(--sk-pact-${id})" aria-hidden="true"></span></span>`;
   }
 
+  /* The Tithe (Terror 2): the house takes one thing at the stair, your choice. */
+  function renderTithe() {
+    const opts = Run.titheOptions(run), T = C.TERROR.tithe;
+    const card = (head, art, title, text, buttons) => `<article class="box card paper offer reading-card tithe-card">
+        <div class="card-head rb-ash"><span>${esc(head)}</span></div><span class="art">${art}</span>
+        <h3>${esc(title)}</h3><p>${esc(text)}</p><div class="tithe-picks">${buttons}</div></article>`;
+    const btn = (key, label, tip) => `<button type="button" class="btn ghost" data-act="tithe" data-id="${esc(key)}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(label)}</button>`;
+    const cards = opts.map(o => {
+      if (o.kind === 'relic') return card('A relic', spr('i_find', '', ''), 'One of your relics', 'One copy of a relic you hold goes to the house.',
+        o.choices.map(id => btn('relic:' + id, C.RELICS[id].name, 'relic:' + id)).join(''));
+      if (o.kind === 'sanity') return card('Sanity', spr('i_sanity', '', ''), `${o.n} sanity`, `You hold ${run.sanity} of ${run.maxSanity}.`, btn('sanity:', `Pay ${o.n} sanity`));
+      if (o.kind === 'silver') return card('Silver', spr('i_silver', '', ''), `${o.n} silver`, `You hold ${run.silver}.`, btn('silver:', `Pay ${o.n} silver`));
+      return card('A soldier', spr('i_stair', '', ''), 'A soldier sits out', 'It stays with you, but cannot be fielded on this floor.',
+        o.choices.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean).map(u => btn('soldier:' + u.uid, Run.roleName(u), 'unit:' + u.uid)).join(''));
+    }).join('');
+    return `<section class="screen-head"><h1>The Tithe</h1><p>The house takes its tithe at the stair: one of these, your choice (Terror 2).</p></section>
+      <div class="cards">${cards}</div>`;
+  }
   function renderPactStair() {
     const p = run.pending;
     let left = run.sanity;
@@ -6695,7 +6778,9 @@
     const canStudy = run.army.some(u => !Run.studyWhy(run, u));
     const canTrain = run.army.some(u => Run.canPromote(u, run));
     const reWhy = run.pending && run.pending.retrained ? 'One piece retrains a night.' : run.sanity < C.SANITY.retrain ? `It takes ${C.SANITY.retrain} sanity.` : !run.army.some(u => !Run.retrainWhy(run, u)) ? 'No 2 or 1 can retrain.' : '';
-    return `<section class="screen-head"><h1>A fire in the dark</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : '<p>One night: choose how to spend it.</p>'}</section>
+    // The Night-Sexton's Bargain (a pact): the night kept for another choice, or left.
+    const kept = !!(run.pending && run.pending.nights);
+    return `<section class="screen-head"><h1>A fire in the dark</h1>${ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}${kept ? '<p>The Night-Sexton keeps the night: choose again, or leave.</p>' : ui.outcome ? '' : '<p>One night: choose how to spend it.</p>'}${kept ? '<div class="center"><button type="button" class="btn ghost" data-act="leave">Leave</button></div>' : ''}</section>
       <div class="cards">
         <article class="box card paper"><span class="art">${spr('n_camp', '', '☼')}</span><h3>Rest</h3><p>Recover ${Run.restAmount(run)} sanity.</p><button type="button" class="btn" data-act="camp-rest">Rest</button></article>
         <article class="box card paper"><span class="art">${spr('i_star', '', '★')}</span><h3>Train</h3><p>Promote one piece a rank. A 1 takes up the calling of either 2, a runner becomes a 3.</p><button type="button" class="btn" data-act="pick-unit" data-id="camp" ${canTrain ? '' : 'disabled'}>Choose who</button></article>
@@ -6764,6 +6849,7 @@
         ${firedOver()}
         ${o.terrorLine ? `<p class="amb">${esc(o.terrorLine)}</p>` : ''}
         ${unlocks.length ? `<p class="amb">Unlocked: ${unlocks.map(esc).join(', ')}.</p>` : ''}
+        ${(run.accessioned || []).length ? `<p class="amb">Accessioned: ${run.accessioned.map(k => esc(C.accessionName(C.ACCESSIONS[k] || { id: k }))).join(', ')}.</p>` : ''}
         <div class="center"><button type="button" class="btn" data-act="starts">Begin a new descent</button><button type="button" class="btn ghost" data-act="title">Title</button></div>
       </div>`;
   }
@@ -6858,7 +6944,7 @@
     if (!el) { el = document.createElement('div'); el.id = 'modal'; el.className = 'modal'; document.body.append(el); }
     let body = '';
     if (modal.kind === 'expedition-details') {
-      const id = modal.id, s = C.STARTS[id];
+      const id = modal.id, s = C.startOf(id, variantOpen(id) && variantPicked(id));
       const rules = [s.doctrine, s.signature, s.track].filter(Boolean);
       let trapIndex = 0;
       body = `<h2 id="expedition-dialog-name" tabindex="-1">${esc(s.name)}</h2>
@@ -6918,6 +7004,20 @@
         const r = C.RITES[id], form = ch.form(id);
         return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${id}">${spr(r.icon, '', '')}<span><b>${esc(r.name)}</b>${form ? ' · ' + esc(C.RITE_FORM_NAMES[form]) : ''} · free<br>${esc(form ? riteFormText(id, form) : r.text)}</span></button>`;
       }).join('') || '<p class="muted">No rite is left to take.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+    } else if (modal.kind === 'boon-lesson') {
+      // The Garrison Diary's lesson: one of two abilities for its soldier.
+      const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { src: 'garrison_diary' }), u = ch && run.army.find(x => x.uid === ch.uid);
+      body = `<h2>${esc(G.name)}: ${u ? esc(Run.roleName(u)) : 'a soldier'} may learn</h2><div class="roster">${(ch ? ch.draft : []).map(q => {
+        const Q = C.QUIRKS[q];
+        return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${q}">${spr(Q.icon, '', '')}<span><b>${esc(Q.name)}</b><br>${esc(Q.text || '')}</span></button>`;
+      }).join('') || '<p class="muted">It has nothing left to learn of these.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+    } else if (modal.kind === 'boon-plan') {
+      // The Annotated Floor-Plan: a fight of the first two rows becomes an elite, or an elite a fight.
+      const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { src: 'annotated_floorplan' });
+      body = `<h2>${esc(G.name)}: change a room</h2><p>${esc(G.text)}</p><div class="roster">${(ch ? ch.draft : []).map(id => {
+        const n = Run.nodeById(run, id), to = n.kind === 'elite' ? 'fight' : 'elite';
+        return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${id}"><span><b>Row ${n.row + 1}: ${n.kind === 'elite' ? 'an elite fight' : 'a fight'}</b><br>Make it ${to === 'elite' ? 'an elite fight' : 'a fight'}.</span></button>`;
+      }).join('') || '<p class="muted">No room of the first two rows is left to change.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-inherit') {
       const ch = Run.boonChoices(run, modal.boon), u = ch && run.army.find(x => x.uid === ch.uid);
       body = `<h2>The Flesh Remembers</h2><p>${u ? `Your ${esc(Run.roleName(u))} may take a mutation one of your soldiers holds. That soldier keeps it.` : 'The recruit is gone.'}</p><div class="roster">${(ch && u ? ch.ids : []).map(id => {
@@ -6999,6 +7099,8 @@
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
         <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
+    } else if (modal.kind === 'register') {
+      body = renderRegister();
     } else if (modal.kind === 'howto') {
       const marks = TYPES.map(t => `${C.MARKS.enemy[t]} ${E(t)}`).join(', ');
       const rankRows = TYPES.slice().sort(byRank).map(t => `<tr><td class="rk">${rankOf(t)}</td><td>${esc(P(t))}</td><td>${esc(E(t))}</td><td>${esc(C.rules('player', t, game() ? game().mods : undefined).slice(1).join(' '))}</td></tr>`).join('');
@@ -7093,8 +7195,9 @@
           <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
           <li>Come back up from the Vault and that expedition may set out at Terror 1.</li></ul>
         <h3>Going deeper</h3>
-        <ul><li>Each floor down, the horrors field more against the strength you bring.</li>
-          <li>Win a descent with an expedition to open its next Terror. Each Terror adds one rule against you and keeps the ones before it. There are five: Crowded Halls, Lean Nights, Sealed Ordeals, The Host Swells, Two Ordeals.</li>
+        <ul><li>Each floor down the horrors bring a larger, stronger host: each room's host is set for its floor, not for the army you bring.</li>
+          <li>Win a descent with an expedition to open its next Terror. Each Terror adds one rule against you and keeps the ones before it. There are five:
+            <ul>${C.TERRORS.map(t => `<li><b>${t.n}. ${esc(t.name)}.</b> ${esc(t.line)}</li>`).join('')}</ul></li>
           <li>Each expedition keeps its own Terrors. A wax seal marks each one you have won.</li></ul>
         <h3>Ordeals</h3>
         <ul><li>Every master brings an <b>ordeal</b>: one rule that bends its whole fight, as a boss bends a round. Each master has a deck of two or three, and one is dealt when the descent sets out; no ordeal comes twice in one descent. Most punish one shape of army (a stack of 7s, a trap wall, one piece that carries the fight, a heavy bench), and each has an answer.</li>
@@ -7538,7 +7641,7 @@
       const n = C.effCount(run.relics, rid0);
       return n > 1 && r0.stack && r0.stack.line ? Object.assign({}, r0, { name: `${r0.name} x${n}`, text: C.lineBody(r0.stack.line(n)), stacked: true }) : r0;
     }).filter(Boolean) : [];
-    const P = C.STARTS[run.startId];
+    const P = Run.startOf(run);
     const sig = P && P.signature && P.signature.id === rid ? P.signature : null;   // the expedition's signature ability
     const party = !relics.length && P && P.doctrine && keys ? P : null;
     // What it does: the rule's own explanation, else the relic's or the party's text.
@@ -7802,6 +7905,7 @@
       case 'terror-list': modal = { kind: 'terror-list' }; SND.play('ui-open'); return render();
       case 'wheel': return turnWheel(+id);
       case 'wheel-to': { const d = +id - wheelIndex(), n = startIds().length; return turnWheel(Math.abs(d) > n / 2 ? -Math.sign(d) : Math.sign(d), +id); }
+      case 'variant': if (variantOpen(id)) { meta.variantPick = Object.assign({}, meta.variantPick, { [id]: !variantPicked(id) }); saveMeta(); SND.play('ui-wheel-step'); render(); } return;
       case 'expedition-details':
         modal = { kind: act, id }; SND.play('ui-open'); render(); return $('#expedition-dialog-name').focus({ preventScroll: true });
       case 'wake-ok': return wakeDone();
@@ -7954,6 +8058,7 @@
       case 'quick': return quick(id);
       case 'title': SND.play('ui-back'); return toTitle();
       case 'howto': modal = { kind: 'howto' }; SND.play('ui-open'); return render();
+      case 'register': modal = { kind: 'register' }; SND.play('ui-open'); return render();
       case 'menu': modal = { kind: 'menu' }; SND.play('ui-open'); return render();
       case 'roster': case 'tab': SND.play('ui-tab'); return switchTab(id === 'game' ? 'game' : 'army');
       case 'tab-back': SND.play('ui-tab'); return switchTab('game');
@@ -8007,6 +8112,13 @@
         render();
         return;
       }
+      case 'tithe': {
+        const i = String(id || '').indexOf(':'), kind = String(id).slice(0, i), sub = String(id).slice(i + 1) || undefined;
+        const text = Run.payTithe(run, kind, sub);
+        if (!text) return;
+        ui.outcome = text; SND.play('occ-pact-price');
+        return render();
+      }
       case 'settle-pacts': { const before = run.sanity; Run.settlePacts(run); if (run.sanity < before) SND.play('occ-pact-price'); return render(); }
       case 'trade-ordeal': {
         const snd = readingSound(modal.shelf), name = Run.buyReading(run, modal.shelf, id);
@@ -8027,7 +8139,7 @@
       case 'boon': {
         const i = Number(id), b = Run.boonsOf(run)[i];
         if (!b) return;
-        modal = { kind: { notes: 'boon-notes', rite: 'boon-rite', recruit: 'boon-recruit', relic: 'boon-relic', covenant: 'boon-covenant' }[b.kind] || 'boon-inherit', boon: i, page: 0 };
+        modal = { kind: { notes: 'boon-notes', rite: 'boon-rite', recruit: 'boon-recruit', relic: 'boon-relic', covenant: 'boon-covenant', lesson: 'boon-lesson', plan: 'boon-plan' }[b.kind] || 'boon-inherit', boon: i, page: 0 };
         SND.play('ui-open');
         return render();
       }
@@ -8044,8 +8156,9 @@
         const got = Run.claimBoon(run, modal.boon, pick);
         modal = null;
         if (got) {
-          const u = run.army.find(x => x.uid === got.uid), what = C.MUTATIONS[got.id] || C.RITES[got.id] || C.RELICS[got.id];
-          ui.outcome = ch && ch.kind === 'recruit' ? `${u ? Run.roleName(u) : 'A recruit'} joins you.` : `${u ? Run.roleName(u) + ': ' : ''}${what ? what.name : ''}.`;
+          const u = run.army.find(x => x.uid === got.uid), what = C.MUTATIONS[got.id] || C.RITES[got.id] || C.RELICS[got.id] || C.QUIRKS[got.id];
+          ui.outcome = ch && ch.kind === 'recruit' ? `${u ? Run.roleName(u) : 'A recruit'} joins you.` : got.room ? `The room is ${got.room === 'elite' ? 'an elite fight' : 'a fight'} now.`
+            : `${u ? Run.roleName(u) + ': ' : ''}${what ? what.name : ''}.`;
           SND.play('occ-boon');
           saveRun();
         }
@@ -8242,7 +8355,16 @@
       case 'scrap-pick': modal = { kind: 'scrap' }; hideTip(); return render();
       case 'scrap': { const t = Run.scrap(run, id); modal = null; if (t) { ui.outcome = t; SND.play('grow-refund'); } return render(); }
       case 'sell': { const t = Run.sell(run, id); if (t) { ui.outcome = t; SND.play(run.startId === 'burglars' ? 'exp-burg-fence' : 'grow-refund'); } return render(); }
-      case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('exp-army-orders'); return render(); }
+      case 'ground': {
+        // On the arranged board the lineup is reopened, the ground changed and the lineup locked again (arrangeFight).
+        const arranged = !inLineup();
+        if (arranged && !Run.editLineup(run)) return;
+        const ok = Run.chooseGround(run);
+        if (arranged) { if (ok) arrangeFight(); else delete run.fight.stage; }
+        if (ok) { preview = null; SND.play('ui-wheel-step'); }
+        return render();
+      }
+      case 'order': { const g = game(), O = Engine.ORDERS, cur = g.orders && g.orders.player; if (g.mods.player.ordersDealt) return; Engine.deployAction(g, 'player', 'orders', O[(O.indexOf(cur) + 1) % O.length]); run.lastOrder = g.orders.player; SND.play('exp-army-orders'); return render(); }
       case 'laymode': ui.layMode = !ui.layMode; ui.layFrom = null; ui.scoutMode = false; ui.maskMode = false; ui.maskFor = null; ui.deploySel = null; return render();
       case 'couple': { const g = game(); if (g && Engine.deployAction(g, 'player', 'couple', null)) SND.play('exp-works-couple'); return render(); }
       case 'falseKing': { const g = game(), sel = g && ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c); if (sel && Engine.deployAction(g, 'player', 'falseKing', sel.id)) SND.play('arr-relic'); return render(); }

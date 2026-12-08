@@ -38,7 +38,9 @@ const att = (s, id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: []
 // The once-a-fight actions the owner kept (1 December 2026): The Informer’s Letters (roguelike pass 5) is one, once a
 // fight and no more. Pass 7's Storming Ladder, the Signaller’s Flags and the Regulars’ Manual keep a count that grows with
 // copies (docs/STACKING.md 8.4); the Regulars’ Manual’s pool is set when the lineup locks, not by the relic's mod.
-const ONCE_A_FIGHT = { counterintelligence: 'counterintel', covered_pit: 'coveredPit', elastic_defense: 'elasticDefense', deep_recon: 'survey', engineers_kit: 'fortify', salt_circle: 'saltCircle' };
+const ONCE_A_FIGHT = { counterintelligence: 'counterintel', covered_pit: 'coveredPit', elastic_defense: 'elasticDefense', deep_recon: 'survey', engineers_kit: 'fortify', salt_circle: 'saltCircle',
+  // The accessions (js/accessions.js): once a fight a copy.
+  curators_shelfmark: 'shelfMark', watchmans_lamp: 'watchLamp', followers_glass: 'followersGlass', parley_flag: 'parleyFlag', stack_key: 'stackKey' };
 // The Pawnbroker’s Ticket (the revised catalog, batch H2): one exchange a copy, counted as the Storming Ladder’s are; the
 // Night Nurse’s Report (batch I5) one use a copy.
 const COUNTED = { breakthrough: ['breakthrough', 2], chain_of_command: ['chain', 3], the_opening: ['theOpening', 1], red_fuse: ['redFuse', 0], cursed_exchange: ['cursedExchange', 1], collective_delusion: ['collectiveDelusion', 1],

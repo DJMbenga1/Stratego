@@ -28,7 +28,9 @@
   const shuffled = (run, arr) => shuffleWith(arr, rngOf(run));
   const range = (run, [a, b]) => a + Math.floor(rand(run) * (b - a + 1));
   // A relic with a flag of its own (the revised catalog) plays only while the run holds that flag.
-  const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? run.startId : null, (run && run.flags) || {});
+  const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? startOf(run) : null, (run && run.flags) || {});
+  // The expedition as this descent plays it: its own record, or its variant laid over it (run.variant, docs/ACCESSIONS.md 4).
+  const startOf = run => C.startOf(run && run.startId, !!(run && run.variant));
 
   /* ---------- Run creation ---------- */
   // The save's shape (docs/ROGUELIKE.md 3.10): 4 since the rule registry (s.uses, s.extra, run.fight.report and
@@ -368,7 +370,10 @@
   function newRun(opts) {
     opts = opts || {};
     const startId = C.STARTS[opts.start] ? (opts.start === 'library' ? 'grandarmy' : opts.start) : 'grandarmy';
-    const start = C.STARTS[startId];
+    // A variant (docs/ACCESSIONS.md 4) sets out only where its accession is open to this descent.
+    const unlocks = opts.unlocks === 'all' ? 'all' : Object.assign({}, opts.unlocks && typeof opts.unlocks === 'object' ? opts.unlocks : {});
+    const variant = !!(opts.variant && C.STARTS[startId].variant && unlockOpen({ unlocks }, C.STARTS[startId].variant));
+    const start = C.startOf(startId, variant);
     C.setParty(startId);
     const seed0 = (opts.seed >>> 0) || ((Math.random() * 4294967295) >>> 0) || 1;
     const rawTerror = opts.terror != null ? opts.terror : opts.depth;
@@ -385,10 +390,18 @@
       // The very first descent keeps the classic lineup in its first fight (docs/AI.md 10, decision 4).
       firstDescent: !!opts.first,
       stats: { fights: 0, wins: 0, losses: 0, ambushes: 0, kills: 0, fallen: 0, horrors: 0, nodes: 0 },
+      // The accessions open to this descent (docs/ACCESSIONS.md): 'all', or { key: 1 } copied from the meta, so a seed
+      // stays a pure function of its options; none by default. And the deeds it does (Run.deed), for the register.
+      unlocks, deeds: {},
+      ...(variant ? { variant: true } : {}),
     };
     for (const t of start.units) addUnit(run, t);
     run.startingArmySize = run.army.length;
     anatomyOf(run);
+    // The bot's "one Terror alone", and a reserve switched on for a measurement, set before Floor I's map is drawn (a
+    // Terror may shape it). A player's save drops both.
+    if (opts.bot && Array.isArray(opts.terrorSet)) run.terrorSet = opts.terrorSet.map(n => n | 0);
+    if (opts.bot && Array.isArray(opts.reserves)) run.reserves = opts.reserves.filter(id => C.TERROR_RESERVES[id]);
     run.map = generateMap(run);
     // Dealt once for the descent: which master keeps each floor.
     run.bosses = {};
@@ -401,11 +414,8 @@
     // The rules' flags (docs/ACTION_ECONOMY.md, js/grants.js): every flag is a base rule, played by default; a test may
     // name one off ('-id') or play the classic rules ('classic').
     setFlags(run, opts.flags);
-    // The bot's "one Terror alone", and a reserve switched on for a measurement. A player's save drops both.
-    if (opts.bot && Array.isArray(opts.terrorSet)) run.terrorSet = opts.terrorSet.map(n => n | 0);
-    if (opts.bot && Array.isArray(opts.reserves)) run.reserves = opts.reserves.filter(id => C.TERROR_RESERVES[id]);
-    // Lean Nights (Terror 2) is paid as the descent sets out, never on a loaded save.
-    if (hasTerror(run, 2)) { run.maxSanity -= C.TERROR.sanity; run.sanity = Math.max(0, run.sanity - C.TERROR.sanity); }
+    // Lean Nights (a reserve) is paid as the descent sets out, never on a loaded save.
+    if (hasReserve(run, 'lean')) { run.maxSanity -= C.TERROR.sanity; run.sanity = Math.max(0, run.sanity - C.TERROR.sanity); }
     return run;
   }
   function terror(run) { return run ? (run.terror != null ? run.terror | 0 : (run.depth | 0)) : 0; }
@@ -469,10 +479,117 @@
     const t = terrorRow(meta, id);
     return Math.min(5, Math.max((t.won | 0) + 1, t.carried | 0));
   }
+  /* The end card's Terror line (docs/UNLOCKS_AUDIT.md T1): a Terror is named only when the descent opened one. before,
+   * after: the meta as the descent ended and once it was written. */
+  function terrorEndLine(before, after, run, won) {
+    const t = terror(run), b = terrorOpen(before, run.startId), a = terrorOpen(after, run.startId);
+    if (won && t >= 5) return `${run.startName} has come back up from every Terror.`;
+    if (a > b) return `Terror ${a} opens for ${run.startName.replace(/^The /, 'the ')}.`;
+    return run.migratedTerror ? `This descent began before the Terrors; it counts as Terror ${t}.` : '';
+  }
+  /* ---------- The accessions register (docs/ACCESSIONS.md) ---------- */
+  // A deed done in this descent: run.deeds[key] counts it (n more), or keeps the most (max).
+  function deed(run, key, n = 1) {
+    if (!run || run.mode !== 'run') return;
+    run.deeds = run.deeds || {};
+    run.deeds[key] = Math.min(Engine.MANY, (run.deeds[key] || 0) + n);
+  }
+  function deedMax(run, key, v) {
+    if (!run || run.mode !== 'run') return;
+    run.deeds = run.deeds || {};
+    if (v > (run.deeds[key] || 0)) run.deeds[key] = v;
+  }
+  const deedsOf = run => Object.assign({}, (run && run.deeds) || {});
+  /* The deeds a fight's events do (docs/ACCESSIONS.md 3), kept on the fight as they happen (f.deeds) and written to the
+   * descent's as they are done (a feat at once; what asks for a won fight, as it is won: endDeeds). */
+  const fightDeedsOf = f => f.deeds || (f.deeds = { probed: [], swaps: 0, earned: {} });
+  const deedRank = t => (INFO[t] && INFO[t].mover ? INFO[t].rank : 0);
+  // ev: the event (a move or an action); alive: the horrors standing before it; tk: your turn's count before it; id: the
+  // action used (null for a move).
+  function noteDeeds(run, ev, alive, tk, id) {
+    if (!run || run.mode !== 'run' || !run.fight || !run.fight.game || !ev) return;
+    const f = run.fight, g = f.game, d = fightDeedsOf(f), a = ev.attack;
+    if (a) {
+      const A = deedRank(ev.type), D = deedRank(a.defType);
+      // A Heroic Defence: one of yours of lower printed rank holds against a horror that attacked it.
+      if (ev.side === 'enemy' && a.result === 'defender' && A && D && D < A) deed(run, 'heroic');
+      if (ev.side === 'player' && a.result === 'attacker' && A === 1 && D === 7) d.oneSeven = true;
+      if (ev.side === 'enemy' && a.result === 'defender' && A === 1 && a.defType === 'mine') d.trapOne = true;
+    }
+    if (ev.side === 'player' && alive) {
+      const fell = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner' && alive.has(p.id));
+      if (fell.length >= 2) deed(run, 'stroke');
+    }
+    if (ev.side === 'player' && (f.ambushes || 0) >= 3) deed(run, 'ambushThree');
+    for (const e of ev.fired || []) {
+      if (e.side !== 'player') continue;
+      if (e.rule === 'probe' && e.data && e.data.kind === 'probe' && e.ids && e.ids[1] != null) d.probed.push(e.ids[1]);
+      if (e.rule === 'swap' && e.data && e.data.kind === 'swap') d.swaps++;
+      if (e.rule === 'manuscript' && e.data && e.data.kind === 'manuscript') d.manuscript = true;
+    }
+    // Earned actions in one turn: a move made under a grant, and a kept action taken without a move.
+    const sig = startOf(run).signature;
+    if (id && sig && sig.id === id) d.sig = true;
+    let earned = ev.side === 'player' && ev.extraMove ? 1 : 0;
+    if (id && Engine.GRANT_SOURCES && Engine.GRANT_SOURCES[id] && Engine.GRANT_SOURCES[id].banked) {
+      const x = g.extra && g.extra.player;
+      // A drawn kept action that arms a move is counted with that move.
+      if (!(id === 'drawBanked' && x && (x.armed || x.primed))) earned++;
+    }
+    if (earned && tk != null) d.earned[tk] = (d.earned[tk] || 0) + earned;
+  }
+  // The deeds a fight's end does (run mode): the manuscript read, won or lost; the rest ask for a won fight.
+  function endDeeds(run, f, g, won) {
+    const d = fightDeedsOf(f);
+    if (d.manuscript) deed(run, 'manuscript');
+    if (!won) return;
+    const mine = g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && (!p.alive || p.r >= 0));
+    if (g.reason === 'breach' || g.reason === 'rout') deed(run, 'winBy:' + g.reason);
+    if (g.reason === 'breach' && ((g.moves && g.moves.player) || 0) <= 10) deed(run, 'breachTen');
+    if (d.oneSeven) deed(run, 'oneStruckSeven');
+    if (d.trapOne) deed(run, 'trapTookOne');
+    if (d.probed.some(id => { const q = Engine.byId(g, id); return q && !q.alive; })) deed(run, 'probedFell');
+    if (mine.filter(p => p.alive && !p.revealed && !p.everRevealed).length >= 5) deed(run, 'unseenFive');
+    const movers = mine.filter(p => INFO[p.type] && INFO[p.type].mover);
+    if (movers.length && movers.every(p => !p.alive || p.revealed || p.everRevealed)) deed(run, 'allShown');
+    if (mine.filter(p => !p.alive).length >= 5) deed(run, 'fiveFellWon');
+    const ords = (f.ordeals || []).map(o => o && o.id);
+    if (ords.indexOf('familyLikeness') >= 0) deed(run, 'familyWin');
+    if ((f.houseTook || 0) >= 8) deed(run, 'houseEight');
+    const sh = g.memo && g.memo.enemy && g.memo.enemy.shelves;
+    if (sh && (sh.changes || 0) >= 2) deed(run, 'shelvesTwice');
+    if (d.swaps >= 3) deed(run, 'swapsThree');
+    if (Object.values(d.earned).some(n => n >= 3)) deed(run, 'earnedTurn');
+    if (f.kind === 'elite') {
+      deed(run, 'eliteWon');
+      deed(run, 'eliteOn:' + run.act);
+      deedMax(run, 'eliteFloors', Object.keys(run.deeds || {}).filter(k => k.indexOf('eliteOn:') === 0).length);
+    }
+    if (f.kind === 'boss') {
+      deed(run, 'slay:' + f.boss);
+      if (g.awake) deed(run, 'wokeSlain');
+      if (ords.indexOf('lookingGlass') >= 0 || ords.indexOf('turningGlass') >= 0) deed(run, 'masterGlass');
+      if (d.sig) deed(run, 'signatureMaster');
+    }
+  }
+  // The seals the meta holds (each expedition's best won Terror, and the best of all), as deeds.
+  function sealDeeds(meta) {
+    const d = {};
+    for (const [id, t] of Object.entries((meta && meta.terrors) || {})) {
+      const won = t && t.won != null ? t.won | 0 : -1;
+      if (won < 0) continue;
+      d['seal:' + id] = Math.max(d['seal:' + id] == null ? -1 : d['seal:' + id], won);
+      d['seal:any'] = Math.max(d['seal:any'] == null ? -1 : d['seal:any'], won);
+    }
+    return d;
+  }
+  // Whether a descent may deal an accession's record: it is open to the descent.
+  const accessionOpen = (run, key) => unlockOpen(run, { unlock: key });
   function metaAfterEnd(meta, ev) {
     const next = JSON.parse(JSON.stringify(meta || {}));
     next.terrors = next.terrors || {};
     next.unlocked = next.unlocked || {};
+    next.accessions = next.accessions || {};
     const id = ev.startId === 'library' ? 'grandarmy' : ev.startId;
     if (!next.terrors[id]) next.terrors[id] = { won: -1, pick: 0, carried: next.carriedAll | 0 };
     if (ev.won) {
@@ -480,6 +597,10 @@
       next.wins = (next.wins || 0) + 1;
       next.unlocked.win = true;
     }
+    // The register (docs/ACCESSIONS.md), won or lost: what this descent's deeds and the meta's seals open.
+    const opened = C.accessionsDone ? C.accessionsDone(Object.assign({}, ev.deeds || {}, sealDeeds(next)), next.accessions) : [];
+    for (const k of opened) next.accessions[k] = 1;
+    next.lastAccessioned = opened;
     return next;
   }
   function bossOf(run, act) { return (run.bosses && run.bosses[act]) || C.BOSS_BY_ACT[act]; }
@@ -538,8 +659,8 @@
     }
     return out;
   }
-  /* The Terrors' switches for the ordeals (docs/TERRORS.md 14; C.ORDEAL_TERRORS). */
-  const terrorAt = (run, n) => hasTerror(run, n);
+  /* The ordeals' reserves (docs/TERRORS.md 15; C.ORDEAL_TERRORS names them). */
+  const terrorAt = (run, id) => hasReserve(run, id);
   /* A floor's ordeals as this descent meets them: [{ id, params, side, sealed, deck }]. The one function the Terrors
    * hooks change (docs/ORDEALS.md 4.2): opts.harsh (the harsh forms), opts.second (the second ordeal), opts.sealed (shown
    * only once the battle begins). Depth 3 brings an ordeal that counts turns a turn sooner. */
@@ -577,6 +698,13 @@
       .filter(x => x && (x.cols || 8) === board.cols && (x.rows || 8) === board.rows
         && Engine.inBounds(board, x.r, x.c));
   }
+  /* They Remember (Terror 3): a fight's ordeals with Old Habits among them, remembering C.TERROR.remember[kind] of your
+   * last setups (at least what an Old Habits already there remembers). It eases no host (terror: true). */
+  function rememberOrdeal(ordeals, kind) {
+    const fights = C.TERROR.remember[kind] || 1, out = (ordeals || []).slice(), i = out.findIndex(o => o && o.id === 'oldHabits');
+    if (i >= 0) { out[i] = Object.assign({}, out[i], { params: { fights: Math.max(fights, (out[i].params && out[i].params.fights) || 1) } }); return out; }
+    return out.concat([{ id: 'oldHabits', params: { fights }, side: 'player', sealed: false, deck: ['oldHabits'], terror: true }]);
+  }
   function ordealsFor(run, act, opts) {
     let d = run && run.ordeals && run.ordeals[act];
     const bossId = bossOf(run, act);
@@ -584,9 +712,16 @@
     if (d && d.boss && d.boss !== bossId) d = dealFor(run, act, bossId);
     if (!d || !d.id || !C.ORDEALS[d.id]) return [];
     opts = Object.assign({ sealed: terrorAt(run, C.ORDEAL_TERRORS.seal), second: terrorAt(run, C.ORDEAL_TERRORS.second), harsh: false }, opts || {});
-    // What a sealed ordeal shows instead: the ordeals it may be. The first, its master's deck; the second, every ordeal
-    // it could have been drawn from beside the first (its deck, or its floor's pool), so the true one is always named.
-    const deck = ((C.BOSSES[bossId] || {}).deck || []).filter(builtOrdeal);
+    // The Vault Keeps Both (Terror 5): both of Floor VI's masters take their ordeals' harsh forms.
+    if (hasTerror(run, 5) && +act === C.ACTS.length) opts.harsh = true;
+    // What a sealed ordeal shows instead: the ordeals it may be, never one met on an earlier floor (the deal never deals
+    // one twice). The first, its master's deck; the second, every ordeal it could have been drawn from beside any first
+    // the list names (its deck, or its floor's pool), so the list never gives the first away and the true one is always
+    // named (docs/UNLOCKS_AUDIT.md T4, T16).
+    const met = Object.keys(run.ordeals || {}).filter(a => +a < +act && run.ordeals[a])
+      .reduce((l, a) => l.concat([run.ordeals[a].id].concat(opts.second ? [run.ordeals[a].second] : [])), []).filter(Boolean);
+    const deck = ((C.BOSSES[bossId] || {}).deck || []).filter(id => builtOrdeal(id) && (met.indexOf(id) < 0 || id === d.id));
+    const seconds = () => deck.reduce((l, f) => l.concat(secondCands(run, act, bossId, f, met)), []).filter((id, i, l) => l.indexOf(id) === i);
     const ids = [d.id].concat(opts.second && d.second && C.ORDEALS[d.second] ? [d.second] : []);
     return ids.map((id, k) => {
       const O = C.ORDEALS[id];
@@ -597,15 +732,16 @@
       // The Brand's rank is dealt with the descent (docs/ORDEALS.md 2.2), on a stream of its own, and printed from the
       // floor's first room; its harsh form brands a second rank too.
       if (id === 'brand') params = brandParams(run, act, harsh);
-      const may = k ? secondCands(run, act, bossId, d.id, []) : deck;
+      const may = k ? seconds() : deck;
       return { id, params: params ? JSON.parse(JSON.stringify(params)) : null, side: O.side || 'player', sealed: !!opts.sealed, deck: may.indexOf(id) >= 0 ? may.slice() : may.concat([id]) };
     });
   }
-  /* The Terrors' dealing (docs/TERRORS.md 14; C.ORDEAL_TERRORS), for the Terrors pass to switch on: a floor's ordeals
-   * at Terror t, whatever run.terror says. Terror 3 seals them until the battle begins (after the lineup is locked);
-   * Terror 5 brings the second, sealed too under Terror 3. The never-stack pairs are kept by the deal (ordealPairOk). */
-  function ordealsAtTerror(run, act, t) {
-    return ordealsFor(run, act, { sealed: t >= C.ORDEAL_TERRORS.seal, second: t >= C.ORDEAL_TERRORS.second });
+  /* The ordeals' reserves dealt (docs/TERRORS.md 15; C.ORDEAL_TERRORS): a floor's ordeals with the reserves named in
+   * ids on (Sealed Ordeals, 'sealed', hides them until the battle begins, after the lineup is locked; Two Ordeals,
+   * 'two', brings the second), whatever the descent switches on. The never-stack pairs are kept by the deal. */
+  function ordealsAtTerror(run, act, ids) {
+    ids = ids || [];
+    return ordealsFor(run, act, { sealed: ids.indexOf(C.ORDEAL_TERRORS.seal) >= 0, second: ids.indexOf(C.ORDEAL_TERRORS.second) >= 0 });
   }
   /* The ordeals a fight shows the player now: none while sealed (until the battle begins). */
   function ordealsShown(run) {
@@ -633,7 +769,8 @@
     const id = bossOf(run, act), b = C.BOSSES[id];
     const steps = lightSteps(run, act);
     const sooner = list => (list || []).map(t => t.every && steps ? Object.assign({}, t, { every: Math.max(2, t.every - steps) }) : Object.assign({}, t));
-    const ordeals = ordealsFor(run, act);
+    // They Remember (Terror 3): Old Habits stands beside the master's own ordeals, printed in its box.
+    const ordeals = hasTerror(run, 3) ? rememberOrdeal(ordealsFor(run, act), 'boss') : ordealsFor(run, act);
     const twists = sooner(b.twists);
     if (bargainCount(run, 'sellHour', act)) twists.push({ kind: 'pursuit' });
     const wake = b.wake ? {
@@ -752,6 +889,11 @@
         if (got < 0 && VOLUNTARY.includes(p.kind)) willed += share;
       }
     }
+    // The house's take in a fight (the Hearth-Stone, the register's deed): what of a change the house class paid.
+    if (run.mode === 'run' && run.fight && run.fight.game && got < 0) {
+      const house = parts.reduce((n, p) => n + (p.kind === 'house' ? Math.abs(p.n || 0) : 0), 0);
+      if (house) run.fight.houseTook = (run.fight.houseTook || 0) + Math.min(house, -got);
+    }
     if (run.mode === 'run' && run.fight && run.fight.game && run.fight.game.phase === 'battle') {
       // The Last Thought (lore): while Shaken as it is paid, the first payment of your own will each fight (a copy each)
       // returns 2 of it, never the last 1.
@@ -763,6 +905,9 @@
         sanity(run, back, 'refund', 'lastThought');
       }
       if (willed >= 5) openVein(run, willed);
+      // The Mourning Ring (an accession): a change that takes 4 or more owes a look at a hidden horror, a copy each,
+      // paid as the event closes (mourn).
+      if (-got >= 4 && Array.isArray(run.relics) && effects(run).run.mourningRing) f.griefOwed = (f.griefOwed || 0) + effects(run).run.mourningRing;
       whisper(run);
     }
     if (d < 0 && before > 0 && run.sanity === 0 && run.mode === 'run' && Array.isArray(run.army) && Array.isArray(run.relics)) laughingSaint(run);
@@ -784,6 +929,8 @@
    * Existing field choices are never displaced. Only the field is capped, not the owned roster. */
   function addUnit(run, type) {
     if (run.mode === 'run' && recruitBlocked(run)) return null;
+    // The Rat Pit (a variant): a piece above its ceiling that joins by any other way joins as the ceiling's own kind.
+    if (run.mode === 'run' && !rankFits(run, type)) type = CEILING_KIND[effects(run).run.rankCeiling] || 'major';
     const u = { uid: 'u' + run.nextUid++, type, name: C.unitName(type, rngOf(run)), kills: 0, quirks: [], joinedAct: run.act, fights: 0, trackSteps: 0 };
     if (run.startId === 'watch' && type === 'mine') {
       const n = run.army.filter(v => v.type === 'mine').length;
@@ -967,7 +1114,12 @@
   // every descent unless a test names it off). Holding it never keeps it back.
   // A relic of the revised catalog is dealt only while its flag is on, and one with `needs` only to an army that can
   // use it (needsMet).
-  const relicOpen = (run, R) => !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE) &&
+  /* The accessions register (docs/UNLOCKS_AUDIT.md 4): a record carrying `unlock: key` is dealt only in a descent that
+   * set out with that key open (run.unlocks: an object of keys, or 'all'). With nothing open, every descent is what it was. */
+  const unlockOpen = (run, rec) => !rec || !rec.unlock || !!run && (run.unlocks === 'all' || !!(run.unlocks && run.unlocks[rec.unlock]));
+  // A table's ids a descent may be dealt (an accession sealed is in no pool).
+  const openIds = (run, table) => Object.keys(table).filter(id => unlockOpen(run, table[id]));
+  const relicOpen = (run, R) => unlockOpen(run, R) && !R.evolution && (!R.floorMin || (run.act || 1) >= R.floorMin) && (!R.party || R.party === run.startId) && (!R.nerve || C.NERVE) &&
     (!R.flag || !!(run.flags && run.flags[R.flag])) && (!R.needs || needsMet(run, R.needs));
   /* Whether the army can use a relic that needs something (docs/RELIC_CATALOG.md section 3): traps (a trap in the
    * roster), wire (the Watch's wire), raise (a way for the fallen to rise again in a fight: the Order, the Works'
@@ -979,6 +1131,8 @@
     if (need === 'wire') return !!m.layLine;
     if (need === 'rank1') return army.some(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank === 1);
     if (need === 'raise') return run.startId === 'order' || run.startId === 'works' || !!(m.conscription || m.martyrsTestament) || army.some(u => (u.quirks || []).indexOf('recruiter') >= 0);
+    // raising: an expedition that raises its fallen (never the Hollow Choir, whose dead rise of themselves).
+    if (need === 'raising') return (effects(run).run.raise || 0) > 0;
     if (need === 'withdraw') return run.mode === 'run' || army.some(u => u.type === 'seer');
     // reserve: a relic that calls a reserve up after a loss (js/rules.js reservePayoff).
     if (need === 'reserve') return !!(m.emergencyCommission || m.secondLine || m.reserveBattalion || m.finalMuster);
@@ -1014,7 +1168,8 @@
   // trader's shelf alone sells those).
   function relicPool(run, rarity) {
     // The Dig's artefacts come only from its buried finds (artefactFor).
-    return Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity !== 'start' && C.RELICS[id].rarity !== 'provision' && !C.RELICS[id].artefact &&
+    // A cursed relic (the Hand of Glory) is never dealt: it comes only from its bargain.
+    return Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity !== 'start' && C.RELICS[id].rarity !== 'provision' && !C.RELICS[id].artefact && !C.RELICS[id].curse &&
       relicOpen(run, C.RELICS[id]) && (!rarity || C.RELICS[id].rarity === rarity));
   }
   // An event's relic: one common (relicDraw's 'event' pool, never a Standing Order), or 40 silver when none is left.
@@ -1071,7 +1226,7 @@
   function rollAbility(run, type, have, minTier, maxTier, not, preferRelated = false) {
     const w = {}, mult = abilityMultOf(run);
     const tags = preferRelated ? new Set(have.flatMap(q => C.QUIRKS[q]?.tags || [])) : null;
-    for (const q of C.earnableFor(run && run.flags, run && run.start)) {
+    for (const q of earnable(run)) {
       const Q = C.QUIRKS[q];
       if ((not || []).indexOf(q) >= 0 || !Q.fits(type) || (Q.tier || 1) < (minTier || 1) || (maxTier && (Q.tier || 1) > maxTier)) continue;
       if (addsNothing(have, q, type, mult)) continue;
@@ -1145,6 +1300,8 @@
     return changed;
   }
   function becomes(run, u, to) {
+    // The Rat Pit's ceiling (a variant): no rise past it, whatever offers one (null: nothing changed).
+    if (INFO[to].rank > INFO[u.type].rank && !rankFits(run, to)) return null;
     if (INFO[to].rank > INFO[u.type].rank) {
       if (run.stats) run.stats.promotions = (run.stats.promotions || 0) + 1;
       const discount = effects(run).run.quartermaster || 0;
@@ -1163,10 +1320,18 @@
   /* What a piece may become by a promotion you choose: the next rank on the line, or its callings. */
   function callingsOf(u, run) {
     if (!u) return [];
-    if (C.PROMOTE[u.type]) return [C.PROMOTE[u.type]];
+    const fit = t => !isRun(run) || rankFits(run, t);
+    if (C.PROMOTE[u.type]) return [C.PROMOTE[u.type]].filter(fit);
     if (!isRun(run)) return [];
-    return (C.CALLINGS[u.type] || []).filter(t => kindOf(run, t) === kindOf(run, u.type));
+    return (C.CALLINGS[u.type] || []).filter(t => kindOf(run, t) === kindOf(run, u.type) && fit(t));
   }
+  /* The Rat Pit (a variant, docs/ACCESSIONS.md 4): no piece above its ceiling (run.rankCeiling) is offered, promoted or
+   * fitted past it; a trap and the Volume have no rank to hold back. */
+  const rankFits = (run, t) => {
+    const cap = run && run.mode === 'run' && Array.isArray(run.relics) ? effects(run).run.rankCeiling : 0;
+    return !cap || !INFO[t] || !INFO[t].mover || INFO[t].rank <= cap;
+  };
+  const CEILING_KIND = { 4: 'major', 3: 'sapper', 2: 'runner', 5: 'colonel', 6: 'captain' };
   // What a promotion you choose may make of a piece now: the next rank or its callings (nothing holds one back).
   const promoteTargets = (u, run) => callingsOf(u, run).filter(t => !rankWhy(u, t));
   // Person, animal or machine: what a rank is in this expedition (STARTS[party].animals, .machines).
@@ -1188,6 +1353,7 @@
       if (to == null || promoteWhy(u, run, to)) return null;
     }
     const r = becomes(run, u, to);
+    if (!r) return null;
     if (byTrack) u.trackSteps = (u.trackSteps || 0) + 1;
     return r;
   }
@@ -1209,7 +1375,7 @@
   /* Teach (docs/ROGUELIKE.md 4.4): one of two abilities, of tiers 1 to 2 only, for a piece you name. Tier 3 comes
    * only from a master's gift and from kills. gainWhy decides what is offered; no count limits it. */
   const TEACH_MAX = Math.max.apply(null, C.TEACH_TIERS), TEACH_MIN = Math.min.apply(null, C.TEACH_TIERS);
-  const learnable = (run, u, minTier, maxTier) => C.earnableFor(run && run.flags, run && run.start).filter(q => { const t = C.QUIRKS[q].tier || 1; return t >= (minTier || TEACH_MIN) && t <= (maxTier || TEACH_MAX) && !gainWhy(u.type, u.quirks, q, abilityMultOf(run)) && !addsNothing(u.quirks, q, u.type, abilityMultOf(run)); });
+  const learnable = (run, u, minTier, maxTier) => earnable(run).filter(q => { const t = C.QUIRKS[q].tier || 1; return t >= (minTier || TEACH_MIN) && t <= (maxTier || TEACH_MAX) && !gainWhy(u.type, u.quirks, q, abilityMultOf(run)) && !addsNothing(u.quirks, q, u.type, abilityMultOf(run)); });
   function teachWhy(run, u, minTier) {
     if (!u) return GONE;
     if (!learnable(run, u, minTier).length) return 'There is nothing left it can learn.';
@@ -1253,18 +1419,33 @@
   function mutatedRecruit(run, type) {
     const u = addUnit(run, type);
     if (!u) return null;
-    const options = Object.keys(C.MUTATIONS).filter(id => C.mutationFits(id, u.type, run.startId, u.quirks));
+    const options = openIds(run, C.MUTATIONS).filter(id => C.mutationFits(id, u.type, run.startId, u.quirks));
     if (options.length) u.quirks.push(options[Math.floor(rand(run) * options.length)]);
     return crowned(run, u);
   }
-  function springRites(run) {
-    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'spring tide', run.act, run.pos));
-    const choices = Object.keys(C.RITES).filter(id => !run.ritebook.includes(id) && C.riteOffered(run.flags, id) && (C.RITES[id].floorMin || 1) <= run.act);
+  /* The Regimental Reunion (the Grand Army's room): the newest soldier that can learn an ordinary ability another piece of
+   * the army knows, that ability, and its teacher (the piece that knows the most). Null when none can. */
+  function reunion(run) {
+    const e = new Set(earnable(run));
+    const movers = run.army.filter(u => INFO[u.type] && INFO[u.type].mover);
+    for (let i = movers.length - 1; i >= 0; i--) {
+      const u = movers[i];
+      const teachers = run.army.filter(v => v !== u).sort((a, b) => (b.quirks || []).length - (a.quirks || []).length);
+      for (const v of teachers) {
+        const q = (v.quirks || []).find(q => e.has(q) && !gainWhy(u.type, u.quirks, q, abilityMultOf(run)) && !addsNothing(u.quirks, q, u.type, abilityMultOf(run)));
+        if (q) return { u, q, from: v };
+      }
+    }
+    return null;
+  }
+  function springRites(run, tag = 'spring tide') {
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0, tag, run.act, run.pos));
+    const choices = openIds(run, C.RITES).filter(id => !run.ritebook.includes(id) && C.riteOffered(run.flags, id) && (C.RITES[id].floorMin || 1) <= run.act);
     const picks = [];
     while (picks.length < 2 && choices.length) picks.push(choices.splice(Math.floor(rng() * choices.length), 1)[0]);
     return picks;
   }
-  const R = { roleName, roleOf, sanity, silver, haunt, mutatedRecruit, springRites, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic: acquireQuietly, giveRandomRelic, relicName, randomUnit, weightedUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand, takeRelic,
+  const R = { roleName, roleOf, sanity, silver, haunt, mutatedRecruit, springRites, caseRites: run => springRites(run, 'locked case'), reunion, rankFits, addUnit: (run, type) => recruitUnit(run, type, 0.3), removeUnit, giveRelic: acquireQuietly, giveRandomRelic, relicName, randomUnit, weightedUnit, giveQuirk, quirkName, rankWhy, becomes, changedText, rand, takeRelic,
     queueFind: (run, title) => queueFind(run, title) };
   /* A find an event pays (the Dig's): the find's two relic cards (findDraw), waiting until the room is left (showQueued);
    * 40 silver when none is left. Returns whether a card waits. */
@@ -1275,6 +1456,10 @@
     return true;
   }
 
+  /* The abilities a descent may offer: the general ones and its own expedition's (an `only` ability names its party).
+   * run.startId is the expedition; nothing ever set run.start, so until 8 Dec 2026 no expedition's own ability was
+   * offered (docs/UNLOCKS_AUDIT.md B1). A locked accession is never offered (docs/UNLOCKS_AUDIT.md 4). */
+  const earnable = run => C.earnableFor(run && run.flags, run && run.startId).filter(q => unlockOpen(run, C.QUIRKS[q]));
   /* ---------- Map ---------- */
   // Each floor: three rows of rooms, then the floor's master.
   const ROW_KINDS = [
@@ -1282,8 +1467,9 @@
     { fight: 35, event: 25, recruit: 15, elite: 15, shop: 10 },
     { camp: 40, shop: 30, fight: 20, event: 10 },
   ];
-  /* Terror 1: turn one more room into an elite, or add one on row 2 when nothing can be spared
-   * (docs/TERRORS.md 2, Crowded Halls). Never the opening row, the master, or a floor's only camp, shop or event. */
+  /* Crowded Halls (a reserve, once Terror 1): turn one more room into an elite, or add one on row 2 when nothing can be
+   * spared (docs/TERRORS.md 2). Never the opening row, the master, a floor's only camp, shop or event, a Reading Room,
+   * the Quartermaster or a dig site. The rooms are linked already: an added one is linked both ways. */
   function crowdHalls(run, rows) {
     const content = rows.slice(0, -1);
     const ofKind = kind => content.flat().filter(n => n.kind === kind);
@@ -1291,7 +1477,7 @@
     const spared = new Set([sole('camp'), sole('shop'), sole('event')].filter(Boolean));
     const opening = new Set((content[0] || []).map(n => n.id));
     const take = pred => {
-      const cands = content.flat().filter(n => pred(n) && !spared.has(n.id) && !opening.has(n.id) && n.kind !== 'elite' && n.kind !== 'boss');
+      const cands = content.flat().filter(n => pred(n) && !spared.has(n.id) && !opening.has(n.id) && !n.digsite && n.kind !== 'elite' && n.kind !== 'boss');
       return cands.length ? cands[Math.floor(rand(run) * cands.length)] : null;
     };
     const spot = take(n => n.row === 2 && n.kind === 'fight')
@@ -1304,7 +1490,12 @@
     const pts = [0].concat(xs, [1]);
     let gap = -1, x = 0.5;
     for (let i = 0; i < pts.length - 1; i++) if (pts[i + 1] - pts[i] > gap) { gap = pts[i + 1] - pts[i]; x = (pts[i] + pts[i + 1]) / 2; }
-    row.push({ id: `${run.act}-2-e`, row: row[0].row, x, kind: 'elite', links: [] });
+    const near = (list, at) => list.slice().sort((a, b) => Math.abs(a.x - at) - Math.abs(b.x - at))[0];
+    const node = { id: `${run.act}-2-e`, row: row[0].row, x, kind: 'elite', links: [] };
+    const below = rows[node.row + 1], above = rows[node.row - 1];
+    if (below && below.length) node.links.push(near(below, x).id);
+    if (above && above.length) near(above, x).links.push(node.id);
+    row.push(node);
   }
   function generateMap(run) {
     const nRows = (C.FLOOR_ROWS && C.FLOOR_ROWS[run.act - 1]) || ROW_KINDS.length;
@@ -1341,8 +1532,6 @@
       const pool = rows.slice(1).flat().filter(n => n.kind === 'fight' || n.kind === 'recruit');
       if (pool.length) pool[Math.floor(rand(run) * pool.length)].kind = 'event';
     }
-    // Crowded Halls (Terror 1): one more elite, before the rooms are linked.
-    if (hasTerror(run, 1)) crowdHalls(run, rows);
     // Link each node to the nearest one or two nodes in the next row; every node gets an incoming link.
     for (let r = 0; r < rows.length - 1; r++) {
       const next = rows[r + 1];
@@ -1371,6 +1560,9 @@
       }
     }
     if (effects(run).run.digSite) markDigSite(map, seed);
+    // Crowded Halls (a reserve): one more elite, once every other room is placed, so it never takes the Reading Room's,
+    // the Quartermaster's or the dig site's (docs/UNLOCKS_AUDIT.md T15).
+    if (hasReserve(run, 'crowded')) crowdHalls(run, rows);
     return map;
   }
   /* The Dig's dig site (docs/EXPEDITION_AUDIT.md): one fight on each floor, chosen on its own stream (the run's other
@@ -1479,6 +1671,8 @@
       case 'nameFaces': return bargainCount(run, 'sellFace') + 2 * bargainCount(run, 'nameFaces') + 2 <= run.army.filter(u => !u.quirks.includes('lidless')).length;
       case 'harshForm': return !bargainCount(run, id);
       case 'dreadToll': return true;
+      // The Hand of Glory's bargain (an accession): once, while it is not held.
+      case 'boundThing': return !relicCount(run, 'hand_of_glory');
       default: return false;
     }
   }
@@ -1510,7 +1704,7 @@
     const quirks = [];
     for (let i = 0; i < abs; i++) {
       const w = {};
-      for (const q of C.earnableFor(run.flags, run.start)) {
+      for (const q of earnable(run)) {
         const Q = C.QUIRKS[q];
         if (Q && !Q.curse && (Q.tier || 1) >= 2 && Q.fits(type) && !quirks.includes(q)) w[q] = (Q.tier || 1) === 3 ? 2 : 1;
       }
@@ -1520,7 +1714,7 @@
     const lineage = run.mode === 'run' ? loreCount(run, 'unnaturalLineage') * (C.LORE.unnaturalLineage.lineage || 1) : 0;
     let more = 0;
     for (let i = 0; i < muts + lineage; i++) {
-      const ids = Object.keys(C.MUTATIONS).filter(id => C.mutationFits(id, type, run.startId, quirks));
+      const ids = openIds(run, C.MUTATIONS).filter(id => C.mutationFits(id, type, run.startId, quirks));
       if (!ids.length) break;
       quirks.push(ids[Math.floor(rng() * ids.length)]);
       if (i >= muts) more++;
@@ -1540,7 +1734,7 @@
       return { kind: 'changed', draft };
     }
     if (shelf === 'mutation') {
-      const ids = Object.keys(C.MUTATIONS).filter(id => mutationRecipients(run, id).length);
+      const ids = openIds(run, C.MUTATIONS).filter(id => mutationRecipients(run, id).length);
       const fresh = previous && previous.draft ? ids.filter(id => !previous.draft.includes(id)) : ids;
       const pool = fresh.length >= 2 ? fresh : ids, draft = [];
       while (draft.length < Math.min(pool.length, lucid ? 3 : 2)) draft.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
@@ -1549,11 +1743,12 @@
     if (shelf === 'pact' && run.act < 2) return null;
     const sources = { rite: C.RITES, lore: C.LORE, bargain: C.BARGAINS, sell: C.BARGAINS, pact: C.PACTS };
     if (!sources[shelf]) return null;
-    let entries = Object.keys(sources[shelf]).filter(id => {
+    let entries = openIds(run, sources[shelf]).filter(id => {
       if (shelf === 'rite' && run.startId === 'order' && run.ritebook.includes(id) && !orderForm(run, id)) return false;
       // A developed rite from Floor II, a forbidden one from Floor III (C.RITES[id].floorMin).
       if (shelf === 'rite' && (!C.riteOffered(run.flags, id) || (C.RITES[id].floorMin || 1) > run.act)) return false;
-      if (shelf === 'lore') return run.maxSanity - C.LORE[id].limit >= C.SANITY.limitFloor && loreCount(run, id) < (C.LORE[id].max || Infinity) && (!C.LORE[id].needs || needsMet(run, C.LORE[id].needs));
+      // An expedition's own page (its gilt badges' lore) is shelved only for it.
+      if (shelf === 'lore') return run.maxSanity - C.LORE[id].limit >= C.SANITY.limitFloor && loreCount(run, id) < (C.LORE[id].max || Infinity) && (!C.LORE[id].needs || needsMet(run, C.LORE[id].needs)) && (!C.LORE[id].party || C.LORE[id].party === run.startId);
       if (shelf === 'bargain' || shelf === 'sell') return (shelf !== 'sell' || C.BARGAINS[id].price < 0) && bargainAvailable(run, id);
       // A pact offered only where it could pay (the Hollow Throne: mutations; the Hourglass: rites; the Circle: traps).
       if (shelf === 'pact') return !C.PACTS[id].needs || needsMet(run, C.PACTS[id].needs);
@@ -1750,7 +1945,11 @@
     }
     else if (card.kind === 'lore') (run.lore ||= {})[card.id] = loreCount(run, card.id) + 1;
     else if (card.kind === 'pact') (run.pacts ||= []).push(card.id);
-    else if (card.kind === 'bargain') ((run.bargains ||= {})[run.act] ||= []).push(card.id);
+    else if (card.kind === 'bargain') {
+      ((run.bargains ||= {})[run.act] ||= []).push(card.id); deed(run, 'bargains');
+      // A bargain that hands you a thing (the bound thing: the Hand of Glory, cursed).
+      if (C.BARGAINS[card.id] && C.BARGAINS[card.id].relic) giveRelic(run, C.BARGAINS[card.id].relic);
+    }
     else {
       // A rite, in its form: the Order inscribes the Tide-Book (once a rite, its form kept); another expedition keeps the
       // improved copy beside the rest (run.riteForms).
@@ -1809,20 +2008,28 @@
     if (node.kind === 'fight' || node.kind === 'elite' || node.kind === 'boss') return setupFight(run, node);
     if (node.kind === 'reading') return openReading(run);
     if (node.kind === 'shop') return openShop(run);
-    if (node.kind === 'camp') { run.screen = 'camp'; run.pending = { used: false }; return; }
+    if (node.kind === 'camp') { deed(run, 'rested'); run.screen = 'camp'; run.pending = { used: false }; return; }
     if (node.kind === 'recruit') {
       const room = recruitRoom(run, node);
       run.screen = 'recruit'; run.pending = { room, offers: recruitRoomOffers(run, room) }; return;
     }
     if (node.kind === 'quartermaster') {
+      deed(run, 'quartermaster');
       const room = recruitRoom(run, node);
       const recruit = recruitRoomOffers(run, room)[0];
       const training = fieldPromotion(run);
       const relic = relicDraw(run, 'find', { affinity: true });
+      // The Quartermaster's Chit (an accession): one more relic card a copy, never one already shown.
+      const more = [], shown = relic ? [relic] : [];
+      for (let i = 0; i < Math.min(Engine.MANY, effects(run).run.chit || 0); i++) {
+        const id = relicDraw(run, 'find', { affinity: true, not: shown.slice() });
+        if (!id || shown.includes(id)) break;
+        shown.push(id); more.push({ kind: 'relic', id, lane: 'relic' });
+      }
       run.screen = 'reward';
       run.pending = { quartermaster: true, mixedReward: true, room, options: [
         recruit, training, relic && { kind: 'relic', id: relic, lane: 'relic' },
-      ].filter(Boolean) };
+      ].filter(Boolean).concat(more) };
       return;
     }
     if (node.kind === 'event') return openEvent(run);
@@ -1905,7 +2112,7 @@
   // Each expedition fields its own number (docs/EXPEDITIONS.md: the Kennel up to 20, the Works 10); C.CAP otherwise.
   const fieldCap = (run, board = run && Engine.BOARDS[run.fight?.board]) => {
     const base = run && run.mode === 'run'
-      ? (run.startId === 'watch' && board?.cols === 8 ? 14 : C.STARTS[run.startId]?.cap || C.CAP)
+      ? (run.startId === 'watch' && board?.cols === 8 && !run.variant ? 14 : startOf(run)?.cap || C.CAP)
         + pactCount(run, 'longTable') : C.CAP;
     const w = waveOf(run);
     return base + (w ? w.places : 0) + musterPlaces(run);
@@ -1923,11 +2130,15 @@
     return { initial: ordered.slice(0, room), waiting: ordered.slice(room) };
   }
   // The strength a master's ordeals take off its host (docs/ORDEALS.md 2.5: ease, hidden).
-  const ordealEase = ords => (ords || []).reduce((a, o) => a + ((C.ORDEALS[o.id] && C.ORDEALS[o.id].ease) || 0), 0);
+  // A sealed ordeal (a Terrors reserve) eases the host by the least of the ordeals it may be, so the column cannot tell
+  // them apart (docs/UNLOCKS_AUDIT.md T3).
+  const easeOf = id => (C.ORDEALS[id] && C.ORDEALS[id].ease) || 0;
+  const ordealEase = ords => (ords || []).reduce((a, o) => a + (!o || o.terror ? 0 : o.sealed && Array.isArray(o.deck) && o.deck.length
+    ? Math.min(...o.deck.map(easeOf)) : easeOf(o.id)), 0);
   const unitsOf = (run, uids) => uids.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean);
   // The pre-preset budget, used only to freeze the preview in an older save.
   function budgetParts(run, k, act, S) {
-    const swell = hasTerror(run, 4);
+    const swell = hasReserve(run, 'swell');
     const ratio = (C.SCALE_S[k][act - 1] || 0) * (swell ? C.TERROR.scale : 1);
     const over = (C.OVER_S[k][act - 1] || 0) + (swell ? C.TERROR.over : 0);
     return { scaled: Math.round(S * ratio), over: S + over };
@@ -1955,7 +2166,7 @@
     const size = Math.min(cap, locked ? Math.max(locked.length, 1) : cap);
     const out = kept.slice();
     if (out.length < size) {
-      const bench = run.army.filter(u => out.indexOf(u.uid) < 0 && !relapses(run, u)).sort(byField);
+      const bench = run.army.filter(u => out.indexOf(u.uid) < 0 && !benched(run, u)).sort(byField);
       const hasTrap = out.some(uid => run.army.find(u => u.uid === uid).type === 'mine');
       const trap = bench.find(u => u.type === 'mine');
       if (!hasTrap && trap && eligibleLineup(run, out.concat(trap.uid), cap).includes(trap.uid)) { out.push(trap.uid); bench.splice(bench.indexOf(trap), 1); }
@@ -1974,7 +2185,7 @@
     let heavy = 0;
     for (const u of unitsOf(run, [...new Set(uids)])) {
       if (out.length === cap) break;
-      if (relapses(run, u)) continue;
+      if (benched(run, u)) continue;
       if (wave && !waveOk(u, wave)) {
         if (heavy >= cap - wave.places) continue;
         heavy++;
@@ -2043,12 +2254,15 @@
     }
     return a;
   }
-  function hostFor(run, uids) {
+  /* shown: the column the player (or the bot) is shown in the lineup. A sealed Turncoats takes its pieces as the lineup
+   * is locked, but the column shows none of them until the battle begins (docs/UNLOCKS_AUDIT.md T3). */
+  function hostFor(run, uids, shown) {
     const f = run.fight;
     if (!f || !f.host) return null;
     const army = hostBefore(run, uids);
     if (!army) return null;
-    const host = withTurncoats(run, army, uids || f.lineup || [], f.ordeals);
+    const ords = shown ? (f.ordeals || []).filter(o => !(o && o.sealed)) : f.ordeals;
+    const host = withTurncoats(run, army, uids || f.lineup || [], ords);
     for (const type of f.relapsed || []) host[type] = (host[type] || 0) + 1;
     return host;
   }
@@ -2078,7 +2292,7 @@
     const f = run.fight;
     if (!f?.host) return null;
     const units = unitsOf(run, uids || f.lineup || []);
-    return { S: fieldWeight(run, units), H: null, met: armyStrength(hostFor(run, uids)),
+    return { S: fieldWeight(run, units), H: null, met: armyStrength(hostFor(run, uids, true)),
       bound: f.host.copy ? 'copy' : 'preset' };
   }
   /* The Floor VI masters copy the committed lineup. On the new boards the excess
@@ -2093,10 +2307,11 @@
       if (!t) break;
       a[t]--; if (!a[t]) delete a[t];
     }
-    // Terror 4: a Floor VI copy does not use the budget, so one mover rises a rank (docs/TERRORS.md 14).
-    if (run && hasTerror(run, 4)) {
-      const from = FIELD_ORDER.slice().reverse().find(t => (a[t] || 0) > 0 && (LIGHT.indexOf(t) >= 0 || C.PROMOTE[t]));
-      const to = from && (LIGHT.indexOf(from) >= 0 ? 'sapper' : C.PROMOTE[from]);
+    // The Host Swells (a reserve): a Floor VI copy does not use the budget, so its weakest mover that can rise one rank
+    // along C.PROMOTE does (never the assassin, which is no rank below a 3; docs/UNLOCKS_AUDIT.md T5).
+    if (run && hasReserve(run, 'swell')) {
+      const from = FIELD_ORDER.slice().reverse().find(t => (a[t] || 0) > 0 && t !== 'assassin' && C.PROMOTE[t] && INFO[C.PROMOTE[t]] && INFO[t] && INFO[C.PROMOTE[t]].rank === INFO[t].rank + 1);
+      const to = from && C.PROMOTE[from];
       if (from && to) { a[from]--; if (!a[from]) delete a[from]; a[to] = (a[to] || 0) + 1; }
     }
     return a;
@@ -2157,11 +2372,14 @@
       enc = patrol && Engine.hashOf(encounterSeed, 'specialist patrol') % 4 === 0
         ? patrol : ordinary[Math.floor(Engine.makeRng(encounterSeed)() * ordinary.length)];
     }
+    // They Remember (Terror 3): Old Habits stands in every elite and master fight, beside a master's own ordeals; a
+    // master remembers your last three setups (its harsh form). One the master brings already takes the longer memory.
+    if (hasTerror(run, 3) && k === 'elite') ordeals = rememberOrdeal(ordeals, k);
     const soldHour = k === 'boss' && bargainCount(run, 'sellHour') > 0;
     const hostSeed = Engine.hashOf(encounterSeed, 'host');
     if (bossId && act === 6) host = { copy: bossId, kind: k, act, seed: hostSeed };
     else {
-      const swell = hasTerror(run, 4);
+      const swell = hasReserve(run, 'swell');
       const army = bossId ? C.BOSSES[bossId].army({}) :
         C.enemyArmy(act, k, enc, Engine.makeRng(hostSeed), cap, swell);
       if (bossId) {
@@ -2182,7 +2400,7 @@
     }
     const capLine = fieldCap(run, board);
     const previous = defaultFielded(run, capLine);
-    const available = run.army.filter(u => !relapses(run, u));
+    const available = run.army.filter(u => !benched(run, u));
     const byPreference = [...unitsOf(run, previous), ...available.filter(u => !previous.includes(u.uid))];
     const front = Math.min(capLine, frontFiles(board).length);
     const jointed = byPreference.filter(u => u.quirks.includes('manyJointed')).slice(0, front);
@@ -2200,7 +2418,8 @@
       board: board.id, maxTurns, twists, wake, wall, ordeals, soldHour, seed: (rand(run) * 4294967295) >>> 0,
       ...(node.kind === 'fight' && node.digsite && effects(run).run.digSite ? { digsite: true } : {}),
       condition: conditionOf(k, encounterSeed),
-      objective: objectiveOf(k, encounterSeed),   // Combat rules (the objectives): the Breach, the Rout or none
+      // Combat rules (the objectives): the Breach, the Rout or none; the Trespass Warrant (an accession) makes none the Breach.
+      objective: objectiveOf(k, encounterSeed) || (k !== 'boss' && run.mode === 'run' && Array.isArray(run.relics) && effects(run).run.trespass ? 'breach' : null),
       host, lineup, game: null, relapsed: run.army.filter(u => relapses(run, u)).map(u => u.type), bench: run.army.filter(u => lineup.indexOf(u.uid) < 0).map(u => u.uid),
       ambushes: 0, sanityLost: 0, silverGained: 0, startNotes: [],
       resources: { silver: { before: run.silver, gained: 0, lost: 0 }, sanity: { before: run.sanity, gained: 0, lost: 0 } },
@@ -2215,7 +2434,7 @@
   function setReserveLead(run, uid) {
     if (!inLineup(run) && run.fight?.game?.phase !== 'deploy') return false;
     const unit = run.army.find(u => u.uid === uid);
-    if (uid && (!unit || !run.fight.bench.includes(uid) || !INFO[unit.type]?.mover || relapses(run, unit))) return false;
+    if (uid && (!unit || !run.fight.bench.includes(uid) || !INFO[unit.type]?.mover || benched(run, unit))) return false;
     run.reserveLead = uid || null;
     const roster = run.fight.game?.reserveRoster;
     if (roster) roster.sort((a, b) => Number(b.unit === run.reserveLead) - Number(a.unit === run.reserveLead)
@@ -2229,6 +2448,7 @@
     const unit = run.army.find(u => u.uid === uid);
     if (!unit || f.lineup.indexOf(uid) >= 0) return 'Not on the bench.';
     if (relapses(run, unit)) return 'Relapsed to the host.';
+    if (sitsOut(run, unit)) return run.vault && run.vault.second && (run.vault.fallen || []).indexOf(uid) >= 0 ? 'It fell to the first master.' : 'It sits out this floor (the Tithe).';
     if (f.lineup.length >= fieldCap(run)) return `${f.lineup.length} of ${fieldCap(run)}: take one out first`;
     const w = waveOf(run);
     if (w && !waveOk(unit, w)) {
@@ -2245,7 +2465,7 @@
   function benchRemove(run, uid) {
     if (!inLineup(run) || run.fight.lineup.indexOf(uid) < 0) return false;
     const piece = run.army.find(u => u.uid === uid);
-    if (piece && requiredToField(piece) && !run.army.some(u => requiredToField(u) && !relapses(run, u) && !run.fight.lineup.includes(u.uid))) return false;
+    if (piece && requiredToField(piece) && !run.army.some(u => requiredToField(u) && !benched(run, u) && !run.fight.lineup.includes(u.uid))) return false;
     run.fight.lineup = run.fight.lineup.filter(x => x !== uid); syncBench(run);
     return true;
   }
@@ -2253,7 +2473,7 @@
   function benchSwap(run, outUid, inUid) {
     if (!inLineup(run)) return false;
     const f = run.fight, i = f.lineup.indexOf(outUid);
-    if (i < 0 || f.lineup.indexOf(inUid) >= 0 || !run.army.some(u => u.uid === inUid && !relapses(run, u))) return false;
+    if (i < 0 || f.lineup.indexOf(inUid) >= 0 || !run.army.some(u => u.uid === inUid && !benched(run, u))) return false;
     f.lineup[i] = inUid; syncBench(run);
     return true;
   }
@@ -2281,16 +2501,17 @@
     const units = unitsOf(run, run.fight.lineup);
     const cap = fieldCap(run);
     const jointed = units.filter(u => u.quirks.includes('manyJointed'));
-    const total = run.army.filter(u => u.quirks.includes('manyJointed') && !relapses(run, u)).length;
+    const total = run.army.filter(u => u.quirks.includes('manyJointed') && !benched(run, u)).length;
     const front = Math.min(cap, frontFiles(encounterBoard(run)).length);
     if (jointed.length !== Math.min(front, total)) return 'Many-jointed pieces must fill the front row before they can wait on the bench.';
     // The Long Arm never fields on the back row: with the Many-jointed, no more than the front row holds.
     if (jointed.length + units.filter(u => u.quirks.includes('longArm') && !u.quirks.includes('manyJointed')).length > front) return `The front row holds ${front}: Many-jointed and Long Arm soldiers cannot all stand on it.`;
     if (units.some(u => relapses(run, u))) return 'An admitted horror has relapsed to the host.';
+    if (units.some(u => sitsOut(run, u))) return 'A soldier who sits out this fight is in the lineup.';
     if (units.length > cap) return `${units.length} of ${cap}: take one out first`;
     const w = waveOf(run);
     if (w && units.filter(u => !waveOk(u, w)).length > cap - w.places) return `The Lowell Mill Bell: the extra places take ranks 1 to ${w.rank}, never a trap`;
-    const other = run.army.filter(u => u.transferred && !u.quirks.includes('manyJointed') && !relapses(run, u));
+    const other = run.army.filter(u => u.transferred && !u.quirks.includes('manyJointed') && !benched(run, u));
     const possible = eligibleLineup(run, jointed.concat(other).map(u => u.uid), cap).length - jointed.length;
     if (units.filter(u => u.transferred && !u.quirks.includes('manyJointed')).length < possible) return 'Field the patients who took Transference.';
     if (!units.some(u => INFO[u.type].mover)) return 'Field at least one piece that moves.';
@@ -2336,13 +2557,16 @@
       if (run.extraCaseFiles) pmods.extraCaseFiles = run.extraCaseFiles;
       if (pmods.extraCaseFiles) pmods.caseFiles = Math.max(1, pmods.caseFiles);
       if (pmods.extraCaseFiles && !(run.mastersSlain > 0)) pmods.extraCaseFiles--;
+      // Dr. Fenwick's Casebook (the Asylum's page): one more case file a copy, as each fight begins.
+      const casebook = loreCount(run, 'fenwickCasebook');
+      if (casebook) pmods.extraCaseFiles = Math.min(Engine.MANY, (pmods.extraCaseFiles || 0) + casebook);
     }
     if (run.startId === 'asylum' && mindOf(run) === 'lucid') pmods.composure = true;
     if (pmods.memory) {
       const known = Object.keys(run.remembered || {}).filter(t => run.remembered[t] >= 2);
       if (known.length) pmods.knownRanks = known;
     }
-    if (run.startId === 'burglars') pmods.buyoff = (run.silver || 0) >= BUYOFF_TWICE ? 2 : (run.silver || 0) >= BUYOFF ? 1 : 0;
+    if (run.startId === 'burglars') pmods.buyoff = (run.silver || 0) >= buyoffTwice(run) ? 2 : (run.silver || 0) >= buyoff(run) ? 1 : 0;
     if (pmods.pack) {
       const dogs = (run.army || []).filter(u => pmods.pack.indexOf(u.type) >= 0).length;
       pmods.stackMax = dogs >= 16 ? 5 : dogs >= 12 ? 3 : 0;
@@ -2369,7 +2593,12 @@
       if (run.ritebook && run.ritebook.length) { pmods.rite = (run.startId === 'order' ? 2 : 1) + Engine.copies(pmods, 'extraRite') + (run.prayers || 0) + pactCount(run, 'borrowedHourglass'); f.prayers = run.prayers || 0; }
       // The Hollow Throne (a pact; js/minds.js): mutated officers a rank higher a copy.
       if (pactCount(run, 'hollowThrone')) pmods.hollowThrone = pactCount(run, 'hollowThrone');
+      // The accessions (js/accessions.js): the Marshal Below (a pact) and the Book of Exchanges (lore), a copy each.
+      if (pactCount(run, 'marshalBelow')) pmods.marshalBelow = pactCount(run, 'marshalBelow');
+      if (loreCount(run, 'bookExchanges')) pmods.bookExchanges = loreCount(run, 'bookExchanges');
     }
+    // The Twice-Told Tale (an accession): the signature it tells again is the expedition's.
+    if (pmods.twiceTold) { const sig = startOf(run).signature; if (sig) pmods.twiceSig = sig.id; else delete pmods.twiceTold; }
     const { initial, waiting } = deploymentUnits(run, units);
     if (waiting.length) pmods.kennel = waiting.map(u => ({ type: u.type, unit: u.uid, quirks: u.quirks.slice(), admitted: u.admitted, ...(u.kills ? { career: u.kills } : {}) }));
     units = initial;
@@ -2412,6 +2641,11 @@
     const board = Object.assign({ id: f.board }, Engine.BOARDS[f.board]);
     if (pmods.train && board.cols === 7) pmods.trainBends = true;
     const enemy = Object.assign({}, enemyArmy), emods = f.boss ? C.bossDoctrine(f.boss, run.startId) : {};
+    // The Vigil's Frost (a rite): its gate is held on the horrors' side, and holds only once the rite is read. The
+    // Unpicker's Needle and the Mare's Bridle (accessions, js/accessions.js) gate the horrors' moves the same way.
+    if ((run.ritebook || []).includes('vigilsFrost')) emods.frostGate = 1;
+    if (pmods.unpickersNeedle) emods.needleGate = pmods.unpickersNeedle;
+    if (pmods.maresBridle) emods.bridleGate = 1;
     const cap = capacity(board), waitingEnemy = [];
     const sendBack = type => {
       if (--enemy[type] === 0) delete enemy[type];
@@ -2432,13 +2666,15 @@
       }
     }
     if (waitingEnemy.length) emods.kennel = waitingEnemy;
+    // The Unquiet Host (Terror 4, js/terrors.js): how many fallen horrors rise again this fight.
+    if (run.mode === 'run' && hasTerror(run, 4)) emods.terror_unquiet = C.TERROR.unquiet[Math.max(0, Math.min(C.TERROR.unquiet.length, run.act) - 1)];
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: composition(units), enemy }, maxTurns: f.maxTurns,
       mods: { player: pmods, enemy: emods }, twists: f.twists, wake: f.wake || null, seed: f.seed,
       // The master's ordeals (docs/ORDEALS.md): the game runs them whether or not the screen may show them yet.
       ordeals: (f.ordeals || []).filter(o => o && C.ORDEALS[o.id]).map(o => ({ id: o.id, params: o.params || null, side: o.side || 'player' })),
       // Old Habits' remembered squares: in the game, in no view (the horrors are never given your old layout).
-      oldSetup: f.kind === 'boss' ? oldSetupFor(run, f.ordeals, board) : [],
+      oldSetup: f.kind === 'boss' || f.kind === 'elite' ? oldSetupFor(run, f.ordeals, board) : [],
       tide: f.kind === 'boss' ? 0 : board.tide, tideDelay: pactCount(run, 'borrowedHours'),   // ordinary deep-floor fights only
       sanity: run.mode === 'run' ? { n: run.sanity, max: run.maxSanity } : null,
       silver: run.silver || 0,
@@ -2453,7 +2689,7 @@
     // The roster's soldiers out of the fight: for a reserve relic, and for the Summoning (a rite held, js/rites.js).
     if (pmods.reserveBattalion || pmods.secondLine || pmods.emergencyCommission || pmods.finalMuster || (run.ritebook || []).includes('summoning')) {
       const unavailable = new Set(fielded.concat((g.turned?.list || []).map(u => u.uid)));
-      g.reserveRoster = run.army.filter(u => !unavailable.has(u.uid) && INFO[u.type].mover && !relapses(run, u))
+      g.reserveRoster = run.army.filter(u => !unavailable.has(u.uid) && INFO[u.type].mover && !benched(run, u))
         .sort((a, b) => Number(b.uid === run.reserveLead) - Number(a.uid === run.reserveLead))
         .map(u => ({ unit: u.uid, type: u.type, quirks: u.quirks.slice(), admitted: u.admitted }));
     }
@@ -2463,7 +2699,7 @@
    * no piece placed. It draws nothing from the run, so looking changes nothing. */
   function previewGame(run) {
     if (!inLineup(run)) return null;
-    return fightGame(run, unitsOf(run, run.fight.lineup), hostFor(run, run.fight.lineup));
+    return fightGame(run, unitsOf(run, run.fight.lineup), hostFor(run, run.fight.lineup, true));
   }
   const canEditLineup = run => !!(run?.fight?.setupRecord && run.fight.game?.phase === 'deploy' && !inLineup(run));
   function editLineup(run) {
@@ -2471,6 +2707,26 @@
     run.fight.stage = 'lineup';
     return true;
   }
+  /* The Excavation (a variant, docs/ACCESSIONS.md 4): until the fight begins, its ground is chosen from the floor's
+   * layouts (all share a size). It changes in the lineup: on the arranged board the lineup is reopened (editLineup) and
+   * locked again, so the horrors are placed afresh on the new ground and never see the choice made. */
+  function groundChoices(run) {
+    const f = run && run.fight;
+    if (!f || !(inLineup(run) || canEditLineup(run)) || !effects(run).mods.groundPick) return [];
+    const A = C.ACTS[(run.act || 1) - 1];
+    return ((A && (A.boards || [A.board])) || []).filter(id => Engine.BOARDS[id]);
+  }
+  function chooseGround(run, id) {
+    const ids = groundChoices(run);
+    if (ids.length < 2 || !inLineup(run)) return false;
+    const next = id != null ? id : ids[(ids.indexOf(run.fight.board) + 1) % ids.length];
+    if (ids.indexOf(next) < 0) return false;
+    run.fight.board = next;
+    run.fight.game = null;   // an arrangement made on the old ground is set aside
+    return true;
+  }
+  // The Colour Party's order of the day: one of the five, on the fight's own seed (the map's dice never move).
+  const dealtOrder = f => Engine.ORDERS[Math.floor(Engine.makeRng(Engine.hashOf(f.seed || 1, 'order'))() * Engine.ORDERS.length)];
   function lockLineup(run, deferSetupMemory = false) {
     if (lockWhy(run)) return false;
     const f = run.fight;
@@ -2523,7 +2779,9 @@
     const placed = deploymentUnits(run, units).initial;
     Engine.placeArmy(g, 'player', withUnits(playerSetup(run, g, Engine.makeRng(Engine.hashOf(f.seed, 'deploy'))), placed, g));
     // The Grand Army's order of the day: the last one given, until it is changed at placement (O).
-    if (g.mods.player.orders) Engine.deployAction(g, 'player', 'orders', Engine.ORDERS.indexOf(run.lastOrder) >= 0 ? run.lastOrder : 'hold');
+    // The Colour Party (a variant): dealt on the fight's own seed, never chosen.
+    if (g.mods.player.orders && g.mods.player.ordersDealt) g.orders = Object.assign({}, g.orders, { player: dealtOrder(f) });
+    else if (g.mods.player.orders) Engine.deployAction(g, 'player', 'orders', Engine.ORDERS.indexOf(run.lastOrder) >= 0 ? run.lastOrder : 'hold');
     if (f.game) carryDeployment(f.game, g);
     f.game = g;
     delete f.stage;
@@ -2718,6 +2976,9 @@
     if (inLineup(run) && !lockLineup(run)) return null;   // a lineup still open is locked as it stands
     const f = run.fight, g = f.game;
     commitSetupMemory(run);
+    if (mindOf(run) === 'steady') deed(run, 'steadyStart');
+    // The Plumb-Line (an accession): Steady as the fight begins, the first falls of yours (a copy each) cost no sanity.
+    if (run.mode === 'run' && mindOf(run) === 'steady' && effects(run).run.plumbLine) f.plumb = Math.min(Engine.MANY, effects(run).run.plumbLine);
     // A sealed ordeal (a Terrors hook) opens as the battle begins, after the lineup is locked.
     for (const o of f.ordeals || []) if (o && o.sealed) o.sealed = false;
     // Everything found out as the fight begins reports into one event: Marked, the Leaf and the Asylum's Case
@@ -2732,7 +2993,8 @@
     // A dig site buries DIG_SITE.finds in place of the doctrine's own.
     // An event's finds (the Old Trench, run.extraFinds) join the next fight's, and are spent by it.
     if (effects(run).run.buried && run.mode === 'run') {
-      const base = (f.digsite ? DIG_SITE.finds : effects(run).run.buried) + (run.extraFinds || 0);
+      // The Site Notebook (the Dig's page): one more find a copy.
+      const base = (f.digsite ? DIG_SITE.finds : effects(run).run.buried) + (run.extraFinds || 0) + loreCount(run, 'siteNotebook');
       f.buried = buryFinds(run, g, Math.min(Engine.MANY, base * (1 + (effects(run).run.archaeologistsFolly || 0))));
       if (run.extraFinds) delete run.extraFinds;
     }
@@ -2742,6 +3004,8 @@
     }
     // The horrors' earned actions (the flag horrorGrants, js/expansions.js): an elite's or master's strongest horrors.
     if (run.flags && run.flags.horrorGrants && Engine.horrorGrants) Engine.horrorGrants(g, f.kind);
+    // The Press (Terror 1, js/terrors.js): their strongest fights with Relentless, an elite's or master's two strongest.
+    if (run.mode === 'run' && hasTerror(run, 1) && Engine.terrorPress) Engine.terrorPress(g, f.kind);
     // The Borrowed Regiment (a pact) and the Dark Assembly (a relic, under half your sanity as the fight begins): the
     // Changed for this fight only, on your rows where there is room (never past the Barracks Door).
     if (run.mode === 'run') hostOfTheFight(run, g, sev);
@@ -2753,10 +3017,11 @@
       const u = p.owner === 'player' && p.unit && p.unit !== 'tome' ? run.army.find(x => x.uid === p.unit) : null;
       if (u && u.kills) p.career = u.kills;
     }
+    veilSteps(run, g, sev);
     f.startNotes = Engine.startBattle(g, sev);
     if (run.mode === 'run') mindsAtStart(run, g, sev);
     if (run.startId === 'asylum') run.extraCaseFiles = 0;
-    if (f.ritePaidAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - 1);
+    if (f.ritesAtDeploy) g.uses.player.rite = Math.max(0, (g.uses.player.rite || 0) - f.ritesAtDeploy);
     // Old Habits' record: where each of your pieces stood as this fight left deployment (read by the next master's).
     recordSetup(run, g);
     const res = Engine.withEvent(g, sev, () => {
@@ -2784,6 +3049,7 @@
     }
     houseDrains(run, res, res);
     grieve(run, res);
+    mourn(run, res);
     catalogStart(run, g, sev);
     tally(run, res.fired);
     return res;
@@ -3035,7 +3301,7 @@
   // The Speaker’s Gavel’s three motions: common abilities a rank 1 or 2 of the lineup could take, on the fight's seed.
   function parliamentOffers(run, units, seed) {
     const types = [...new Set(units.filter(u => INFO[u.type] && INFO[u.type].mover && INFO[u.type].rank <= 2).map(u => u.type))];
-    const pool = C.earnableFor(run.flags, run.start).filter(q => (C.QUIRKS[q].tier || 1) === 1 && types.some(t => C.QUIRKS[q].fits(t))).sort();
+    const pool = earnable(run).filter(q => (C.QUIRKS[q].tier || 1) === 1 && types.some(t => C.QUIRKS[q].fits(t))).sort();
     const rng = Engine.makeRng(Engine.hashOf(seed, 'parliament')), out = [];
     while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     return out;
@@ -3069,7 +3335,7 @@
    * Permanent soldiers only: a unit of the roster, never a raised copy, a horror turned or a levy. A soldier "fallen" is
    * one down as the fight ends (run.fight.down, in the order they fell); "standing" one alive at its end; "participating"
    * one fielded in it. Cards built here wait in run.catalogQueue and follow the fight's reward (nextQueuedCard). */
-  const ordinaryOf = (run, u) => { const e = new Set(C.earnableFor(run.flags, run.start)); return [...new Set((u.quirks || []).filter(q => e.has(q)))]; };
+  const ordinaryOf = (run, u) => { const e = new Set(earnable(run)); return [...new Set((u.quirks || []).filter(q => e.has(q)))]; };
   function catalogNote(run, id, text, summary) {
     const x = { relic: id, text };
     if (summary) (summary.catalog ||= []).push(x); else (run.catalogNotes ||= []).push(x);
@@ -3143,7 +3409,7 @@
   }
   function notesDraft(run, n, key) {
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, key || 'notes', run.act, n));
-    const ids = Object.keys(C.MUTATIONS).filter(id => mutationRecipients(run, id).length), out = [];
+    const ids = openIds(run, C.MUTATIONS).filter(id => mutationRecipients(run, id).length), out = [];
     while (ids.length && out.length < 3) out.push(ids.splice(Math.floor(rng() * ids.length), 1)[0]);
     return out;
   }
@@ -3155,6 +3421,13 @@
     (run.boons ||= []).push({ kind: 'inherit', uid: u.uid });
   }
   const boonsOf = run => (run && run.boons) || [];
+  /* The Annotated Floor-Plan: the fights and elites of this floor's first two rows still ahead (never the dig site,
+   * never a room already changed): their ids. */
+  function planRooms(run) {
+    const rows = run.map && run.map.rows, cur = run.pos ? nodeById(run, run.pos) : null;
+    if (!rows) return [];
+    return rows.slice(0, 2).flat().filter(n => (n.kind === 'fight' || n.kind === 'elite') && !n.visited && !n.digSite && !n.planned && (!cur || n.row > cur.row)).map(n => n.id);
+  }
   /* What a boon offers: a Notes draft, each mutation with the soldiers it fits; or, for a recruit, the mutations its
    * fellows hold that it could take. */
   function boonChoices(run, i) {
@@ -3168,6 +3441,10 @@
     if (b.kind === 'recruit') return { kind: 'recruit', src: b.src, offers: b.offers.slice() };
     if (b.kind === 'relic') return { kind: 'relic', src: b.src, draft: b.draft.filter(id => C.RELICS[id]) };
     if (b.kind === 'covenant') return { kind: 'covenant', src: b.src, floor: b.floor, draft: b.floor === run.act ? b.draft.filter(id => C.MUTATIONS[id] && mutationRecipients(run, id).length) : [] };
+    // The Garrison Diary's lesson: its soldier, and the two abilities it may learn (those it still can).
+    if (b.kind === 'lesson') { const u = run.army.find(x => x.uid === b.uid); return { kind: 'lesson', src: b.src, uid: b.uid, draft: u ? b.draft.filter(q => C.QUIRKS[q] && !gainWhy(u.type, u.quirks, q, abilityMultOf(run))) : [] }; }
+    // The Annotated Floor-Plan: the rooms of this floor's first two rows that may still change (only on its floor).
+    if (b.kind === 'plan') return { kind: 'plan', src: b.src, floor: b.floor, draft: b.floor === run.act ? planRooms(run) : [] };
     const u = run.army.find(x => x.uid === b.uid);
     const ids = [];
     if (u) for (const v of run.army) if (v !== u) for (const q of v.quirks || []) if (C.MUTATIONS[q] && !(v.lent && v.lent.includes(q)) && ids.indexOf(q) < 0 && C.mutationFits(q, u.type, run.startId, u.quirks)) ids.push(q);
@@ -3194,6 +3471,19 @@
       if (ch.draft.indexOf(id) < 0 || !giveRelic(run, id)) return null;
       run.boons.splice(i, 1);
       return { id };
+    }
+    if (ch.kind === 'lesson') {
+      if (ch.draft.indexOf(id) < 0 || !teach(run, ch.uid, id)) return null;
+      run.boons.splice(i, 1);
+      return { id, uid: ch.uid };
+    }
+    if (ch.kind === 'plan') {
+      const node = ch.draft.indexOf(id) >= 0 && nodeById(run, id);
+      if (!node) return null;
+      node.kind = node.kind === 'elite' ? 'fight' : 'elite';
+      node.planned = true;
+      run.boons.splice(i, 1);
+      return { id, room: node.kind };
     }
     if (ch.kind === 'covenant') {
       u = run.army.find(x => x.uid === pick.uid);
@@ -3258,7 +3548,7 @@
   }
   // A mutation for one of these soldiers (up to three choices, each a soldier and a mutation that fits it).
   function mutationCard(run, units) {
-    const pairs = units.flatMap(u => Object.keys(C.MUTATIONS).filter(id => C.MUTATIONS[id].fits(u.type) && !u.quirks.includes(id)).map(q => ({ uid: u.uid, q })));
+    const pairs = units.flatMap(u => openIds(run, C.MUTATIONS).filter(id => C.MUTATIONS[id].fits(u.type) && !u.quirks.includes(id)).map(q => ({ uid: u.uid, q })));
     const choices = [];
     while (choices.length < 3 && pairs.length) choices.push(pairs.splice(Math.floor(rand(run) * pairs.length), 1)[0]);
     return choices.length ? [{ kind: 'teach', lane: 'drill', targeted: true, mutation: true, advanced: true, choices }] : [];
@@ -3281,7 +3571,7 @@
   function crewAfterFight(run, g, summary) {
     const fx = effects(run).run, pm = (g.mods && g.mods.player) || {}, memo = (g.memo && g.memo.player) || {};
     if (!pm.stolenInheritance && !fx.priceOfLoyalty) return;
-    const earn = new Set(C.earnableFor(run.flags, run.start)), mult = abilityMultOf(run);
+    const earn = new Set(earnable(run)), mult = abilityMultOf(run);
     const ordinary = q => earn.has(q) && C.QUIRKS[q] && !C.QUIRKS[q].curse && (C.QUIRKS[q].tier || 1) <= 3;
     if (pm.stolenInheritance) for (const x of memo.stolenInheritance || []) {
       const u = run.army.find(v => v.uid === x.unit && !isLevy(v));
@@ -3557,6 +3847,7 @@
     purse(run);
     nextEvent(run);
     const deadBefore = new Set(g.pieces.filter(p => p.owner === 'player' && !p.alive).map(p => p.id));
+    const aliveFoes = new Set(g.pieces.filter(p => p.owner === 'enemy' && p.alive).map(p => p.id)), tk = (g.moves && g.moves.player) || 0;
     const steeled = Engine.steeled(g, 'player');
     // Authorize only the affordable sights. The horrors' view and search never receive the purse or this allowance.
     const playerEyeSights = run.mode === 'run' ? Math.max(0, Math.floor((s0 - 1) / C.SANITY.turnedEye)) : Infinity;
@@ -3608,6 +3899,7 @@
     if (ev.side === 'player' && ev.tunnel) digAt(run, ev, (ev.from[0] + ev.to[0]) / 2, (ev.from[1] + ev.to[1]) / 2);
     houseDrains(run, ev, ev, s0);
     grieve(run, ev);
+    mourn(run, ev);
     if (run.mode === 'run' && ev.side === 'player' && ev.attack) {
       for (const entry of ev.fired.filter(e => e.rule === 'tidePsalter' && e.side === 'player')) {
         const before = run.sanity;
@@ -3686,6 +3978,12 @@
       }
     }
     tally(run, ev.fired);
+    // The Medal for Gallantry (an accession): each Heroic Defence it marked restores 2 sanity a copy.
+    if (run.mode === 'run') for (const e of ev.fired || []) {
+      if (e.rule !== 'gallantryMedal' || e.side !== 'player') continue;
+      const n = 2 * Math.max(1, (e.data && e.data.k) || 1);
+      sanity(run, n, 'recovery', 'gallantryMedal'); ev.medalSanity = (ev.medalSanity || 0) + n;
+    }
     if (ev.attack && estimate != null) {
       const r = ev.attack.result;
       const surprise = (ev.side === 'player' && (r === 'attacker' || r === 'capture') && estimate < 0.4) ||
@@ -3705,6 +4003,7 @@
       const died = g.pieces.filter(p => p.owner === 'player' && !p.alive && !deadBefore.has(p.id) && p.type !== 'banner');
       if (died.length && fx.run.silverPerDeath) { silver(run, died.length * fx.run.silverPerDeath); ev.deathSilver = died.length * fx.run.silverPerDeath; }
     }
+    noteDeeds(run, ev, aliveFoes, tk, null);
     return ev;
   }
 
@@ -3715,7 +4014,8 @@
   function raiseCost(run) {
     const g = run.fight && run.fight.game;
     if (run.mode === 'run' && g && g.mods && pactCount(run, 'debtOfBlood') && (g.mods.player.raise || 0) - raisesLeft(run) >= ownRaises(run)) return C.PACTS.debtOfBlood.raise;
-    return effects(run).run.raiseCost || 6;
+    // The Tide Tables (the Order's page): 2 sanity less a copy, never under 1.
+    return Math.max(1, (effects(run).run.raiseCost || 6) - 2 * loreCount(run, 'tideTables'));
   }
   /* The Bell Tower’s Fee Box (an evolution of the Funeral Bell's, docs/RELIC_CATALOG.md part E2): the first raising a copy
    * in each fight paid for (Raise's sanity, an Overhaul's parts) gives back half its price as now set, rounded down; the
@@ -3760,6 +4060,7 @@
     const res = { raised: p.id, sanityLoss: paid, fired: ev.fired };
     houseDrains(run, ev, res, s0);
     grieve(run, res);
+    mourn(run, res);
     tally(run, res.fired);
     return res;
   }
@@ -3776,7 +4077,9 @@
     if (Engine.steeled(g, 'player')) return 'Steeled: this turn’s attack draws back if it would lose.';
     if (g.mods.player.orderOfNoRetreat) return 'The Nailed General Order: nothing of yours draws back.';
     if (!(Engine.usesLeft(g, 'player', 'steel') > 0)) return 'Steel is spent this fight.';
-    if (run.mode === 'run' && run.sanity <= steelCost(run)) return `It takes more than ${steelCost(run)} sanity.`;
+    // The Twice-Told Tale's use of Steel (the Grand Army's signature) costs its own price as well.
+    const due = steelCost(run) + (taleDue(run, 'steel') ? TWICE_TOLD : 0);
+    if (run.mode === 'run' && run.sanity <= due) return `It takes more than ${due} sanity.`;
     if (!Engine.canAction(g, 'player', 'steel')) return 'Only on your turn.';
     return null;
   }
@@ -3823,6 +4126,9 @@
     return null;
   }
   const BUYOFF = 40, BUYOFF_TWICE = 100;
+  // The Long Firm (a variant): a horror bought costs half.
+  const buyoff = run => (run && run.mode === 'run' && effects(run).run.longFirm ? BUYOFF / 2 : BUYOFF);
+  const buyoffTwice = run => (run && run.mode === 'run' && effects(run).run.longFirm ? BUYOFF_TWICE / 2 : BUYOFF_TWICE);
   function seizeBase(run) {
     if (!run || run.mode !== 'run') return 0;
     if (run.sanity * 4 < run.maxSanity) return 0;
@@ -3867,17 +4173,29 @@
     const g = run.fight && run.fight.game;
     if (!g || g.phase !== 'battle' || !(g.mods.player.buyoff > 0)) return 'Nothing is for sale in this fight.';
     if (!(Engine.usesLeft(g, 'player', 'buyoff') > 0)) return 'Already bought this fight.';
-    if (run.mode === 'run' && (run.silver || 0) < BUYOFF) return `It takes ${BUYOFF} silver.`;
+    if (run.mode === 'run' && (run.silver || 0) < buyoff(run)) return `It takes ${buyoff(run)} silver.`;
     if (!Engine.canAction(g, 'player', 'buyoff')) return 'No hidden horror left to buy.';
     return null;
   }
   /* The Dig's artefacts (js/fieldwork.js): the sanity each use costs, paid as it is used (spent). A use that would leave
    * no sanity is refused. */
-  const ARTEFACT_PRICE = { smokedMirror: 6, curseTablet: 3 };
+  // The accessions' priced actions (docs/ACCESSIONS.md) are paid the same way: the Shelf-Mark, the Lamp, the Glass.
+  const ARTEFACT_PRICE = { smokedMirror: 6, curseTablet: 3, shelfMark: 5, watchLamp: 4, followersGlass: 3 };
+  /* The Twice-Told Tale (an accession): a use of the signature it gave (memo.told, the fight's) and not yet paid
+   * (f.taleUsed) is the next one used, for TWICE_TOLD sanity. */
+  const TWICE_TOLD = 4;
+  function taleDue(run, id) {
+    const f = run.fight, g = f && f.game, m = g && g.mods.player;
+    if (!m || !m.twiceTold || m.twiceSig !== id) return false;
+    return ((g.memo.player && g.memo.player.told) || 0) > (f.taleUsed || 0);
+  }
+  const taleWhy = run => (run.mode === 'run' && run.sanity <= TWICE_TOLD ? `It takes more than ${TWICE_TOLD} sanity.` : null);
+  const ARTEFACT_NOT_NOW = { smokedMirror: 'Already looked this fight.', curseTablet: 'No horror to curse.', shelfMark: 'No unmoved hidden pieces to shuffle.',
+    watchLamp: 'Nothing hidden to light.', followersGlass: 'No hidden horror moved last.' };
   function artefactWhy(run, id) {
     const g = run.fight && run.fight.game, R = C.RULE_NAMES[id] || id;
     if (!g || g.phase !== 'battle' || !g.mods.player[id]) return `No ${R} in this fight.`;
-    if (!Engine.canAction(g, 'player', id)) return id === 'smokedMirror' ? 'Already looked this fight.' : 'No horror to curse.';
+    if (!Engine.canAction(g, 'player', id)) return id !== 'smokedMirror' && g.uses && g.uses.player && !g.uses.player[id] ? 'Used up this fight.' : ARTEFACT_NOT_NOW[id] || 'Not now.';
     if (run.mode === 'run' && run.sanity <= ARTEFACT_PRICE[id]) return `It takes more than ${ARTEFACT_PRICE[id]} sanity.`;
     return null;
   }
@@ -3937,9 +4255,11 @@
     if (run.startId === 'order' && f && (f.ritesUsed || []).includes(id)) return [];
     if (!g || !rite || !run.ritebook || !run.ritebook.includes(id) || run.sanity <= riteCost(run, id)) return [];
     if (rite.kind === 'deploy') {
+      if (g.phase !== 'deploy' || !(g.mods.player.rite > (f.ritesRead || 0))) return [];
+      // The Thinned Veil: read again at placement, one soldier more each time.
+      if (id === 'thinnedVeil') return [{ id }];
       const room = Array.from({ length: g.cols }, (_, c) => c).filter(c => Engine.inZone(g, 'enemy', Engine.backRow(g, 'enemy'), c)).length;
-      return g.phase === 'deploy' && g.mods.player.rite > (f.ritesRead || 0) &&
-        !g.mods.player.clearedAisle && (g.armies.enemy.mine || 0) < room ? [{ id }] : [];
+      return !g.mods.player.clearedAisle && (g.armies.enemy.mine || 0) < room ? [{ id }] : [];
     }
     if (!Engine.canAction(g, 'player', 'rite')) return [];
     return Engine.ACTIONS.rite.targets(Engine.viewFor(g, 'player'), 'player', id);
@@ -3960,7 +4280,7 @@
     const f = run.fight, g = f.game, s0 = run.sanity, cost = riteCost(run, id), altar = altarDue(run) > 0;
     const form = riteForm(run, id), kept = storedForm(run, id), chapter = chapterDue(run);
     nextEvent(run);
-    const ev = id === 'clearedAisle' ? clearAisle(run, form) : Engine.useAction(g, 'player', 'rite', target);
+    const ev = id === 'clearedAisle' ? clearAisle(run, form) : id === 'thinnedVeil' ? thinVeil(run) : Engine.useAction(g, 'player', 'rite', target);
     if (!ev) return null;
     if (form) ev.riteForm = form;
     if (altar) {
@@ -3985,7 +4305,7 @@
     f.sanityLost += paid;
     ev.riteSanity = paid;
     riteAfter(run, ev, id, paid, chapter, form > kept);
-    if (g.phase === 'deploy') { f.ritePaidAtDeploy = paid; wellSpend(run, paid); }
+    if (g.phase === 'deploy') { f.ritePaidAtDeploy = (f.ritePaidAtDeploy || 0) + paid; f.ritesAtDeploy = (f.ritesAtDeploy || 0) + 1; wellSpend(run, paid); }
     else actionCosts(run, ev, s0);
     return ev;
   }
@@ -4026,7 +4346,7 @@
   // is offered rites its Tide-Book lacks, and a rite it holds to inscribe one form higher.
   function riteDraft(run, key, n) {
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, 'rite draft', key, run.act, n));
-    const ids = Object.keys(C.RITES).filter(id => C.riteOffered(run.flags, id) && (C.RITES[id].floorMin || 1) <= run.act &&
+    const ids = openIds(run, C.RITES).filter(id => C.riteOffered(run.flags, id) && (C.RITES[id].floorMin || 1) <= run.act &&
       (run.startId !== 'order' || !run.ritebook.includes(id) || storedForm(run, id) < (C.RITES[id].forms || 0))), out = [];
     while (ids.length && out.length < 3) out.push(ids.splice(Math.floor(rng() * ids.length), 1)[0]);
     return out;
@@ -4057,7 +4377,7 @@
     const machines = (C.STARTS[run.startId] && C.STARTS[run.startId].machines) || [];
     const types = Object.keys(CHANGED_ROLES).filter(t => INFO[t] && INFO[t].mover && (INFO[t].rank || 0) <= 3 && !machines.includes(t));
     const type = types[Math.floor(rng() * types.length)] || 'runner';
-    const ids = Object.keys(C.MUTATIONS).filter(id => id !== 'lidless' && C.mutationFits(id, type, run.startId, []));
+    const ids = openIds(run, C.MUTATIONS).filter(id => id !== 'lidless' && C.mutationFits(id, type, run.startId, []));
     return { type, quirks: ids.length ? [ids[Math.floor(rng() * ids.length)]] : [] };
   }
   function hostOfTheFight(run, g, sev) {
@@ -4176,6 +4496,23 @@
     return true;
   }
 
+  /* The Thinned Veil (an ordinary deploy rite; docs/ACCESSIONS.md): as the fight begins, the soldiers of your front row
+   * nearest its centre (two, and one more each reading again) step out onto the middle row ahead, where it is open: never
+   * a runner, a trap or the Volume (Engine.veilStep). The step is taken as the fight begins, on the placement you leave. */
+  function thinVeil(run) {
+    const f = run.fight;
+    f.veil = (f.veil || 0) + (f.veil ? 1 : 2);
+    return { side: 'player', action: 'rite', fired: [{ rule: 'thinnedVeil', side: 'player', ids: [], data: { kind: 'read', n: f.veil }, seen: 'owner' }], reveals: [], notes: [] };
+  }
+  function veilSteps(run, g, sev) {
+    const f = run.fight;
+    if (!f.veil) return;
+    const ids = Engine.veilStep(g, 'player', f.veil);
+    // Everyone sees them step out: each is a mover.
+    for (const id of ids) { const p = Engine.byId(g, id); if (p) p.moved = true; }
+    sev.fired.push({ rule: 'thinnedVeil', side: 'player', ids, data: { kind: 'stepped', n: ids.length }, seen: 'all' });
+  }
+
   function clearAisle(run, form) {
     const f = run.fight, g = f.game, pm = g.mods.player, plan = g.aiPlan;
     commitSetupMemory(run);   // this rite pays now and its effect belongs to this arranged host
@@ -4235,10 +4572,13 @@
     if (ARTEFACT_PRICE[id] && artefactWhy(run, id)) return null;
     if (id === 'otherVoice' && otherVoiceWhy(run)) return null;
     if (id === 'collectiveDelusion' && delusionWhy(run)) return null;
+    const tale = taleDue(run, id);
+    if (tale && taleWhy(run)) return null;
     // The prices are read before the action: credit the Thesis writes from what the action shows is for the next one.
     const seize0 = id === 'seize' ? [seizeBase(run), seizeCost(run)] : null;
     const delusion0 = id === 'collectiveDelusion' ? delusionPrice(run) : 0;
     const steeled = Engine.steeled(g, 'player'), s0 = run.sanity;
+    const aliveFoes = new Set(g.pieces.filter(p => p.owner === 'enemy' && p.alive).map(p => p.id)), tk = (g.moves && g.moves.player) || 0;
     purse(run);
     nextEvent(run);
     const ev = Engine.useAction(g, 'player', id, target === undefined ? null : target);
@@ -4273,11 +4613,11 @@
       if (delusion0) sanity(run, -delusion0, 'spend', 'collectiveDelusion');
       ev.delusionSanity = delusion0; run.fight.sanityLost = (run.fight.sanityLost || 0) + delusion0;
     }
-    if (id === 'buyoff' && run.mode === 'run') { silver(run, -BUYOFF); ev.silverSpent = BUYOFF; }
+    if (id === 'buyoff' && run.mode === 'run') { silver(run, -buyoff(run)); ev.silverSpent = buyoff(run); }
     // The Crooked Purse (batch I3) reads what each bribe cost, by the bought piece (memo.bribes, yours alone).
     if (id === 'buyoff' && run.mode === 'run' && g.mods.player.crookedPurse) {
       const b = (ev.fired || []).find(e => e.rule === 'buyoff' && e.side === 'player' && e.ids && e.ids.length);
-      if (b) { const mm = g.memo.player ||= {}; mm.bribes = Object.assign({}, mm.bribes, { [b.ids[0]]: BUYOFF }); }
+      if (b) { const mm = g.memo.player ||= {}; mm.bribes = Object.assign({}, mm.bribes, { [b.ids[0]]: buyoff(run) }); }
     }
     // The Many-Pupilled Glass Eye: its price replaces every sighting's (docs/RELIC_CATALOG.md batch D).
     if (ARTEFACT_PRICE[id] && run.mode === 'run') { const cost = ARTEFACT_PRICE[id]; sanity(run, -cost, 'spend', id); ev.artefactSanity = cost; run.fight.sanityLost = (run.fight.sanityLost || 0) + cost; }
@@ -4291,7 +4631,13 @@
       }
     }
     if (id === 'otherVoice' && run.mode === 'run') { sanity(run, -OTHER_VOICE, 'spend', 'otherVoice'); ev.voiceSanity = OTHER_VOICE; run.fight.sanityLost = (run.fight.sanityLost || 0) + OTHER_VOICE; }
+    // The Twice-Told Tale: a use it gave is paid as it is used (counted with the action's other prices).
+    if (tale) {
+      run.fight.taleUsed = (run.fight.taleUsed || 0) + 1;
+      if (run.mode === 'run') { sanity(run, -TWICE_TOLD, 'spend', 'twiceTold'); wellSpend(run, TWICE_TOLD); ev.taleSanity = TWICE_TOLD; ev.occultSanity = (ev.occultSanity || 0) + TWICE_TOLD; run.fight.sanityLost = (run.fight.sanityLost || 0) + TWICE_TOLD; }
+    }
     actionCosts(run, ev, s0);
+    noteDeeds(run, ev, aliveFoes, tk, id);
     return ev;
   }
   function actionCosts(run, ev, s0) {
@@ -4315,6 +4661,7 @@
     }
     houseDrains(run, ev, ev, s0);
     grieve(run, ev);
+    mourn(run, ev);
     tally(run, ev.fired);
   }
   /* The Dig's buried finds (docs/EXPEDITIONS.md): n squares of shelving or water in the middle rows (never an Eye)
@@ -4550,6 +4897,8 @@
         const b = Math.min(off, tp.base); tp.base -= b; off -= b;
         tp.mutation -= Math.min(off, tp.mutation);
       }
+      // The Plumb-Line (an accession): a fall it holds costs nothing, its toll, its grief and its surcharges.
+      if (f.plumb > 0 && p.type !== 'mine') { f.plumb--; f.plumbHeld = (f.plumbHeld || 0) + 1; tp.base = 0; tp.mutation = 0; rout = 0; listen = 0; (ev.plumb = ev.plumb || []).push(p.id); }
       const toll = tp.base + tp.mutation, extra = rout + listen;
       if (fx.run.tideDue) { (f.fallOrder = f.fallOrder || []).push({ id: p.id, type: p.type, toll, extra }); continue; }
       const n = toll + extra;
@@ -4612,6 +4961,30 @@
     return { due, paid };
   }
 
+  /* The Mourning Ring (an accession): what a heavy loss owes, paid as the event closes: a hidden horror drawn at random
+   * is shown, for each look owed, on the fight's own dice. */
+  function mourn(run, res) {
+    const f = run.fight, g = f && f.game;
+    if (!g || g.phase !== 'battle' || !(f.griefOwed > 0)) return;
+    const owed = f.griefOwed;
+    f.griefOwed = 0;
+    const gev = Engine.withEvent(g, {}, e => {
+      for (let i = 0; i < owed; i++) {
+        const id = Engine.callOne(g, 'enemy', 'rule');
+        if (!id) break;
+        e.fired.push({ rule: 'mourningRing', side: 'player', ids: [id], data: { kind: 'grief' }, seen: 'all' });
+      }
+      Engine.checkMaskContradictions(g, []);
+      return e;
+    });
+    if (gev.fired.length) res.fired = (res.fired || []).concat(gev.fired);
+    if (gev.reveals.length) {
+      const into = res.allReveals || (res.reveals = res.reveals || []);
+      for (const id of gev.reveals) if (into.indexOf(id) < 0) into.push(id);
+      res.revealCause = Object.assign(res.revealCause || {}, gev.revealCause);
+    }
+  }
+
   /* The Mourner feels every loss of sanity, and learns what one of your hidden pieces is. */
   function grieve(run, res) {
     const threshold = loreCount(run, 'grammarGrief') ? C.LORE.grammarGrief.threshold : 1;
@@ -4667,7 +5040,7 @@
   /* The Terror hook (docs/AI.md 2.2): a Terror rule in force may carry aiSkill (every fight) or aiSkillMasters (a
    * master's fight). None does yet: the Terrors are a later pass, and the hook only buys thought, never facts. */
   function aiTerrorBonus(run, f) {
-    const list = (C.TERRORS && run.terror ? C.TERRORS.slice(0, run.terror) : []);
+    const list = (C.TERRORS || []).filter(t => hasTerror(run, t.n));
     let n = 0;
     for (const t of list) n += (t.aiSkill || 0) + (f && f.kind === 'boss' ? t.aiSkillMasters || 0 : 0);
     return n;
@@ -4897,6 +5270,9 @@
     if (run.mode !== 'run') { run.screen = 'fight'; run.result = summary; return summary; }
 
     rememberLull(run, g, f.board);
+    endDeeds(run, f, g, won);
+    // The Vault Keeps Both (Terror 5): who fell to a master, for the second master's lineup.
+    if (f.kind === 'boss') run.lastFell = [...new Set(f.fellUnits || [])];
     run.stats.fights++;
     if (won) run.stats.wins++; else run.stats.losses++;
     if (won && f.clerkClaims > 0) {
@@ -4940,7 +5316,8 @@
       // Veterans (docs/EXPEDITIONS.md): the 2nd kill a common ability, the 5th an uncommon, the 8th a rare.
       if (fx.run.veterans) veteranMilestones(run, u, before, summary);
       // The Grand Army's field promotions: every third horror destroyed, one rank, up to 6.
-      const every = fx.run.fieldPromote;
+      // The Regimental History (the Grand Army's page): one horror sooner a copy, never sooner than every one.
+      const every = fx.run.fieldPromote && Math.max(1, fx.run.fieldPromote - loreCount(run, 'regimentalHistory'));
       // The flagged Veterans' choice (js/expansions.js veteranChoice): each promotion earned waits for the player's
       // choice after the reward (promote, or keep the rank and learn an ability), and every one crossed counts.
       if (every && run.flags && run.flags.veteranChoice) {
@@ -4987,7 +5364,13 @@
       // The Edge of Madness (a relic): a win ended under a quarter of your sanity, 8 more a copy.
       const edge = mindAtEnd === 'shaken' || mindAtEnd === 'broken' ? 8 * (fx.run.edgeOfMadness || 0) : 0;
       if (edge) summary.edge = edge;
-      summary.silver = total + flawless + hunt + credit + edge + (g.memo.player?.catalogBattle?.silver || 0) + (g.memo.player?.cutpurse || 0);
+      // The Sealed Muster-Roll (an accession): silver for each of your pieces (never the Volume) the horrors never saw.
+      const unseen = fx.run.musterRoll ? g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && !p.temp && !p.borrowed && !p.revealed && !p.everRevealed).length : 0;
+      if (unseen) summary.muster = unseen * fx.run.musterRoll;
+      // The Fence's Daybook (the Burglars' page): 10 silver more a copy.
+      const daybook = 10 * loreCount(run, 'fencesDaybook');
+      if (daybook) summary.daybook = daybook;
+      summary.silver = total + flawless + hunt + credit + edge + daybook + (summary.muster || 0) + (g.memo.player?.catalogBattle?.silver || 0) + (g.memo.player?.cutpurse || 0);
       silver(run, summary.silver);
       // A master's fall gives back C.SANITY.bossWin, or bossSleep when it is destroyed before its wake fired (docs/SANITY.md
       // 6.4); a master with no wake gives bossWin. The roll call (5.2) and Laudanum, which pays only on a roll call, below.
@@ -5031,9 +5414,21 @@
         else { silver(run, 40); summary.find = '40 silver in the spoil'; }
       }
       if (f.kind === 'boss') run.mastersSlain = (run.mastersSlain || 0) + 1;
+      // The Grammar of Waking (lore, an accession): a master slain after it woke raises the limit by 2 a copy.
+      if (f.kind === 'boss' && g.awake && loreCount(run, 'grammarWaking')) {
+        const rise = 2 * loreCount(run, 'grammarWaking');
+        run.maxSanity += rise; accountMax(run, rise, 'grammarWaking'); summary.waking = rise;
+      }
       // Rites (the Order): an elite teaches one, a master two (docs/EXPEDITIONS.md); one before them, a master one.
       const rites = !fx.run.rites ? 0 : f.kind === 'boss' ? (fx.run.riteMaster || 1) : f.kind === 'elite' ? (fx.run.riteElite || 0) : 0;
       if (rites) { run.rites = (run.rites || 0) + rites; summary.rite = rites; }
+      // The Garrison Diary (an accession): each elite won leaves a lesson on the map, a copy each.
+      if (f.kind === 'elite' && fx.run.garrisonDiary) for (let i = 0; i < Math.min(Engine.MANY, fx.run.garrisonDiary); i++) {
+        const o = teachOffer(run);
+        if (!o) break;
+        (run.boons ||= []).push({ kind: 'lesson', src: 'garrison_diary', uid: o.uid, draft: o.choices.map(x => x.q) });
+        summary.lessons = (summary.lessons || 0) + 1;
+      }
       // Parts (the Works): one a horror destroyed, two an officer of rank 5 or higher.
       if (fx.run.parts) { const n = g.pieces.filter(p => p.owner === 'enemy' && !p.alive && p.type !== 'banner' && !turned[p.id]).reduce((a, p) => a + (INFO[p.type].rank >= 5 ? 2 : 1), 0); run.parts = (run.parts || 0) + n; summary.parts = n; }
       // The Salvage Arm (a flagged fitting, js/expansions.js): parts for each trap its engines cleared.
@@ -5042,11 +5437,16 @@
       // The Salvager's Patent (batch I6): the parts its restored machines' first kills earned in the fight.
       const patent = (g.memo && g.memo.player && g.memo.player.salvagersPatent && g.memo.player.salvagersPatent.parts) || 0;
       if (patent && fx.run.parts) { run.parts = (run.parts || 0) + patent; summary.parts = (summary.parts || 0) + patent; catalogNote(run, 'salvagers_patent', `The Salvager’s Patent: +${patent} parts.`, summary); }
+      // The Pattern Book (the Works' page): a part more a copy.
+      const pattern = fx.run.parts ? loreCount(run, 'patternBook') : 0;
+      if (pattern) { run.parts = (run.parts || 0) + pattern; summary.parts = (summary.parts || 0) + pattern; }
       if (fx.run.salvage) {
         // A trap the fight made for itself (p.temp: the Fever Ward Bell’s snares) was never salvage, and pays none.
         const n = g.pieces.filter(p => p.owner === 'player' && !p.alive && p.type === 'mine' && !p.temp &&
           Engine.byId(g, p.killerId)?.owner === 'enemy' && !turned[p.killerId]).length;
-        if (n) { run.trapParts = (run.trapParts || 0) + n; summary.salvage = n; }
+        // The Night Roster (the Watch's page): a salvage more a copy.
+        const roster = loreCount(run, 'nightRoster');
+        if (n + roster) { run.trapParts = (run.trapParts || 0) + n + roster; summary.salvage = n + roster; }
       }
       // The roll call (docs/SANITY.md 5.2, 23): a won fight with none of yours fallen, or no more than a quarter of the
       // field (never under C.SANITY.rollFew), counted in soldiers, each once. Not after the Floor VI master (the descent
@@ -5060,6 +5460,11 @@
         // Every won fight returns C.SANITY.victory, apart from the roll call (no roll-call multiplier reads it: not
         // Laudanum, not the Roll of Names). Never after the last master; never on a loss the Witch Bottle survives.
         { summary.victory = C.SANITY.victory; heal += summary.victory; heals.push({ kind: 'recovery', src: 'victory', n: summary.victory }); }
+      }
+      // The Hearth-Stone (an accession): half of what the house took in the fight back, all of it at two copies.
+      if (fx.run.hearthStone && f.houseTook > 0) {
+        const back = fx.run.hearthStone >= 2 ? f.houseTook : Math.floor(f.houseTook / 2);
+        if (back) { summary.hearth = back; heal += back; heals.push({ kind: 'recovery', src: 'hearthStone', n: back }); }
       }
       if (run.startId === 'order') {
         summary.evensong = g.pieces.filter(p => p.owner === 'player' && p.alive && p.raisedBy === 'raise').length * C.EVENSONG;
@@ -5168,6 +5573,11 @@
   function unitOffers(run, n, chance, weights) {
     const out = [];
     const w = Object.assign({}, weights || C.RECRUIT_WEIGHTS[run.act]);
+    // The Rat Pit: nothing above its ceiling (the heavy slot then offers its highest kind).
+    if (isRun(run) && run.mode === 'run' && effects(run).run.rankCeiling) {
+      for (const t in w) if (!rankFits(run, t)) w[t] = 0;
+      if (!Object.values(w).some(x => x > 0)) w[CEILING_KIND[effects(run).run.rankCeiling] || 'major'] = 1;
+    }
     // The Works hires heavy: 4s and up twice as often, 1s and 2s half as often.
     if (isRun(run) && run.mode === 'run' && effects(run).run.heavy) for (const t in w) if (INFO[t] && INFO[t].mover) w[t] *= INFO[t].rank >= 4 ? 2 : INFO[t].rank <= 2 ? 0.5 : 1;
     for (let i = 0; i < n; i++) {
@@ -5366,7 +5776,9 @@
     const minTier = run.act >= 3 ? 2 : 1;
     id = id || pickSpecialist(run, minTier);
     const S = C.SPECIALISTS[id];
-    const type = role || S.type || S.types[Math.floor(rand(run) * S.types.length)];
+    // The Rat Pit: a specialist of a kind above its ceiling comes as one of its kinds that fits, else as its ceiling's kind.
+    const kinds = (S.types || [S.type]).filter(t => rankFits(run, t));
+    const type = role || (kinds.length ? (S.type && kinds.includes(S.type) ? S.type : kinds[Math.floor(rand(run) * kinds.length)]) : S.type || S.types[Math.floor(rand(run) * S.types.length)]);
     const o = { kind: 'unit', type, quirks: S.quirks.slice(), specialist: id, slot: 'specialist' };
     if (run.startId === 'watch' && type === 'mine') o.quirks.push('dropGrate');
     if (S.strength0) o.levy = true;
@@ -5400,7 +5812,7 @@
         if (source === 'boss') weights.uncommon = 0;
       }
       const rarity = pickWeighted(run, weights);
-      const accepts = type => !used.has(type) && (theme && i === 0 ? theme.roles.includes(type) :
+      const accepts = type => !used.has(type) && rankFits(run, type) && (theme && i === 0 ? theme.roles.includes(type) :
         i !== 0 || ['runner', 'seer', 'sapper', 'assassin'].includes(type));
       const specialists = Object.keys(C.SPECIALISTS).filter(id => {
         const spec = C.SPECIALISTS[id];
@@ -5444,6 +5856,8 @@
         tiers.includes(3) || tiers.length >= 3 ? 'rare' :
         tiers.includes(2) || tiers.length >= 2 ? 'uncommon' : 'common';
       card.lane = 'recruit';
+      // The Long Firm (a variant): every recruit is bought, at the trader's price (one already priced keeps its own).
+      if (effects(run).run.longFirm && !card.loyalty && !card.parts && !card.sanity) card.loyalty = priceOf(run, Math.round(C.UNIT_PRICE[card.type] * abilityPrice(card)));
       return card;
     });
   }
@@ -5567,7 +5981,9 @@
       }
       return out;
     }
-    for (let i = 0; i < C.ECONOMY.eliteChoice; i++) {
+    // The Hunter's Covenant (a pact): one more relic in an elite's spoils, a copy each.
+    const more = Math.min(Engine.MANY, pactCount(run, 'huntersCovenant'));
+    for (let i = 0; i < C.ECONOMY.eliteChoice + more; i++) {
       const id = relicDraw(run, 'elite', { affinity: i === 0, complement: i === 1, not: ids() });
       if (id) out.push({ kind: 'relic', id, lane: 'relic' });
     }
@@ -5653,7 +6069,7 @@
     const k = effects(run).run.unfinishedPortrait || 0;
     const units = (offers || []).filter(o => o && o.kind === 'unit');
     if (!k || !units.length) return;
-    const e = new Set(C.earnableFor(run.flags, run.start));
+    const e = new Set(earnable(run));
     const qs = [...new Set(units.flatMap(o => o.quirks || []))].filter(q => e.has(q) && C.QUIRKS[q] && (C.QUIRKS[q].tier || 1) <= 3);
     for (let i = 0; i < k; i++) {
       const choices = [];
@@ -5888,15 +6304,95 @@
       draft: kind === 'assassin' || kind === 'specialist' || kind === 'clerk', clerkTraining: kind === 'clerk' };
     return true;
   }
+  /* ---------- The Terrors at the stair and in the Vault (docs/TERRORS.md 15) ---------- */
+  /* Whether a soldier may not be fielded now, though it is no relapse: the Tithe has it sit out this floor, or it fell
+   * to Floor VI's first master and the second is fought (the Vault Keeps Both). */
+  const sitsOut = (run, u) => !!u && (u.sitsOut === run.act || !!(run.vault && run.vault.second && (run.vault.fallen || []).indexOf(u.uid) >= 0));
+  // Not on the field this fight, either way (a relapse joins the host; one sitting out does not).
+  const benched = (run, u) => relapses(run, u) || sitsOut(run, u);
+  /* The Tithe (Terror 2): what the house may take at this stair. [{ kind, n?, choices? }]: a relic (any held but a
+   * curse or an evolution), sanity (while you hold more than it costs), silver (while you hold it), or a soldier (a
+   * mover, while you keep another). */
+  function titheOptions(run) {
+    const T = C.TERROR.tithe, out = [];
+    const relics = run.relics.filter((id, i, l) => l.indexOf(id) === i && C.RELICS[id] && !C.RELICS[id].curse && !C.RELICS[id].evolution);
+    if (relics.length) out.push({ kind: 'relic', choices: relics });
+    if (run.sanity > T.sanity) out.push({ kind: 'sanity', n: T.sanity });
+    if (run.silver >= T.silver) out.push({ kind: 'silver', n: T.silver });
+    const soldiers = run.army.filter(u => INFO[u.type] && INFO[u.type].mover && !relapses(run, u));
+    if (soldiers.length > 1) out.push({ kind: 'soldier', choices: soldiers.map(u => u.uid) });
+    return out;
+  }
+  // Why a tithe cannot be paid (kind, and the relic's id or the soldier's uid), or null.
+  function titheWhy(run, kind, sub) {
+    if (run.screen !== 'tithe' || !run.pending || !run.pending.tithe) return 'Not at the stair.';
+    const o = titheOptions(run).find(x => x.kind === kind);
+    if (!o) return 'The house will not take that.';
+    if (o.choices && o.choices.indexOf(sub) < 0) return kind === 'relic' ? 'Choose a relic you hold.' : 'Choose a soldier.';
+    return null;
+  }
+  function payTithe(run, kind, sub) {
+    if (titheWhy(run, kind, sub)) return null;
+    const T = C.TERROR.tithe;
+    let text;
+    if (kind === 'relic') { takeRelic(run, sub); text = `The house takes ${relicName(sub)}.`; }
+    else if (kind === 'sanity') { sanity(run, -T.sanity, 'house', 'tithe'); text = `The house takes ${T.sanity} sanity.`; }
+    else if (kind === 'silver') { silver(run, -T.silver); text = `The house takes ${T.silver} silver.`; }
+    else {
+      const u = run.army.find(x => x.uid === sub);
+      u.sitsOut = run.act;
+      text = `Your ${u.name || u.type} sits out this floor.`;
+    }
+    run.tithes = (run.tithes || []).concat([{ act: run.act, kind, sub: sub || null }]);
+    run.pending = null;
+    afterStair(run);
+    return text;
+  }
+  // The bot's tithe (and a default): the silver, else the sanity, else the weakest soldier, else the least relic.
+  function titheDefault(run) {
+    const o = titheOptions(run), has = k => o.find(x => x.kind === k);
+    if (has('silver')) return ['silver'];
+    if (has('sanity')) return ['sanity'];
+    if (has('soldier')) return ['soldier', has('soldier').choices.map(uid => run.army.find(u => u.uid === uid)).sort((a, b) => unitStrength(a) - unitStrength(b))[0].uid];
+    if (has('relic')) return ['relic', has('relic').choices.slice().sort((a, b) => (C.RARITIES || []).indexOf(C.RELICS[a].rarity) - (C.RARITIES || []).indexOf(C.RELICS[b].rarity))[0]];
+    return null;
+  }
+  // After the stair's tithe: the pacts are paid, then the map.
+  function afterStair(run) {
+    if (run.pacts && run.pacts.length) {
+      run.pending = { pacts: run.pacts.slice(), broken: [] };
+      run.screen = 'pact-stair';
+      return;
+    }
+    run.screen = 'map';
+  }
+  /* The Vault Keeps Both (Terror 5): Floor VI's other master wakes as its first falls. The pieces that fell to the first
+   * sit out the second (run.vault.fallen); its ordeals are dealt for it (dealFor) in their harsh forms (ordealsFor). */
+  function vaultSecond(run) {
+    const first = bossOf(run, run.act), other = (C.BOSS_POOL[run.act] || []).find(id => id !== first);
+    if (!other || run.vault) return false;
+    run.vault = { first, second: other, fallen: (run.lastFell || []).slice() };
+    run.bosses[run.act] = other;
+    const node = run.map.rows.flat().find(n => n.kind === 'boss');
+    run.result = null;
+    setupFight(run, node);
+    return true;
+  }
   function afterReward(run) {
     const wasBoss = run.pending && run.pending.boss;
     run.pending = null;
     if (wasBoss) {
+      if (run.act >= C.ACTS.length && hasTerror(run, 5) && !run.vault && vaultSecond(run)) return;
       if (run.act >= C.ACTS.length) return endRun(run, true, 'victory');
       run.act++;
       covenantEnds(run);
+      if (run.act >= 4 && (run.haunts || 0) >= 3) deed(run, 'hauntsDeep');
+      // The Bell-Rope (an accession): a Haunt leaves you on each new floor, a copy each.
+      if (run.haunts && effects(run).run.bellRope) run.haunts = Math.max(0, run.haunts - effects(run).run.bellRope);
       run.pos = null;
       run.map = generateMap(run);
+      // The Annotated Floor-Plan (an accession): one room of the new floor's first two rows to change, a copy each.
+      for (let i = 0; i < Math.min(Engine.MANY, effects(run).run.floorPlan || 0) && planRooms(run).length; i++) (run.boons ||= []).push({ kind: 'plan', src: 'annotated_floorplan', floor: run.act });
       // Nerve (docs/VARIETY.md item 3): a new floor raises the limit and restores nothing; rest sites, the inn, a
       // fallen master and some relics give sanity back.
       // The steady ceiling (docs/SANITY.md 5.2): the limit rises more after a floor with no rout. Nothing is restored.
@@ -5914,17 +6410,20 @@
       if (every) {
         const animals = C.STARTS[run.startId].animals || [];
         // The Rat-Pit (an event) makes the next litter larger.
-        const n = Math.max(1, Math.floor(run.army.filter(u => animals.indexOf(u.type) >= 0).length / every)) + (run.litterBonus || 0);
+        // The Stud Book (the Kennel's page): one Terrier more a copy.
+        const n = Math.min(Engine.MANY, Math.max(1, Math.floor(run.army.filter(u => animals.indexOf(u.type) >= 0).length / every)) + (run.litterBonus || 0) + loreCount(run, 'studBook'));
         delete run.litterBonus;
         for (let i = 0; i < n; i++) { const u = recruitUnit(run, 'runner', ABILITY_CHANCE.stair); if (u) run.reinforced.push(u.uid); }
       }
       // No free pieces come down the stair any more (pass 5.5): pieces come from rewards, recruits and the trader.
       // openStair stays only so that a save made on the stair screen can finish it.
-      if (run.pacts && run.pacts.length) {
-        run.pending = { pacts: run.pacts.slice(), broken: [] };
-        run.screen = 'pact-stair';
+      // The Tithe (Terror 2): the house takes its tithe before the pacts are paid.
+      if (hasTerror(run, 2) && titheOptions(run).length) {
+        run.pending = { tithe: true };
+        run.screen = 'tithe';
         return;
       }
+      return afterStair(run);
     }
     run.screen = 'map';
   }
@@ -6271,8 +6770,10 @@
   }
   function leave(run) { run.pending = null; run.screen = 'map'; showQueued(run); }
 
-  const innRestore = run => C.INN.restore - (hasTerror(run, 2) ? C.TERROR.inn : 0);
-  function restAmount(run) { return C.SANITY.rest - (hasTerror(run, 2) ? C.TERROR.rest : 0); }
+  const innRestore = run => gloryHalf(run, C.INN.restore - (hasReserve(run, 'lean') ? C.TERROR.inn : 0));
+  // The Hand of Glory (a cursed accession): a night's rest restores half, rounded down.
+  const gloryHalf = (run, n) => (Array.isArray(run.relics) && effects(run).run.gloryCurse ? Math.floor(n / 2) : n);
+  function restAmount(run) { return gloryHalf(run, C.SANITY.rest - (hasReserve(run, 'lean') ? C.TERROR.rest : 0)); }
   /* The Tooth-Lidded Box: at a rest site, a relic you hold (never the start relic, a curse or the Paper-Crowned Strongbox) is eaten and
    * a soldier you choose learns three abilities; once a night a copy, and the night stays yours. */
   function eatWhy(run, id, uid) {
@@ -6414,7 +6915,7 @@
   };
   const POSSESSION_SANITY = 6;
   // The mutations a machine of this kind may be possessed by: those it would fit if it were flesh.
-  const possessions = (run, u) => Object.keys(C.MUTATIONS).filter(id => C.mutationFits(id, u.type, null, u.quirks));
+  const possessions = (run, u) => openIds(run, C.MUTATIONS).filter(id => C.mutationFits(id, u.type, null, u.quirks));
   // The flagged fittings (the third addendum, section 7; js/expansions.js): each at the Workshop while its flag is on.
   const FLAGGED_FITTINGS = { pressureChamber: 4, reinforcedPiston: 4, counterweight: 3, emergencyValve: 4, auxiliaryDrive: 4, salvageArm: 3, synchronizedGears: 4 };
   function fittingsFor(run) {
@@ -6439,7 +6940,7 @@
       if (run.sanity <= POSSESSION_SANITY) return `It takes more than ${POSSESSION_SANITY} sanity.`;
       return possessions(run, u).length ? null : 'Nothing more can get into it.';
     }
-    const engine = Engine.isEngine(C.STARTS[run.startId].mods, u.type, u.quirks);
+    const engine = Engine.isEngine(startOf(run).mods, u.type, u.quirks);
     if (what === 'boiler') return engine ? 'It is an engine already.' : null;
     if ((['condenser', 'transmission', 'flywheel', 'boilerAttachment'].includes(what) || Object.hasOwn(FLAGGED_FITTINGS, what)) && !engine) return 'Fit a Boiler first.';
     return gainWhy(u.type, u.quirks, F.q, abilityMultOf(run));
@@ -6518,14 +7019,22 @@
     run.parts = (run.parts || 0) + SCRAP_PARTS;
     return `Your ${C.label('player', u.type)} goes into the furnace: ${SCRAP_PARTS} parts.`;
   }
-  function campRest(run) { const n = effects(run).run.feastOfVictory ? 0 : restAmount(run); sanity(run, n, 'recovery', 'rest'); run.haunts = 0; leave(run); return `You rest by the fire. (+${n} sanity)`; }
+  /* The night's choice made (Rest, Train, Study): the rest site is left, unless the Night-Sexton's Bargain (a pact)
+   * keeps the night for another choice, a copy each. */
+  const nightsAt = run => 1 + pactCount(run, 'nightSexton');
+  function nightSpent(run) {
+    const spent = ((run.pending && run.pending.nights) || 0) + 1;
+    if (run.mode === 'run' && run.pending && spent < nightsAt(run)) { run.pending.nights = spent; return; }
+    leave(run);
+  }
+  function campRest(run) { const n = effects(run).run.feastOfVictory ? 0 : restAmount(run); sanity(run, n, 'recovery', 'rest'); run.haunts = 0; nightSpent(run); return `You rest by the fire. (+${n} sanity)`; }
   // Train: a promotion you choose, with its calling (`to`; the first open one when left out). The night's choice.
-  function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; leave(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
+  function campTrain(run, uid, to) { const r = promote(run, uid, false, to); if (!r) return null; nightSpent(run); return `Your ${C.label('player', r.from)} is now a ${C.label('player', r.to)}.${changedText(r)}`; }
   // Study: teach a piece one of its two abilities (studyChoices). The night's choice.
   function campStudy(run, uid, q) {
     if (run.screen !== 'camp' || studyChoices(run, uid).indexOf(q) < 0) return null;
     const t = teach(run, uid, q);
-    if (t) leave(run);
+    if (t) nightSpent(run);
     return t;
   }
   /* Retrain at a rest site (docs/VARIETY.md 13): sideways, for C.SANITY.retrain sanity, once a visit, beside the
@@ -6554,7 +7063,7 @@
    * study of its kind finds (drawn, the same every time for that horror). */
   function admissionAbility(run, entry) {
     if (!entry || !(run.flags && run.flags.admissionAbility)) return null;
-    const pool = C.earnableFor(run.flags, run.start).filter(q => C.QUIRKS[q] && !C.QUIRKS[q].curse && C.QUIRKS[q].fits(entry.type));
+    const pool = earnable(run).filter(q => C.QUIRKS[q] && !C.QUIRKS[q].curse && C.QUIRKS[q].fits(entry.type));
     const held = (entry.quirks || []).filter(q => pool.indexOf(q) >= 0);
     if (held.length) return held[0];
     if (!pool.length) return null;
@@ -6590,7 +7099,7 @@
     const transfer = kind === 'transference';
     if (transfer && (run.startId !== 'asylum' || u.admitted || !C.STARTS.asylum.run.toll.free.includes(u.type))) return [];
     if (!transfer && (run.startId !== 'order' || run.sanity <= C.IMMERSE)) return [];
-    const list = transfer ? Object.keys(C.MUTATIONS).filter(q => !u.quirks.includes(q))
+    const list = transfer ? openIds(run, C.MUTATIONS).filter(q => !u.quirks.includes(q))
       : C.tideMarksFor(run.flags).filter(q => !addsNothing(u.quirks, q, u.type, abilityMultOf(run)));
     const rng = Engine.makeRng(Engine.hashOf(run.rngState0, kind, run.act, run.pos, uid));
     const out = [];
@@ -6612,12 +7121,14 @@
   /* ---------- Events ---------- */
   // At most one rare room per descent, and no rare room in the ordinary repeat pool.
   function eventPool(run) {
-    const eligible = e => !e.when || e.when(run, R);
+    const eligible = e => unlockOpen(run, e) && (!e.when || e.when(run, R));
     const seen = run.seenEvents || [];
     const rareSeen = C.EVENTS.some(e => e.rare && seen.includes(e.id));
     const rare = C.EVENTS.filter(e => e.rare && eligible(e));
-    if (!rareSeen && rare.length &&
-        Engine.hashOf(run.rngState0 || run.rngState || 1, 'rare room', run.act, run.pos, seen.length) % 100 < 3) return rare;
+    // The Wanderer's Oath (a pact): a rare room as likely again a copy, and the rare rooms may come again.
+    const oath = Math.min(Engine.MANY, pactCount(run, 'wanderersOath'));
+    if ((!rareSeen || oath) && rare.length &&
+        Engine.hashOf(run.rngState0 || run.rngState || 1, 'rare room', run.act, run.pos, seen.length) % 100 < 3 * (1 + oath)) return rare;
     const ordinary = C.EVENTS.filter(e => !e.rare && eligible(e));
     const fresh = ordinary.filter(e => !seen.includes(e.id));
     return fresh.length ? fresh : ordinary;
@@ -6626,6 +7137,7 @@
     const pool = eventPool(run);
     const e = pool[Math.floor(rand(run) * pool.length)];
     run.seenEvents.push(e.id);
+    if (e.rare) deed(run, 'rareRoom');
     run.pending = { id: e.id, outcome: null };
     run.screen = 'event';
     curio(run);
@@ -6698,7 +7210,7 @@
     setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets, riteForm, storedForm, riteDraft, giveRite,
-    VERSION, MIN_VERSION, OLD_SAVE, canResume, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, metaAfterEnd, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, startOf, groundChoices, chooseGround, buyoffPrice: buyoff, rankFits, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, planRooms, taleDue, taleWhy, TWICE_TOLD, thinVeil, afterReward, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, tollParts, readingRoom, readingDraw, mutationRecipients, mutationPrice, changedCost, boonsOf, boonChoices, claimBoon, declineBoon, anatomyScan, inLineup, canEditLineup, editLineup, previewGame,
