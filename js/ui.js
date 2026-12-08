@@ -3711,11 +3711,12 @@
     tag.animate([{ scale: '1.6', opacity: 0 }, { scale: '.94', opacity: 1, offset: .6 }, { scale: '1' }], { duration: 120 * SCENE.k, easing: 'steps(3)', fill: 'backwards' });
   }
 
-  /* The falls of a clash (js/fx.js). Who lost falls on its square: a soldier or a horror bleeds (tier 1 an ordinary
-   * fall, 2 an upset or a run of rules, 3 a master's fall, which also whitens the window), a trap that goes off bursts
-   * in its floor's matter and the one it caught falls, a trap defused and the book taken crumble without blood. The
-   * blood is thrown the way the blow went (back the way it came for an attacker that loses). still: the scene was
-   * skipped; only what stays on the stone is left there. */
+  /* The falls of a clash (js/fx.js). Who lost falls where the clash was, the defender's square (owner, 8 Dec 2026: an
+   * attacker that ran across the board and died bled on the square it came from, not where the horror stood): a soldier
+   * or a horror bleeds (tier 1 an ordinary fall, 2 an upset or a run of rules, 3 a master's fall, which also whitens the
+   * window), a trap that goes off bursts in its floor's matter and the one it caught falls, a trap defused and the book
+   * taken crumble without blood. The blood is thrown the way the blow went (back the way it came for an attacker that
+   * loses). still: the scene was skipped; only what stays on the stone is left there. */
   const PAPER = ['#efe6cc', '#cfc19b', '#9c8a64'];
   function clashFalls(ev, pres, A, D, ang, still) {
     const FX = FD.FX, g = game();
@@ -3736,7 +3737,7 @@
     const attLost = res === 'defender' || res === 'both', defLost = res === 'attacker' || res === 'capture' || res === 'both';
     if (ev.attack.defType === 'mine' && attLost && !still) FX.trap({ r: ev.to[0], c: ev.to[1], floor, k });
     if (defLost) fall(D, ev.attack.defType, ev.to, ang);
-    if (attLost) fall(A, ev.type, ev.from, ang + Math.PI);
+    if (attLost) fall(A, ev.type, ev.to, ang + Math.PI);
     if (tier === 3 && !still) FX.flash(k);
     if (still) FX.drawStains();
   }
