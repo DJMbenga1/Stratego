@@ -134,3 +134,47 @@ Each is marked with its kind, checked against FACTION_CONTENT.md section 3. Numb
 - FACTION_CONTENT.md 1.1 names what seven expeditions own; the Watch is missing.
 - WATCH.md says the Watch fields 14; `C.STARTS.watch.cap` and EXPEDITIONS.md say 13.
 - EXPEDITIONS.md's last paragraph says pass 2 is "off until the owner switches them on"; every flag is now a base rule.
+
+## 6. Built (8 December 2026)
+
+The owner: "build the suggestions and make the fixes as well". Every suggestion of section 4 is built as a base rule
+(no flag but `steamActs`, which the classic rules turn off); the fight's side of the new rules is in `js/fieldwork.js`,
+the run's in `js/run.js`; `test/expedition-audit.test.js` holds them. docs/EXPEDITIONS.md (its last section),
+docs/WATCH.md and docs/FACTION_CONTENT.md (the kinds table) describe them.
+
+| Expedition | Built | Kind (section 3 of FACTION_CONTENT.md) |
+| --- | --- | --- |
+| Grand Army | morale (a veteran's kill: the horrors beside it falter, no attack next turn); Formation's diagonal support; Volley, an order of the day; Mentioned in dispatches at rest sites | freezing (a new reason), teaching between pieces (new) |
+| Dig | three artefacts from its finds alone (the Smoked Mirror, the Miner's Lamp, the Lead Curse Tablet; a price per use, never a count); a dig site each floor; the Fallen Gallery and the Old Trench | private knowledge, showing pieces of both sides (new) |
+| Watch | the strongroom; the cache | guarding the Volume, pieces for one fight |
+| Kennel | Scent in place of Underdogs; the Whelping Box and the Rat-Pit | private knowledge (of the setup) |
+| Works | Possession at the Workshop; steam for every action waited | the occult for machines (new) |
+
+Not built: *Dig in* and *Skirmish* as orders of the day. Dig in would be a defence a rank higher (Entrenched has it)
+and Skirmish one more extra move, the two kinds the Grand Army had too many of; Volley is a strike, which it lacked.
+
+**The playbot uses the signatures** (tools/playbot/players.js `sigCall`, `sigTell`). Each one held and open is weighed
+on the search's own worlds, with a price for the sanity it costs and for each piece of yours it shows; the Jemmy and
+the Smoked Mirror only tell, so they go by a rule. While a wire stands, the look-ahead plays the horrors on the game's
+own AI: the frozen reference scorer predates the wire and walked its horrors into it (measured: the Watch fell from 10
+wins in 12 to 7 until that was fixed).
+
+**Measured** (the smart bot, Floor III fights, the same 12 seeds each, `--cfg '{"signatures":false}'` for the column
+without):
+
+| Expedition | Wins with its signature | Without | Used |
+| --- | --- | --- | --- |
+| Grand Army | 11 | 11 | Steel 6, Forward! 10 |
+| Dig | 10 | 9 | the Shaft 12 |
+| Burglars | 8 | 7 | the Jemmy 12, Sleight 12 |
+| Order | 12 | 12 | the Hymn 12 |
+| Kennel | 11 | 11 | the Whistle 12 |
+| Asylum | 10 | 11 | the Restraint 9 (Committal authorised 7) |
+| Works | 7 | 7 | Overhaul 0 (a lone fight holds no parts) |
+| Watch | 10 | 10 | Draw the Wire 8, in 5 fights |
+
+Twelve fights a side tell a gap of three or more, not of one, so the signatures move no expedition's fights much in the
+bot's hands; the Works and the Burglars are the hardest of the eight at Floor III here. **Steam for every action**: in the
+same twelve Works fights, 7 roll-ons at full steam against none without it, and 7 wins either way. The next balance
+look should be whole descents (`batch.js --mode descent`), where Overhaul, the cache, the artefacts and the events act.
+

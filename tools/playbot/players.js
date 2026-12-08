@@ -293,7 +293,11 @@ function playOut(worlds, m, cfg, depth, pre) {
     const r = rngFrom(seed);
     try { if (pre && !pre(s)) { total += -999; continue; } if (m) Engine.applyMove(s, m); } catch (e) { total += -999; continue; }
     for (let ply = 0; ply < depth && s.phase === 'battle'; ply++) {
-      const mv = AI.chooseMove(Engine.viewFor(s, s.turn), { rng: r, temperature: s.turn === 'player' && s.extra && s.extra.player ? 0 : 0.25 });
+      // A wire standing against the side to move (the Watch's Draw the Wire): the game's own AI (js/ai.js, the same
+      // scores as the frozen reference, which predates the wire, and the wire's price), so the playouts never walk the
+      // horrors into a wire the real horrors would step round.
+      const chooser = Engine.wireCells && Engine.wireCells(s, Engine.opponent(s.turn)).length ? LIVE : AI;
+      const mv = chooser.chooseMove(Engine.viewFor(s, s.turn), { rng: r, temperature: s.turn === 'player' && s.extra && s.extra.player ? 0 : 0.25 });
       if (!mv) break;
       // A move the side's own view offers that the sampled world refuses (a disagreement between the view's legal
       // moves and the state's) ends this playout where it stands, counted in PLAYOUT (the fight record's
