@@ -6,6 +6,7 @@
  *   node tools/sound-lab/measure.js --only clash    # tracks or sounds whose id or group starts with "clash"
  *   node tools/sound-lab/measure.js --game          # the game's sounds only
  *   node tools/sound-lab/measure.js --secs 30       # seconds of each track (default 40)
+ *   node tools/sound-lab/measure.js --round 2        # only what round 2 made again
  *
  * Targets: music at −35 to −28 LUFS integrated (the menu loop plays at about −31 in the game; the Map level near −33
  * so effects read over it), each level no quieter than the one below and at most 3 LU louder; effects at a momentary
@@ -22,7 +23,7 @@ const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
 const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
-const only = opt('--only'), secs = +(opt('--secs') || 40), gameOnly = args.includes('--game'), jsonOut = opt('--json');
+const only = opt('--only'), secs = +(opt('--secs') || 40), gameOnly = args.includes('--game'), jsonOut = opt('--json'), round = +(opt('--round') || 0);
 
 (async () => {
   const browser = await chromium.launch();
@@ -35,9 +36,10 @@ const only = opt('--only'), secs = +(opt('--secs') || 40), gameOnly = args.inclu
   const fmt = (x, w) => (Number.isFinite(x) ? x.toFixed(1) : '-inf').padStart(w || 6);
 
   if (!gameOnly) {
-    const tracks = await page.evaluate(() => Lab.tracks.map(t => ({ id: t.id, floor: t.floor })));
+    const tracks = await page.evaluate(() => Lab.tracks.map(t => ({ id: t.id, floor: t.floor, round: t.round })));
     for (const t of tracks) {
       if (only && !t.id.startsWith(only)) continue;
+      if (round && t.round !== round) continue;
       const row = { id: t.id, levels: [] };
       for (let level = 0; level < 3; level++) {
         const m = await page.evaluate(async ([id, level, secs]) => Lab.measure(await Lab.render(Lab.tracks.find(x => x.id === id), secs, { level })), [t.id, level, secs]);
@@ -62,9 +64,10 @@ const only = opt('--only'), secs = +(opt('--secs') || 40), gameOnly = args.inclu
       });
       console.log(`${t.id.padEnd(22)} ${row.levels.map(m => `${fmt(m.lufs)} LUFS ${fmt(m.peakDb)} dBFS ph ${fmt(m.phone)} hi ${fmt(m.bright)}`).join(' | ')}${marks.length ? '   <- ' + marks.join(', ') : ''}`);
     }
-    const sounds = await page.evaluate(() => Lab.sounds.map(s => ({ id: s.id, group: s.group, len: s.len || 1, variants: Object.keys(s.variants) })));
+    const sounds = await page.evaluate(() => Lab.sounds.map(s => ({ id: s.id, group: s.group, len: s.len || 1, round: s.round, variants: Object.keys(s.variants) })));
     for (const s of sounds) {
       if (only && !s.id.startsWith(only) && !s.group.startsWith(only)) continue;
+      if (round && s.round !== round) continue;
       for (const v of s.variants) {
         const m = await page.evaluate(async ([id, v, len]) => Lab.measure(await Lab.render(Lab.sounds.find(x => x.id === id), len + 1.5, { variant: v })), [s.id, v, s.len]);
         const marks = [];
@@ -78,7 +81,7 @@ const only = opt('--only'), secs = +(opt('--secs') || 40), gameOnly = args.inclu
       }
     }
   }
-  if (gameOnly || (!only && !gameOnly)) {
+  if (gameOnly || (!only && !round && !gameOnly)) {
     const src = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'audio.js'), 'utf8');
     const names = await page.evaluate(() => FD.Audio.names());
     for (const name of names) {
