@@ -157,6 +157,15 @@ ledger). Flesh only, one copy each, power and drawback printed together, a 12x12
 | The Hollow Carapace | the first trap in a fight that would destroy it leaves it standing where it stood (the trap stands) | attacks one rank lower | 10 |
 | The Joined Flesh | fights one rank higher beside another mutated soldier of yours | one rank lower with none beside it | 10 |
 
+The Register (docs/ACCESSIONS.md, batch D) adds four more, each sealed until its deed:
+
+| Mutation | Power | Drawback | Price |
+| --- | --- | --- | --- |
+| The Taken Mantle | its attack destroying a horror that moves and outranks it takes that rank for the fight | its fall costs 2 sanity more | 12 |
+| The Mirrored Flesh | its first attack on a horror that moves is fought at its rank turned (8 less its rank) | one rank lower for the rest of the fight | 10 |
+| The Glass Skin | beating a horror that moves shows the hidden horrors of that rank beside it | starts every fight face up | 10 |
+| The Many Mouths | its winning attack also fells the highest shown lower horror beside it that moves | never draws back; its fall costs 2 sanity more | 12 |
+
 **Exclusions** (`C.mutationFits`, read both ways): Borrowed Skin and Empty Flesh; Rooted Flesh with Borrowed Limbs
 and with Predatory Limbs; Phase Flesh and Stone Bones (Milestone 2).
 

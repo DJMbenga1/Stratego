@@ -3023,7 +3023,7 @@
    * reads those bonuses only for a piece that could have one. */
   const COUNTS_OF = new WeakMap(), XGROWTH = new WeakSet();
   const FLAGGED_GROWTH = new Set(['consecrated', 'saltbound', 'joinedInPrayer', 'reinforcedPiston', 'counterweight', 'packGuard', 'runt',
-    'scentOfBlood', 'observation', 'insideMan', 'subterraneanHunter', 'shoring', 'entrenched', 'stoneBones', 'phaseFlesh', 'rootedFlesh', 'joinedFlesh', 'hollowCarapace']);
+    'scentOfBlood', 'observation', 'insideMan', 'subterraneanHunter', 'shoring', 'entrenched', 'stoneBones', 'phaseFlesh', 'rootedFlesh', 'joinedFlesh', 'hollowCarapace', 'takenMantle', 'mirroredFlesh']);
   function countsOf(s, p) {
     const l = p && p.quirks;
     if (!l || !l.length) return NO_COUNTS;
@@ -3168,6 +3168,14 @@
             if (q && q.owner === p.owner && q.id !== p.id && q.id !== hyp.gone && q.alive && INFO[q.type] && INFO[q.type].mover && M && M(q) > 0) { joined = true; break; }
           }
           n += add('joinedFlesh', joined ? (lone ? 0 : 1) : -1);
+        }
+        // The Taken Mantle: the rank of the higher horror its attack destroyed, for the rest of the fight (combatMark.mantle).
+        // The Mirrored Flesh: its first attack on a horror that moves at its rank turned (8 less its rank), one rank lower
+        // after it (combatMark.mirror, set once that clash is fought). Each binary, however many copies.
+        if (counts.takenMantle && mark && mark.mantle > (INFO[type]?.rank || 0)) n += add('takenMantle', mark.mantle - INFO[type].rank);
+        if (counts.mirroredFlesh && INFO[type] && INFO[type].mover) {
+          if (mark && mark.mirror) n += add('mirroredFlesh', -1);
+          else if (offense && def && INFO[hyp.defType || def.type] && INFO[hyp.defType || def.type].mover) n += add('mirroredFlesh', 8 - 2 * INFO[type].rank);
         }
         // The Order's flagged tide-marks (js/expansions.js): Consecrated after a rite read; Saltbound beside your flood (in
         // defence); Joined in Prayer, beside another marked soldier (in defence), and a rank lower with no friend beside.
@@ -3678,7 +3686,7 @@
         if (!namedFight && !s.mods[defender.owner].composure && !s.mods[me].orderOfNoRetreat && (result === 'defender' || result === 'both')) {
           for (const id of RULE_ORDER) {
             const ru = RULES[id];
-            if (!ru.rescue || !holders(s, ru, me).length || ((abilityHeld(s, p, 'gills') || abilityHeld(s, p, 'saltbound') || abilityHeld(s, p, 'predatoryLimbs')) && ru.id !== 'firstStitch')) continue;
+            if (!ru.rescue || !holders(s, ru, me).length || ((abilityHeld(s, p, 'gills') || abilityHeld(s, p, 'saltbound') || abilityHeld(s, p, 'predatoryLimbs') || abilityHeld(s, p, 'manyMouths')) && ru.id !== 'firstStitch')) continue;
             const out = ru.rescue(s, { attacker: p, defender, result, steam: steamHeld }, me);
             if (!out) continue;
             // A rescue may report under the rule that paid for it (a draw-back given by Wary or the sappers'

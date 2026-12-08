@@ -470,6 +470,15 @@
       text: 'The first time in a fight a trap would destroy it, it survives where it stood, and the trap stands. It attacks one rank lower.' },
     joinedFlesh: { name: 'The Joined Flesh', icon: 'i_joined', price: 10, flesh: true,
       text: 'Fights one rank higher beside another mutated soldier of yours, and one rank lower with none beside it.' },
+    // The Register's new flesh (docs/ACCESSIONS.md, docs/UNLOCKS_AUDIT.md 5.6): each sealed until its deed is done.
+    takenMantle: { name: 'The Taken Mantle', icon: 'i_mantle', price: 12, flesh: true, grief: 2,
+      text: 'When its attack destroys a horror that moves and outranks it, it takes that horror’s rank for the rest of the fight. Its fall costs 2 sanity more.' },
+    mirroredFlesh: { name: 'The Mirrored Flesh', icon: 'i_mirrored', price: 10, flesh: true,
+      text: 'The first time in a fight it attacks a horror that moves, it fights at its rank turned (a 7 as a 1, a 6 as a 2, a 2 as a 6). After that clash it fights one rank lower for the rest of the fight.' },
+    glassSkin: { name: 'The Glass Skin', icon: 'i_glass_skin', price: 10, flesh: true,
+      text: 'When it beats a horror that moves, attacking or defending, every hidden horror of that rank beside it is shown. It starts every fight face up.' },
+    manyMouths: { name: 'The Many Mouths', icon: 'i_many_mouths', price: 12, flesh: true, grief: 2,
+      text: 'When its attack wins, the highest shown horror beside it that moves and has a lower rank than its own falls too. It never draws back. Its fall costs 2 sanity more.' },
   };
   // Whether a mutation may join a soldier of this kind in this expedition, holding these: a mover; flesh, not one of the
   // Works' machines, for a flesh mutation; nothing it excludes; not one it holds already (a mutation never stacks).
@@ -4978,6 +4987,17 @@
   });
   Object.assign(RULE_NAMES, { borrowedLimbs: 'Borrowed Limbs', borrowedSkin: 'Borrowed Skin', echoFlesh: 'Echo Flesh', unseenMouth: 'The Unseen Mouth', emptyFlesh: 'Empty Flesh',
     theDeathless: 'The Deathless', hollowCarapace: 'The Hollow Carapace', blackAnatomy: 'The Black Anatomy', perfectSpecimen: 'The Perfect Specimen' });
+  // The Register's new flesh (js/occult.js). Every piece named is one the clash or the rule has shown.
+  Object.assign(FIRED, {
+    takenMantle: (e, o) => `The Taken Mantle: ${yo(e, o)} soldier takes the rank of the ${e.data.rank} it destroyed, for the rest of the fight.`,
+    mirroredFlesh: (e, o) => `The Mirrored Flesh: ${yo(e, o)} soldier fought as a ${e.data.turned}, and fights one rank lower for the rest of the fight.`,
+    glassSkin: (e, o) => e.data.kind === 'glassShown' ? `The Glass Skin: ${yo(e, o)} soldier starts face up.`
+      : `The Glass Skin: ${e.data.n === 1 ? 'a hidden horror' : e.data.n + ' hidden horrors'} of rank ${e.data.rank} beside ${yo(e, o)} soldier ${e.data.n === 1 ? 'is' : 'are'} shown.`,
+    manyMouths: (e, o, g) => `The Many Mouths: ${yo(e, o)} soldier devours ${e.side === o ? 'a' : 'your'} shown ${nm(g, e.ids[1])} beside it.`,
+  });
+  Object.assign(RULE_NAMES, { takenMantle: 'The Taken Mantle', mirroredFlesh: 'The Mirrored Flesh', glassSkin: 'The Glass Skin', manyMouths: 'The Many Mouths' });
+  Object.assign(FIRED_KIND, { glassSkin: 'reveal' });
+  Object.assign(RULE_ICON, { takenMantle: 'i_mantle', mirroredFlesh: 'i_mirrored', glassSkin: 'i_glass_skin', manyMouths: 'i_many_mouths' });
   FIRED.emergencyValve = (e, o) => `Emergency Valve: ${e.side === o ? 'your' : 'their'} engine vents its steam and draws back.`;
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'The Gatling Crank: a horror is held between two of your pieces.' : 'The Gatling Crank: one of your pieces is held between two of theirs.';

@@ -90,6 +90,7 @@ badges.
 |---|---|---|
 | B | The Curator's Shelf-Mark, the Watchman's Lamp, the Restorer's Thread, the Follower's Glass, the Moth-Mother's Wick, the Mourning Ring; the Trespass Warrant, the Broken Colours; the Stack Key, the Copyist's Gloves; the Sealed Muster-Roll, the Sounding Cane, the Warded Tome; the Medal for Gallantry, the Reaper's Ledger, the Parley Flag; the Quartermaster's Chit, the Bell-Rope, the Gambler's Rosary, the Burial Club Card; the Hearth-Stone, the Plumb-Line; the Grammar of Waking and the Book of Exchanges (lore); the Hunter's Covenant, the Night-Sexton's Bargain, the Wanderer's Oath and the Marshal Below (pacts); the Hand of Glory and its bargain, Take the bound thing | `js/accessions.js` (the fight), `js/run.js` (the descent), `test/accessions-b.test.js` |
 | C | The Thinned Veil, the Vigil's Frost, the Climber's Rope, the Spent Dream, the Headless Host (rites); the Lodger's Rent-Book, the Unpicker's Needle, the Mare's Bridle, the Twice-Told Tale, the Annotated Floor-Plan, the Garrison Diary | `js/rites.js` and `js/accessions.js` (the fight), `js/run.js` (placement, the descent), `test/accessions-c.test.js` |
+| D | The Taken Mantle, the Mirrored Flesh, the Glass Skin, the Many Mouths (mutations) | `js/occult.js` (the fight), the engine's growth (`js/engine.js`), `test/accessions-d.test.js` |
 
 Notes on batch B:
 
@@ -126,3 +127,18 @@ Notes on batch C:
   at the end of their turn (`reason: 'headless'`), on their host's printed ranks and its fallen, which lie face up.
 - The Annotated Floor-Plan and the Garrison Diary leave their choices on the map (`run.boons`, kinds `plan` and
   `lesson`); a plan is for its own floor only, and a room changes once.
+
+Notes on batch D:
+
+- Four flesh mutations, one copy each as every mutation, their power and drawback printed together; the Register deals
+  them in every mutation draw (`Run.openIds`), so the Reading Room, the Anatomist's Notes and the rest see them once
+  their deeds are done.
+- The Taken Mantle and the Mirrored Flesh mark the soldier for the fight (`combatMark.mantle`, `combatMark.mirror`),
+  set as the clash resolves; the engine's growth reads them, so the odds on screen and the horrors' search agree. The
+  marks are public once a clash has shown the soldier, and a hidden soldier's flesh stays its own.
+- The Mirrored Flesh turns its rank against a horror that moves only: a trap spends nothing (a 3 still clears it). A
+  7 turned is a 1, so its first clash is its weakest.
+- The Glass Skin shows the hidden horrors of the beaten one's rank beside it, attacking or defending (a power-up
+  reveal with its printed limit: beside it, that rank); it starts face up as Pale Hunger does.
+- The Many Mouths eats the highest shown horror beside it that moves and is lower than its rank (the Mantle's, if it
+  took one): two at a stroke, which is its own deed. It never draws back, as Gills and Predatory Limbs.
