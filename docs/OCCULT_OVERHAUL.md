@@ -449,7 +449,8 @@ What the table says, read with its sample (40 fights an arm: a difference under 
   falls, and the first horror to step in drowns; a soldier stood up again takes its pool with it (`dryPools`), and
   each reading's sanity can drop the mind below Lucid, where the flood stops spreading. Standing the dead up trades
   the Order's flood for the soldier: a real choice the Order already makes with its Raise, and one the bot does not
-  weigh. The same build on the Grand Army gains (56% to 63% on 32 seeds).
+  weigh. The same build on the Grand Army gains (56% to 63% on 32 seeds). The readings' half of this is settled
+  below (the owner's decision, 8 Dec 2026).
 - **The Living Minefield** (60% to 50%) gives its traps steps the bot spends early; the trap steps never attack, so the build's
   worth is in where a player walks them.
 - **Ritual builds** (the Choir, the Ritual Swarm) and **hybrids** sit level with their bare army in a fight; their
@@ -481,8 +482,8 @@ What the table says, read with its sample (40 fights an arm: a difference under 
 
 The Brood's lead grows (35% to 75%) and the pact officers gain (45% to 60%). The Order's two builds fall further
 (90% to 70% and 65%): each reading costs sanity, and the Order's flood spreads only while the mind is Lucid, so the
-expedition that is the foremost at rites pays for its readings with its flood. This is the overhaul's main open
-balance question; it is left for the owner (below).
+expedition that is the foremost at rites pays for its readings with its flood. This was the overhaul's main open
+balance question; the owner settled it (below).
 
 **Found and fixed while measuring.** A stack overflow: a resting engine (the Works' Walking Engine, the Barnacled)
 and a resting Stone Bones soldier each asked whether anything else could move, and asked each other without end.
@@ -501,8 +502,9 @@ unchanged; the everything fight runs at about 19 milliseconds a step. Tested in 
 **Decisions made here** (the owner's "go with your gut"): the Dig's find turns up something more a quarter of the
 time, as a free draft beside the find, never instead of it; the Binding drops a mutation the keeper cannot hold
 rather than turning it into another ability (a mutation is flesh, not training); Stone Bones rests after an attack,
-not after a move (above); the Order's flood and its risings stay as they are (a trade, not a fault); the lab gives a
-build its parts free, so it measures the parts and not their price.
+not after a move (above); a soldier stood up again still dries its pool, as the Order's card prints (the readings'
+cost to the flood was the owner's to settle, below); the lab gives a build its parts free, so it measures the parts
+and not their price.
 
 **Tests.** `test/occult-integration.test.js` (7 tests): the horrors' independence (108 cases), the Dig's finds, the
 grant registry, the occult statistics and the kept actions they count, the Binding with mutations, and the two still
@@ -515,7 +517,31 @@ walks traps early, reads rites in a fixed order); the builds' real strength is i
 between fights. Acquisition rates over whole descents were not measured in this pass beyond the bot descents'
 statistics; the sanity sweep now records each descent's occult rows for that.
 
-**For the owner.** The Order's readings against its flood (above): one way would let the Order's own readings (the
-Tide-Book's) leave the flood spreading at Steady as well as Lucid, so its rites and its flood work together; another
-is to leave it as a choice. Nothing was changed without the owner's word, since it reshapes the Order's doctrine.
+**The Order's readings and its flood (the owner's decision, 8 Dec 2026).** The flood's two lines (half sanity for a
+pool, Lucid for spreading) read the purse live, and the Tide-Book's readings are paid from it, so the more the Order
+read, the less its flood did. Four answers were tried on matched seeds (smart bot, 100 fights on Floor III and 60 on
+Floor V): the readings' price counted toward the flood ("credit"); a soldier stood up again keeps its pool; each reading
+spreads the flood once; and the first two together.
+
+| Win rate | Plain Order | Procession | Forbidden Choir |
+| --- | --- | --- | --- |
+| Floor III, before | 92% | 83% | 95% |
+| Floor III, credit | 92% | 89% | 95% |
+| Floor V, before | 88% | 65% | 73% |
+| Floor V, credit | 88% | 80% | 90% |
+
+Keeping the pool alone moved the Procession little (87% and 68%); spreading on a reading changed nothing (the bot
+reads before any pool has stood a turn); credit and kept pools together put the Procession above the plain Order
+(97% and 88%). The owner chose credit: **sanity spent on rites this fight still counts toward your flood** (the
+Order's card prints it). The flood reads the purse plus what the fight's readings paid and was not given back
+(`g.tideCredit`, kept by `tideCredit` in `js/run.js`: a reading adds what the purse gave, after the Gibbering Idol's
+refund and the Last Thought's 2 and never below 0; the Final Chapter's 2 and the Witness Below's returned stake take
+theirs back later), never above the limit
+(`Engine.floodSanity`, `Engine.floodHigh`, `Engine.floodLucid`). Only the flood reads it: the mind itself, the
+Reading Room, the Shaken lines and every other rule read the purse as it is. Losses, haunts and the rout lower the
+flood as before, and Raise still dries its pool, as printed. The plain Order, which reads no rites in the lab, is
+unchanged (92% and 88%); its flood fires as often as before (about 12 a fight), and the Procession's goes from about
+5 to 10. Tested in `test/expeditions.test.js` (the two lines, the limit, the horrors' view never carries it) and
+`test/occult-rites.test.js` (an Order reading keeps the flood Lucid; a loss lowers it; the Witness Below's and the Final
+Chapter's refunds take their share back; the Last Thought's 2 are never counted).
 
