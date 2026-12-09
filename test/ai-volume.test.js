@@ -47,6 +47,20 @@ test('the shield keeps the Cleared Aisle: no trap of the horrors\' moved onto a 
   }
 });
 
+// A raider that ends your first turn where it strikes the horrors' Volume takes it on your second unless a piece of
+// theirs strikes it first (9 Dec 2026). Board f2b, water at (2,2) and (3,2): your runner runs column 1 to (0,1), then
+// beats their 1 at (0,2), beside their Volume at (0,3), its two moves spent (the first-turn raid alone never sees it).
+// With a trap at (1,2) nothing of theirs strikes it there; with their 3 at (1,2), which beats a runner, it is answered.
+test('the shield counts a raider left where it strikes the Volume that nothing of theirs strikes first', () => {
+  const s = gameOn('f2b', { coord: 1 });
+  const lay = (at12, at07) => [['banner', 0, 3], ['captain', 1, 3], ['warlord', 0, 4], ['assassin', 0, 2], [at12, 1, 2], ['seer', 0, 0],
+    ['runner', 1, 6], ['runner', 1, 7], [at07, 0, 7]].map(([type, r, c]) => ({ type, r, c }));
+  const open = AI.volumeRaids(s, 'enemy', lay('mine', 'sapper'), AI.SHIELD.moves);
+  assert.ok(open.n > 0, 'unanswered');
+  assert.deepEqual(open.entries, [0 * s.cols + 2]);
+  assert.equal(raids(s, 'enemy', lay('sapper', 'mine')), 0, 'their 3 beside (0,2) answers it');
+});
+
 /* ---------- The defence in play ---------- */
 const piece = (id, owner, type, r, c, x) => Object.assign({ id, owner, type, r, c, alive: true, revealed: false, seen: null, mask: null, moved: false,
   movedFar: false, far: 0, steps: 0, lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: null, withdraws: 0, withdrawFrom: [] }, x || {});

@@ -60,9 +60,24 @@ from Terror 1 and 3 only), and the low-skill horrors had leaned on both. (docs/A
   armies often field nothing above a 5 (the Hymn Board's core is a 4, a 3, two 1s and a martyr), so your 6 (14 of its
   34 Volume captures) and your 7 have no answer there but traps. That is the armies' make-up (C.DETACHMENTS, the act 3
   cores), not their play, and is left for the owner.
-- **Seen, not yet answered:** early runner raids under the Grand Army's formations (Floor II seeds 27 and 39): the
-  setup's shield counts lone raiders, not two that move together; the threat count beside a square (`threatAt`) does
-  not yet count two moves of one piece.
+- **The raid of two turns** (js/ai.js `volumeRaids`): the shield took only a raid that strikes the Volume on your first
+  turn. Now a raider whose moves leave it where it strikes the Volume (beside it, or a runner down a clear line) with
+  nothing of theirs to strike it first counts too (Floor II seed 39: your runner beat their 1 beside the Volume with
+  its second move and took the Volume on turn 2). Seven of twenty Floor II layouts the shield had passed were open so;
+  every layout is still mended to none. Floor II 40 → 40 of 80 (6 fights flipped each way; seed 39 to the horrors),
+  Floor IV 22 → 23 of 40 (0 and 1). Setup costs 4 ms a fight instead of 1.
+- **The lines a move opens** (OBJ.breach): the Breach guard read your movers' ways to their back row as the board
+  stood, so a piece of theirs stepping out of your runner's column was never charged for the line it opened (Floor II
+  seed 63: their seer stepped aside on turn 2 and your runner stood on their back row unanswered). It now reads the
+  ways again for any move that opens or closes a line (the squares in a running piece's column or row, as well as
+  those beside the back row), and counts the turn after at half: a run along a row into a clear column, or down a line
+  one piece of theirs blocks that the runner beats. Floor II 40 → 41 of 80 (2 and 3: seeds 63 and 17 to the horrors,
+  two of their own Breach wins lost), Floor IV 22 → 21 of 40 (3 and 2; the bot's Breach wins 4 → 2).
+- **Kept though neutral against the bot**, as the two moves of one piece: each closes a hole a player could find and
+  play again and again, which the bot's average does not show. Together: being measured.
+- **Seen, not yet answered:** Floor II seed 27, your runner beating their 3 on the way to the Volume: an ability the
+  shield does not assume (abilities are hidden); the threat count beside a square (`threatAt`) does not yet count two
+  moves of one piece (Forward! is spent on the first turn in 66 of 80 fights, so it would matter little).
 
 ## The horrors' walls, and what they misread (9 Dec 2026, later still)
 The owner: "Continue to find ways to improve the AI." (docs/AI.md "The Volume's defence"; js/ai.js `RACE.walk`.)

@@ -294,6 +294,26 @@ test('the Breach: a piece of yours on their back row is attacked when an attack 
   assert.equal(R.move.attack, 'p1', 'the search strikes it too');
 });
 
+test('the Breach: a piece of theirs that steps out of a line your runner may run to their back row pays for the line it opens', () => {
+  // Their 1 at (1,3) stands in column 3, between your shown runner and the open square (0,3) of their back row; it
+  // beats no runner, so it guards nothing but the line. Stepping to (1,4) opens the column. With your runner in the
+  // column (4,3) the line it blocked was half a wall (your runner strikes it, then runs on the turn after: two steps);
+  // open, the runner arrives next turn. At (4,2) your runner runs along its row into the open column first (two steps).
+  // Either way half the line's weight (OBJ.breach.guard × near[2]). Stepping along the line, to (2,3), opens nothing.
+  // (9 Dec 2026: the guard read the lines as they stood, so a piece leaving one was never charged.)
+  for (const rc of [[4, 3], [4, 2]]) for (const skill of [1, 3]) {
+    const P = [['banner', 5, 0], ['mine', 5, 1], ['runner', rc[0], rc[1]], ['captain', 5, 3], ['sapper', 5, 5]];
+    const E = [['banner', 0, 0], ['mine', 0, 1], ['assassin', 1, 3], ['major', 1, 5], ['captain', 1, 1]];
+    const sc = combat => { const s = setup(P, E, combat, { turn: 'enemy' }); show(s, 'p2').moved = true;
+      return AI.scoreMoves(Engine.viewFor(s, 'enemy'), { profile: prof(skill), noise: false }); };
+    const a = sc({ breach: 1, coord: 1 }), b = sc({ coord: 1 });
+    const d = (r, c) => scoreOf(a, x => x.m.pieceId === 'e2' && x.m.r === r && x.m.c === c) - scoreOf(b, x => x.m.pieceId === 'e2' && x.m.r === r && x.m.c === c);
+    const W = AI.OBJ.breach.guard * AI.OBJ.breach.near[2];
+    assert.ok(Math.abs(d(1, 4) + W) < 1e-6, `${rc} skill ${skill}: stepping aside ${d(1, 4)}`);
+    assert.ok(Math.abs(d(2, 3)) < 1e-6, `${rc} skill ${skill}: along the line ${d(2, 3)}`);
+  }
+});
+
 test('the Breach: a safe arrival on their back row is taken; an arrival they can strike is worth less; their movers near my back row are guarded', () => {
   const P = [['banner', 5, 0], ['mine', 5, 1], ['captain', 4, 0], ['sapper', 3, 2], ['runner', 4, 2], ['assassin', 5, 2]];
   const E = [['banner', 0, 0], ['mine', 1, 0], ['colonel', 4, 5], ['major', 1, 2], ['runner', 0, 5], ['captain', 1, 1]];

@@ -2282,42 +2282,7 @@
       // steps over squares none of mine holds (theirs step aside), and a clear line for a kind that can run it.
       const near = OBJ.breach.near, sq = [];
       const theirMovers = oppAlive.filter(q => q.r !== theirRow && q.r >= 0 && pMover(q) > 0);
-      if (theirMovers.length) for (let c = 0; c < cols; c++) {
-        if (Engine.isLake(view, theirRow, c)) continue;
-        const D = new Array(view.rows * cols).fill(Infinity), qu = [theirRow * cols + c];
-        D[qu[0]] = 0;
-        for (let k = 0; k < qu.length; k++) {
-          const i = qu[k];
-          if (D[i] >= near.length - 1) continue;
-          const r = (i / cols) | 0, cc = i - r * cols;
-          for (const [dr, dc] of Engine.DIRS) {
-            const r2 = r + dr, c2 = cc + dc;
-            if (!Engine.inBounds(view, r2, c2) || Engine.isLake(view, r2, c2)) continue;
-            const j = r2 * cols + c2, o = grid[j];
-            if (D[j] !== Infinity || (o && o.owner === me)) continue;
-            D[j] = D[i] + 1; qu.push(j);
-          }
-        }
-        const list = [];
-        let tot = 0;
-        for (const q of theirMovers) {
-          const d = D[q.r * cols + q.c];
-          let a = d < near.length ? pMover(q) * near[d] : 0;
-          if (q.c === c && clearLine(q.r, q.c, theirRow, c)) a = Math.max(a, pReach(q, Math.abs(q.r - theirRow)));
-          if (a > 0) { list.push({ q, a }); tot += a; }
-        }
-        if (tot > 0) sq.push({ c, i: theirRow * cols + c, list, tot: Math.min(1, tot), sum: tot, cov: [] });
-      }
-      // Who of mine could answer an arrival there: a mover beside the square (not strapped down, not the piece it beat
-      // there), by the chance it beats or trades what arrived. A square one of mine holds is reached only by beating it
-      // (the Volume's own square is the guard layer's), so it counts by the chance the arriver beats the holder.
-      const beatC = new Map();
-      const beat = (g, q) => {
-        const k = g.id + '|' + q.id;
-        let x = beatC.get(k);
-        if (x === undefined) { x = 0; const dq = dist(q); for (const t in dq) { const r = code(g, q, g.type, t); if (r === 0 || r === 2 || r === 3) x += dq[t]; } beatC.set(k, x); }
-        return x;
-      };
+      // The chance q, attacking, beats o of mine standing on square index i.
       const winC = new Map();
       const wins = (q, o, i) => {
         const k = q.id + '|' + o.id + '|' + i;
@@ -2330,19 +2295,101 @@
         }
         return x;
       };
+      // Each square's holder once a piece p of mine has left square index F for T (F, T < 0: as it stands).
+      const holder = (i, F, T, p) => (i === T ? p : i === F ? null : grid[i]);
+      const lineFree = (r1, c1, r2, c2, F, T, p) => {
+        const dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1);
+        for (let r = r1 + dr, c = c1 + dc; r !== r2 || c !== c2; r += dr, c += dc) if (Engine.isLake(view, r, c) || holder(r * cols + c, F, T, p)) return false;
+        return true;
+      };
+      // The arrivals on the square of my back row in column c: by walking, a clear line down the column, or (9 Dec 2026)
+      // the next turn but one (as two steps): a run along its row into the column and down it, or down a line one piece
+      // of mine blocks, by the chance it beats that piece. A piece of mine that steps off a line opens it: the arrivals
+      // are read again with F left and T taken.
+      function arrivals(c, F, T, p) {
+        const D = new Array(view.rows * cols).fill(Infinity), qu = [theirRow * cols + c];
+        D[qu[0]] = 0;
+        for (let k = 0; k < qu.length; k++) {
+          const i = qu[k];
+          if (D[i] >= near.length - 1) continue;
+          const r = (i / cols) | 0, cc = i - r * cols;
+          for (const [dr, dc] of Engine.DIRS) {
+            const r2 = r + dr, c2 = cc + dc;
+            if (!Engine.inBounds(view, r2, c2) || Engine.isLake(view, r2, c2)) continue;
+            const j = r2 * cols + c2, o = holder(j, F, T, p);
+            if (D[j] !== Infinity || (o && o.owner === me)) continue;
+            D[j] = D[i] + 1; qu.push(j);
+          }
+        }
+        const list = [];
+        let tot = 0;
+        for (const q of theirMovers) {
+          if (p && q.r * cols + q.c === T) continue;
+          const d = D[q.r * cols + q.c];
+          let a = d < near.length ? pMover(q) * near[d] : 0;
+          if (q.c === c) {
+            const d = Math.abs(q.r - theirRow), dr = Math.sign(theirRow - q.r);
+            let b = -1, nb = 0;
+            for (let r = q.r + dr; r !== theirRow; r += dr) {
+              const i = r * cols + c;
+              if (Engine.isLake(view, r, c)) { nb = 9; break; }
+              const o = holder(i, F, T, p);
+              if (o) { if (o.owner !== me) { nb = 9; break; } nb++; b = i; }
+            }
+            if (!nb) a = Math.max(a, pReach(q, d));
+            else if (nb === 1 && a < pMover(q) * near[2]) a = Math.max(a, near[2] * pReach(q, d) * wins(q, holder(b, F, T, p), b));
+          }
+          else if (a < pMover(q) * near[2]) {
+            const turn = q.r * cols + c;
+            if (!Engine.isLake(view, q.r, c) && !holder(turn, F, T, p) && lineFree(q.r, q.c, q.r, c, F, T, p) && lineFree(q.r, c, theirRow, c, F, T, p))
+              a = Math.max(a, near[2] * pReach(q, Math.max(Math.abs(q.c - c), Math.abs(q.r - theirRow))));
+          }
+          if (a > 0) { list.push({ q, a }); tot += a; }
+        }
+        return { list, tot };
+      }
+      // A square changes column c's arrivals if a walk of near.length - 1 steps from it could pass it, or it stands in
+      // the column (its line), or in the row of a piece of theirs that may run into the column.
+      const runRows = new Set(theirMovers.filter(q => pReach(q, 2) > 0).map(q => q.r));
+      const touches = (c, i) => {
+        if (i < 0) return false;
+        const r = (i / cols) | 0, cc = i - r * cols;
+        return cc === c || Math.abs(r - theirRow) + Math.abs(cc - c) <= near.length - 1 || runRows.has(r);
+      };
+      const cols0 = [];
+      if (theirMovers.length) for (let c = 0; c < cols; c++) {
+        if (Engine.isLake(view, theirRow, c)) continue;
+        const { list, tot } = arrivals(c, -1, -1, null);
+        const x = { c, i: theirRow * cols + c, list, tot: Math.min(1, tot), sum: tot, cov: [] };
+        cols0.push(x);
+        if (tot > 0) sq.push(x);
+      }
+      // Who of mine could answer an arrival there: a mover beside the square (not strapped down, not the piece it beat
+      // there), by the chance it beats or trades what arrived. A square one of mine holds is reached only by beating it
+      // (the Volume's own square is the guard layer's), so it counts by the chance the arriver beats the holder.
+      const beatC = new Map();
+      const beat = (g, q) => {
+        const k = g.id + '|' + q.id;
+        let x = beatC.get(k);
+        if (x === undefined) { x = 0; const dq = dist(q); for (const t in dq) { const r = code(g, q, g.type, t); if (r === 0 || r === 2 || r === 3) x += dq[t]; } beatC.set(k, x); }
+        return x;
+      };
       const myMovers = view.pieces.filter(g => g.owner === me && g.alive && g.r >= 0 && INFO[g.type] && INFO[g.type].mover && !heldNow(g));
-      for (const x of sq) for (const g of myMovers) if (Math.abs(g.r - theirRow) + Math.abs(g.c - x.c) === 1) x.cov.push(g);
+      for (const x of cols0) for (const g of myMovers) if (Math.abs(g.r - theirRow) + Math.abs(g.c - x.c) === 1) x.cov.push(g);
       // The weight left unanswered on my back row once p has moved from square index F to T (T < 0: p fell; null p: as
       // it stands), with the piece of theirs `gone` taken off.
       const open = (F, T, p, gone) => {
         let v = 0;
         const tr = p && T >= 0 ? (T / cols) | 0 : -1, tc = p && T >= 0 ? T - tr * cols : -1;
         const pCovers = !!p && T >= 0 && INFO[p.type].mover && !heldNow(p);
-        for (const x of sq) {
+        for (const x of cols0) {
+          // The arrivals as p's move leaves the board (the lines it opens or closes), else as they stand.
+          const L = p && (touches(x.c, F) || touches(x.c, T)) ? arrivals(x.c, F, T, p) : x;
+          if (!(L.tot > 0)) continue;
           const o = p && x.i === T ? p : p && x.i === F ? null : grid[x.i];
           if (o && (o.owner !== me || o.type === 'banner')) continue;   // theirs already there (the save's), or my Volume
           let u = 0;
-          for (const { q, a } of x.list) {
+          for (const { q, a } of L.list) {
             if (q.id === gone) continue;
             const f = o ? wins(q, o, x.i) : 1;
             if (!(f > 0)) continue;
@@ -2356,7 +2403,15 @@
         return v;
       };
       const open0 = sq.length ? open(-1, -1, null, null) : 0;
-      BR = { myRow, theirRow, stand, standIds, sq, open, open0,
+      // The squares a move of mine may open a line from: in the column of a piece of theirs that may run, between it and
+      // my back row, or in its row (it runs along it into a column).
+      const lane = new Set();
+      for (const q of theirMovers) {
+        if (!(pReach(q, 2) > 0)) continue;
+        for (let r = Math.min(q.r, theirRow) + 1; r < Math.max(q.r, theirRow); r++) lane.add(r * cols + q.c);
+        for (let c = 0; c < cols; c++) if (c !== q.c) lane.add(q.r * cols + c);
+      }
+      BR = { myRow, theirRow, stand, standIds, sq, cols0, lane, open, open0,
         // No attack of mine reaches a piece of theirs standing there: the Volume is the only way left (the lottery's gate
         // is lifted for it).
         desperate: stand.length > 0 && !moves.some(x => x.attack && standIds.has(x.attack)) };
@@ -2368,8 +2423,8 @@
       if (!BR) return 0;
       let v = 0;
       const F = p.r * view.cols + p.c, T = m.r * view.cols + m.c;
-      if (BR.sq.length) {
-        const near = Math.abs(p.r - BR.theirRow) <= 1 || Math.abs(m.r - BR.theirRow) <= 1;
+      if (BR.cols0.length) {
+        const near = Math.abs(p.r - BR.theirRow) <= 1 || Math.abs(m.r - BR.theirRow) <= 1 || BR.lane.has(F) || BR.lane.has(T);
         const threat = !!ignoreId && BR.sq.some(x => x.list.some(e => e.q.id === ignoreId));
         if (!ignoreId) { if (near) v -= OBJ.breach.guard * (BR.open(F, T, p, null) - BR.open0); }
         else if (near || threat) {
@@ -4049,6 +4104,30 @@
     for (const t of ((s.mods && s.mods[opp]) || {}).pack || []) if (INFO[t] && INFO[t].mover) kinds.add(t);
     const entries = new Set();
     const toward = (r, c) => [vol.r + Math.sign(r - vol.r), vol.c + Math.sign(c - vol.c)];
+    // A raider that ends its first turn where it strikes the Volume (beside it, or a runner down a clear line) takes it
+    // on its second unless a piece of ours strikes it first: one beside it, or one that runs a clear line to it,
+    // beating or trading it (Engine.resolve on this world). The square beside the Volume it strikes along is an entry.
+    const mine = w.pieces.filter(p => p !== vol && INFO[p.type] && INFO[p.type].mover);
+    const answered = tp => mine.some(h => {
+      if (!h.alive) return false;
+      const d = Math.abs(h.r - tp.r) + Math.abs(h.c - tp.c);
+      if (d !== 1) {
+        if (h.r !== tp.r && h.c !== tp.c) return false;
+        if (Engine.stepReach(s.mods && s.mods[side], h.type) < d) return false;
+        const dr = Math.sign(tp.r - h.r), dc = Math.sign(tp.c - h.c);
+        for (let r = h.r + dr, c = h.c + dc; r !== tp.r || c !== tp.c; r += dr, c += dc) if (Engine.isLake(w, r, c) || Engine.pieceAt(w, r, c)) return false;
+      }
+      const res = Engine.resolve(w, h, tp);
+      return res === 'attacker' || res === 'both';
+    });
+    const strikes = tp => Engine.rawMoves(w, tp).some(m => m.attack === vol.id);
+    const ends = (tp, path) => {
+      if (!strikes(tp) || answered(tp)) return false;
+      const [er, ec] = toward(tp.r, tp.c);
+      entries.add(er * cols + ec);
+      for (const i of path) entries.add(i);
+      return true;
+    };
     function go(tp, left, path) {
       for (const m of Engine.rawMoves(w, tp)) {
         if (m.attack) {
@@ -4060,7 +4139,6 @@
             for (const i of path) entries.add(i);
             return true;
           }
-          if (left <= 1) continue;
           const res = Engine.resolve(w, tp, X);
           // A tie struck from its own zone: a friend stands beside it there, so a formation or the pack wins it.
           const tieWon = res === 'both' && INFO[tp.type].rank === INFO[X.type].rank && Engine.inZone(s, opp, tp.r, tp.c) &&
@@ -4068,15 +4146,16 @@
           if (res !== 'attacker' && !tieWon) continue;
           const r0 = tp.r, c0 = tp.c;
           X.alive = false; tp.r = X.r; tp.c = X.c;
-          const hit = go(tp, left - 1, path.concat([X.r * cols + X.c]));
+          const at = path.concat([X.r * cols + X.c]);
+          const hit = ends(tp, at) || (left > 1 && go(tp, left - 1, at));
           X.alive = true; tp.r = r0; tp.c = c0;
           if (hit) return true;
-        } else if (left > 1) {
+        } else {
           // A move that cannot end within reach of the Volume with the moves left is not tried.
-          if (tp.type !== 'runner' && Math.abs(m.r - vol.r) + Math.abs(m.c - vol.c) > 2 * (left - 1)) continue;
+          if (tp.type !== 'runner' && Math.abs(m.r - vol.r) + Math.abs(m.c - vol.c) > 2 * Math.max(0, left - 1) + 1) continue;
           const r0 = tp.r, c0 = tp.c;
           tp.r = m.r; tp.c = m.c;
-          const hit = go(tp, left - 1, path);
+          const hit = ends(tp, path) || (left > 1 && go(tp, left - 1, path));
           tp.r = r0; tp.c = c0;
           if (hit) return true;
         }
@@ -4351,7 +4430,7 @@
   return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, DISGUISE, faceDoubt, ONE_WORTH, resetCaches, growthHeld, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
-    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, profileFor, volumeRaids, HABIT, habitsOf,
+    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, OBJ, profileFor, volumeRaids, HABIT, habitsOf,
     // Combat rules: the pursuit, the objectives, the intention's clue
     OBJ, walkCost, walkInt, walkWalls, firstOnWalk, combatHeld, intentClue, publicClue, pressTarget, clueDue, clueKept, intentRefill, intentPool, turnTargets, chooseProd };
 });
