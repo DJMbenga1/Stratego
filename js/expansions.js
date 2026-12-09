@@ -65,6 +65,9 @@
     // Exploitation, the base rule made an ability (the owner, 9 Dec 2026: "Exploitation could become a unit ability").
     ability('exploitation', { name: 'Exploitation', text: 'Once a turn, when this piece attacks and destroys a horror that was already revealed, another piece of yours may step one square at once, without attacking. Decline (Z) passes it up. Each copy adds one a turn.' },
       { type: 'step', what: 'another piece' });
+    // The Spirit Trumpet, the Probe made a legendary relic (the owner, 9 Dec 2026; its action is js/combat.js). Behind a
+    // flag of its own as every newer relic is, so the classic rules (a test's comparison) draw as they did.
+    defineFlag('spiritTrumpet', { group: 'relic', name: 'The Spirit Trumpet', relic: 'spirit_trumpet', text: 'Once a turn, free, reveal a hidden horror beside a piece of yours, without attacking it.' });
 
     // Chain Scout: a Recon by its holder keeps another (called by the Recon draw in js/revisions.js and by the probe).
     Engine.afterRecon = function afterRecon(s, side, p, fx, list) {

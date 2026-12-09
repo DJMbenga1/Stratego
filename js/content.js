@@ -1533,7 +1533,7 @@
     // The Probe made a relic (the owner, 9 Dec 2026: "once per turn, you may reveal the identity of an adjacent horror
     // without fighting it"). Its rule is in js/combat.js. No sanity price and no count of the fight: the turn is its limit,
     // a copy each. The horrors never hold it.
-    spirit_trumpet: { name: 'The Spirit Trumpet', lore: 'A tin trumpet from a medium’s parlour, dented where it was dropped in fright. Held to a covered thing, it whispers what is underneath.', icon: 'r_spirit_trumpet', rarity: 'legendary', price: 190, tags: ['intel', 'probe'],
+    spirit_trumpet: { name: 'The Spirit Trumpet', lore: 'A tin trumpet from a medium’s parlour, dented where it was dropped in fright. Held to a covered thing, it whispers what is underneath.', icon: 'r_spirit_trumpet', rarity: 'legendary', price: 190, tags: ['intel', 'probe'], flag: 'spiritTrumpet',
       stack: { kind: 'add', line: n => `The Spirit Trumpet x${n}: ${times(n)} a turn, free, reveal a hidden horror beside a piece of yours.` },
       text: 'Once a turn, free, reveal a hidden horror beside a piece of yours, without attacking it.',
       works: 'A piece walked along their lines; attacks made on what it reveals.', against: 'A fight where none of your pieces reaches theirs.',
