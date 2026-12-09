@@ -8,6 +8,10 @@ elites and masters give all three, at a higher rarity. Tactics might be bought, 
 Action rites, mutations and abilities still give extra actions: sanity, rites and mutations are the world of
 exceptions.
 
+And, the owner, the same day: "If anything relics should be rarer but powerful, tactics should be relatively plentiful
+but require careful planning to make them work." So relics are few and each one changes the game (section 9), tactics
+are many and each one is small and asks for set-up (section 4.5), and the reward screens follow (section 7).
+
 Agreed earlier the same day (the chain, from the conversation that led here):
 
 1. **Go again** gives your turn's two actions back, by any pieces (those that acted included), and it stays the same
@@ -55,8 +59,9 @@ The rework is built on six principles. Every later section follows from them.
 3. **The output grows the engine.** A long chain earns more from the reward (section 7), so a good engine feeds itself.
 4. **Every part has a state you can see.** A tactic is ready or spent. The row shows what your engine can still do
    this turn, and readying a spent tactic is the resource you build around (section 4).
-5. **Few strong parts beat many weak ones.** Each pick should change how you play. Narrow relics and flat payments are
-   cut (section 9).
+5. **Relics are few and strong; tactics are many and small.** A relic changes how you play the whole descent, and you
+   hold a handful. A tactic does one small thing when you set it up, and you hold twenty. The power of a kit is in how
+   its tactics are arranged, not in any one of them. Narrow relics and flat payments are cut (section 9).
 6. **The engine can stall.** A wrong guess against a hidden horror ends the run of go agains. Reading the board is
    what keeps the engine going, so Stratego stays at the centre.
 
@@ -131,7 +136,42 @@ pushes cheap. The Order stays high and pushes free once a fight.
 **A tactic never readies another tactic.** That one rule makes loops impossible by construction. The loop guard
 (docs/ACTION_ECONOMY.md 15.3) stays as the backstop.
 
-### 4.5 What the horrors see
+### 4.5 What a tactic asks of you
+
+Tactics are plentiful, so each one has to be worth planning for. Every tactic follows five rules:
+
+1. **A small output.** One maneuver or one tactical action. Go again only behind a gamble (destroying a hidden horror)
+   or a price.
+2. **A condition that asks for set-up:** a rank, a position (beside, in a line, behind, within two squares), an order
+   ("after an attack this turn"), or the chain's count. A tactic that fires on its own every turn is a bad tactic.
+3. **An output that can meet another tactic's condition,** through the grammar (section 5). Sequencing the turn is the
+   puzzle.
+4. **Once a turn** (ready and spent, section 4.2). A tactic spent on a small moment is not ready for the big one,
+   so the order you act in decides what fires.
+5. **Rarity widens, it doesn't inflate.** Commons are narrow ("your 2, 3 or 4"); uncommons open a new trigger; rares
+   connect two triggers or bend a condition; legendaries print "each time". A rare is not a common with bigger
+   numbers.
+
+Drafts, to show the kind of planning meant:
+
+- *Pincer:* when a piece of yours takes a maneuver to a square beside a hidden horror another of yours already stands
+  beside, it gets a tactical action.
+- *Feint:* when an attack of yours draws back, a piece of yours beside that horror gets a tactical action.
+- *Second Wave:* when your chain reaches 4, a piece that has not acted this turn gets a tactical action.
+- *Relay:* when your 2, 3 or 4 takes a maneuver, another piece gets a maneuver.
+- *Overrun:* when a piece of yours destroys a hidden horror by attacking, go again. (Rare.)
+- *Hold Fast:* Play, if a piece of yours has not moved since your last turn: it gets a tactical action.
+
+With Relay, Pincer and Second Wave in your kit, and your 5 already beside a hidden horror:
+
+1. Your 3 takes a maneuver to the other side of that horror (link 1). Relay fires: another piece gets a maneuver.
+   Pincer fires: the 3 gets a tactical action.
+2. The 3 attacks the horror (link 2), and the other piece takes its maneuver (link 3).
+3. Your turn's tactical action (link 4). Second Wave fires: a piece that has not acted gets a tactical action (link 5).
+
+Step the 3 to a square no one flanks, and only Relay fires. Step a 2 first, and Relay is spent before the 3 moves.
+
+### 4.6 What the horrors see
 
 Tactics follow today's honesty rule for combo relics: a trigger that names a rank is yours alone (`seen: 'owner'`), so
 a hidden 3 that sets off a tactic does not tell the horrors it is a 2, 3 or 4. The horrors never hold tactics.
@@ -178,33 +218,40 @@ and go again gives two more actions to set off the rest. The 18 combo relics alr
 
 ## 7. Rewards
 
-### 7.1 The screen
+### 7.1 The screens
 
-After every won fight, three cards: **a piece, a tactic, a relic.**
+Tactics come from every win; relics come from masters.
 
-- **An ordinary win:** take **one**. A longest chain of **5 or more** in that fight lets you take **two**, and **8 or
-  more** all three.
-- **An elite or a master:** all three, by the richer tables (`C.ECONOMY_ODDS.elite`, the master's). A longest chain of
-  8 or more raises the tactic's rarity one step (if it can rise).
+| Fight | The screen | You take |
+| --- | --- | --- |
+| **Ordinary** | three tactics and a piece | **one**; a longest chain of **5 or more** in the fight, **two**; **8 or more**, **three** |
+| **Elite** | three tactics a rarity up, and a piece | a tactic **and** the piece; a chain of 8 or more, a second tactic |
+| **Master** | three relics (the master's table), three tactics a rarity up, and a piece | a relic, a tactic **and** the piece |
+
 - Passing everything pays half the silver, as today.
-
-This replaces the earlier proposal (silver at 5, a relic at 8, a rarity step at 12) and the ordinary-win alternation of
-docs/ARMY_PACE.md. Whether you take one or two is decided by your engine. A good engine grows faster, which is what
-building an engine should feel like. The playbot will tune the thresholds (5 and 8 are first guesses).
+- Whether you take one card or two is decided by your engine. A good engine grows faster, which is what building one
+  should feel like. The thresholds (5 and 8) are first guesses; the playbot tunes them.
+- This replaces the earlier proposal (silver at 5, a relic at 8, a rarity step at 12) and the ordinary-win alternation
+  of docs/ARMY_PACE.md.
+- Outside the screens, relics also come from the Antiquary (dear), events, the Dig's finds and the curio, as now
+  (section 9.4).
 
 ### 7.2 The numbers
 
-A descent is about 15 fights: six masters, and about nine ordinary fights and elites (docs/ROGUELIKE.md). If about 3
-are elites, the screens deal:
+A descent is about 15 fights: six masters, and about nine ordinary fights and elites (docs/ROGUELIKE.md). With about
+3 elites:
 
-| | Cards taken in a descent |
-| --- | ---: |
-| Masters and elites (all three each) | ~27 |
-| Ordinary wins, one each | ~6 |
-| Ordinary wins with a chain of 5 or 8 | up to ~12 more |
+| | Tactics | Relics | Pieces offered |
+| --- | ---: | ---: | ---: |
+| Starting kit | 1 | 1 (the expedition's own) | |
+| Ordinary wins (~6) | ~5 to 15 | 0 | 6 |
+| Elites (~3) | 3 to 6 | 0 | 3 |
+| Masters (6) | 6 | 6 | 6 |
+| The Antiquary, events, finds | | ~1 to 3 | |
+| **A descent** | **~15 to 28** | **~8 to 10** | 15 |
 
-So a descent ends with roughly 10 to 14 tactics, 8 to 12 relics, and the pieces you chose. Today it can take at most
-about 11 relics (docs/REWARD_SIM.md) and gains pieces faster than it can field them (docs/ARMY_PACE.md).
+Relics fall from at most about 11 today (docs/REWARD_SIM.md) to about 8, and each is much stronger. Tactics are the
+steady flow: one or more from every fight.
 
 ### 7.3 The piece card
 
@@ -242,29 +289,52 @@ relic.
 Every remaining relic gets one of four verdicts in the Relic Lab (tools/relic-lab, docs/RELIC_LAB.md): **keep**,
 **rework**, **merge**, **retire**. Its tests:
 
-1. Does it change how you play a fight or build your army? A flat payment does not.
-2. Does it connect to something: a rank, a theme, a tactic, the chain?
-3. Can it be said in one line of about 20 words?
+1. **Is it strong enough to build a descent around?** You hold about eight relics, so each one should change your
+   plan. A relic you'd forget you hold fails.
+2. Does it change how you play a fight or build your army? A flat payment does not.
+3. Does it connect to something: a rank, a theme, a tactic, the chain?
+4. Can it be said in one line of about 20 words?
+
+A relic that fails test 1 has three ways out: it becomes a tactic (if it was a small conditional action), it merges
+into a stronger relic with others of its kind, or it retires. **Relics have no commons.** The remaining relics are
+uncommon, rare and legendary.
 
 Claude proposes a verdict for every relic and the owner overrules any of them. The six silver and sanity relics kept
-for the Burglars' and the Order's builds (docs/COMBOS.md section 5) stay unless the owner says otherwise. Retired
-relics are paid back on load, as `C.RETIRED_RELICS` already does.
+for the Burglars' and the Order's builds (docs/COMBOS.md section 5) are tested like the rest: each either grows into a
+relic a Burglar or Order descent is built around, or merges. Retired relics are paid back on load, as
+`C.RETIRED_RELICS` already does.
 
-There's no target count; the tests decide. A likely result is 150 to 180 relics, each of which changes something.
+A descent sees about 25 relics offered (three at each master, the Antiquary, events), so a catalogue of **about 80 to
+100** keeps every descent different. Today there are 332.
 
-### 9.3 Engine relics (new)
+### 9.3 Relics worth building around
 
-About twenty relics that change how tactics and the chain work. They are the engine's tuning parts. Drafts:
+Two kinds. **Engine relics** change how tactics and the chain work. **Board relics** change Stratego's own rules for
+your army. Both should be strong enough that taking one changes your next ten picks. Drafts:
 
-- *The first tactic you spend each fight readies again.*
+Engine relics:
 - *Your tactics that give a maneuver give a tactical action instead.*
-- *The first time each turn your chain reaches 5, ready a spent tactic.*
-- *From link 5 of your chain, your attacks fight one rank higher.*
-- *Your first push each turn is free.*
-- *Tactics that trigger on a kill also trigger when your attack draws back.*
-- *When your chain reaches 6, recover 2 sanity.*
-- *When your chain reaches 8, a hidden horror beside the piece that acted last is revealed.*
-- *Your longest chain counts 2 more for the reward.*
+- *Go again gives you three actions, not two.*
+- *Your pushes cost 1 each, however many you make in a turn.*
+- *Your tactics ready as your turn begins, and again when your chain reaches 5.*
+- *A tactic's condition that names a rank also accepts the ranks either side of it (a 3 for a 2, 3 or 4).*
+- *From link 5 of your chain, your attacks fight one rank higher; from link 10, two.*
+- *When your chain reaches 8, every hidden horror beside your pieces is revealed.*
+- *Your longest chain counts double for the reward.*
+
+Board relics (the kind the catalogue already has at its best):
+- *Every horror that attacks a piece of yours is revealed before the clash.*
+- *Your pieces win tied attacks.*
+- *Your striking 1 strikes first against a 6 as well as the 7.*
+- The Spirit Trumpet, the Twin Glass, the Witch Bottle.
+
+### 9.4 Where relics come from
+
+- **Masters:** a choice of three, by the master's table, with its evolution card and legendary pity as today.
+- **The Antiquary,** at its prices; **events;** **the curio.**
+- **The Dig's finds,** as today. With relics rarer, the expedition that digs them up means more.
+- **The Burglars' fence** still sells and steals them.
+- **Not** ordinary wins or elites. Elites give rarer tactics instead.
 
 ## 10. The occult: the world of exceptions
 
@@ -363,13 +433,15 @@ Each has Claude's default. The first four shape everything else.
    the rare exception. *Default: yes.* Without it, tactics are piles of triggers, not an engine.
 2. **Pushing with sanity,** at a price rising 1, 2, 3 a turn. *Default: yes,* with Lucid's free push and Shaken's
    cheaper ones.
-3. **Rewards: take one, more for a long chain** (5: two, 8: three). Or a flat two of three. *Default: chain picks.*
+3. **Rewards** (section 7.1): ordinary wins offer three tactics and a piece, take one (a chain of 5: two; 8: three);
+   elites a tactic a rarity up and the piece; masters a relic, a tactic and the piece. Relics only from masters, the
+   Antiquary, events and finds. *Default: as written.*
 4. **Relics may change tactics** (ready them, strengthen them) but never give an action. *Default: yes.*
 5. **The piece card:** a recruit, or training once your roster fills your field. *Default: yes.*
 6. **Where tactics come from:** rewards, a starting tactic, forbidden tactics in the Reading Room, Drill at rest
    sites; not the trader. *Default: as listed.*
-7. **The relic audit:** Claude proposes every verdict and the owner overrules. *Default: yes,* with the six kept
-   silver and sanity relics kept.
+7. **The relic audit:** about 80 to 100 relics, no commons, each strong enough to build a descent around (section
+   9.2). Claude proposes every verdict and the owner overrules. *Default: yes.*
 8. **Information stays with relics** (Recon, reveals, the Spirit Trumpet). *Default: yes.*
 9. **Signatures stay** (G) and count as a link; each expedition gets one starting tactic. *Default: yes.*
 
@@ -383,6 +455,12 @@ Each has Claude's default. The first four shape everything else.
   forced to play a link. Measure: the frame audit and the time a turn takes at Normal.
 - **The Kennel and big fields.** More pieces make longer chains. Measure: longest chain by expedition; if needed, the
   thresholds rise with field size.
-- **Screen space.** Relics and tactics share one row, with no cap. Tokens only (text on hover and tap), copies on one
-  token with a count, and the row wraps. Checked at 860 px tall and below.
+- **A big kit to read.** Twenty or more tactics, each with a condition, is a lot to hold in mind. Planning is the point,
+  but the conditions must be quick to read: every tactic in the grammar's words, one line each, and its token lit or
+  dim. Measure: how many of a kit's tactics fire per fight in the playbot; a tactic that rarely fires is too narrow.
+- **Screen space.** Relics and tactics share one row, with no cap, and tactics will be most of it. Tokens only (text on
+  hover and tap), copies on one token with a count, relics first and tactics after a divider, and the row wraps.
+  Checked at 860 px tall and below.
+- **Relics too strong.** A relic built to change a descent can also end one. The power audit
+  (`tools/power-audit.js`) and the Battle Laboratory check each legendary against the floors it can come on.
 - **Saves.** Every action relic in a saved descent maps to a tactic; tested by loading old saves.
