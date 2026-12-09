@@ -101,18 +101,16 @@ test('Combat growth tracks wins in the fight and keeps the printed rank', () => 
   assert.equal(Engine.INFO[att.type].rank, 4);
 });
 
-test('Field Hospital provides a compatible survival ability and credit registers only while owned', () => {
+test('Field Hospital provides a compatible survival ability', () => {
   const run = Run.newRun({ seed: 47, start: 'grandarmy' });
   const candidate = Run.recruitRoomOffers(run, 'hospital')[0];
   const theme = Content.RECRUIT_ROOMS.hospital;
   assert.ok(theme.roles.includes(candidate.type));
   assert.ok(candidate.quirks.some(id => theme.abilities.includes(id) && Content.QUIRKS[id].fits(candidate.type)));
-  Run.openShop(run);
-  assert.equal(run.victoryCredit, undefined);
-  Run.giveRelic(run, 'letters_of_credit');
+  // Letters of Credit were retired with the silver trickles (docs/COMBOS.md section 5): a shop visit credits nothing.
   Run.giveRelic(run, 'twin_glass');
   Run.openShop(run);
-  assert.equal(run.victoryCredit, 4);
+  assert.equal(run.victoryCredit, undefined);
 });
 
 test('reserve priority is private, follows a save and skips active or absent pieces', () => {
@@ -267,7 +265,7 @@ test('The Clerk and Charter settle after the master card, before advancing once'
   let run = Run.newRun({ seed: 12, start: 'grandarmy' });
   run.act = 4;
   run.screen = 'reward';
-  run.pending = { options: [{ kind: 'relic', id: 'letters_of_credit' }], mixedReward: true, boss: true };
+  run.pending = { options: [{ kind: 'relic', id: 'relay_baton' }], mixedReward: true, boss: true };
   run.catalogOwed = { clerk: 1, specialist: 1 };
   const silver = run.silver;
   assert.ok(Run.chooseReward(run, 0));

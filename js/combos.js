@@ -1,0 +1,498 @@
+/* None of Us May Wake: the combo relics (docs/COMBOS.md).
+ *
+ * The owner, 9 Dec 2026: "we need way more of the game to be stuff like: when one of your rank 2,3,4 move, move another
+ * ... We want players to be able to combo, have huge turns where they move all of their pieces." Eighteen relics whose
+ * whole rule is an extra action, each on its own trigger: a rank's move, a kill by a rank, a hold in defence, a loss,
+ * a trap's kill, a count of attacks, the first turn, a small army, another relic's extra move. Built on the action
+ * economy (js/grants.js): every action they give is a grant in the registry, waits its turn on the pending list, and may
+ * be declined (Z).
+ *
+ * Each relic has a flag of its own in the group 'combo', a base rule on in every descent (js/grants.js standardFlags):
+ * dealt only while its flag is on (js/run.js relicOpen) and played only while it is (js/content.js relicEffects), so a
+ * descent under the classic rules never meets one. Each reads its copies through Engine.copies.
+ *
+ * How they chain. A source never triggers itself (js/grants.js grantBlocked), except where it says it goes on (the
+ * Cutler's Whetstone, the Domino Box, the Parade Mace, the Butcher's Bill, the Bandmaster's Metronome, and the marches
+ * below); a move made under one relic's action may trigger every other. Each is bounded by its own count (once a turn
+ * a copy) or by the pieces that have not moved this turn, so a turn of yours, which has no ceiling (Engine.uncapped),
+ * always ends.
+ *
+ * Marches. The relics that let many pieces move (the Reveille Bugle, the Regimental Fife, the Giant's Tooth, the Gilded
+ * Finial) arm one action at a time over a pool of pieces (extra.pool): each piece of the pool that moves arms the next,
+ * until the pool is spent or you decline (Z), which ends the march.
+ *
+ * First thing on your next turn. A counter earned on the horrors' turn (the Fencing Master's Glove, the Widow's Pocket
+ * Pistol, the Snare-Setter's Flag) waits in the side's memo and is armed as your turn begins (the engine's turnBegun
+ * event), before your two actions.
+ *
+ * Honesty. A rule whose lock or trigger turns on a hidden piece's rank (a 2, 3 or 4 that moved; your pieces of lower
+ * rank) arms its action ownerOnly and reports to you alone: the horrors' view never holds it (js/engine.js viewFor). */
+(function (root, factory) {
+  const install = factory();
+  if (typeof module === 'object' && module.exports) module.exports = install;
+  else install(root.FD.Engine);
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  return function install(Engine) {
+    if (Engine.COMBO_RELICS) return Engine;
+    const { INFO, defineRule, defineFlag, defineGrant, opponent } = Engine;
+
+    /* ---------- The flags ---------- */
+    const COMBO_RELICS = {};
+    function combo(id, relic, name, text) {
+      defineFlag(id, { group: 'combo', name, relic, text });
+      COMBO_RELICS[relic] = id;
+    }
+    combo('relayBaton', 'relay_baton', 'The Relay Baton', 'When one of your 2s, 3s or 4s moves, another piece may move.');
+    combo('skirmishDrum', 'skirmish_drum', 'The Skirmishers’ Side Drum', 'When one of your 1s or 2s moves, another 1 or 2 may move or attack.');
+    combo('secondsCard', 'seconds_card', 'The Duelling Second’s Card', 'When an attack of yours loses or draws back, a piece beside that horror may attack it.');
+    combo('reveilleBugle', 'reveille_bugle', 'The Reveille Bugle', 'On your first turn of each fight, every mover may step one square.');
+    combo('regimentalFife', 'regimental_fife', 'The Regimental Fife', 'When a piece moves without attacking, the pieces that stood beside it may step after it.');
+    combo('snareFlag', 'snare_flag', 'The Snare-Setter’s Flag', 'When a trap of yours destroys a horror, a piece near it attacks first thing next turn.');
+    combo('sabreKnot', 'sabre_knot', 'The Sabre Knot', 'When a 6 or 7 destroys a horror, a lower rank may move and attack.');
+    combo('fencingGlove', 'fencing_glove', 'The Fencing Master’s Glove', 'When a 4 or 5 holds against an attack, a lower rank attacks first thing next turn.');
+    combo('widowsPistol', 'widows_pistol', 'The Widow’s Pocket Pistol', 'When a horror’s attack destroys a piece of yours, a piece beside it attacks it first thing next turn.');
+    combo('cutlersWhetstone', 'cutlers_whetstone', 'The Cutler’s Whetstone', 'When a 5 destroys a horror, it attacks again, and goes on while it wins.');
+    combo('giantsTooth', 'giants_tooth', 'The Giant’s Tooth', 'When a piece destroys a higher rank, every other mover may step one square.');
+    combo('rearguardFlask', 'rearguard_flask', 'The Rearguard’s Flask', 'With six movers or fewer, each turn begins with a move or attack.');
+    combo('metronome', 'metronome', 'The Bandmaster’s Metronome', 'Every second attack in a turn, another piece may move or attack.');
+    combo('gildedFinial', 'gilded_finial', 'The Gilded Finial', 'When your 7 destroys a horror, every piece within two squares may move or attack.');
+    combo('dominoBox', 'domino_box', 'The Domino Box', 'A kill lets the next rank down move or attack, and so on down.');
+    combo('doubleStruck', 'double_struck_medal', 'The Double-Struck Medal', 'The first extra move each turn is followed by another.');
+    combo('paradeMace', 'parade_mace', 'The Parade Mace', 'Every move is followed by a move by another piece.');
+    combo('butchersBill', 'butchers_bill', 'The Butcher’s Bill', 'Every horror destroyed by attacking lets another piece move or attack.');
+    // Not a relic: every relic whose rule gives a move weighs C.ACTION_WEIGHT in each draw (js/run.js relicDraw). A base
+    // rule like the rest; the classic rules (a test's comparison) draw as they did.
+    defineFlag('actionDraw', { group: 'combo', name: 'Action relics come more often',
+      text: 'Every relic that gives extra moves weighs twice as much in each relic draw.' });
+
+    /* ---------- The grants they give (js/grants.js registry) ---------- */
+    // A relay or a drum may set off its own next copy (each copy once a turn): two Batons pass the move on twice.
+    defineGrant('relayBaton', { type: 'move', origin: 'relic', what: 'a piece that has not moved this turn', selfChain: true });
+    defineGrant('skirmishDrum', { type: 'act', origin: 'relic', what: 'another 1 or 2 that has not moved this turn', selfChain: true });
+    defineGrant('secondsCard', { type: 'strike', origin: 'relic', what: 'a piece beside the horror that held' });
+    defineGrant('reveilleBugle', { type: 'step', origin: 'relic', what: 'each mover in turn', selfChain: true });
+    defineGrant('regimentalFife', { type: 'step', origin: 'relic', what: 'each piece that stood beside the mover', selfChain: true });
+    defineGrant('snareFlag', { type: 'strike', origin: 'relic', what: 'a piece within two squares of the trap' });
+    defineGrant('sabreKnot', { type: 'advance', origin: 'relic', what: 'a piece of lower rank' });
+    defineGrant('fencingGlove', { type: 'strike', origin: 'relic', what: 'a piece of lower rank near the one that held' });
+    defineGrant('widowsPistol', { type: 'strike', origin: 'relic', what: 'a piece beside the horror' });
+    defineGrant('cutlersWhetstone', { type: 'strike', origin: 'relic', what: 'the 5 that won', selfChain: true });
+    defineGrant('giantsTooth', { type: 'step', origin: 'relic', what: 'each other mover in turn', selfChain: true });
+    defineGrant('rearguardFlask', { type: 'act', origin: 'relic', what: 'any piece' });
+    defineGrant('metronome', { type: 'act', origin: 'relic', what: 'a piece that has not moved this turn', selfChain: true });
+    defineGrant('gildedFinial', { type: 'act', origin: 'relic', what: 'each piece within two squares of the 7 in turn', selfChain: true });
+    defineGrant('dominoBox', { type: 'act', origin: 'relic', what: 'a piece of the next rank down', selfChain: true });
+    defineGrant('doubleStruck', { type: 'act', origin: 'relic', what: 'a piece that has not moved this turn' });
+    defineGrant('paradeMace', { type: 'move', origin: 'relic', what: 'a piece that has not moved this turn', selfChain: true });
+    defineGrant('butchersBill', { type: 'act', origin: 'relic', what: 'a piece that has not moved this turn', selfChain: true });
+
+    /* ---------- Helpers ---------- */
+    const copies = (s, side, k) => Math.min(Engine.MANY, Engine.copies(s.mods[side], k));
+    const turnKey = (s, side) => (s.moves && s.moves[side]) || 0;
+    const battleTurn = (s, side) => s.phase === 'battle' && s.turn === side;
+    const memoOf = (s, side) => (s.memo && s.memo[side]) || {};
+    const printed = p => (p && INFO[p.type] && INFO[p.type].rank) || 0;
+    const onBoard = p => !!(p && p.alive && !p.piled && p.r >= 0);
+    const isMover = p => onBoard(p) && !!(INFO[p.type] && INFO[p.type].mover);
+    const steps = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
+    const moved = (s, side, id) => ((s.movedThisTurn && s.movedThisTurn[side]) || []).indexOf(id) >= 0;
+    // The movers of a side that have not moved this turn, by id.
+    const fresh = (s, side, pred) => s.pieces.filter(q => q.owner === side && isMover(q) && !moved(s, side, q.id) && (!pred || pred(q))).map(q => q.id).sort();
+    const besideOf = (s, at, side) => Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, at.r + dr, at.c + dc)).filter(q => q && q.alive && q.owner === side);
+    const slotTaken = (s, side) => !!(s.extra[side] && (s.extra[side].armed || s.extra[side].primed));
+    // Whether a source may grant now: the grant system's policy, or (a hand-built fight with no grants flag) the old
+    // single slot, which a second extra move would overwrite.
+    const blocked = (s, side, src, ctx) => Engine.grantBlocked(s, side, src, ctx, slotTaken(s, side) || !!(ctx && ctx.extra));
+    // This turn's count of a rule's firings, and this fight's (memo cb_<id>, public: the relics are).
+    function tally(s, side, id) {
+      const m = memoOf(s, side)['cb_' + id];
+      return { turn: m && m.key === turnKey(s, side) ? m.turn || 0 : 0, fight: (m && m.fight) || 0 };
+    }
+    function tallied(s, side, id, fx) {
+      const t = tally(s, side, id);
+      fx.memo(side, 'cb_' + id, { key: turnKey(s, side), turn: t.turn + 1, fight: t.fight + 1 }, true);
+    }
+    const spentThisTurn = (s, side, id) => tally(s, side, id).turn >= copies(s, side, id);
+    /* Arm the extras a rule gives, each checked first: an extra with no legal move under its lock is left out, so one
+     * that could not be taken never spends the others (the engine refuses every arm of a firing if one is refused).
+     * Without the grant system one at most (the single slot). Returns how many were armed. */
+    function give(s, side, fx, extras) {
+      let n = 0;
+      for (const x of extras) {
+        if (n && !Engine.grantsOn(s, side)) break;
+        if (Engine.armRefusal(s, side, x)) continue;
+        fx.arm(side, x);
+        n++;
+      }
+      return n;
+    }
+    // A march: one action at a time over a pool of pieces (extra.pool); the first armed here.
+    function march(s, side, fx, src, ids, shape) {
+      if (!ids.length) return 0;
+      return give(s, side, fx, [Object.assign({ src, lock: { among: ids.slice() }, pool: ids.slice(), optional: true }, shape)]);
+    }
+    // The next step of a march, after a move made under it: the pool's pieces that have not moved, still standing.
+    function marchOn(s, side, fx, ctx) {
+      const x = ctx.extra;
+      if (!x || !Array.isArray(x.pool) || !battleTurn(s, side)) return 0;
+      const rest = x.pool.filter(id => { const q = Engine.byId(s, id); return isMover(q) && q.owner === side && !moved(s, side, id); });
+      if (!rest.length) return 0;
+      const next = Object.assign({}, x, { lock: { among: rest }, pool: rest });
+      for (const k of ['armed', 'gid', 'primed']) delete next[k];
+      return give(s, side, fx, [next]);
+    }
+    const ACT = { type: 'act' };
+    const MOVE = { type: 'move', noAttack: true };
+    const STEP = { type: 'step', oneStep: true, noAttack: true };
+    const STRIKE = { type: 'strike', attackOnly: true };
+    // The extras a side earned on the other side's turn, armed as its own begins (memo cb_<id>_due: a list).
+    const dueKey = id => 'cb_' + id + '_due';
+    function owe(s, side, fx, id, entry) {
+      const due = (memoOf(s, side)[dueKey(id)] || []).slice();
+      if (due.length >= copies(s, side, id)) return false;
+      due.push(entry);
+      fx.memo(side, dueKey(id), due);
+      return true;
+    }
+    function payDue(s, side, fx, id, extraOf) {
+      const due = memoOf(s, side)[dueKey(id)];
+      if (!due || !due.length) return null;
+      fx.memo(side, dueKey(id), null);
+      const extras = due.map(extraOf).filter(Boolean);
+      const n = extras.length ? give(s, side, fx, extras) : 0;
+      // A counter with no attack to make lapses unsaid (clearing the list is this firing's effect).
+      return n ? { data: { kind: 'counter', n } } : undefined;
+    }
+
+    /* ---------- The Relay Baton (common) ----------
+     * When one of your 2s, 3s or 4s moves (any move, an attack too), another piece of yours that has not moved this turn
+     * may move, no attack. Once a turn a copy. Owner-only: the trigger says the mover's rank. */
+    defineRule({
+      id: 'relayBaton', mod: 'relayBaton', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover, r = printed(p);
+        if (ctx.side !== side || !battleTurn(s, side) || r < 2 || r > 4 || spentThisTurn(s, side, 'relayBaton') || blocked(s, side, 'relayBaton', ctx)) return;
+        if (!give(s, side, fx, [Object.assign({ src: 'relayBaton', lock: 'different', ownerOnly: true, optional: true }, MOVE)])) return;
+        tallied(s, side, 'relayBaton', fx);
+        return { ids: [p.id], data: { kind: 'relay' } };
+      } },
+    });
+
+    /* ---------- The Skirmishers' Side Drum (common) ----------
+     * When one of your 1s or 2s moves, another 1 or 2 of yours that has not moved this turn may move or attack. Once a
+     * turn a copy. Owner-only. */
+    defineRule({
+      id: 'skirmishDrum', mod: 'skirmishDrum', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover, r = printed(p);
+        if (ctx.side !== side || !battleTurn(s, side) || r < 1 || r > 2 || spentThisTurn(s, side, 'skirmishDrum') || blocked(s, side, 'skirmishDrum', ctx)) return;
+        const ids = fresh(s, side, q => q.id !== p.id && printed(q) >= 1 && printed(q) <= 2);
+        if (!ids.length || !give(s, side, fx, [Object.assign({ src: 'skirmishDrum', lock: { among: ids }, ownerOnly: true, optional: true }, ACT)])) return;
+        tallied(s, side, 'skirmishDrum', fx);
+        return { ids: [p.id], data: { kind: 'drum' } };
+      } },
+    });
+
+    /* ---------- The Duelling Second's Card (common) ----------
+     * When an attack of yours loses (your piece falls) or draws back, a piece of yours beside that horror that has not
+     * moved this turn may attack that horror at once. Once a turn a copy. Public: the clash revealed both. */
+    defineRule({
+      id: 'secondsCard', mod: 'secondsCard', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        if (ctx.side !== side || !battleTurn(s, side) || !ctx.attack) return;
+        if (ctx.attackResult !== 'defender' && ctx.attackResult !== 'withdrew') return;
+        const h = Engine.byId(s, ctx.defenderId);
+        if (!onBoard(h) || h.owner === side || spentThisTurn(s, side, 'secondsCard') || blocked(s, side, 'secondsCard', ctx)) return;
+        const ids = besideOf(s, h, side).filter(q => isMover(q) && !moved(s, side, q.id)).map(q => q.id).sort();
+        if (!ids.length || !give(s, side, fx, [Object.assign({ src: 'secondsCard', lock: { among: ids }, targetId: h.id, optional: true }, STRIKE)])) return;
+        tallied(s, side, 'secondsCard', fx);
+        return { ids: [h.id], data: { kind: 'second' } };
+      } },
+    });
+
+    /* ---------- The Reveille Bugle (common) ----------
+     * On your first turn of each fight (your first n turns with n copies), before your two actions, your movers may each
+     * step one square, no attack, one after another. Decline (Z) ends the march. */
+    function reveille(s, side, fx) {
+      if (!battleTurn(s, side) || turnKey(s, side) >= copies(s, side, 'reveilleBugle')) return;
+      const ids = fresh(s, side);
+      if (!march(s, side, fx, 'reveilleBugle', ids, STEP)) return;
+      return { ids: [], data: { kind: 'reveille', n: ids.length } };
+    }
+    defineRule({
+      id: 'reveilleBugle', mod: 'reveilleBugle', seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) { return reveille(s, side, fx); },
+        turnBegun(s, ctx, side, fx) { if (ctx.side === side) return reveille(s, side, fx); },
+        afterMove(s, ctx, side, fx) {
+          if (ctx.side !== side || !ctx.extra || ctx.extra.src !== 'reveilleBugle') return;
+          if (marchOn(s, side, fx, ctx)) return { ids: [], data: { kind: 'march' } };
+        },
+      },
+    });
+
+    /* ---------- The Regimental Fife (common) ----------
+     * When one of your pieces moves without attacking, each piece of yours that stood beside the square it left and has
+     * not moved this turn may step one square, no attack, one after another. Once a turn a copy. */
+    defineRule({
+      id: 'regimentalFife', mod: 'regimentalFife', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        if (ctx.side !== side || !battleTurn(s, side)) return;
+        if (ctx.extra && ctx.extra.src === 'regimentalFife') { if (marchOn(s, side, fx, ctx)) return { ids: [], data: { kind: 'march' } }; return; }
+        const p = ctx.mover;
+        if (ctx.attack || !p || !p.alive || !ctx.from || spentThisTurn(s, side, 'regimentalFife') || blocked(s, side, 'regimentalFife', ctx)) return;
+        const at = { r: ctx.from[0], c: ctx.from[1] };
+        const ids = besideOf(s, at, side).filter(q => q.id !== p.id && isMover(q) && !moved(s, side, q.id)).map(q => q.id).sort();
+        if (!march(s, side, fx, 'regimentalFife', ids, STEP)) return;
+        tallied(s, side, 'regimentalFife', fx);
+        return { ids: [p.id], data: { kind: 'fife', n: ids.length } };
+      } },
+    });
+
+    /* ---------- The Snare-Setter's Flag (common) ----------
+     * When one of your traps destroys a horror, a piece of yours within two squares of that trap may attack first thing
+     * on your next turn (at once, should it happen on yours). Once a round a copy. */
+    const flagStrike = (s, side, at) => {
+      const ids = s.pieces.filter(q => q.owner === side && isMover(q) && steps(q, at) <= 2).map(q => q.id).sort();
+      return ids.length ? Object.assign({ src: 'snareFlag', lock: { among: ids }, optional: true }, STRIKE) : null;
+    };
+    defineRule({
+      id: 'snareFlag', mod: 'snareFlag', seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const t = ctx.killer, h = ctx.piece;
+          if (!t || t.type !== 'mine' || t.owner !== side || !h || h.owner === side || s.phase !== 'battle') return;
+          const at = { r: t.r, c: t.c };
+          if (battleTurn(s, side)) {
+            if (spentThisTurn(s, side, 'snareFlag')) return;
+            const x = flagStrike(s, side, at);
+            if (!x || !give(s, side, fx, [x])) return;
+            tallied(s, side, 'snareFlag', fx);
+            return { ids: [t.id], data: { kind: 'counter', n: 1 } };
+          }
+          if (owe(s, side, fx, 'snareFlag', at)) return { ids: [t.id], data: { kind: 'owed' } };
+        },
+        turnBegun(s, ctx, side, fx) { if (ctx.side === side) return payDue(s, side, fx, 'snareFlag', at => flagStrike(s, side, at)); },
+      },
+    });
+
+    /* ---------- The Sabre Knot (uncommon) ----------
+     * When one of your 6s or 7s destroys a horror by attacking, a piece of yours of lower rank that has not moved this
+     * turn may move or attack; after a move, it may attack too (an Advance). Once a turn a copy. Owner-only. */
+    defineRule({
+      id: 'sabreKnot', mod: 'sabreKnot', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover, r = printed(p);
+        if (ctx.side !== side || !battleTurn(s, side) || r < 6 || ctx.attackResult !== 'attacker' || spentThisTurn(s, side, 'sabreKnot') || blocked(s, side, 'sabreKnot', ctx)) return;
+        const ids = fresh(s, side, q => q.id !== p.id && printed(q) < r);
+        if (!ids.length || !give(s, side, fx, [{ src: 'sabreKnot', type: 'advance', lock: { among: ids }, ownerOnly: true, optional: true,
+          then: Object.assign({ optional: true }, STRIKE) }])) return;
+        tallied(s, side, 'sabreKnot', fx);
+        return { ids: [p.id], data: { kind: 'sabre' } };
+      } },
+    });
+
+    /* ---------- The Fencing Master's Glove (uncommon) ----------
+     * When a horror attacks one of your 4s or 5s and falls, a piece of yours of lower rank within two squares of your
+     * piece may attack first thing on your next turn. Once a round a copy. Owner-only: the lock names lower ranks. */
+    const riposte = (s, side, due) => {
+      const d = Engine.byId(s, due.by), at = onBoard(d) ? d : due;
+      const ids = s.pieces.filter(q => q.owner === side && isMover(q) && q.id !== due.by && printed(q) < due.rank && steps(q, at) <= 2).map(q => q.id).sort();
+      return ids.length ? Object.assign({ src: 'fencingGlove', lock: { among: ids }, ownerOnly: true, optional: true }, STRIKE) : null;
+    };
+    defineRule({
+      id: 'fencingGlove', mod: 'fencingGlove', seen: 'owner',
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const d = ctx.defender, a = ctx.attacker;
+          if (!d || !a || d.owner !== side || a.owner === side || ctx.result !== 'defender' || s.phase !== 'battle') return;
+          const r = printed(d);
+          if (r < 4 || r > 5) return;
+          if (owe(s, side, fx, 'fencingGlove', { by: d.id, rank: r, r: d.r, c: d.c })) return { ids: [d.id], data: { kind: 'owed' } };
+        },
+        turnBegun(s, ctx, side, fx) { if (ctx.side === side) return payDue(s, side, fx, 'fencingGlove', due => riposte(s, side, due)); },
+      },
+    });
+
+    /* ---------- The Widow's Pocket Pistol (uncommon) ----------
+     * When a horror's attack destroys one of your pieces, a piece of yours beside that horror may attack it first thing on
+     * your next turn. Once a round a copy. Public. */
+    const pistol = (s, side, due) => {
+      const h = Engine.byId(s, due.at);
+      if (!onBoard(h) || h.owner === side) return null;
+      const ids = besideOf(s, h, side).filter(isMover).map(q => q.id).sort();
+      return ids.length ? Object.assign({ src: 'widowsPistol', lock: { among: ids }, targetId: h.id, optional: true }, STRIKE) : null;
+    };
+    defineRule({
+      id: 'widowsPistol', mod: 'widowsPistol', seen: 'all',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, k = ctx.killer;
+          if (!p || p.owner !== side || !k || k.owner === side || !ctx.attacked || ctx.cause !== 'fight' || s.phase !== 'battle' || battleTurn(s, side)) return;
+          if (owe(s, side, fx, 'widowsPistol', { at: k.id })) return { ids: [p.id], data: { kind: 'owed' } };
+        },
+        turnBegun(s, ctx, side, fx) { if (ctx.side === side) return payDue(s, side, fx, 'widowsPistol', due => pistol(s, side, due)); },
+      },
+    });
+
+    /* ---------- The Cutler's Whetstone (uncommon) ----------
+     * When one of your 5s destroys a horror by attacking, it may attack again at once, and again after each attack it
+     * wins under it. Once a turn a copy (a run goes on as long as it wins). Public: the clash revealed it. */
+    defineRule({
+      id: 'cutlersWhetstone', mod: 'cutlersWhetstone', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || printed(p) !== 5 || !onBoard(p) || ctx.attackResult !== 'attacker') return;
+        const goingOn = !!(ctx.extra && ctx.extra.src === 'cutlersWhetstone');
+        if (!goingOn && (spentThisTurn(s, side, 'cutlersWhetstone') || blocked(s, side, 'cutlersWhetstone', ctx))) return;
+        if (!give(s, side, fx, [Object.assign({ src: 'cutlersWhetstone', lock: { only: p.id }, optional: true }, STRIKE)])) return;
+        if (!goingOn) tallied(s, side, 'cutlersWhetstone', fx);
+        return { ids: [p.id], data: { kind: goingOn ? 'again' : 'whet' } };
+      } },
+    });
+
+    /* ---------- The Giant's Tooth (uncommon) ----------
+     * When one of your pieces destroys a horror of higher rank by attacking (a striking 1 on a 7 counts), every other
+     * mover of yours that has not moved this turn may step one square, no attack, one after another. Once a turn a copy. */
+    defineRule({
+      id: 'giantsTooth', mod: 'giantsTooth', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        if (ctx.side !== side || !battleTurn(s, side)) return;
+        if (ctx.extra && ctx.extra.src === 'giantsTooth') { if (marchOn(s, side, fx, ctx)) return { ids: [], data: { kind: 'march' } }; return; }
+        const p = ctx.mover, foe = INFO[ctx.defeated];
+        if (ctx.attackResult !== 'attacker' || !foe || !foe.mover || foe.rank <= printed(p) || spentThisTurn(s, side, 'giantsTooth') || blocked(s, side, 'giantsTooth', ctx)) return;
+        const ids = fresh(s, side, q => q.id !== p.id);
+        if (!march(s, side, fx, 'giantsTooth', ids, STEP)) return;
+        tallied(s, side, 'giantsTooth', fx);
+        return { ids: [p.id], data: { kind: 'giant', n: ids.length } };
+      } },
+    });
+
+    /* ---------- The Rearguard's Flask (uncommon) ----------
+     * While six or fewer of your movers stand, each of your turns begins with a move or attack by any piece of yours.
+     * Each copy adds one. */
+    const REARGUARD = 6;
+    function rearguard(s, side, fx) {
+      if (!battleTurn(s, side)) return;
+      const left = s.pieces.filter(q => q.owner === side && q.alive && INFO[q.type] && INFO[q.type].mover).length;
+      if (!left || left > REARGUARD) return;
+      const n = copies(s, side, 'rearguardFlask');
+      const got = give(s, side, fx, Array.from({ length: Math.min(n, left) }, () => Object.assign({ src: 'rearguardFlask', optional: true }, ACT)));
+      if (got) return { ids: [], data: { kind: 'rearguard', n: got } };
+    }
+    defineRule({
+      id: 'rearguardFlask', mod: 'rearguardFlask', seen: 'all',
+      on: {
+        fightStart(s, ctx, side, fx) { return rearguard(s, side, fx); },
+        turnBegun(s, ctx, side, fx) { if (ctx.side === side) return rearguard(s, side, fx); },
+      },
+    });
+    Engine.REARGUARD = REARGUARD;
+
+    /* ---------- The Bandmaster's Metronome (rare) ----------
+     * Every second attack you make in a turn, win or lose (the second, the fourth...), lets a piece of yours that has not
+     * moved this turn move or attack. Each copy adds one. Attacks made under it count too. */
+    defineRule({
+      id: 'metronome', mod: 'metronome', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        if (ctx.side !== side || !battleTurn(s, side) || !ctx.attack) return;
+        const m = memoOf(s, side).cb_beats, key = turnKey(s, side);
+        const beats = (m && m.key === key ? m.n : 0) + 1;
+        fx.memo(side, 'cb_beats', { key, n: beats });
+        // An odd beat is only counted (the memo is this firing's effect; nothing is said).
+        if (beats % 2 || blocked(s, side, 'metronome', ctx)) return;
+        const n = Math.min(copies(s, side, 'metronome'), fresh(s, side).length);
+        const got = give(s, side, fx, Array.from({ length: n }, () => Object.assign({ src: 'metronome', lock: 'different', optional: true }, ACT)));
+        if (got) return { ids: [ctx.mover.id], data: { kind: 'tick', beats, n: got } };
+      } },
+    });
+
+    /* ---------- The Gilded Finial (rare) ----------
+     * When your 7 destroys a horror by attacking, every piece of yours within two squares of it that has not moved this
+     * turn may move or attack, one after another. Once a turn a copy. */
+    defineRule({
+      id: 'gildedFinial', mod: 'gildedFinial', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        if (ctx.side !== side || !battleTurn(s, side)) return;
+        if (ctx.extra && ctx.extra.src === 'gildedFinial') { if (marchOn(s, side, fx, ctx)) return { ids: [], data: { kind: 'march' } }; return; }
+        const p = ctx.mover;
+        if (printed(p) !== 7 || ctx.attackResult !== 'attacker' || !onBoard(p) || spentThisTurn(s, side, 'gildedFinial') || blocked(s, side, 'gildedFinial', ctx)) return;
+        const ids = fresh(s, side, q => q.id !== p.id && steps(q, p) <= 2);
+        if (!march(s, side, fx, 'gildedFinial', ids, ACT)) return;
+        tallied(s, side, 'gildedFinial', fx);
+        return { ids: [p.id], data: { kind: 'finial', n: ids.length } };
+      } },
+    });
+
+    /* ---------- The Domino Box (rare) ----------
+     * When one of your pieces destroys a horror by attacking, a piece of yours of the next rank down (the highest rank
+     * below it among your pieces that have not moved this turn) may move or attack. If that piece destroys a horror too,
+     * the next rank down after it may, and so on. Once a turn a copy (a fall of dominoes counts once). Owner-only. */
+    defineRule({
+      id: 'dominoBox', mod: 'dominoBox', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover, r = printed(p);
+        if (ctx.side !== side || !battleTurn(s, side) || ctx.attackResult !== 'attacker' || r < 2) return;
+        const goingOn = !!(ctx.extra && ctx.extra.src === 'dominoBox');
+        if (!goingOn && (spentThisTurn(s, side, 'dominoBox') || blocked(s, side, 'dominoBox', ctx))) return;
+        const below = fresh(s, side, q => q.id !== p.id && printed(q) < r);
+        const top = below.reduce((m, id) => Math.max(m, printed(Engine.byId(s, id))), 0);
+        const ids = below.filter(id => printed(Engine.byId(s, id)) === top);
+        if (!ids.length || !give(s, side, fx, [Object.assign({ src: 'dominoBox', lock: { among: ids }, ownerOnly: true, optional: true }, ACT)])) return;
+        if (!goingOn) tallied(s, side, 'dominoBox', fx);
+        return { ids: [p.id], data: { kind: goingOn ? 'falls' : 'domino', rank: top } };
+      } },
+    });
+
+    /* ---------- The Double-Struck Medal (rare) ----------
+     * The first extra move you make each turn (a move another relic, an ability or a rule gave you) is followed by
+     * another: a piece of yours that has not moved this turn may move or attack. Each copy echoes one more a turn. */
+    defineRule({
+      id: 'doubleStruck', mod: 'doubleStruck', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const x = ctx.extra;
+        if (ctx.side !== side || !battleTurn(s, side) || !x || x.src === 'doubleStruck' || spentThisTurn(s, side, 'doubleStruck') || blocked(s, side, 'doubleStruck', ctx)) return;
+        if (!give(s, side, fx, [Object.assign({ src: 'doubleStruck', lock: 'different', ownerOnly: true, optional: true }, ACT)])) return;
+        tallied(s, side, 'doubleStruck', fx);
+        return { ids: [ctx.mover.id], data: { kind: 'echo', of: x.src || null } };
+      } },
+    });
+
+    /* ---------- The Parade Mace (legendary) ----------
+     * Every move you make, any piece's, its own included, is followed by another: a piece of yours that has not moved
+     * this turn may move, no attack (from the second copy, move or attack). It goes on until every piece has moved or
+     * you decline (Z). */
+    defineRule({
+      id: 'paradeMace', mod: 'paradeMace', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        if (ctx.side !== side || !battleTurn(s, side) || blocked(s, side, 'paradeMace', ctx)) return;
+        const shape = copies(s, side, 'paradeMace') >= 2 ? ACT : MOVE;
+        if (!give(s, side, fx, [Object.assign({ src: 'paradeMace', lock: 'different', optional: true }, shape)])) return;
+        return { ids: [ctx.mover.id], data: { kind: 'parade' } };
+      } },
+    });
+
+    /* ---------- The Butcher's Bill (legendary) ----------
+     * Every horror you destroy by attacking lets a piece of yours that has not moved this turn move or attack at once
+     * (a kill under it counts too). Each copy adds one for each kill. */
+    defineRule({
+      id: 'butchersBill', mod: 'butchersBill', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        if (ctx.side !== side || !battleTurn(s, side) || ctx.attackResult !== 'attacker' || blocked(s, side, 'butchersBill', ctx)) return;
+        const n = Math.min(copies(s, side, 'butchersBill'), fresh(s, side).length);
+        const got = give(s, side, fx, Array.from({ length: n }, () => Object.assign({ src: 'butchersBill', lock: 'different', optional: true }, ACT)));
+        if (got) return { ids: [ctx.mover.id], data: { kind: 'bill', n: got } };
+      } },
+    });
+
+    // What a side has earned and not yet been given is its own (the counters waiting for its turn are public: the
+    // clashes that earned them were; the beats of the Metronome too).
+    // The tallies of the owner-only relics say a hidden piece's rank moved or won: in no view of the other side's.
+    Engine.PRIVATE_MEMO.push('cb_relayBaton', 'cb_skirmishDrum', 'cb_sabreKnot', 'cb_fencingGlove', 'cb_fencingGlove_due', 'cb_dominoBox', 'cb_doubleStruck');
+    Engine.COMBO_RELICS = COMBO_RELICS;
+    Engine.comboTally = tally;
+    return Engine;
+  };
+});

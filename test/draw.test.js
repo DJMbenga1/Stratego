@@ -350,7 +350,8 @@ test('affinity: one card a screen leans toward the tags you hold, x1.33 a tag, a
     const c = count(1500, s => { const r = fresh(s, 'grandarmy', 1); r.relics.push('grimoire', 'telescope'); const id = Run.relicDraw(r, 'lane', { rarity: 'common', affinity: aff }); return (C.RELICS[id].tags || []).indexOf('probe') >= 0 ? 'probe' : 'other'; });
     return (c.probe || 0) / 1500;
   };
-  assert.ok(share(true) > share(false) + 0.04, `${share(true)} against ${share(false)}`);
+  // Action relics weigh C.ACTION_WEIGHT in every draw, which thins every other share alike: the lean is read as a ratio.
+  assert.ok(share(true) > share(false) * 1.12, `${share(true)} against ${share(false)}`);
 });
 
 /* ---------- Exclusions ---------- */

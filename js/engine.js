@@ -12,7 +12,7 @@
   // The rules themselves live in js/rules.js: in Node it is required here; in the browser it is the next script.
   // The combat rules (js/combat.js: coordinated turns, Probe, supported attacks...) install the same way, after the
   // rules; each is held through its side mod, which every fight of a descent sets (docs/COMBAT.md).
-  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./occult.js')(api); require('./rites.js')(api); require('./minds.js')(api); require('./fieldwork.js')(api); require('./terrors.js')(api); require('./accessions.js')(api); }
+  if (typeof module === 'object' && module.exports) { module.exports = api; require('./rules.js')(api); require('./combat.js')(api); require('./grants.js')(api); require('./revisions.js')(api); require('./expansions.js')(api); require('./catalog-relics.js')(api); require('./combos.js')(api); require('./occult.js')(api); require('./rites.js')(api); require('./minds.js')(api); require('./fieldwork.js')(api); require('./terrors.js')(api); require('./accessions.js')(api); }
   else root.FD = Object.assign(root.FD || {}, { Engine: api });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -841,7 +841,9 @@
   // The memo keys a side keeps from the other side's view (what it knows, what it has banked); the rest are public.
   // riteForms: the forms the player's rites are read in (js/rites.js), set by the run; witness: the Witness Below's guess.
   const PRIVATE_MEMO = ['secondMuster', 'grantLog', 'bank', 'xCatalogue', 'ritesRead', 'riteForms', 'witness'];
-  const EVENTS = ['armyReduced', 'reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'fightEnd', 'acted'];
+  // turnBegun: a side's turn has just begun (the turn has passed to it; ctx.side is the side to move). The combo relics
+  // (js/combos.js) arm an action there that comes first thing in the turn: a counter-attack earned on the other side's turn.
+  const EVENTS = ['armyReduced', 'reserveEntered', 'entered', 'deploy', 'fightStart', 'moved', 'attackResolved', 'killed', 'revealed', 'afterMove', 'turnEnd', 'turnBegun', 'fightEnd', 'acted'];
   function defineRule(rule) {
     if (!rule || !rule.id) throw new Error('A rule needs an id');
     if (RULES[rule.id]) throw new Error('Rule defined twice: ' + rule.id);
@@ -4084,6 +4086,8 @@
     if (me === 'enemy') s.turnCount++;
     // The wins read once the turn has passed: the side to move has no legal move ('stuck'), and those of the conditions.
     victoryAt(s, ev, me, 'turnEnd', 'begun');
+    // The new turn begins: a rule may arm the action that opens it (js/combos.js).
+    if (s.phase === 'battle' && s.turn === them) fire(s, 'turnBegun', { side: them });
   }
 
   /* Combat rules (coord): a turn that passes with one of its two actions left, after its side has acted, is said as End

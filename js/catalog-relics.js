@@ -35,7 +35,6 @@
     // Batch A: ties and precise defeats.
     catalog('twinGraves', 'twin_graves', 'Twin Graves', 'A tie in which your piece and a horror both fall pays 6 silver.', 'A');
     catalog('stalemateBell', 'stalemate_bell', 'The Town Common Bell', 'Once a round, a fight at equal ranks restores 2 sanity.', 'A');
-    catalog('narrowDefeat', 'narrow_defeat', 'The Second-Prize Rosette', 'The first two clashes in each fight that you lose by exactly one rank pay 6 silver each.', 'A');
     catalog('martyrsFinger', 'martyrs_finger', 'The Martyr’s Finger', 'A horror that beats your piece by exactly two ranks fights two ranks lower for the rest of the fight.', 'A');
     catalog('greatLeveller', 'great_leveller', 'The Wrenhaven Spirit Level', 'Ranks exactly two apart tie.', 'A');
     // Batch B: the army and its development.
@@ -53,11 +52,8 @@
     catalog('watchmansReel', 'watchmans_reel', 'The Watchman’s Reel', 'Every second move of your traps lets the wire be drawn once more, up to twice.', 'C');
     defineGrant('travellingSnare', { type: 'step', origin: 'relic', what: 'the walking trap that destroyed a horror', banked: true });
     // Batch D: identification and what it pays.
-    catalog('ordersNeverDelivered', 'orders_never_delivered', 'The Unopened Dispatch Case', 'Drawing back from a horror already revealed pays 6 silver, the first two times in each fight.', 'D');
     catalog('davidsStone', 'davids_stone', 'The Slinger’s Pebble', 'The first of yours beaten by three ranks or more in each fight reveals two hidden horrors near it.', 'D');
     catalog('pavlovsBell', 'pavlovs_bell', 'The Miskatonic Handbell', 'Each trap’s first kill reveals the nearest hidden horror mover, the first two in each fight.', 'D');
-    catalog('allSeeingCoin', 'all_seeing_coin', 'The Eye-Struck Penny', 'Every third horror identified pays 6 silver, at most 18 a fight.', 'D');
-    catalog('notesDissection', 'notes_dissection', 'The Dissection Notebook', 'Every third horror identified restores 3 sanity.', 'D');
     catalog('priceOfKnowledge', 'price_of_knowledge', 'The Overdue Notice', 'Each horror identified pays 5 silver and costs 1 sanity more.', 'D');
     catalog('theWitness', 'the_witness', 'The Unsigned Statement', 'A piece whose attack reveals a hidden horror fights two ranks higher against it for the rest of the fight.', 'D');
     catalog('emptyCatalogue', 'empty_catalogue', 'The Blank Accession Book', 'Each horror identified fights one rank lower for the rest of the fight.', 'D');

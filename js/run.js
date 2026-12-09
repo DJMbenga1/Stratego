@@ -5781,7 +5781,10 @@
     const comp = opts.complement && run.flags && run.flags.complementDraw ? heldTags(run) : null;
     const held = opts.affinity ? heldTags(run) : null;
     const field = held ? composition(unitsOf(run, defaultFielded(run))) : null;
-    const base = id => comp ? complementOf(id, comp) : held ? affinity(run, id, held, field) : 1;
+    // An action relic weighs C.ACTION_WEIGHT times as much (the flag actionDraw, docs/COMBOS.md section 4; the shares
+    // below are ratios, so a rarity's odds stay).
+    const lean = flagOn(run, 'actionDraw') ? C.ACTION_WEIGHT || 1 : 1;
+    const base = id => (comp ? complementOf(id, comp) : held ? affinity(run, id, held, field) : 1) * (C.RELICS[id].action ? lean : 1);
     const open = r => relicPool(run, r).filter(id => not.indexOf(id) < 0 && !(noOrders && C.RELICS[id].order) && !(r === 'legendary' && noLegend));
     // A rarity's share: what its open relics weigh now over what they would weigh with nothing held (1 when it is empty).
     const share = r => {
