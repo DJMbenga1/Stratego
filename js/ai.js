@@ -488,28 +488,31 @@
 
   /* Disguises (docs/AI.md 3.1): where the other side may wear false faces (its public mods: free disguises, masks; the
    * Plaster Mask, maskDebt), a face shown from the start may be a lie, and Deduce trusts it (your pencil marks are
-   * Deduce's alone, so the horrors' doubt is their own). A face is read as one hypothesis each: every face true, or
-   * that one face a lie (a hidden piece of any other kind: a disguise never wears its own; never the Volume's face,
-   * which only the Wreckers' False Light may show falsely, and Deduce doubts those itself), or, where two or more may
-   * lie, every face a lie. Each face lies with chance use x the free disguises (with the Plaster Mask, debt for each
-   * pair of faces past them, the other being its price), shared over the faces less those the Leaf of the Forty-first
-   * Volume shows true, at most max; a hypothesis the marks cannot keep is dropped. The marks are the hypotheses' mix,
-   * each face marked doubted as the False Light's are, so every reader that takes a doubted face for a hidden piece
-   * (the search's worlds, the hunts, the face answer) does here too. Only public fields go in. */
+   * Deduce's alone, so the horrors' doubt is their own). The faces are read as hypotheses: every face true, or that one
+   * face a lie (a hidden piece of any other kind: a disguise never wears its own; never the Volume's face, which only
+   * the Wreckers' False Light may show falsely, and Deduce doubts those itself), or, where two or more may lie, every
+   * face a lie. Each face lies with chance use x the free disguises (with the Plaster Mask, debt for each pair of faces
+   * past them, the other being its price), shared over the faces less those the Leaf of the Forty-first Volume shows
+   * true, at most max. The evidence decides first: Deduce keeps a face before the moves (it drops movement first, then
+   * the faces), so a Volume worn as a 7 while the real 7 walks costs it every move's evidence; here the hypotheses that
+   * keep the most of it (the fewest dropped) are the only ones kept, and the chances share among those. The marks are
+   * their mix, each face marked doubted as the False Light's are, so every reader that takes a doubted face for a hidden
+   * piece (the search's worlds, the hunts, the face answer) does here too. Only public fields go in. */
   const DISGUISE = { use: 0.85, debt: 0.5, max: 0.95 };
   function faceDoubt(view, b0) {
     const opp = Engine.opponent(view.side), m = view.mods[opp] || {};
     const D = Engine.copies(m, 'masks');
     if (!(D > 0) && !m.maskDebt) return null;
-    if (Deduce.shownMayOf(m).length || !b0.consistent || b0.relaxed) return null;
-    const S = view.pieces.filter(p => p.owner === opp && p.alive && p.revealed && p.type && p.seen === 'start' && p.type !== 'banner' &&
-      b0.pieces[p.id] && b0.pieces[p.id].known);
+    if (Deduce.shownMayOf(m).length || !b0.consistent) return null;
+    const S = view.pieces.filter(p => p.owner === opp && p.alive && p.revealed && p.type && p.seen === 'start' && p.type !== 'banner' && b0.pieces[p.id]);
     if (!S.length) return null;
     const E = Math.min(S.length, Math.max(0, Engine.copies(m, 'exposeOne')));
     const free = Math.min(D, S.length - E), extra = m.maskDebt ? Math.floor(Math.max(0, S.length - E - D) / 2) : 0;
     const most = free + extra;
     if (!(most > 0)) return null;
     const lam = Math.min(DISGUISE.max, (DISGUISE.use * free + DISGUISE.debt * extra) / S.length);
+    // How much evidence a reading dropped (Deduce's order: far, moved, what a gate ruled, the faces, the rules).
+    const lvl = b => (b.dropped || []).length;
     // A view with these faces hidden, each known not to be its face.
     const solveLies = ids => {
       const facts = Object.assign({}, view.facts);
@@ -519,12 +522,11 @@
         return Object.assign({}, p, { revealed: false, type: null, seen: null });
       });
       const b = Deduce.ofView(Object.assign({}, view, { pieces, facts }));
-      return b.consistent && !b.relaxed ? b : null;
+      return b.consistent ? b : null;
     };
-    const hyp = [];
     let none = 1;
     for (const p of S) none *= 1 - lam;
-    hyp.push({ w: most === 1 ? 1 - lam * S.length : none, b: b0 });
+    const hyp = [{ w: most === 1 ? 1 - lam * S.length : none, b: b0 }];
     for (const p of S) {
       const b = solveLies([p.id]);
       let w = lam;
@@ -537,22 +539,25 @@
       const b = solveLies(S.map(p => p.id));
       if (b && w > 0) hyp.push({ w, b });
     }
-    if (hyp.length < 2) return null;
+    let L = Infinity;
+    for (const h of hyp) L = Math.min(L, lvl(h.b));
+    const keep = hyp.filter(h => lvl(h.b) === L && h.w > 0);
+    if (!keep.length || (keep.length === 1 && keep[0].b === b0)) return null;
     let W = 0;
-    for (const h of hyp) W += Math.max(0, h.w);
-    if (!(W > 0)) return null;
+    for (const h of keep) W += h.w;
     const faces = new Set(S.map(p => p.id));
-    const out = { pieces: {}, remaining: Object.assign({}, b0.remaining), hiddenCount: b0.hiddenCount + S.length,
-      consistent: b0.consistent, relaxed: b0.relaxed, dropped: b0.dropped, faces: S.length };
-    for (const p of S) out.remaining[p.type] = (out.remaining[p.type] || 0) + 1;
+    // Counts: the faces b0 took as shown go back to the pool, as hidden pieces.
+    const out = { pieces: {}, remaining: Object.assign({}, b0.remaining), hiddenCount: b0.hiddenCount,
+      consistent: true, relaxed: L > 0, dropped: keep[0].b.dropped, faces: S.length };
+    for (const p of S) if (b0.pieces[p.id].known) { out.remaining[p.type] = (out.remaining[p.type] || 0) + 1; out.hiddenCount++; }
     for (const id in b0.pieces) {
       const pb0 = b0.pieces[id];
       if (pb0.known && !faces.has(id)) { out.pieces[id] = pb0; continue; }
       const probs = {};
-      for (const h of hyp) {
+      for (const h of keep) {
         const x = h.b.pieces[id];
         if (!x) continue;
-        const w = Math.max(0, h.w) / W;
+        const w = h.w / W;
         for (const t in x.probs) probs[t] = (probs[t] || 0) + w * x.probs[t];
       }
       const cands = Object.keys(probs).filter(t => probs[t] > 1e-9);
@@ -853,6 +858,28 @@
   // The outcome tables of interned halves, per signature of both sides' mods and counters (everything a fight reads
   // that is not the two halves): pure, so they are kept across calls.
   const RESG = new Map();
+  // The mods of the growth rules (Engine.RULES with a growth), read again whenever a rule has been defined since.
+  let GROWTH_MODS = [], GROWTH_N = -1;
+  function growthHeld(view) {
+    const all = Engine.RULES || {}, n = Object.keys(all).length;
+    if (n !== GROWTH_N) { GROWTH_N = n; GROWTH_MODS = Object.values(all).filter(r => r && r.growth).map(r => r.mod || r.id); }
+    for (const sd of ['player', 'enemy']) {
+      const m = view.mods && view.mods[sd];
+      if (!m) continue;
+      if (m.perfectReading) return true;
+      for (let i = 0; i < GROWTH_MODS.length; i++) if (m[GROWTH_MODS[i]]) return true;
+    }
+    return false;
+  }
+  /* Clears the kept marks and fight tables (BEL, RESG): for a harness that wants each fight to play as in a fresh process.
+   * The game never needs it: every entry answers for its own key. */
+  function resetCaches() { BEL.clear(); RESG.clear(); }
+  // The board as a growth rule may read it: the turn, and each piece's square, life and what shows of it.
+  function boardSig(view) {
+    let k = (view.turnCount || 0) + ':';
+    for (const q of view.pieces) k += q.id + '@' + q.r + ',' + q.c + (q.alive ? 'a' : 'd') + (q.revealed ? 'r' + (q.type || '') + (q.seen || '') : '') + (q.mask ? 'k' : '') + ';';
+    return k;
+  }
   /* The positional flags of a fight as Engine.fightPair sets them (1 Underdogs' flank, 2 backstab, 4 a supported attack,
    * Combat rules), from the squares alone, never the kinds: test/ai-combat.test.js holds them to the engine's. at(r, c):
    * the living piece on a square of the board (default Engine.pieceAt). */
@@ -894,7 +921,10 @@
     const MODD = Engine.MOD_DEFAULTS;
     const packed = (q, t, attacking) => { const m = view.mods[q.owner] || MODD; return attacking && m.pack && m.pack.indexOf(t) >= 0 ? 1 : 0; };
     const sqi = at => (at ? at[0] * view.cols + at[1] + 1 : 0);
-    const sig = JSON.stringify(view.mods) + JSON.stringify(view.uses);
+    // A table is kept across calls by the mods and counters, which is all a fight reads of the board unless a growth
+    // rule is held (a catalog relic's rank that reads the turn, what a side knows, who stands where: Engine.fightPair's
+    // growth) or the Perfect Reading: then the board is part of the key, and a table answers for its own board alone.
+    const sig = JSON.stringify(view.mods) + JSON.stringify(view.uses) + (growthHeld(view) ? '|' + boardSig(view) : '');
     let G = RESG.get(sig);
     if (!G) { if (RESG.size > 64) RESG.clear(); G = { intern: new Map(), res: new Map() }; RESG.set(sig, G); }
     const halves = new Map();
@@ -911,7 +941,9 @@
           // A rule's mark on it for the fight (the First Stitch's unstruck officers).
           (h.flags ? '|f' + Object.keys(h.flags).sort().join(',') : '') +
           // The ranks it fights at under an ordeal (the rank hook): part of the half, so a turned glass is a new half.
-          (h.ranks ? '|r' + Engine.TYPES.map(t => h.ranks[t] || 0).join('.') : '');
+          (h.ranks ? '|r' + Engine.TYPES.map(t => h.ranks[t] || 0).join('.') : '') +
+          // Its combat marks (Blooded's wins, Battle Rhythm's streak, the catalog's marks), which fightPair's growth reads.
+          (p.combatMark ? '|m' + JSON.stringify(p.combatMark) : '');
         let uid = G.intern.get(ck);
         if (uid == null) { uid = G.intern.size; G.intern.set(ck, uid); }
         h.uid = uid;
@@ -4266,7 +4298,7 @@
     return setup;
   }
 
-  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, DISGUISE, faceDoubt, ONE_WORTH, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
+  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, DISGUISE, faceDoubt, ONE_WORTH, resetCaches, growthHeld, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
     intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, volumeRaids, HABIT, habitsOf,

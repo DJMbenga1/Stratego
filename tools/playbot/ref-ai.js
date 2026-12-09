@@ -1054,5 +1054,11 @@
     return target ? { id: 'trade', target } : null;
   }
 
-  return { VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
+  /* (9 Dec 2026, the only change since it was frozen: its play is untouched.) The simulator clears these as each fight
+   * begins (tools/playbot/sim.js): RESG keeps a fight's table by the mods and counters alone, and a fight reads more (a
+   * piece's combat marks, a growth rule's board), so a table kept from another fight's board answered for this one and a
+   * batch's results hung on which worker played which seed. Cleared, each fight plays as it would in a fresh process. */
+  function resetCaches() { BEL.clear(); RESG.clear(); }
+
+  return { resetCaches, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns };
 });

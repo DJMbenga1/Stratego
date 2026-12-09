@@ -17,6 +17,9 @@ function material(g, side) {
 
 /* Fights one prepared fight to its end. run.fight must be in deploy. */
 function playFight(run, player, rng) {
+  // The bot's yardstick plays each fight as it would in a fresh process (ref-ai.js resetCaches), so a batch's results
+  // never hang on which worker played which seed before.
+  AI.resetCaches();
   // The lineup step (pass 3): the player may change who fields, then the lineup is locked and the horrors placed.
   if (Run.inLineup(run)) {
     if (player.lineup) player.lineup(run, rng);

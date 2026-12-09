@@ -161,6 +161,20 @@ test('a face from the start that a disguise may wear: the horrors\' marks doubt 
   const vl2 = Engine.viewFor(make({ masks: 1, exposeOne: 1 }, true), 'enemy'), bl = AI.beliefs(vl2);
   assert.ok(bl.pieces[face.id].doubted && bl.pieces[trap.id].doubted);
   assert.ok(Math.abs(bl.pieces[face.id].probs.captain - (1 - AI.DISGUISE.use / 2)) < 1e-9, JSON.stringify(bl.pieces[face.id].probs));
+  // The evidence first: your Volume wears your 7's face while your real 7 walks. Trusting the face leaves one still
+  // piece for your Volume and your trap, so Deduce drops every move's evidence; the horrors' marks keep the moves and
+  // read the face as the lie it must be.
+  const ev = K.position(
+    [{ type: 'banner', r: 5, c: 0 }, { type: 'mine', r: 5, c: 1 }, { type: 'warlord', r: 4, c: 3, moved: true }, { type: 'runner', r: 4, c: 5, moved: true }],
+    [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 5 }, { type: 'mine', r: 0, c: 4 }, { type: 'runner', r: 1, c: 0 }],
+    { turn: 6, mods: { player: { masks: 1 } } });
+  const vol0 = at(ev, 5, 0);
+  vol0.mask = 'warlord';
+  const ve = Engine.viewFor(ev, 'enemy'), de = Deduce.ofView(ve), be = AI.beliefs(ve);
+  assert.ok(de.dropped.includes('moved') && de.pieces[vol0.id].known, 'your marks keep the face and lose the moves');
+  assert.deepEqual(be.dropped, [], 'theirs keep every move');
+  assert.ok(be.pieces[vol0.id].doubted && !(be.pieces[vol0.id].probs.warlord > 0), JSON.stringify(be.pieces[vol0.id].probs));
+  assert.ok(Math.abs(be.pieces[vol0.id].probs.banner - 0.5) < 1e-9 && !(be.pieces[at(ev, 4, 3).id].probs.banner > 0), 'the walker is no Volume');
   // A face of the Volume is never doubted (only the Wreckers\' False Light may wear it, and Deduce doubts those).
   const sv = make({ masks: 1 }, false);
   const vol = at(sv, 5, 5);
