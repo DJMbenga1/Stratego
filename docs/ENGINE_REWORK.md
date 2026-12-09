@@ -39,7 +39,8 @@ The owner, 9 Dec 2026, in one conversation:
 - **Relics** are fewer in the catalogue, and once consolidated **each one is pretty powerful**: worth more than a
   piece or two tactics, which is what it costs on every ordinary screen. They are expedition-wide rules that shape how
   you play, they may change tactics, and a rare few give an action themselves, as exceptions (sections 9.1 and 9.3).
-- **The occult** (abilities, mutations, rites) keeps giving extra actions by its own limits (section 10).
+- **The occult** (abilities, mutations, rites) keeps giving extra actions by its own limits (section 10): a tactic
+  acts **when**, a rite **now** at a price, a mutation **on this piece**; rites can keep an action and tactics cannot.
 - **Every build is fair.** A champion 7, a swarm of 2s, a trap fortress and a long-chain engine each have tactics and
   relics to build around, and rewards don't depend on how you win (sections 4.5 and 9.4).
 - **Combos may break the game.** Only a true loop, where nothing on the board has changed, is stopped (section 4.3).
@@ -197,6 +198,7 @@ and the catalogue gives each a fair share.
 | **The swarm:** a crowd of 1s and 2s | maneuvers that spread across small ranks, and strength in numbers | *Skirmish Line:* when your 2 takes a maneuver, another 2 gets a maneuver. *Mob:* when three of your pieces stand beside one horror, one of them gets a tactical action. |
 | **The fortress:** traps and a line that holds | prerequisites met on the horrors' turn, paid on yours | Sound the Alarm (section 11). *Riposte:* when a horror's attack on your 4 or 5 loses, a piece beside that horror gets a tactical action. |
 | **The assassin:** striking 1s and upsets | a way out after the strike | *Cut and Run:* when your striking 1 destroys a horror, it gets a maneuver. |
+| **The occultist:** mutated pieces and rites (section 10) | actions passed between mutated pieces | *Kindred Flesh:* when a piece of yours with a mutation destroys a horror, another with a mutation gets a maneuver. |
 
 ### 4.6 What the horrors see
 
@@ -219,6 +221,7 @@ others; a relic that changes a tactic names a prerequisite or an action from her
 | you **learn** a hidden horror | learn |
 | a piece of yours **stands** somewhere (beside, behind, in a line) | beside |
 | a trap of yours **destroys** a horror | trap |
+| a piece of yours **with a mutation**, in place of a rank, in any prerequisite above (section 10.3) | mutation |
 
 | Actions | |
 | --- | --- |
@@ -419,11 +422,73 @@ every maneuver of a 3 moves another. That is allowed.
 
 ## 10. The occult: the world of exceptions
 
-Abilities, mutations, action rites and pacts keep giving extra actions, each by its own printed limits and prices (the
-Second Arm, Predatory Limbs, the Hour Without End, the Drawn Blade). They are links like any other, and they are where
-a champion is grown. Two of them gain go again: the Hour Without End becomes "Go again.", and the Second Arm becomes
-"Once a fight, after it wins an attack, go again, for 2 sanity." New go-again mutations and rites can follow. Sanity
-stays mainly for rites and mutations; tactics never ask for it except as a price at the Reading Room's shelf.
+### 10.1 Three verbs
+
+Each layer has its own verb, and that is how the occult stays apart from tactics:
+
+| Layer | Its verb | Its price |
+| --- | --- | --- |
+| **Tactics** | **when** this happens, an action | none: free, as often as the prerequisite is met |
+| **Relics** | **always**: a rule changed for the whole descent | its place on a reward screen, or silver |
+| **The occult** | **now**, when you choose (a rite), or **on this piece** for good (a mutation, an ability) | sanity, and its own limits (once a fight, once a turn) |
+
+A tactic waits for the board to line up. The occult does not wait: it is how a build acts when the board will not
+line up, and how one piece is made to break a rule. Abilities, mutations, action rites and pacts keep giving extra
+actions by their own printed limits and prices, as built.
+
+### 10.2 Rites: the chosen moment
+
+- **A rite is read when you decide,** free of the turn, for sanity, as one of the fight's readings (as built). Nothing
+  sets it off; that is its worth beside a tactic.
+- **A rite can keep an action; a tactic cannot.** A tactic's action is taken at once or declined (section 4.2). A
+  rite's kept action waits on J for the moment you choose. That makes the kept-action rites a combo's glue: keep a
+  maneuver, then spend it on a 3 when your 3's tactic is waiting to be met.
+- **Any action meets a tactic's prerequisite,** whatever gave it: a rite's, a mutation's, an ability's. Only a tactic's
+  own action never sets that tactic off again (rule 3 of section 4.4).
+- **Some rites are a tactic for a turn.** The Procession and the Unfinished Gesture already are. New rites change your
+  tactics for a turn, as a relic changes them for good. First draft, *The Echoed Order* (developed): "Name a tactic:
+  for the rest of this turn, each action it gives is given twice."
+- **The Hour Without End** becomes "Go again." (Today it keeps a maneuver and a tactical action for any pieces: go
+  again in all but name.)
+- **The duplicate rites** become two different rites. The Hastened Step and the Borrowed Step print the same rule, and
+  so do the Drawn Blade and the Stolen Second. The Hastened Step and the Drawn Blade keep that rule; the others grow:
+  - *The Borrowed Step:* "Name a rank: each piece of that rank on the board keeps a maneuver for later in the fight."
+    (A swarm's rite: ten 2s, ten maneuvers, each one able to set off a 2's tactic.)
+  - *The Stolen Second* (developed): "Name a piece on the board: it keeps two tactical actions for later in the fight."
+
+### 10.3 Mutations: one piece made an exception
+
+- **A mutation breaks a basic rule for one piece,** for good: it swims (Gills), moves on the diagonal (Many-jointed),
+  attacks from two squares away (the Long Arm), passes through a friend (Phase Flesh). A piece may hold any number of
+  different mutations, each once (as built).
+- **That opens new ways to meet a tactic.** A Long Arm 6 destroys a horror from two squares away and sets off "when
+  your 6 destroys a horror" without standing in reach; a Many-jointed 3 takes a maneuver where no 3 could. Tactics
+  give the actions; mutations give the angles.
+- **The action mutations keep their actions and limits:** Predatory Limbs, Borrowed Limbs, Empty Flesh, the Deathless,
+  the Unblinking. The Second Arm becomes "Once a fight, after it wins an attack, go again, for 2 sanity."
+- **The champion is grown here.** Tactics that read a rank, plus mutations on the piece of that rank: the champion
+  build is tactics and the occult together, and neither needs the chain.
+- **A new prerequisite: a piece of yours with a mutation,** in place of a rank (section 5). It reads the board, never
+  sanity. It makes a sixth build, **the occultist** (several mutated pieces, rites read each fight), with tactics of
+  its own (section 4.5). The Joined Flesh already reads it.
+- **One mutation bridges to tactics.** First draft, *The Many Names:* "For your tactics, it is every rank." (One piece
+  sets off every rank's tactic.)
+
+### 10.4 What the occult never does to tactics
+
+- **No tactic reads sanity, a state of mind, or the reading of a rite.** The owner: sanity is no prerequisite for
+  tactics. "When you read a rite" was weighed and left out: it would make sanity a tactic's price in all but name.
+  Relics may still read a state of mind, as the Lucid and Shaken relics do.
+- **Using a tactic never costs sanity.** Buying one at the Reading Room does (section 8).
+- **Every go again from the occult spends something finite** (rule 3): once a fight, or a sanity price.
+
+### 10.5 The occult's power bar
+
+Tactics are free and plentiful, so a rite or a mutation must be worth its sanity beside them. A rite's action is worth
+more than a tactic's because it is chosen, can be kept, and goes to any piece; a mutation must change what its piece
+can do, not add a little. Phase 6 audits rites and mutations by one test, as phase 5 audits relics: **is it worth its
+sanity beside a free tactic?** Those that fail grow stronger (leaning stronger, as with relics) or merge. Pacts are
+unchanged; a pact's payout may also be a tactic, among the gifts that wait on the map (`run.boons`).
 
 The occult overhaul's milestones stand as built.
 
@@ -471,6 +536,7 @@ A chain of 4 and two horrors destroyed by one piece. Both armies leave their fig
 | `js/engine.js` | go again (another turn's two actions, same turn); the chain counted from actions for the plaque |
 | `js/grants.js` | origin `'tactic'`; go again as a grant type |
 | `js/tactics.js` (new) | each tactic's prerequisite and action, as grant sources |
+| `js/rites.js`, `js/occult.js` | the Hour Without End and the Second Arm go again; the duplicate rites grown; the Echoed Order and the Many Names; tactics that read a piece with a mutation |
 | `js/combos.js` | the combo relics' rules, held by tactics (the Parade Mace and the Butcher's Bill stay relics) |
 | `js/content.js` | `C.TACTICS` (name, rarity, prerequisite, action, stack, icon, lore, build), the starting tactics, glossary and How to play |
 | `js/run.js` | `run.tactics`, the set-out choice (`newRun`), the reward screens, the shops' tactic slots, Drill, the save conversion |
@@ -495,7 +561,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **3. Rewards and shops** | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
-| **6. Drill and the occult** | Drill at rest sites; the go-again rites and mutations | a descent can upgrade its kit |
+| **6. Drill and the occult** | Drill at rest sites; section 10: the go-again rite and mutation, the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
 
 Phases 1 to 3 are the core and come first. Between phases 2 and 4, some actions are tactics and some still relics.
@@ -534,14 +600,17 @@ The game stays whole throughout.
    Butcher's Bill kept as the exceptions that give actions. *Default: yes.*
 6. **Information stays with relics** (Recon, reveals, the Spirit Trumpet). *Default: yes.*
 7. **The set-out choice's tactic** may be any rare tactic, go again included. *Default: yes,* watched on Floor I.
+8. **The occult** (section 10): rites keep actions and tactics do not; any action meets a tactic's prerequisite;
+   a piece with a mutation is a prerequisite and the occultist a build; no tactic reads sanity, a state of mind or a
+   rite's reading; the duplicate rites grown, the Echoed Order and the Many Names as first drafts. *Default: yes.*
 
 ## 16. Risks, and how they will be measured
 
 - **One-turn fights.** A broken kit wins a fight in a turn. That's the payoff the owner wants, late in a descent; on
   Floors I and II it would mean the tactics come too strong too soon. Measure: the turn on which fights are won, by
   floor, from the playbot.
-- **One build ahead of the rest.** The engine, the champion, the swarm, the fortress and the assassin should each win
-  about as often. Measure: the Battle Laboratory (`tools/playbot/lab.js`) with one build of each kind, matched seeds;
+- **One build ahead of the rest.** The engine, the champion, the swarm, the fortress, the assassin and the occultist
+  should each win about as often. Measure: the Battle Laboratory (`tools/playbot/lab.js`) with one build of each kind, matched seeds;
   the catalogue's shares are the lever.
 - **A strong start.** A rare go-again tactic or a rare relic from the first fight could make Floor I too easy.
   Measure: Floor I win rates by which set-out card was taken; if one runs away, its draw narrows.
