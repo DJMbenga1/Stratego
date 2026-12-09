@@ -197,11 +197,10 @@ test('each trade hint names the reach its source offers (beside it, or within tw
   }
 });
 
-test('How to play and the README count the relics truly: the counted trades are named, and the totals match the content', () => {
+test('the README counts the relics truly: the totals match the content', () => {
+  // How to play is the basic rules (owner, 9 Dec 2026): it names no relic's count; each card says its own.
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   assert.ok(!/no relic counts its uses/.test(ui));
-  const cap = ui.slice(ui.indexOf('<b>No caps.</b>'), ui.indexOf('</li>', ui.indexOf('<b>No caps.</b>')));
-  for (const n of ['Forward!', 'Sleight', 'Raise', 'Informer’s Letters', 'Coal-Hole Cover', 'False-Bottomed Valise', 'Thimblerigger’s Cups']) assert.ok(cap.includes(n), n);
   const R = Object.values(C.RELICS), by = {};
   for (const r of R) by[r.rarity] = (by[r.rarity] || 0) + 1;
   const cards = (by.common || 0) + (by.uncommon || 0) + (by.rare || 0) + (by.legendary || 0);

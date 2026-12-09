@@ -499,7 +499,7 @@ test('host strength counts held tier-3 copies and never the Copying Press', () =
 
 test('How to play says that relics and abilities stack', () => {
   const ui = require('fs').readFileSync(require('path').join(__dirname, '../js/ui.js'), 'utf8');
-  assert.match(ui, /<b>Relics and abilities stack\.<\/b> You may hold any relic, or teach any piece any ability, more than once/);
+  assert.match(ui, /<b>Copies stack\.<\/b> Hold a relic \(or teach an ability\) more than once and each copy adds to the first/);
   assert.match(C.RELICS.witch_bottle.text, /half as much again/);
 });
 

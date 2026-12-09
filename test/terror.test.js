@@ -380,11 +380,10 @@ test('every expedition sets up a fight at Terror 5, with its doctrine on the boa
   }
 });
 
-test('the set-out sheet, the tips and How to play name the terrors', () => {
+test('the set-out sheet and How to play name the terrors', () => {
   const ui = fs.readFileSync('js/ui.js', 'utf8');
-  assert.match(ui, /terrorOpen:/);
-  assert.match(ui, /terrorRun:/);
-  assert.match(ui, /Going deeper/);
+  // How to play names the Terrors in one line (the basic rules, owner 9 Dec 2026); each one's rule is on the wheel.
+  assert.match(ui, /Win a descent to open the next <b>Terror<\/b> for that expedition/);
   assert.match(ui, /data-act="terror-pick"/);
   assert.match(ui, /renderTithe/);
   assert.doesNotMatch(ui, /'depth-up'/);

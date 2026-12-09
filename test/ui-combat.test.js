@@ -287,7 +287,7 @@ test('the battlefield conditions and pressure draw their marks', async t => {
   } finally { await browser.close(); }
 });
 
-test('How to play explains the turn as two actions, and its Tips list the combat rules', async t => {
+test('How to play explains the turn as two actions, and its Glossary names the turn\'s words', async t => {
   const browser = await launch(t);
   if (!browser) return;
   try {
@@ -297,16 +297,18 @@ test('How to play explains the turn as two actions, and its Tips list the combat
     await page.goto(GAME_URL);
     await page.locator('[data-act="howto"]').click();
     const text = await page.locator('#modal .rules-page').textContent();
-    assert.match(text, /two actions, with two different pieces/);
-    for (const w of ['maneuver', 'End turn', 'Supported attack', 'Probe', 'Tactical swap', 'Exploitation', 'Decline', 'Pressure', 'Forward ranks', 'Forbidden Manuscript', 'Shifting Shelves']) assert.ok(text.includes(w), w);
-    await page.locator('[data-act="howto-sec"][data-id="tips"]').click();
-    const tips = await page.locator('#modal .rules-page').textContent();
-    for (const w of ['Two actions a turn', 'Probe (O)', 'Tactical swap (C)', 'Decline (Z)', 'End turn (F)']) assert.ok(tips.includes(w), w);
+    assert.match(text, /Two actions, with two different pieces/);
+    for (const w of ['maneuver', 'tactical action', 'End turn', 'Supported attack', 'Probe', 'Tactical swap', 'Exploitation', 'Decline', 'Pressure']) assert.ok(text.includes(w), w);
+    // The basic rules only (owner, 9 Dec 2026): a battlefield condition or an objective is told in Fight rules, not here.
+    for (const w of ['Forbidden Manuscript', 'Shifting Shelves', 'The Breach']) assert.ok(!text.includes(w), w);
+    await page.locator('[data-act="howto-sec"][data-id="glossary"]').click();
+    const words = await page.locator('#modal .rules-page').textContent();
+    for (const w of ['Maneuver', 'Tactical action', 'Extra move', 'Turn, round', 'Revealed, hidden', 'Draw back']) assert.ok(words.includes(w), w);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
 
-test('the words for the turn under two actions a turn: Tips\' Your turn, the Rules page\'s Stand down, and the Forward! prompt', async t => {
+test('the words for the turn under two actions a turn: How to play\'s Your turn and the Forward! prompt', async t => {
   // Review (7 Dec 2026): Tips said "Your move: one piece, one square", Stand down said "the turn passes" and Forward!
   // promised "two different pieces this turn", though every descent fight plays two actions a turn.
   const browser = await launch(t);
@@ -318,13 +320,9 @@ test('the words for the turn under two actions a turn: Tips\' Your turn, the Rul
     await page.goto(GAME_URL);
     await page.locator('[data-act="howto"]').click();
     const rules = await page.locator('#modal .rules-page').textContent();
-    assert.ok(!/stand down, the piece holds, and the turn passes/.test(rules), 'Stand down on the Rules page');
-    assert.match(rules, /stand down, the piece holds, and the turn goes on to any action it has left, or passes/);
-    await page.locator('[data-act="howto-sec"][data-id="tips"]').click();
-    const tips = await page.locator('#modal .rules-page').textContent();
-    assert.ok(!/Your move: one piece, one square/.test(tips), 'Your turn on the Tips page');
-    assert.match(tips, /Your turn\.?\s*Your turn: two different pieces act, in either order\./);
-    assert.match(tips, /End turn \(F\) gives up the second after the first/);
+    assert.ok(!/Your move: one piece, one square/.test(rules), 'Your turn on the Rules page');
+    assert.match(rules, /Two actions, with two different pieces, in either order/);
+    assert.match(rules, /End turn \(F\) gives up the second/);
     assert.deepEqual(errors, []);
     await page.close();
     // The Forward! prompt once it is pressed (the Grand Army's Q).

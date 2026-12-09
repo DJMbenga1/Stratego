@@ -78,7 +78,7 @@ test('no ability blocks a promotion (1 Dec 2026): an Ironclad 6 becomes a 7 and 
   assert.equal(five.type, 'captain');
   assert.deepEqual(five.quirks, ['iron']);
 });
-test('the lineup screen: keys, the coach tip, How to play, and no weight named', () => {
+test('the lineup screen: keys, How to play, and no weight named', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   assert.match(ui, /start: 'F', lock: 'R'/, 'Start fight and recovery Arrange have their keys');
   assert.doesNotMatch(ui, /data-act="(?:army-lineup|edit-lineup)"|fightAction\('edit-lineup'/, 'no separate lineup editor controls');
@@ -86,10 +86,10 @@ test('the lineup screen: keys, the coach tip, How to play, and no weight named',
   assert.match(ui, /'dismiss-yes': 'Y'/);
   assert.match(ui, /'dismiss-pick': 'D'/);
   assert.match(ui, /'dismiss-ask'\]/, 'each Dismiss button is numbered');
-  assert.match(ui, /lineup: \(\) => `Choose who takes the field/, 'the coach explains the lineup once');
-  assert.match(ui, /roster: \(\) => `Your roster has no limit/, 'and the roster, which has none');
-  assert.match(ui, /<h3>Who takes the field<\/h3>/, 'How to play has the lineup');
-  assert.match(ui, /The horrors bring a host of their own/);
+  // How to play's Your army (the basic rules, owner 9 Dec 2026): Arrange, the field and the roster with no limit.
+  assert.match(ui, /<h3>Your army<\/h3>/, 'How to play has the lineup');
+  assert.match(ui, /Every fight opens at <b>Arrange<\/b>: choose who takes the field/);
+  assert.match(ui, /Your roster has no limit/);
   for (const name of ['unitStrength', 'hostList', 'shrinkSteps', 'STRENGTH', 'budget(']) assert.ok(ui.indexOf(name) < 0, name);
   // No emoji or unicode icon stands for a button on the lineup screen.
   const block = ui.slice(ui.indexOf('function lineupChip'), ui.indexOf('function lineupRoster'));

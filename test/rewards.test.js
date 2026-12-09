@@ -443,15 +443,14 @@ test('saves: a run on the stair or with choice cards resumes; an unknown ability
 });
 
 /* ---------- The interface ---------- */
-test('the interface: keys, coach tips, How to play lines and art for every new choice', () => {
+test('the interface: keys, How to play lines and art for every new choice', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   assert.match(ui, /'stair-done': 'X'/, 'Go down has its key');
   assert.match(ui, /'study-back': 'B'/);
   for (const act of ['stair', 'study-pick', 'retrain-pick', 'study-who', 'study', 'retrain']) assert.match(ui, new RegExp(`NUMBERED = \\[[^\\]]*'${act}'`), `${act} is numbered`);
-  for (const id of ['lanes', 'teach', 'calling', 'stair', 'camp']) assert.match(ui, new RegExp(`\\n    ${id}: \\(\\) =>`), `the coach explains ${id}`);
-  assert.match(ui, /After a won fight<\/b> choose one of three recruits/);
+  // How to play names the choices after a won fight in one line (the basic rules, owner 9 Dec 2026).
+  assert.match(ui, /After a won fight, recruit a piece, train one \(a rank higher\) or teach one an <b>ability<\/b>/);
   assert.doesNotMatch(ui, /<b>The stair<\/b> after each master/, 'pass 5.5: no stair in How to play');
-  assert.match(ui, /<b>Retrain<\/b>/);
   assert.match(ui, /Take \$\{Run\.takeSilver\(run\)\} silver/);
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');
   for (const s of ['i_teach', 'i_retrain', 'i_stair']) assert.match(art, new RegExp(`"${s}"|${s}:`), `${s} is drawn`);

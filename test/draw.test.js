@@ -524,16 +524,13 @@ test('the interface: the find screen, the shelf, the lines on every relic card, 
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   for (const act of ['find', 'buy-provision']) assert.match(ui, new RegExp(`NUMBERED = \\[[^\\]]*'${act}'`), `${act} is numbered`);
   assert.match(ui, /act === 'find'\) && id === ''\) return 'X'/, 'Leave both has its key');
-  for (const id of ['rarity', 'provisions', 'find']) assert.match(ui, new RegExp(`\\n    ${id}: \\(\\) =>`), `the coach explains ${id}`);
-  assert.match(ui, /<b>Relic cards<\/b> come common, uncommon, rare or legendary/);
-  // The base game's trader is the Antiquary (the reward economy, docs/REWARD_ECONOMY.md 4).
-  assert.match(ui, /<b>The trader is the Antiquary<\/b>: a shelf of five relics/);
-  assert.match(ui, /<b>The Dig’s finds<\/b>/);
+  // The base game's trader is the Antiquary (the reward economy, docs/REWARD_ECONOMY.md 4), in How to play's Glossary.
+  assert.match(ui, /\['The trader', 'The Antiquary’s shop/);
   // What a relic works with or against is the player's to find out (owner, 1 Dec 2026): no card prints it; a card
   // still says when taking it replaces a Standing Order.
   const card = ui.slice(ui.indexOf('function offerCard'), ui.indexOf('function offerOf'));
   assert.match(card, /extra \+= relicOffered\(o\.id\) \+ relicNotes\(o\.id\)/);
-  assert.match(card, /extra = relicLore\(r\)/);   // the doublers stage: a held relic's offer says what another copy makes
+  assert.match(card, /extra \+= relicLore\(r\)/);   // the flavour after the rule and the copies (docs/GLOSSARY.md 3)
   assert.doesNotMatch(ui, /Works with:|Works against:/);
   assert.doesNotMatch(card, /STRENGTH|unitStrength|weigh/);
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');

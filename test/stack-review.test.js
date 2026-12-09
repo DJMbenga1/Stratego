@@ -157,12 +157,10 @@ test('the Hand Mirror x2 (or one under the Twin Glass) gives the Eyes switch: th
   assert.equal(Engine.turnsEyes({ mirror: 1 }), false, 'one Hand Mirror only shuts them');
 });
 
-test('the Witch Bottle\'s count line says a bottle cracks first under the Twin Glass, and How to play says the same', () => {
+test('the Witch Bottle\'s count line says a bottle cracks first under the Twin Glass, ', () => {
   const line = C.RELICS.witch_bottle.stack.line(2);
   assert.match(line, /two lost fights do not end the descent/);
   assert.match(line, /under the Twin Glass a bottle cracks before it breaks/);
-  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  assert.match(src, /Witch Bottle saves breaks one bottle \(under the Twin Glass a bottle cracks first/);
   // The code it describes: one bottle under one Glass cracks on the first loss and breaks on the second.
   const run = Run.newRun({ seed: 3, start: 'grandarmy' });
   Run.giveRelic(run, 'witch_bottle'); Run.giveRelic(run, 'twin_glass');

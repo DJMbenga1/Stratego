@@ -645,7 +645,7 @@ test('a comparison badge keeps a probe\'s "or a piece that never moves" (≥5?);
   } finally { await browser.close(); }
 });
 
-test('How to play: an Objectives paragraph on the Rules page with both objectives, and the Tips page lists them; no "rout" for the Breaking', async t => {
+test('How to play: objectives in one line on the Rules page and in the Glossary; each one told in Fight rules; no "rout" for the Breaking', async t => {
   const browser = await launch(t);
   if (!browser) return;
   try {
@@ -655,18 +655,16 @@ test('How to play: an Objectives paragraph on the Rules page with both objective
     await page.goto(GAME_URL);
     await page.locator('[data-act="howto"]').click();
     const rules = await page.locator('#modal .rules-page').textContent();
-    assert.match(rules, /Objectives/);
-    assert.match(rules, /Some ordinary and elite fights carry a second way to win/);
-    assert.match(rules, /The Breach: A side wins when one of its pieces stands/);
-    assert.match(rules, /The Breaking: An army whose movers fall to a third/);
-    assert.match(rules, /every disguise on both sides falls first/);
-    await page.locator('[data-act="howto-sec"][data-id="tips"]').click();
-    const tips = await page.locator('#modal .rules-page').textContent();
-    assert.match(tips, /The Breach\. The Breach: an objective\./);
-    assert.match(tips, /The Breaking\. The Breaking: an objective\./);
-    assert.doesNotMatch(tips, /The Rout/);
-    assert.match(tips, /Prodding Rod\. Prodding Rod: instead of moving.*one of the turn’s actions/);
-    assert.doesNotMatch(tips + rules, /costs your turn/);
+    assert.match(rules, /Some fights add an objective, a second way to win, named before the fight starts/);
+    // The basic rules only (owner, 9 Dec 2026): each objective's own rule is in Fight rules (T) when the fight has it.
+    assert.doesNotMatch(rules, /The Breach|The Breaking/);
+    await page.locator('[data-act="howto-sec"][data-id="glossary"]').click();
+    const words = await page.locator('#modal .rules-page').textContent();
+    assert.match(words, /ObjectiveA second way to win a fight/);
+    assert.doesNotMatch(words, /The Rout/);
+    assert.doesNotMatch(words + rules, /costs your turn/);
+    // The Prodding Rod's own rule (its button's card) says it is one of the turn's actions.
+    assert.match(C.RULE_TIPS.prod, /Prodding Rod: instead of moving.*one of the turn’s actions/);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
