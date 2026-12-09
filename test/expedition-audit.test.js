@@ -50,8 +50,8 @@ test('Formation: the Grand Army’s support counts a friend on the defender’s 
 });
 
 test('Morale: a veteran’s kill makes the horrors beside it falter (no attack on their next turn), then it lapses', () => {
-  // The veteran colonel (2 kills before this fight) takes the major; a hidden enemy captain stands beside the square.
-  const s = setup([['colonel', 4, 2, { career: 2 }], ['banner', 5, 5]], [['major', 3, 2], ['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 5]],
+  // The veteran colonel (4 kills before this fight, its fifth now) takes the major; a hidden enemy captain stands beside the square.
+  const s = setup([['colonel', 4, 2, { career: 4 }], ['banner', 5, 5]], [['major', 3, 2], ['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 5]],
     { player: { morale: true } });
   const ev = Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 2 });
   assert.ok(ev.fired.some(e => e.rule === 'falter'), JSON.stringify(ev.fired.map(e => e.rule)));
@@ -68,8 +68,10 @@ test('Morale: a veteran’s kill makes the horrors beside it falter (no attack o
   assert.equal(Engine.falterNow(s, cap), false);
 });
 
-test('Morale: no falter for a piece short of 3 kills, nor without the doctrine; a faltering side is never left stuck', () => {
-  const young = setup([['colonel', 4, 2, { career: 1 }], ['banner', 5, 5]], [['major', 3, 2], ['captain', 3, 3], ['banner', 0, 5]], { player: { morale: true } });
+test('Morale: no falter for a piece short of 5 kills, nor without the doctrine; a faltering side is never left stuck', () => {
+  assert.equal(Engine.VETERAN, 5);
+  // Its fourth kill: short of a veteran.
+  const young = setup([['colonel', 4, 2, { career: 3 }], ['banner', 5, 5]], [['major', 3, 2], ['captain', 3, 3], ['banner', 0, 5]], { player: { morale: true } });
   Engine.applyMove(young, { pieceId: 'p0', r: 3, c: 2 });
   assert.equal(Engine.falterNow(young, byId(young, 'e1')), false);
   const none = setup([['colonel', 4, 2, { career: 5 }], ['banner', 5, 5]], [['major', 3, 2], ['captain', 3, 3], ['banner', 0, 5]]);
@@ -83,10 +85,14 @@ test('Morale: no falter for a piece short of 3 kills, nor without the doctrine; 
 });
 
 test('Veterans count the descent’s kills: the memory rule reads career and fight kills together', () => {
-  const s = setup([['colonel', 4, 2, { career: 2 }], ['banner', 5, 5]], [['major', 3, 2], ['banner', 0, 5]], { player: { memory: true } });
+  const s = setup([['colonel', 4, 2, { career: 4 }], ['banner', 5, 5]], [['major', 3, 2], ['banner', 0, 5]], { player: { memory: true } });
   const ev = Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 2 });
   assert.ok(ev.fired.some(e => e.rule === 'memory' && e.data.kind === 'remember'));
   assert.equal(s.memo.player.memory.major, 1);
+  // Its fourth kill is no veteran's: nothing is marked.
+  const y = setup([['colonel', 4, 2, { career: 3 }], ['banner', 5, 5]], [['major', 3, 2], ['banner', 0, 5]], { player: { memory: true } });
+  const ey = Engine.applyMove(y, { pieceId: 'p0', r: 3, c: 2 });
+  assert.ok(!ey.fired.some(e => e.rule === 'memory'));
 });
 
 test('Volley: once a fight, a lost attack is followed by a Strike at the same horror from a piece beside it; the order shows', () => {
@@ -105,13 +111,15 @@ test('Volley: once a fight, a lost attack is followed by a Strike at the same ho
   assert.ok(Engine.ORDERS.includes('volley'));
 });
 
-test('Mentioned in dispatches: a piece with 5 kills teaches another one of its abilities, once a night and once a descent', () => {
+test('Mentioned in dispatches: a piece with 10 kills teaches another one of its abilities, once a night and once a descent', () => {
   const run = Run.newRun({ start: 'grandarmy', seed: 41 });
   run.screen = 'camp'; run.pending = {};
   const vet = run.army.find(u => u.type === 'major'), pupil = run.army.find(u => u.type === 'sapper');
   vet.quirks.push('steady');
-  assert.match(Run.mentionWhy(run, vet.uid), /5 kills/);
-  vet.kills = 5;
+  assert.match(Run.mentionWhy(run, vet.uid), /10 kills/);
+  vet.kills = 9;
+  assert.match(Run.mentionWhy(run, vet.uid), /10 kills/);
+  vet.kills = 10;
   assert.equal(Run.mentionWhy(run, vet.uid), null);
   assert.deepEqual(Run.mentionAbilities(run, vet), ['steady']);
   assert.equal(Run.mentionWhy(run, vet.uid, 'steady', vet.uid), 'Choose another piece to learn it.');

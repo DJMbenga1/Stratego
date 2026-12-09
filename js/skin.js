@@ -1848,6 +1848,8 @@
   // The separator: a yellow rule; its middle a small diamond.
   I.rule = (() => { const g = grid(8, 2); for (let x = 0; x < 8; x++) { put(g, x, 0, '#3a3844'); put(g, x, 1, '#3a3844'); } return g; })();
   I.ornament = (() => { const g = grid(7, 7); for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (Math.abs(x - 3) + Math.abs(y - 3) <= 3) put(g, x, y, Math.abs(x - 3) + Math.abs(y - 3) === 3 ? EN.iron : EN.yellow); return g; })();
+  // The Reckoning's leader (the end card): a dot every third pixel from a line's name to its figure.
+  I['rk-dots'] = (() => { const g = grid(3, 1); put(g, 0, 0, '#5a5664'); return g; })();
   // An offer's art window: a sunken well, lit from the top left, and the floor the figure stands on: a dithered pool
   // of light under it and the line where the wall meets the floor.
   A['art-win'] = frame({ t: 2, r: 2, b: 2, l: 2, e: 4, fill: null, nofill: true, p: { top: [EN.iron, '#0f0e13'], left: [EN.iron, '#0f0e13'], right: ['#3a3844', EN.shade], bottom: ['#3a3844', EN.shade] } });

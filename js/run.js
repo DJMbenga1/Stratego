@@ -938,10 +938,15 @@
     if (g) g.sanity = { n: run.sanity, max: run.maxSanity };
     return run.sanity;
   }
-  function silver(run, d) {
+  /* src (optional): where the change came from, for the end card's reckoning. In a fight (and as it ends) every change
+   * is kept on the fight's silver log as [src, got], the way the sanity accounts keep theirs; nothing reads it but the
+   * end card. */
+  function silver(run, d, src) {
     const before = run.silver;
     run.silver = Math.max(0, run.silver + d);
-    trackFightResource(run, 'silver', run.silver - before);
+    const got = run.silver - before;
+    if (got && run.mode === 'run' && run.fight && run.fight.game) (run.fight.silverLog ||= []).push([src || null, got]);
+    trackFightResource(run, 'silver', got);
     deedMax(run, 'silverHeld', run.silver);
     const g = run.fight && run.fight.game;
     if (g) g.silver = run.silver;
@@ -2589,8 +2594,11 @@
     }
     if (run.startId === 'asylum' && mindOf(run) === 'lucid') pmods.composure = true;
     if (pmods.memory) {
-      const known = Object.keys(run.remembered || {}).filter(t => run.remembered[t] >= 2);
+      // The Grand Army's memory: the tenth time its veterans destroy a kind (Engine.MEMORY_AT; the second, before 8 Dec 2026).
+      const known = Object.keys(run.remembered || {}).filter(t => run.remembered[t] >= Engine.MEMORY_AT);
       if (known.length) pmods.knownRanks = known;
+      // The count so far, so a mark made in the fight says how near its kind is ("4 of 10").
+      if (run.remembered && Object.keys(run.remembered).length) pmods.memoryCounts = Object.assign({}, run.remembered);
     }
     if (run.startId === 'burglars') pmods.buyoff = (run.silver || 0) >= buyoffTwice(run) ? 2 : (run.silver || 0) >= buyoff(run) ? 1 : 0;
     if (pmods.pack) {
@@ -3210,10 +3218,10 @@
       const ranks = Engine.copies(pm, 'emptyBarracks') * Math.min(3, Math.floor(slots / 2));
       if (ranks) sev.fired.push({ rule: 'emptyBarracks', side: 'player', ids: [], data: { slots, ranks }, seen: 'all' });
     }
-    // Colours of the Old Regiment: a veteran (two kills or more, the Grand Army's first milestone) is marked on its piece.
+    // Colours of the Old Regiment: a veteran (five kills or more, as it prints) is marked on its piece.
     if (pm.coloursOldRegiment) for (const p of g.pieces) {
       const u = p.owner === 'player' && p.unit ? run.army.find(x => x.uid === p.unit) : null;
-      if (u && (u.kills || 0) >= VETERAN_AT[0][0]) p.combatMark = Object.assign({}, p.combatMark, { veteran: 1 });
+      if (u && (u.kills || 0) >= VETERAN_MARK) p.combatMark = Object.assign({}, p.combatMark, { veteran: 1 });
     }
     // The Clawed Case File: the former horrors of yours (admitted), by unit, written as the fight starts (memo, yours).
     if (pm.reversalDiagnosis) g.memo.player.reversal = { former: run.army.filter(u => u.admitted).map(u => u.uid), kills: {} };
@@ -3670,7 +3678,7 @@
     // The Probate Stamps: the first soldier down as the fight ends pays 3 silver a rank and 2 an ability, at most 24 a copy.
     if (fx.inheritanceTax && fallen.length) {
       const u = fallen[0], one = Math.min(24, 3 * ((INFO[u.type] && INFO[u.type].rank) || 0) + 2 * ordinaryOf(run, u).length), pay = one * fx.inheritanceTax;
-      if (pay) { silver(run, pay); catalogNote(run, 'inheritance_tax', `The Probate Stamps: +${pay} silver for your fallen ${C.label('player', u.type)}.`, summary); }
+      if (pay) { silver(run, pay, 'inheritance_tax'); catalogNote(run, 'inheritance_tax', `The Probate Stamps: +${pay} silver for your fallen ${C.label('player', u.type)}.`, summary); }
     }
     // The Cracked Mirror: a win under half the limit offers a mutation to a standing soldier, once a floor a copy.
     if (fx.crackedMirror && run.sanity * 2 < run.maxSanity) {
@@ -3730,11 +3738,11 @@
         summary.quirks.push({ name: roleName(v), type: v.type, quirk: q, by: 'blackTestament' });
       }
     }
-    // The Broken Colour-Staff (the Grand Army, batch I1): the first veteran (two kills or more) down as a won fight ends,
+    // The Broken Colour-Staff (the Grand Army, batch I1): the first veteran (five kills or more) down as a won fight ends,
     // each floor a copy, leaves two of its abilities (two drawn of those a standing soldier could take), a card for each
     // offering up to three soldiers that fought and stand, yours to choose. The veteran keeps its own.
     if (fx.brokenStandard) for (const u of fallen) {
-      if ((u.kills || 0) < VETERAN_AT[0][0]) continue;
+      if ((u.kills || 0) < VETERAN_MARK) continue;
       const m = floorUse('standard', fx.brokenStandard);
       if (!m) break;
       const heirs = standing.filter(v => v !== u), mult = abilityMultOf(run);
@@ -3953,7 +3961,9 @@
         reward('duelPurse', duel);
         reward('gildedDuel', gilded);
         reward('scavenger', scavenged);
-        if (duel || gilded || scavenged) silver(run, duel + gilded + scavenged);
+        if (duel) silver(run, duel, 'duelPurse');
+        if (gilded) silver(run, gilded, 'gildedDuel');
+        if (scavenged) silver(run, scavenged, 'scavenger');
         // Crane’s Blank Coin (part E2): a soldier of the army (never a copy, a borrowed piece, a levy or the Tome) counts the
         // victories the Purse paid for (u.dev.duels, across fights); at every third it learns an ability a copy. A levy
         // (a soldier for the floor) is no permanent soldier.
@@ -3997,7 +4007,7 @@
           if (fx.gildedBlade) {
             run.bladeKills = (run.bladeKills || 0) + 1;
             const bounty = Math.min(Engine.MANY, run.bladeKills * 3 * fx.gildedBlade);
-            silver(run, bounty);
+            silver(run, bounty, 'gildedBlade');
             reward('gildedBlade', bounty);
           }
         }
@@ -4019,7 +4029,7 @@
         ev.ambush = { silver: C.SILVER.ambush + (fx.run.ambushSilver || 0), sanity: fx.run.ambushSanity || 0, estimate };
         run.fight.ambushes++;
         if (run.mode === 'run') {
-          silver(run, ev.ambush.silver); sanity(run, ev.ambush.sanity, 'recovery', 'ambush');
+          silver(run, ev.ambush.silver, 'ambush'); sanity(run, ev.ambush.sanity, 'recovery', 'ambush');
           run.fight.silverGained += ev.ambush.silver; run.stats.ambushes++;
         }
       }
@@ -4027,7 +4037,7 @@
     if (run.mode === 'run') {
       const fx = effects(run);
       const died = g.pieces.filter(p => p.owner === 'player' && !p.alive && !deadBefore.has(p.id) && p.type !== 'banner');
-      if (died.length && fx.run.silverPerDeath) { silver(run, died.length * fx.run.silverPerDeath); ev.deathSilver = died.length * fx.run.silverPerDeath; }
+      if (died.length && fx.run.silverPerDeath) { silver(run, died.length * fx.run.silverPerDeath, 'silverPerDeath'); ev.deathSilver = died.length * fx.run.silverPerDeath; }
     }
     noteDeeds(run, ev, aliveFoes, tk, null);
     return ev;
@@ -4649,7 +4659,7 @@
       if (delusion0) sanity(run, -delusion0, 'spend', 'collectiveDelusion');
       ev.delusionSanity = delusion0; run.fight.sanityLost = (run.fight.sanityLost || 0) + delusion0;
     }
-    if (id === 'buyoff' && run.mode === 'run') { silver(run, -buyoff(run)); ev.silverSpent = buyoff(run); }
+    if (id === 'buyoff' && run.mode === 'run') { silver(run, -buyoff(run), 'buyoff'); ev.silverSpent = buyoff(run); }
     // The Crooked Purse (batch I3) reads what each bribe cost, by the bought piece (memo.bribes, yours alone).
     if (id === 'buyoff' && run.mode === 'run' && g.mods.player.crookedPurse) {
       const b = (ev.fired || []).find(e => e.rule === 'buyoff' && e.side === 'player' && e.ids && e.ids.length);
@@ -5250,10 +5260,20 @@
     return Object.entries((f && f.fired) || {}).map(([k, n]) => { const [rule, side] = k.split('|'); return { rule, side, n }; })
       .sort((a, b) => b.n - a.n || (a.side === 'player' ? -1 : 1));
   }
-  const VETERAN_AT = [[2, 1], [5, 2], [8, 3]];
-  /* The Grand Army's Veterans: the 2nd kill a common ability, the 5th an uncommon, the 8th a rare (u.kills, after the
-   * fight's kills are counted; `before`, the kills it came in with). The Colonel's Epaulettes (batch I1) bring each one
-   * kill earlier a copy, never before the 1st; once a soldier has fought under them its milestones passed are kept on it
+  /* The Grand Army's Veterans (owner, 8 Dec 2026: they came far too often, a reward every 5 or 6 kills): the 5th kill a
+   * common ability, the 15th an uncommon, the 25th a rare, and between them the field promotions of every 10th kill
+   * (C.STARTS.grandarmy.run.fieldPromote), so a soldier earns a veteran's reward every 5th kill. Before: the 2nd, 5th
+   * and 8th, and a rank every 3rd. */
+  const VETERAN_AT = [[5, 1], [15, 2], [25, 3]];
+  // The Colonel's Epaulettes: each milestone this many kills earlier a copy.
+  const EPAULETTE_KILLS = 2;
+  // A "veteran" to the batch I1 relics and Colours of the Old Regiment: five kills or more, as each prints it, the
+  // Grand Army's first milestone and Engine.VETERAN (owner, 8 Dec 2026: every veteran feature follows the new cadence;
+  // two kills before).
+  const VETERAN_MARK = 5;
+  /* The Grand Army's Veterans: the 5th kill a common ability, the 15th an uncommon, the 25th a rare (u.kills, after the
+   * fight's kills are counted; `before`, the kills it came in with). The Colonel's Epaulettes (batch I1) bring each two
+   * kills earlier a copy, never before the 1st; once a soldier has fought under them its milestones passed are kept on it
    * (u.dev.vet), so none comes twice, with or without the relic after. The Colonel's Will: each ability a milestone
    * teaches is learned too by another soldier that can take it, a copy each (the one holding fewest abilities, then the
    * roster's order); that lesson is no milestone, so it teaches no one else. With neither relic, nothing changes. */
@@ -5273,7 +5293,7 @@
     }
     let done = kept ? u.dev.vet : VETERAN_AT.filter(([at]) => before >= at).length;
     for (let i = done; i < VETERAN_AT.length; i++) {
-      if (u.kills < Math.max(1, VETERAN_AT[i][0] - k)) break;
+      if (u.kills < Math.max(1, VETERAN_AT[i][0] - EPAULETTE_KILLS * k)) break;
       teach(VETERAN_AT[i][1]);
       done = i + 1;
     }
@@ -5349,11 +5369,12 @@
         summary.wounded.push({ name: roleName(u), type: u.type, by: p.killedBy });
       }
       // Kills no longer teach abilities (pass 5.5, the owner's word of 2 December 2026), except to the Grand Army's
-      // Veterans (docs/EXPEDITIONS.md): the 2nd kill a common ability, the 5th an uncommon, the 8th a rare.
+      // Veterans (docs/EXPEDITIONS.md): the 5th kill a common ability, the 15th an uncommon, the 25th a rare.
       if (fx.run.veterans) veteranMilestones(run, u, before, summary);
-      // The Grand Army's field promotions: every third horror destroyed, one rank, up to 6.
-      // The Regimental History (the Grand Army's page): one horror sooner a copy, never sooner than every one.
-      const every = fx.run.fieldPromote && Math.max(1, fx.run.fieldPromote - loreCount(run, 'regimentalHistory'));
+      // The Grand Army's field promotions: every tenth horror destroyed, one rank, up to 6.
+      // The Regimental History (the Grand Army's page): two horrors sooner a copy (one, when promotions came every third),
+      // never sooner than every one.
+      const every = fx.run.fieldPromote && Math.max(1, fx.run.fieldPromote - 2 * loreCount(run, 'regimentalHistory'));
       // The flagged Veterans' choice (js/expansions.js veteranChoice): each promotion earned waits for the player's
       // choice after the reward (promote, or keep the rank and learn an ability), and every one crossed counts.
       if (every && run.flags && run.flags.veteranChoice) {
@@ -5391,7 +5412,9 @@
         p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => Object.assign({ id: p.id, type: p.type }, p.formerQuirks && p.formerQuirks.length ? { quirks: p.formerQuirks.slice() } : {}));
       const gain0 = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
       const gain = fx.run.kingsRansom ? 0 : gain0;
-      const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) + pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
+      const base = Math.round(gain * (fx.run.silverMult || 1)), perWin = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) - base;
+      const shelf = pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
+      const total = base + perWin + shelf;
       // The flagged revisions (js/revisions.js): the Game Book pays for a decisive win, the Casualty Return forgives one grave.
       const falls = Object.values(g.falls.player).reduce((n, x) => n + (Number(x) || 0), 0);
       const flawless = Engine.perfectExpeditionPays(!!(run.flags && run.flags.perfectExpedition), falls) * (fx.run.perfectExpedition || 0);
@@ -5407,7 +5430,10 @@
       const daybook = 10 * loreCount(run, 'fencesDaybook');
       if (daybook) summary.daybook = daybook;
       summary.silver = total + flawless + hunt + credit + edge + daybook + (summary.muster || 0) + (g.memo.player?.catalogBattle?.silver || 0) + (g.memo.player?.cutpurse || 0);
-      silver(run, summary.silver);
+      // Paid as one purse, part by part, so the end card's reckoning can name each (its sum is summary.silver).
+      for (const [src, n] of [['win', base], ['silverPerWin', perWin], ['pact:hungryShelf', shelf], ['perfectExpedition', flawless], ['grandHunt', hunt],
+        ['victoryCredit', credit], ['edgeOfMadness', edge], ['lore:fencesDaybook', daybook], ['musterRoll', summary.muster || 0],
+        ['catalogBattle', g.memo.player?.catalogBattle?.silver || 0], ['cutpurse', g.memo.player?.cutpurse || 0]]) if (n) silver(run, n, src);
       // A master's fall gives back C.SANITY.bossWin, or bossSleep when it is destroyed before its wake fired (docs/SANITY.md
       // 6.4); a master with no wake gives bossWin. The roll call (5.2) and Laudanum, which pays only on a roll call, below.
       let heal = f.kind === 'boss' ? (f.wake && !g.awake ? C.SANITY.bossSleep : C.SANITY.bossWin) : 0;
@@ -5447,7 +5473,7 @@
       if (fx.run.finds && !last && ((fx.run.findsSure && f.kind !== 'fight') || rand(run) < fx.run.finds)) {
         found = findDraw(run);
         if (found.length) summary.find = found.length > 1 ? 'two relics turned up in the spoil; keep one' : 'a relic turned up in the spoil';
-        else { silver(run, 40); summary.find = '40 silver in the spoil'; }
+        else { silver(run, 40, 'spoil'); summary.find = '40 silver in the spoil'; }
       }
       if (f.kind === 'boss') run.mastersSlain = (run.mastersSlain || 0) + 1;
       // The Grammar of Waking (lore, an accession): a master slain after it woke raises the limit by 2 a copy.
@@ -5559,6 +5585,9 @@
       book.fearShown = f.fearShown || 0; book.fearHeld = f.fearHeld || 0;
       summary.casualties = book;
       if (f.sanityAccounts) summary.accounts = { kinds: f.sanityAccounts.kinds, srcs: f.sanityAccounts.srcs };
+      // The end card's reckoning: each change of silver and of sanity in the fight and as it ended, in order.
+      summary.silverLog = (f.silverLog || []).slice();
+      summary.sanityLog = ((f.sanityAccounts && f.sanityAccounts.log) || []).filter(x => x[2] || x[3]).map(x => [x[0], x[1], x[2], x[3]]);
       summary.mind = f.mind || null;
     }
     if (f.resources) {
@@ -6916,8 +6945,9 @@
    * it, a piece with MENTION_KILLS kills or more that has not been mentioned before is mentioned in dispatches
    * (u.mentioned, for good), and another piece of yours learns one of its abilities: a copy, so the veteran keeps it.
    * Never a curse, a mutation, a lent ability or one of a specialist's own, and never one the pupil's role cannot hold
-   * or would gain nothing from (gainWhy, addsNothing). */
-  const MENTION_KILLS = 5;
+   * or would gain nothing from (gainWhy, addsNothing). Ten kills (owner, 8 Dec 2026, with the veterans' new cadence:
+   * five before). */
+  const MENTION_KILLS = 10;
   function mentionAbilities(run, vet) {
     if (!vet) return [];
     const out = [];
@@ -7275,6 +7305,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
-    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, MENTION_KILLS, mentionAbilities, mentionWhy, mention, FITTINGS, fittingsFor, fitWhy, fit, POSSESSION_SANITY, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT,
+    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, MENTION_KILLS, mentionAbilities, mentionWhy, mention, FITTINGS, fittingsFor, fitWhy, fit, POSSESSION_SANITY, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT, VETERAN_MARK, EPAULETTE_KILLS,
   };
 });

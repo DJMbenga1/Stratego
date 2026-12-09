@@ -58,11 +58,11 @@ test('track promotions keep their old weight; a chosen promotion weighs in full'
   const run = Run.newRun({ seed: 3, start: 'grandarmy' });
   const u = run.army.find(x => x.type === 'major');
   u.quirks = ['steady'];   // a 4 with no room for a rare ability from its kills (a 6 or 7 caps at two; a 4 does not)
-  // A field promotion: the fight's kills reach the third.
+  // A field promotion: the fight's kills reach the tenth (C.STARTS.grandarmy.run.fieldPromote).
   run.act = 1; run.newFloor = false; run.map.rows[0][0].kind = 'fight';
   Run.enterNode(run, run.map.rows[0][0].id); Run.lockLineup(run); Run.beginFight(run);
   const g = run.fight.game, p = g.pieces.find(x => x.unit === u.uid);
-  p.kills = 3; g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
+  p.kills = C.STARTS.grandarmy.run.fieldPromote; g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
   Run.endFight(run);
   // The base rules hold the Veterans' choice (veteranChoice): the rank waits for the player after the reward.
   assert.equal(u.type, 'major', 'no rank before the choice');

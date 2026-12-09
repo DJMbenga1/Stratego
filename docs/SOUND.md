@@ -15,6 +15,16 @@ anymore"), and so is every sound after it: made in the Sound Lab, measured, and 
   floor's map and in its rooms; a fight adds the Fight level; a master's fight adds the Master level. Nothing plays in
   the menus or on a descent's end screen. Settings has **Floor music** (apart from **Sound**, which silences all).
   `js/ui.js` `floorMusic()` says which floor and level; `FD.Audio.music(floor, level)` plays it.
+- **The music breathes** (owner, 8 Dec 2026: "the music in battles/map drones a bit too much, I wonder if there is a
+  way to make it fade away and come back quietly, or respond to moments of action"). A floor's theme plays for 80 to
+  130 s, fades away over 12 s, rests in silence for 25 to 50 s, and comes back quietly (to 0.6 over 15 s, then up to
+  full over 45 s). In a fight the action has a heat: each move, action, clash, fall and a master waking warms it
+  (`FD.Audio.stir`, called by `js/ui.js` `tellEvent`), and it halves every 25 s. The fight's drums (the Fight level,
+  and a master's Master level) follow it: at their bed in a quiet stretch (0.3, a master's 0.5), full at the height of
+  the action. A busy fight keeps its music past its time; a clash in a rest, or a fight beginning, calls it back at
+  once. On the map a clash never calls it back. Every number is in `js/audio.js` `BREATH` and `STIR`, to tune by ear;
+  `FD.Audio.musicState()` shows the phase, heat, presence and layers. A recording plays the same breath (its volume),
+  and its stems the heat. `test/sound-library.test.js` checks it with the numbers shortened.
 - **Stings**: short music at the descent's turns (setting out, a new floor, a fight, an elite's, a master's fight
   beginning, a master waking, a fight won, flawless, lost, a master falling, the descent won and lost). A sting lowers
   the floor music while it plays.

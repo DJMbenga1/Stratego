@@ -222,7 +222,7 @@
       // is skipped, the horrors your probes felt out, a move queued while the board was not yours, the end card's wait.
       pres: null, paceTurn: null, paceSkip: false, probed: [], queued: null, endLate: 0,
       // Gratification: the fight's record of what you saw, where a long route just ended, the end card's accolades.
-      grat: null, routeDone: null, accolades: null,
+      grat: null, routeDone: null, accolades: null, reckon: null,
       // The turn on the screen: the horrors' staged turn while it plays, and your turn's last slots as it was handed over.
       foeTurn: null, youSlots: null,
     };
@@ -2184,7 +2184,11 @@
     if (FD.FX && FD.FX.busy()) FD.FX.skip();   // the effects (js/fx.js) to their end, in a fight or out of one
     // The end card after a master's fall: shown at once.
     const late = $('.endcard.late');
-    if (late) { late.classList.remove('late'); ui.endLate = 0; }
+    if (late) {
+      late.classList.remove('late'); ui.endLate = 0;
+      const R = ui.reckon;
+      if (R && !R.started && !R.done) setTimeout(() => startReckon(R), RECKON.lead * fightK() / 2);
+    }
     if (!presenting()) return !!late;
     ui.paceSkip = true;
     if (ui.pres) ui.pres.skipped = true;
@@ -3320,6 +3324,12 @@
     else if (ev.wireKill && ev.side !== 'player') SND.play('exp-watch-cross');
     else if (!ev.pass && ev.side !== 'player' && poolsOf(g) < (before.pools || 0) && ev.pieceId && byId(ev.pieceId) && !byId(ev.pieceId).alive) SND.play('exp-order-drown');
     else SND.play(...(ev.pass ? ['move'] : routed ? ['brd-route'] : moveSound(ev)));
+    // The music breathes (js/audio.js, BREATH): each moment of the fight warms the heat its drums follow (a clash more
+    // than a step, a fall more again, a master waking most), and a warm enough one calls the music back from a rest.
+    if (SND.stir) {
+      SND.stir(ev.woke ? 'wake' : ev.attack ? 'clash' : ev.action ? 'action' : ev.pass ? null : 'move');
+      if (g.pieces.some(p => !p.alive && before.alive.has(p.id))) SND.stir('fall');
+    }
     // A master's waking says its own twist and its pieces shown (below).
     const woke = !!(ev.woke && run.fight && run.fight.boss);
     if (!woke && ui.flips.some(id => byId(id).owner === 'enemy') && !ev.attack) setTimeout(() => SND.play('know-reveal'), 120);
@@ -3447,10 +3457,65 @@
     // has had its own, longer one, as it was told; the old book shut is gone, the sting holds the moment), and a
     // flawless win's. A sting leads (js/audio.js): it is never left without a voice.
     ui.accolades = accoladesOf(g, f);
+    // The Reckoning: the end card counts its lines in, a beat each, once the card is up and the sting has landed.
+    ui.reckon = { n: 0, done: run.mode !== 'run' || !fightK() };
+    if (!ui.reckon.done) { const R = ui.reckon; setTimeout(() => startReckon(R), (ui.endLate || 0) + RECKON.lead * fightK()); }
     const fanfare = !!(summary.won && f.boss && ui.pres && ui.pres.grat && ui.pres.grat.master);   // 'sting-master-falls', asked as it is told
     if (!fanfare) setTimeout(() => SND.play(summary.won ? 'sting-win' : 'sting-lost', { lead: true }), 500);
     if (summary.won && !fellAny(g)) setTimeout(() => cheer('sting-flawless'), 950);
     if (run.mode === 'run' && run.screen === 'over') recordRunEnd();
+  }
+
+  /* The Reckoning's count (renderEndcard): a line every beat, its sound, the purse rolling to its new balance; the card
+   * is patched in place, so it never redraws (nor replays its arrival) while it counts. */
+  const RECKON = { lead: 900, beat: 300, roll: 140 };
+  const reckonBusy = () => !!(ui.reckon && !ui.reckon.done && ui.lastFight && ui.showEnd);
+  function startReckon(R) {
+    if (R !== ui.reckon || R.started || R.done) return;
+    R.started = true;
+    const s = ui.summary || {};
+    R.tot = {};
+    for (const key of ['silver', 'sanity']) { const a = s.resources && s.resources[key]; if (a && Number.isFinite(a.before)) R.tot[key] = a.before; }
+    tickReckon(R);
+  }
+  function tickReckon(R) {
+    if (R !== ui.reckon || R.done) return;
+    const rows = run.mode === 'run' ? reckonRows(ui.summary || {}) : [];
+    if (R.n >= rows.length) return doneReckon(R);
+    const box = $('.endbox.reckoning');
+    if (!box) return doneReckon(R);
+    const i = R.n++, r = rows[i], li = box.querySelector(`.rk-row[data-i="${i}"]`);
+    if (li) {
+      li.classList.remove('rk-wait'); li.classList.add('rk-in');
+      // A long count on a short card: the card scrolls to keep the line just counted in sight, above its buttons.
+      const foot = box.querySelector('.af-footer'), over = li.getBoundingClientRect().bottom - (foot ? foot.getBoundingClientRect().top : box.getBoundingClientRect().bottom) + 8;
+      if (over > 0) box.scrollTop += over;
+    }
+    if (r.key !== 'change' && Number.isFinite(R.tot[r.key])) {
+      const el = box.querySelector(`.rk-n[data-key="${r.key}"]`), from = R.tot[r.key], to = from + r.v, k = fightK();
+      R.tot[r.key] = to;
+      if (el) {
+        el.classList.remove('rk-roll'); void el.offsetWidth; el.classList.add('rk-roll');
+        // Counters roll to their new value, in four steps.
+        for (let f = 1; f <= 4; f++) setTimeout(() => { if (R === ui.reckon && !R.done && el.isConnected) el.textContent = Math.round(from + (to - from) * f / 4); }, RECKON.roll * k * f / 4);
+      }
+    }
+    SND.play(r.snd);
+    R.timer = setTimeout(() => tickReckon(R), RECKON.beat * fightK());
+  }
+  // The whole count at once (a key, a press, the count's end): every line in, the purse at its balance.
+  function doneReckon(R) {
+    if (!R || R.done) return;
+    R.done = true;
+    clearTimeout(R.timer);
+    const box = $('.endbox.reckoning'), s = ui.summary || {};
+    if (!box || R !== ui.reckon) return;
+    box.classList.remove('counting');
+    box.querySelectorAll('.rk-row.rk-wait').forEach(li => li.classList.remove('rk-wait'));
+    for (const key of ['silver', 'sanity']) {
+      const a = s.resources && s.resources[key], el = box.querySelector(`.rk-n[data-key="${key}"]`);
+      if (a && Number.isFinite(a.after) && el) el.textContent = a.after;
+    }
   }
 
   function recordRunEnd() {
@@ -3705,11 +3770,12 @@
     tag.animate([{ scale: '1.6', opacity: 0 }, { scale: '.94', opacity: 1, offset: .6 }, { scale: '1' }], { duration: 120 * SCENE.k, easing: 'steps(3)', fill: 'backwards' });
   }
 
-  /* The falls of a clash (js/fx.js). Who lost falls on its square: a soldier or a horror bleeds (tier 1 an ordinary
-   * fall, 2 an upset or a run of rules, 3 a master's fall, which also whitens the window), a trap that goes off bursts
-   * in its floor's matter and the one it caught falls, a trap defused and the book taken crumble without blood. The
-   * blood is thrown the way the blow went (back the way it came for an attacker that loses). still: the scene was
-   * skipped; only what stays on the stone is left there. */
+  /* The falls of a clash (js/fx.js). Who lost falls where the clash was, the defender's square (owner, 8 Dec 2026: an
+   * attacker that ran across the board and died bled on the square it came from, not where the horror stood): a soldier
+   * or a horror bleeds (tier 1 an ordinary fall, 2 an upset or a run of rules, 3 a master's fall, which also whitens the
+   * window), a trap that goes off bursts in its floor's matter and the one it caught falls, a trap defused and the book
+   * taken crumble without blood. The blood is thrown the way the blow went (back the way it came for an attacker that
+   * loses). still: the scene was skipped; only what stays on the stone is left there. */
   const PAPER = ['#efe6cc', '#cfc19b', '#9c8a64'];
   function clashFalls(ev, pres, A, D, ang, still) {
     const FX = FD.FX, g = game();
@@ -3730,7 +3796,7 @@
     const attLost = res === 'defender' || res === 'both', defLost = res === 'attacker' || res === 'capture' || res === 'both';
     if (ev.attack.defType === 'mine' && attLost && !still) FX.trap({ r: ev.to[0], c: ev.to[1], floor, k });
     if (defLost) fall(D, ev.attack.defType, ev.to, ang);
-    if (attLost) fall(A, ev.type, ev.from, ang + Math.PI);
+    if (attLost) fall(A, ev.type, ev.to, ang + Math.PI);
     if (tier === 3 && !still) FX.flash(k);
     if (still) FX.drawStains();
   }
@@ -6220,68 +6286,150 @@
     render();
   }
 
-  // The aftermath is an account of the player's expedition, not an explanation of the opponent's AI.
+  /* The Reckoning (owner, 9 Dec 2026, chosen from tools/post-fight-mockups.js, option B): the end card counts what the
+   * fight paid and cost, one line at a time, each source of silver and of sanity on its own line with its figure, the
+   * purse beneath rolling to its new balance as each lands; then what the fight changed in the army, then who stood.
+   * A line comes in at every beat (ui.reckon, tickReckon), with its sound; any key or a press on the card shows the
+   * whole count at once, and the first press of Continue only does that. Instant, Animations off and reduced motion
+   * show it counted. The account is the player's expedition, never an explanation of the horrors' play. */
   function renderEndcard() {
     if (!ui.lastFight || !ui.showEnd) return '';
     const s = ui.summary, g = ui.lastFight.game, t = endTitle(g), descent = run.mode === 'run';
+    const rows = descent ? reckonRows(s) : [];
+    const R = ui.reckon && !ui.reckon.done ? ui.reckon : null;
+    const shown = R ? Math.min(R.n, rows.length) : rows.length;
     const signed = n => n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0';
-    const resource = (key, label, icon, current, max) => {
+    // The purse beneath the lines: each balance as it stands after the lines shown so far.
+    const purse = (key, label, icon, current, max) => {
       const a = s.resources?.[key];
       const exact = a && Number.isFinite(a.before) && Number.isFinite(a.after);
-      const delta = exact ? a.after - a.before : null;
-      const value = exact ? signed(delta) : key === 'silver' ? signed(s.silver || 0) : String(current) + '/' + max;
-      const subtitle = exact ? ('Now ' + a.after + (max != null ? ' / ' + max : '')) : key === 'silver' ? 'Victory payout · ' + current + ' held' : 'Current sanity · earlier balance unavailable';
-      return '<section class="af-resource af-' + key + (exact && delta < 0 ? ' af-negative' : '') + '" aria-label="' + label + '"><div class="af-resource-label">' + spr(icon, '', '') + '<span>' + label + '</span></div><strong class="af-value">' + value + '</strong><span class="af-balance">' + subtitle + '</span>' +
-        (exact ? '<span class="af-before">' + a.before + ' → ' + a.after + '</span>' : '') + '</section>';
+      const now = exact ? rows.slice(0, shown).reduce((n, r) => n + (r.key === key ? r.v : 0), a.before) : current;
+      const was = exact ? 'was ' + a.before : key === 'silver' ? 'held now' : 'earlier balance unavailable';
+      return '<section class="rk-sum af-' + key + '" aria-label="' + label + '">' + spr(icon, '', '') + '<div><span class="rk-k">' + label + '</span>' +
+        '<strong class="rk-n" data-key="' + key + '">' + now + '</strong>' + (max != null ? '<span class="rk-max">/ ' + max + '</span>' : '') +
+        '<small>' + was + (exact ? ' · net ' + signed(a.after - a.before) : '') + '</small></div></section>';
     };
-    const typeName = type => INFO[type] ? C.name('player', type) : 'Soldier';
-    const roles = list => [...new Set(list.map(u => u.type))].map(type => {
-      const count = list.filter(u => u.type === type).length;
-      return '<span class="af-unit">' + unitSpr('player', type) + '<span>' + esc(typeName(type)) + (count > 1 ? ' ×' + count : '') + '</span></span>';
-    }).join('');
-    const wounded = s.wounded || [], fallen = s.fallen || [];
-    const recovery = descent && (s.won || s.secondChance);
-    const field = descent ? '<section class="af-section"><h3>Expedition</h3><div class="af-field"><div><strong>' + wounded.length + '</strong><span>' + 'Down at battle’s end' + '</span></div><div><strong>' + fallen.length + '</strong><span>Permanently lost</span></div></div>' +
-      (wounded.length ? '<div class="af-units">' + roles(wounded) + '</div>' : '') +
-      (fallen.length ? '<div class="af-units af-lost">' + roles(fallen) + '</div>' : '') +
-      (recovery ? '<p class="af-note">' + (wounded.length ? 'Fallen soldiers return for the next fight.' : 'No soldiers left down.') + (s.routed ? ' A rout was recorded for this floor.' : '') + '</p>' : '') + '</section>' : '';
-    const gains = [];
-    for (const q of s.quirks || []) if (C.QUIRKS[q.quirk]) gains.push(unitSpr('player', q.type) + '<span><b>' + esc(typeName(q.type)) + '</b> learned ' + abilityWord(C.QUIRKS[q.quirk].name, C.QUIRKS[q.quirk].text) + '</span>');
-    for (const x of s.promoted || []) gains.push(unitSpr('player', x.to) + '<span><b>Promotion:</b> ' + esc(typeName(x.from)) + ' → ' + esc(typeName(x.to)) + esc(Run.changedText({changed: x.changed || []})) + '</span>');
-    for (const x of s.catalog || []) if (C.RELICS[x.relic]) gains.push(spr(C.RELICS[x.relic].icon, '', '') + '<span>' + esc(x.text) + '</span>');
-    if (s.find) gains.push(spr('i_silver', '', '') + '<span>' + esc(s.find) + '</span>');
-    for (const item of s.dug || []) gains.push(spr('i_silver', '', '') + '<span>Unearthed: ' + esc(item) + '</span>');
-    if (s.dugOccult) gains.push(spr(C.DIG_FIND.icon, '', '') + `<span>${s.dugOccult === 1 ? 'A find held more' : s.dugOccult + ' finds held more'}: chosen on the map.</span>`);
-    // The Archaeologist’s Monograph (batch I2): what the finds kept cost, and any left for want of sanity.
-    if (s.follyPaid || s.follyLeft) gains.push(spr('i_sanity', '', '') + '<span>The Archaeologist’s Monograph: ' + [s.follyPaid ? '−' + s.follyPaid + ' sanity for the finds kept' : '', s.follyLeft ? s.follyLeft + ' left in the spoil' : ''].filter(Boolean).join(' · ') + '</span>');
-    if (s.rite) gains.push(spr('n_reading', '', '') + '<span>+' + s.rite + ' permanent raising' + (s.rite === 1 ? '' : 's') + ' per fight</span>');
-    if (s.salvage || s.salvageSpent) gains.push(spr('i_gear', '', '') + '<span>Salvage: ' + [s.salvage ? '+' + s.salvage + ' recovered' : '', s.salvageSpent ? '−' + s.salvageSpent + ' laid' : ''].filter(Boolean).join(' · ') + '</span>');
-    if (s.parts) gains.push(spr('i_gear', '', '') + '<span>+' + s.parts + ' machine parts</span>');
-    if (s.witness) gains.push(spr('i_sanity', '', '') + '<span>Witnesses: ' + s.witness.fulfilled + ' fulfilled, ' + s.witness.forfeited + ' forfeited' + (s.witness.refund ? ' · +' + s.witness.refund + ' sanity returned' : '') + '</span>');
-    const progress = gains.length ? '<section class="af-section"><h3>Changes &amp; finds</h3><ul class="af-gains">' + gains.map(x => '<li>' + x + '</li>').join('') + '</ul></section>' : '';
-    const ledger = descent && s.resources ? ['silver', 'sanity'].map(key => {
-      const a = s.resources[key];
-      if (!a || !Number.isFinite(a.before) || !Number.isFinite(a.after)) return '';
-      return '<div class="af-ledger-row af-' + key + '"><b>' + (key === 'silver' ? 'Silver' : 'Sanity') + '</b><span>Gained +' + a.gained + '</span><span>Spent / lost −' + a.lost + '</span><strong>Net ' + signed(a.after - a.before) + '</strong></div>';
-    }).join('') : '';
+    const rowHtml = (r, i) => '<li class="rk-row rk-' + r.key + (r.v < 0 ? ' rk-neg' : '') + (i >= shown ? ' rk-wait' : '') + '" data-i="' + i + '">' +
+      '<span class="rk-ic">' + spr(r.icon, '', '') + '</span><span class="rk-tx">' + r.html + '</span><span class="rk-dots"></span>' +
+      (r.tag ? '<span class="rk-tag ' + r.tag[0] + '">' + r.tag[1] + '</span>' : '<b class="rk-v">' + (r.capped ? '+0' : signed(r.v)) + '</b>') + '</li>';
+    const purseRows = rows.filter(r => r.key !== 'change'), changeRows = rows.filter(r => r.key === 'change');
+    const reckoning = descent ? '<h3 class="rk-h">The reckoning</h3>' +
+      (purseRows.length ? '<ol class="rk-rows">' + purseRows.map(r => rowHtml(r, rows.indexOf(r))).join('') + '</ol>' : '<p class="rk-none">Nothing gained, nothing spent.</p>') +
+      '<div class="af-resources rk-tot">' + purse('silver', 'Silver', 'i_silver', run.silver) + purse('sanity', 'Sanity', 'i_sanity', run.sanity, run.maxSanity) + '</div>' +
+      (changeRows.length ? '<h3 class="rk-h">The army</h3><ol class="rk-rows">' + changeRows.map(r => rowHtml(r, rows.indexOf(r))).join('') + '</ol>' : '') : '';
+    // Who stood: your soldiers in the fight by rank, those down struck through as in the army column; what each
+    // destroyed on a brass tag at its corner.
+    const pid = badgeId();
+    const mine = (g.pieces || []).filter(p => p.owner === 'player' && p.unit && p.unit !== 'tome' && INFO[p.type] && INFO[p.type].mover)
+      .sort((a, b) => INFO[b.type].rank - INFO[a.type].rank);
+    const anyDown = mine.some(p => !p.alive);
+    const standing = mine.length ? '<h3 class="rk-h">Who stood</h3><ul class="rk-figs">' + mine.map(p => {
+      const kills = Math.max(0, (p.kills || 0) - (p.turnKills || 0)), r = INFO[p.type].rank;
+      return '<li class="rk-fig' + (p.alive ? '' : ' down') + '" aria-label="' + esc(C.name('player', p.type)) + (p.alive ? '' : ', down') + (kills ? ', ' + kills + (kills === 1 ? ' kill' : ' kills') : '') + '">' +
+        '<span class="rk-well">' + unitSpr('player', p.type) + '<span class="rk-rank" style="--n:' + r + ';--rks:var(--sk-rks-' + pid + ')">' + r + '</span>' +
+        (kills ? '<span class="rk-kills" title="' + kills + (kills === 1 ? ' kill' : ' kills') + '">' + spr('i_skull', '', '') + kills + '</span>' : '') + '</span></li>';
+    }).join('') + '</ul>' + (descent && anyDown && (s.won || s.secondChance) ? '<p class="rk-note">Those who fell stand again for the next fight.' + (s.routed ? ' A rout was recorded for this floor.' : '') + '</p>' : '') : '';
     const fired = (s.fired || []).filter(x => x.side === 'player');
-    const details = ledger || fired.length || s.ambushes ? '<details class="af-details"><summary>Battle details</summary>' + ledger +
-      (s.ambushes ? '<p>' + s.ambushes + ' successful ambush' + (s.ambushes === 1 ? '' : 'es') + '</p>' : '') +
-      (fired.length ? '<h4>Your abilities and relics</h4><ul class="af-firings">' + fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics) || 'i_star', '', '◆') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul>' : '') + '</details>' : '';
+    const details = fired.length ? '<details class="af-details rk-details"><summary>Rules at work <b>' + fired.length + '</b></summary><ul class="af-firings">' +
+      fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics) || 'i_star', '', '') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul></details>' : '';
     const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>'
-      : s.vault && C.BOSSES[s.vault] ? '<p class="af-notice">The Vault keeps both: ' + esc(C.BOSSES[s.vault].name) + ' takes the field at once.' + (run.vault && run.vault.fallen && run.vault.fallen.length ? ' Who fell to the first cannot face it.' : '') + '</p>' : '';
+      : s.vault && C.BOSSES[s.vault] ? '<p class="af-notice eld">The Vault keeps both: ' + esc(C.BOSSES[s.vault].name) + ' takes the field at once.' + (run.vault && run.vault.fallen && run.vault.fallen.length ? ' Who fell to the first cannot face it.' : '') + '</p>' : '';
     const next = !descent ? 'Next fight' : s.vault && run.fight ? 'Face the second master' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
-    // Gratification: what happened worth remembering (at most four lines, words only), when there is something to say,
-    // after the Silver and Sanity it cost and gave (the purse first: on a short card the list never pushes it down).
+    // Gratification: what happened worth remembering (at most four lines, words only), each on a catalogue card.
     const acc = ui.accolades || [];
     const accolades = acc.length ? '<ul class="af-accolades" aria-label="Worth remembering">' + acc.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
     // Presentation pace: after a master's fall the card waits a moment more (ui.endLate ms), so the fall is seen; a click shows it.
     const late = ui.endLate > 0 ? ' late" style="--end-late:' + Math.round(ui.endLate) + 'ms' : '';
-    return '<div class="endcard' + late + '"><div class="box endbox aftermath ' + (s.won ? 'win' : 'loss') + '" role="dialog" aria-label="' + esc(t.title) + '">' +
-      '<header class="af-head"><span class="af-kicker">AFTER THE BATTLE</span><h2>' + t.title + '</h2><span class="af-encounter">' + esc(s.name || ui.lastFight.name || '') + ' · ' + (s.turns || g.turnCount || 0) + ' turns</span><p>' + esc(t.reason) + '</p></header>' +
-      (descent ? '<div class="af-resources">' + resource('silver', 'Silver', 'i_silver', run.silver) + resource('sanity', 'Sanity', 'i_sanity', run.sanity, run.maxSanity) + '</div>' : '') +
-      accolades + notice + field + progress + details +
+    const kind = g.winner === 'player' ? 'win' : g.winner === 'enemy' ? 'loss' : 'draw';
+    return '<div class="endcard' + late + '"><div class="box endbox aftermath reckoning ' + (s.won ? 'win' : 'loss') + (R ? ' counting' : '') + '" role="dialog" aria-label="' + esc(t.title) + '">' +
+      '<header class="af-head rk-head"><h2 class="rk-plq ' + kind + '">' + t.title + '</h2><div class="rk-sub"><p>' + esc(t.reason) + '</p><span class="af-encounter">' + esc(s.name || ui.lastFight.name || '') + ' · ' + (s.turns || g.turnCount || 0) + ' turns</span></div></header>' +
+      accolades + notice + reckoning + standing + details +
       '<footer class="af-footer"><button type="button" class="btn" data-act="continue-fight">' + next + '</button><button type="button" class="btn ghost" data-act="board">Review board</button></footer></div></div>';
+  }
+
+  /* The Reckoning's lines, in the order they are counted: the silver, then the sanity, each source once with its sum, in
+   * the order the fight paid them (Run.endFight's logs: summary.silverLog, summary.sanityLog); a line for anything the
+   * logs did not name, so the lines always add up to the purse; then what the fight changed in the army.
+   * Each line: { key: 'silver' | 'sanity' | 'change', v, icon, html, tag?, snd }. */
+  function reckonRows(s) {
+    const out = [];
+    // Each source once, at the place it first came, with its sum: so the purse beneath, counting with the lines, is
+    // always a balance the descent really held. asked: what a source asked for (a gain the limit kept out shows +0).
+    const group = (log, keyOf, gotAt, askedAt) => {
+      const m = new Map();
+      for (const e of log || []) {
+        const k = keyOf(e), x = m.get(k) || { v: 0, asked: 0 };
+        x.v += e[gotAt]; x.asked += e[askedAt]; m.set(k, x);
+      }
+      return [...m].filter(([, x]) => x.v || x.asked > 0);
+    };
+    const purse = (key, groups) => {
+      const a = s.resources && s.resources[key];
+      let sum = 0;
+      for (const [k, x] of groups) {
+        sum += x.v;
+        const r = Object.assign({ key, v: x.v }, reckonName(key, k, x.v, s));
+        r.capped = !x.v && x.asked > 0;
+        r.html = esc(r.name) + (r.capped ? ' <small>at your limit</small>' : '');
+        r.snd = x.v > 0 || (!x.v && x.asked > 0) ? (key === 'silver' ? 'grow-silver' : 'grow-refund') : 'grow-spend';
+        out.push(r);
+      }
+      // What no log named (a change written directly, a fight saved before the logs): one line, so the lines add up.
+      if (a && Number.isFinite(a.before) && Number.isFinite(a.after) && a.after - a.before !== sum) {
+        const v = a.after - a.before - sum;
+        out.push({ key, v, icon: key === 'silver' ? 'i_silver' : 'i_sanity', html: v > 0 ? 'Other gains' : 'Spent and lost', snd: v > 0 ? 'grow-silver' : 'grow-spend' });
+      }
+    };
+    purse('silver', group(s.silverLog, e => e[0] || '', 1, 1));
+    purse('sanity', group(s.sanityLog, e => e[1] ? e[1] : 'kind:' + e[0], 3, 2));
+    // What the fight changed in the army: abilities learned, promotions, finds, parts and the rest.
+    const typeName = type => INFO[type] ? C.name('player', type) : 'Soldier';
+    const change = (icon, html, tag, snd) => out.push({ key: 'change', v: 0, icon, html, tag, snd: snd || 'grow-draft' });
+    for (const q of s.quirks || []) if (C.QUIRKS[q.quirk]) change(C.QUIRKS[q.quirk].icon || 'i_star', 'Your <b>' + esc(typeName(q.type)) + '</b> learned ' + abilityWord(C.QUIRKS[q.quirk].name, C.QUIRKS[q.quirk].text) + '.', ['good', 'Learned'], 'grow-ability');
+    for (const x of s.promoted || []) change('i_star', 'Your <b>' + esc(typeName(x.from)) + '</b> rises to ' + esc(typeName(x.to)) + esc(Run.changedText({ changed: x.changed || [] })) + '.', ['brass', 'Promoted'], 'grow-rank');
+    for (const x of s.catalog || []) if (C.RELICS[x.relic]) change(C.RELICS[x.relic].icon, esc(x.text), null);
+    if (s.find) change('i_find', 'In the spoil: ' + esc(s.find) + '.', ['brass', 'Find'], 'grow-spoils');
+    for (const item of s.dug || []) change('i_find', 'Unearthed: ' + esc(item) + '.', ['brass', 'Find'], 'grow-spoils');
+    if (s.dugOccult) change(C.DIG_FIND.icon, (s.dugOccult === 1 ? 'A find held more' : s.dugOccult + ' finds held more') + ': chosen on the map.', ['eld', 'Find'], 'grow-spoils');
+    if (s.follyLeft) change('r_archaeologists_folly', 'The Archaeologist’s Monograph: ' + s.follyLeft + ' left in the spoil, for want of sanity.', null);
+    if (s.rite) change('n_reading', 'A rite learned: +' + s.rite + ' permanent raising' + (s.rite === 1 ? '' : 's') + ' each fight.', ['eld', 'Rite']);
+    if (s.salvage) change('i_gear', 'Salvage recovered.', ['bone', '+' + s.salvage]);
+    if (s.parts) change('i_gear', 'Machine parts.', ['bone', '+' + s.parts]);
+    if (s.witness) change('i_sanity', 'Witnesses: ' + s.witness.fulfilled + ' kept their word, ' + s.witness.forfeited + ' forfeited.', null);
+    return out;
+  }
+  /* A source's name and icon on its line: the end's own lines by name, a relic, ability, pact, page or rule by its
+   * own name, and anything else by its class (docs/SANITY.md 23). */
+  function reckonName(key, src, v, s) {
+    const OWN = key === 'silver' ? {
+      win: { name: s.kind === 'boss' ? 'A master’s hoard' : s.kind === 'elite' ? 'Victory over an elite' : 'Victory', icon: 'i_silver' },
+      buyoff: { name: 'A horror bought', icon: 'i_silver' }, ambush: { name: 'Ambush', icon: 'i_silver' }, spoil: { name: 'Silver in the spoil', icon: 'i_find' },
+      victoryCredit: { name: 'Credit for a victory', icon: 'i_silver' }, catalogBattle: { name: 'The catalogue’s fees', icon: 'i_silver' }, '': { name: v > 0 ? 'Silver found' : 'Silver spent', icon: 'i_silver' },
+    } : {
+      victory: { name: 'Victory restores morale', icon: 'i_sanity' },
+      rollCall: { name: (s.casualties && s.casualties.counted === 0) ? 'The roll call: none fell' : 'The roll call: few fell', icon: 'i_sanity' },
+      master: { name: 'The master falls', icon: 'i_wake' }, toll: { name: 'The toll for the fallen', icon: 'i_skull' }, grief: { name: 'Grief', icon: 'i_skull' },
+      tide: { name: 'The tide’s due', icon: 'i_lore_tides' }, witness: { name: 'The Witness Page gives back', icon: 'i_sanity' }, ambush: { name: 'Ambush', icon: 'i_sanity' },
+      evensong: { name: 'Evensong', icon: 'i_sanity' }, sight: { name: 'A horror seen for what it is', icon: 'i_eye' }, eye: { name: 'An Eye’s sight of yours', icon: 'i_eye' },
+      haunt: { name: 'A haunt', icon: 'i_haunt' }, tithe: { name: 'The Tithe', icon: 'i_sanity' }, lastThought: { name: 'The Last Thought', icon: 'i_sanity' },
+    };
+    if (OWN[src]) return OWN[src];
+    const id = String(src).replace(/^(pact|lore|bargain|reading):/, ''), pre = (/^([a-z]+):/.exec(src) || [])[1];
+    if (pre === 'pact' && C.PACTS[id]) return { name: C.PACTS[id].name, icon: C.PACTS[id].icon };
+    if (pre === 'lore' && C.LORE[id]) return { name: C.LORE[id].name, icon: C.LORE[id].icon };
+    if (C.RELICS[id]) return { name: C.RELICS[id].name, icon: C.RELICS[id].icon };
+    // An effect's key (fx.run.silverPerWin): the relic that holds it, one you hold first.
+    const holds = r => ['run', 'mods'].some(o => r[o] && typeof r[o] === 'object' && id in r[o]);
+    const rid = (run.relics || []).find(x => C.RELICS[x] && holds(C.RELICS[x])) || Object.keys(C.RELICS).find(x => holds(C.RELICS[x]));
+    if (rid) return { name: C.RELICS[rid].name, icon: C.RELICS[rid].icon };
+    if (C.QUIRKS[id]) return { name: C.QUIRKS[id].name, icon: C.QUIRKS[id].icon || 'i_star' };
+    if (C.PACTS[id]) return { name: C.PACTS[id].name, icon: C.PACTS[id].icon };
+    if (C.LORE[id]) return { name: C.LORE[id].name, icon: C.LORE[id].icon };
+    if (C.RITES[id]) return { name: C.RITES[id].name, icon: C.RITES[id].icon || 'n_reading' };
+    if (C.RULE_NAMES[id]) return { name: C.RULE_NAMES[id], icon: C.ruleIcon(id, 'player', run.relics) || (key === 'silver' ? 'i_silver' : 'i_sanity') };
+    const KIND = { spend: 'Spent on your powers', loss: 'Lost', toll: 'The toll for the fallen', rout: 'The rout', listener: 'The Listeners', sight: 'Sight', house: 'The house', master: 'The master', mutation: 'A mutation’s price', ritePurchase: 'A rite learned', riteReading: 'A rite read', pact: 'A pact', limit: 'Over the limit', refund: 'Given back', recovery: 'Recovered', due: 'The tide’s due' };
+    const k = /^kind:/.test(src) ? src.slice(5) : null;
+    return { name: (k && KIND[k]) || (key === 'silver' ? (v > 0 ? 'Silver found' : 'Silver spent') : v > 0 ? 'Recovered' : 'Lost'), icon: key === 'silver' ? 'i_silver' : v < 0 && (k === 'toll' || k === 'rout') ? 'i_skull' : 'i_sanity' };
   }
 
   /* What you know about a piece, for its details card: a hidden horror shows only what you have learned of it. */
@@ -8362,8 +8510,10 @@
         return;
       // Battle
       case 'result': ui.showEnd = true; return render();
-      case 'board': ui.showEnd = false; return render();
+      case 'board': if (ui.reckon) ui.reckon.done = true; ui.showEnd = false; return render();
       case 'continue-fight':
+        // The Reckoning: the first press while it counts shows the whole count; the next goes on.
+        if (reckonBusy()) return doneReckon(ui.reckon);
         if (run.mode === 'quick') return quick(run.presetId);
         // The Vault Keeps Both: the second master's fight is already set, its lineup to arrange.
         ui = fresh(); if (inLineup()) arrangeFight(); return render();
@@ -8833,7 +8983,11 @@
       clashPress = null;
       // Presentation pace: outside a clash, a press while the board is not yours skips the rest of the presentation and
       // still goes where it was aimed (a piece looked at, a soldier and a square queued, a menu opened).
-      if (!ui.scene) { skipPresentation(); return; }
+      if (!ui.scene) {
+        // The Reckoning: a press anywhere but on a control shows the whole count (Continue's own press does, in onAct).
+        if (reckonBusy() && !e.target.closest('[data-act]')) doneReckon(ui.reckon);
+        skipPresentation(); return;
+      }
       const cell = e.target.closest('.board .cell');
       clashPress = { pointer: e.pointerId, cell, fight: game(), scene: ui.scene };
       e.stopPropagation(); e.preventDefault();
@@ -8872,7 +9026,14 @@
       // Presentation pace: outside a clash, a key while the board is not yours skips the rest of the presentation and
       // still does what it does (the cursor, a soldier and a square queued with Enter, Fight rules).
       // A key that is a control's (Fight rules T, the menu, How to play) only does that: looking is not skipping.
-      if (!ui.scene && !clashKeys.has(key)) { if (!e.repeat && !e.target.closest?.('input, textarea, select') && !commandKey(e)) skipPresentation(); return; }
+      if (!ui.scene && !clashKeys.has(key)) {
+        if (!e.repeat && !e.target.closest?.('input, textarea, select') && !commandKey(e)) {
+          // The Reckoning: any key but a control's shows the whole count (Enter is Continue's, and its first press does).
+          if (reckonBusy() && ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].indexOf(e.key) < 0) doneReckon(ui.reckon);
+          skipPresentation();
+        }
+        return;
+      }
       // During a clash a key skips it; one that opens something to read (Fight rules, How to play, the menu, the
       // report) also opens it, as the clash ends. Any other is held, so nothing acts on the board as it stood.
       if (!clashKeys.has(key) && !e.repeat && commandKey(e, true)) {

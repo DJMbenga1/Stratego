@@ -270,14 +270,17 @@ test('Colours of the Old Regiment: a soldier beside a veteran fights one rank hi
   assert.equal(at(false), 'defender');
   const run = Run.newRun({ seed: 7, start: 'grandarmy', flags: ['group:catalog'] });
   run.relics.push('colours_old_regiment');
-  const vet = run.army.find(u => Engine.INFO[u.type].mover);
-  vet.kills = 2;
+  const movers = run.army.filter(u => Engine.INFO[u.type].mover), vet = movers[0], young = movers[1];
+  vet.kills = 5; young.kills = 4;   // a veteran is five kills (Run.VETERAN_MARK), four is not
   Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
   if (run.fight.lineup.indexOf(vet.uid) < 0) run.fight.lineup[0] = vet.uid;
+  if (run.fight.lineup.indexOf(young.uid) < 0) run.fight.lineup[1] = young.uid;
   assert.ok(Run.lockLineup(run), Run.lockWhy(run));
   Run.beginFight(run);
+  assert.ok(run.fight.game.pieces.some(p => p.unit === young.uid), 'the four-kill soldier fights');
   const marked = run.fight.game.pieces.filter(p => p.combatMark && p.combatMark.veteran).map(p => p.unit);
   assert.deepEqual(marked, [vet.uid]);
+  assert.equal(Run.VETERAN_MARK, 5);
 });
 
 test('The Rat King’s Crown: a dog on top of a pile fights one rank higher a copy for each dog under it', () => {

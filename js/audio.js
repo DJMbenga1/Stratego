@@ -89,6 +89,73 @@
   const want = { floor: null, level: 0 };
   let playing = null;   // { floor, kind: 'synth', player } or { floor, kind: 'file', ... }
   const MUSIC_FADE = 1.5;
+
+  /* ---------- The music breathes (owner, 8 Dec 2026) ----------
+   * "The music in battles/map drones a bit too much, I wonder if there is a way to make it fade away and come back
+   * quietly, or respond to moments of action." Both:
+   * - A floor's theme plays for a while (BREATH.play), fades away (BREATH.out) and rests in silence (BREATH.rest), then
+   *   comes back quietly (to BREATH.quiet over BREATH.back) and rises to its full level over BREATH.rise.
+   * - In a fight the action has a heat: a clash, a fall, a master waking warm it (STIR), and it cools by half every
+   *   BREATH.heatHalf seconds. The fight's drums (its Fight layer, and a master's Master layer) follow it: at their bed
+   *   (BREATH.bed) in a quiet stretch, full at the height of the action. A busy fight keeps its music past its time; a
+   *   clash in a rest brings it back at once (over BREATH.wake), and so does a fight beginning.
+   * Numbers to tune by ear are all here. */
+  const BREATH = {
+    play: [80, 130],   // seconds a theme plays before it rests
+    out: 12,           // seconds it takes to fade away
+    rest: [25, 50],    // seconds of silence
+    back: 15,          // seconds to come back to `quiet`
+    quiet: 0.6,        // the level it comes back at
+    rise: 45,          // seconds from `quiet` to full
+    wake: 4,           // seconds to come back when the action calls it (a clash in a rest, a fight beginning)
+    heatHalf: 25,      // seconds for the action's heat to halve
+    hold: 0.35,        // a fight this warm keeps its music past its time (15 s at a time)
+    call: 0.3,         // a rest this warm ends at once
+    bed: { fight: 0.3, master: 0.5 },   // the fight's and a master's layers in a quiet stretch (1 at the height)
+  };
+  // How much each moment warms the action (0 to 1, the heat never above 1).
+  const STIR = { move: 0.04, action: 0.12, reveal: 0.1, clash: 0.35, fall: 0.15, wake: 1, start: 0.5 };
+  const mood = { phase: 'play', until: 0, heat: 0, t: 0, timer: null };
+  const secsNow = () => (root.performance ? root.performance.now() : Date.now()) / 1000;
+  const between = ([a, b]) => a + Math.random() * (b - a);
+  // Move an audio parameter to a value from where it is now, the time constant tc (s); after, if given, on to `then`.
+  function glide(param, to, tc, then) {
+    if (!ctx || !param) return;
+    const now = ctx.currentTime;
+    try {
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(param.value, now);
+      param.setTargetAtTime(to, now, Math.max(0.01, tc));
+      if (then) param.setTargetAtTime(then.to, now + then.at, Math.max(0.01, then.tc));
+    } catch (e) { /* ignore */ }
+  }
+  // The theme comes back: quietly over `secs`, then up to full over BREATH.rise; a new stretch of play begins.
+  function comeBack(secs) {
+    mood.phase = 'play';
+    mood.until = secsNow() + between(BREATH.play);
+    if (playing) playing.presence(BREATH.quiet, secs, BREATH.rise);
+  }
+  // A new theme (a floor, or the music turned on): it plays from the start, warm if it starts in a fight.
+  function freshMood(level) {
+    mood.phase = 'play'; mood.t = secsNow(); mood.until = mood.t + between(BREATH.play);
+    mood.heat = level > 0 ? STIR.start : 0;
+  }
+  // Once a second while a theme plays: the heat cools, the layers follow it, and the theme rests and comes back.
+  function breathe() {
+    if (!playing) return;
+    const t = secsNow(), dt = Math.max(0, t - (mood.t || t));
+    mood.t = t;
+    mood.heat *= Math.pow(0.5, dt / BREATH.heatHalf);
+    if (mood.phase === 'play' && t >= mood.until) {
+      if (playing.level > 0 && mood.heat >= BREATH.hold) mood.until = t + 15;
+      else { mood.phase = 'rest'; mood.until = t + BREATH.out + between(BREATH.rest); playing.presence(0, BREATH.out); }
+    } else if (mood.phase === 'rest' && t >= mood.until) comeBack(BREATH.back);
+    playing.mix(mood.heat, 2);
+  }
+  function breathing() {
+    if (mood.timer || typeof setInterval !== 'function') return;
+    mood.timer = setInterval(breathe, 1000);
+  }
   // A floor's recording, if js/sound/music-files.js names one: { files: [map, fight, master] (a level with none plays the
   // one below it), stems, volume }.
   function recordingFor(floor) {
@@ -118,14 +185,44 @@
   }
   const playEl = el => { if (!el) return; const p = el.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); };
   function startRecording(floor, rec, level) {
-    const it = { floor, kind: 'file', rec, level, els: {} };
+    const it = { floor, kind: 'file', rec, level, els: {}, heat: mood.heat, curve: null };
+    // The breath as a curve in time (an element's volume is stepped, not scheduled): from `from` to `to` over `dur`
+    // seconds from t0, then on to full over `rise`, when given. Read at any moment by presAt.
+    const presAt = t => {
+      const c = it.curve;
+      if (!c) return 1;
+      if (t < c.t0 + c.dur) return c.from + (c.to - c.from) * Math.max(0, t - c.t0) / c.dur;
+      if (!c.rise) return c.to;
+      const u = t - c.t0 - c.dur;
+      return u >= c.rise ? 1 : c.to + (1 - c.to) * u / c.rise;
+    };
+    Object.defineProperty(it, 'pres', { get: () => presAt(secsNow()) });
+    // An element's volume at time t: the presence over all; a fight's and a master's own stem follow the heat.
+    const volAt = (src, t) => {
+      const p = presAt(t);
+      if (!rec.stems) return rec.volume * p;
+      const i = rec.files.indexOf(src);
+      if (i > it.level) return 0;
+      const bed = i === 2 ? BREATH.bed.master : i === 1 ? BREATH.bed.fight : 1;
+      return rec.volume * p * (bed + (1 - bed) * it.heat);
+    };
+    // Each element toward its volume `secs` from now (the stems all; one file, the one playing).
+    it.mix = (heat, secs) => {
+      it.heat = heat;
+      const t = secsNow() + secs;
+      if (rec.stems) { for (const src in it.els) if (it.els[src]) fadeEl(it.els[src], volAt(src, t), secs); }
+      else { const el = it.src && it.els[it.src]; if (el) fadeEl(el, volAt(it.src, t), secs); }
+    };
+    it.presence = (p, secs, rise) => {
+      it.curve = { from: it.pres, to: p, t0: secsNow(), dur: Math.max(0.05, secs), rise: rise || 0 };
+      it.mix(it.heat, 1);
+    };
     if (rec.stems) {
       // Stems: every level's file plays from the start together; a level fades its own in and the ones above it out.
       [...new Set(rec.files)].forEach(src => { it.els[src] = newEl(src); playEl(it.els[src]); });
       it.setLevel = (lv, secs) => {
         it.level = lv;
-        const on = new Set(rec.files.slice(0, lv + 1));
-        for (const src in it.els) if (it.els[src]) fadeEl(it.els[src], on.has(src) ? rec.volume : 0, secs);
+        for (const src in it.els) if (it.els[src]) fadeEl(it.els[src], volAt(src, secsNow() + secs), secs);
       };
     } else {
       // One file at a time: a level with a file of its own crossfades to it from its beginning.
@@ -139,7 +236,7 @@
         const el = it.els[src] || (it.els[src] = newEl(src));
         if (!el) return;
         if (el.paused) { try { el.currentTime = 0; } catch (e) { /* ignore */ } playEl(el); }
-        fadeEl(el, rec.volume, secs);
+        fadeEl(el, volAt(src, secsNow() + secs), secs);
       };
     }
     it.setLevel(level, MUSIC_FADE);
@@ -149,26 +246,45 @@
   function startSynth(floor, level) {
     const L = Lab(), track = L && L.tracks.find(t => t.floor === floor);
     if (!track || !ensureLib()) return null;
-    const g = ctx.createGain();
+    const g = ctx.createGain(), breath = ctx.createGain();
     g.gain.value = 0;
-    g.connect(musicOut);
+    breath.gain.value = 1;   // the breath (BREATH): the theme's presence, apart from its own fades
+    g.connect(breath); breath.connect(musicOut);
     g.gain.setTargetAtTime(1, ctx.currentTime, MUSIC_FADE / 3);
     const player = L.Player(ctx, g, track, { level, seed: (Math.random() * 1e9) | 0 }).start();
-    return {
-      floor, kind: 'synth', player, level,
-      setLevel(lv, secs) { this.level = lv; player.setLevel(lv, secs / 3); },
-      stop() { player.stop(MUSIC_FADE); setTimeout(() => { try { g.disconnect(); } catch (e) { /* ignore */ } }, (MUSIC_FADE + 3) * 1000); },
+    const it = {
+      floor, kind: 'synth', player, level, breath,
+      // The fight's and a master's layers on the heat (the map's always whole); secs, the time to get there.
+      mix(heat, secs) {
+        const lay = player.L, lv = it.level;
+        glide(lay.fight && lay.fight.gain.gain, lv >= 1 ? BREATH.bed.fight + (1 - BREATH.bed.fight) * heat : 0, secs / 3);
+        glide(lay.master && lay.master.gain.gain, lv >= 2 ? BREATH.bed.master + (1 - BREATH.bed.master) * heat : 0, secs / 3);
+      },
+      presence(p, secs, rise) { glide(breath.gain, p, secs / 3, rise ? { to: 1, at: secs, tc: rise / 3 } : null); },
+      setLevel(lv, secs) { it.level = lv; player.setLevel(lv, secs / 3); it.mix(mood.heat, secs); },
+      stop() { player.stop(MUSIC_FADE); setTimeout(() => { try { g.disconnect(); breath.disconnect(); } catch (e) { /* ignore */ } }, (MUSIC_FADE + 3) * 1000); },
     };
+    it.mix(mood.heat, 0.1);
+    return it;
   }
   // Bring what plays in line with what is wanted (the floor and level, the mute, the Music setting, the menus).
   function applyMusic(self) {
     const floor = self.muted || !self.musicOn || self.menuOn ? null : want.floor;
     if (playing && playing.floor !== floor) { playing.stop(); playing = null; }
     if (!floor) return;
-    if (playing) { if (playing.level !== want.level) playing.setLevel(want.level, MUSIC_FADE); return; }
+    if (playing) {
+      if (playing.level !== want.level) {
+        // A fight beginning (a level risen) is a moment of action: it warms the music and calls it back from a rest.
+        if (want.level > playing.level) { mood.heat = Math.max(mood.heat, STIR.start); if (mood.phase === 'rest') comeBack(BREATH.wake); }
+        playing.setLevel(want.level, MUSIC_FADE);
+      }
+      return;
+    }
     if (!ctx || ctx.state !== 'running') { ensure(); if (!ctx || ctx.state !== 'running') return; }   // until a gesture wakes the audio
     const rec = recordingFor(floor);
+    freshMood(want.level);
     playing = rec ? startRecording(floor, rec, want.level) : startSynth(floor, want.level);
+    if (playing) breathing();
   }
 
   function tone(freq, dur, opts) {
@@ -393,10 +509,25 @@
       want.level = Math.max(0, Math.min(2, level | 0));
       applyMusic(this);
     },
+    // A moment of action in a fight (STIR: 'move', 'action', 'reveal', 'clash', 'fall', 'wake'): it warms the heat the
+    // fight's drums follow, and a warm enough moment calls the music back from a rest.
+    stir(kind) {
+      const n = typeof kind === 'number' ? kind : STIR[kind] || 0;
+      if (!n || !playing) return;
+      mood.heat = Math.min(1, mood.heat + n);
+      if (mood.phase === 'rest' && mood.heat >= BREATH.call && playing.level > 0) comeBack(BREATH.wake);
+      playing.mix(mood.heat, kind === 'wake' ? 1 : 2);
+    },
+    // The breath's numbers (BREATH), to tune by ear and for tests, and one breath taken now (for tests).
+    breath: BREATH,
+    breathe,
     // Apply the mute or the Music setting at once (the settings call it after changing either).
     refresh() { if (this.muted) stopMenu(); else tryMenu(this); applyMusic(this); },
     // What the floor music is doing: for tests and tools.
-    musicState: () => ({ want: Object.assign({}, want), floor: playing ? playing.floor : null, level: playing ? playing.level : null, kind: playing ? playing.kind : null }),
+    musicState: () => ({ want: Object.assign({}, want), floor: playing ? playing.floor : null, level: playing ? playing.level : null, kind: playing ? playing.kind : null,
+      phase: playing ? mood.phase : null, heat: playing ? Math.round(mood.heat * 1000) / 1000 : 0,
+      presence: playing && playing.breath ? Math.round(playing.breath.gain.value * 1000) / 1000 : playing ? playing.pres : null,
+      layers: playing && playing.player ? { fight: playing.player.L.fight.gain.gain.value, master: playing.player.L.master.gain.gain.value } : null }),
     // A floor's recording as js/sound/music-files.js names it ({ files: [map, fight, master], stems, volume }), or null.
     recordingFor,
     // The menu loop's volume (0 to 1): for tests and tools.

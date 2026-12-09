@@ -3898,9 +3898,10 @@
       },
     });
 
-    /* A veteran (the Grand Army's Veterans): a piece with 3 kills, those of the descent before this fight (p.career, its
-     * unit's kills, written as the fight starts) and this fight's together. */
-    const VETERAN = 3;
+    /* A veteran (the Grand Army's Veterans): a piece with 5 kills, those of the descent before this fight (p.career, its
+     * unit's kills, written as the fight starts) and this fight's together: the kill of its first veteran's reward
+     * (Run.VETERAN_AT; owner, 8 Dec 2026, with the rewards' new cadence: 3 before). */
+    const VETERAN = 5;
     Engine.VETERAN = VETERAN;
     Engine.veteran = p => !!p && ((p.career || 0) + (p.kills || 0)) >= VETERAN;
     /* Morale (the Grand Army): when a veteran of yours destroys a horror, in its attack or its defence, every horror
@@ -3923,7 +3924,9 @@
         },
       },
     });
-    // The Grand Army: the second time a veteran (3 kills) destroys a kind of horror, that kind starts face up later.
+    // The Grand Army: the tenth time its veterans (5 kills) destroy a kind of horror, that kind starts face up later
+    // (owner, 8 Dec 2026: the second time, before, came far too soon). The count is the descent's (run.remembered).
+    Engine.MEMORY_AT = 10;
     defineRule({
       id: 'memory', mod: 'memory', seen: 'all',
       on: {
@@ -3940,7 +3943,8 @@
           const m = Object.assign({}, (s.memo[side] && s.memo[side].memory) || {});
           m[v.type] = (m[v.type] || 0) + 1;
           fx.memo(side, 'memory', m);
-          return { ids: [k.id, v.id], data: { kind: 'remember', type: v.type, n: m[v.type] } };
+          const total = (((s.mods[side].memoryCounts || {})[v.type]) || 0) + m[v.type];
+          return { ids: [k.id, v.id], data: { kind: 'remember', type: v.type, n: m[v.type], total, of: Engine.MEMORY_AT } };
         },
       },
     });

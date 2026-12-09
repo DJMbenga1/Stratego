@@ -116,7 +116,7 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
   event's tier. **Words** (Upset, First blood, Supported, Held the line, They break, Master felled, Flawless) stand
   beside their square on a catalogue card (`grat-card`, a rare one brass-edged), one a square, never over the chosen
   piece's plates or a name card, and go in about a second, in steps.
-  **Accolades** close the end card: at most four lines, words only, each after a brass pip. **Sounds** are
+  **Accolades** sit under the end card's result: at most four lines, words only, each on a catalogue card. **Sounds** are
   synthesized (`js/audio.js`), at most three for one event and never more than three ringing at once: a fourth is
   dropped, and only a lead (a master's fall, the victory or defeat fanfare) may hush the voice that began first.
   Particles and words follow **Presentation speed** (fewer and shorter at Fast, none at Instant or under reduced
@@ -152,6 +152,19 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
 - A selected piece lifts off its base; brass brackets breathe round it. Pointing at one of yours lifts it a little.
 - Offer cards float slightly, each at its own phase, and tilt toward the pointer.
 - Counters roll to their new value; sanity's tube shudders when it drops.
+- **The Reckoning** (owner, 9 Dec 2026; chosen from `tools/post-fight-mockups.js`, option B; `renderEndcard` in
+  `js/ui.js`): the end card is an enamel sign. A plate names the result (signal yellow a victory, red a defeat, black a
+  stalemate); under it the accolades; then the reckoning, one line for each source of silver and of sanity in the
+  order the fight paid it (Victory, a relic's pay, the toll for the fallen, the roll call, "Victory restores morale"),
+  each with its figure and a leader of dots (`rk-dots`) to its number, gold for silver, violet for sanity, red for a
+  loss; the purse on two signs beneath (sanity's violet-striped), rolling to its balance as each line lands; what the
+  fight changed in the army (learned, promoted, finds) on tags; who stood, by rank, the fallen struck through as in
+  the army column and a brass tag for each soldier's kills; the rules that fired, shut until asked for. The lines are
+  counted in a beat at a time (300 ms, half at Fast, half again at Cinematic) with a short sound each (`grow-silver`,
+  `grow-refund`, `grow-spend`), starting once the win's sting has landed; any key or a press on the card shows the
+  whole count, and Continue's first press only does that. Instant, Animations off and reduced motion show it counted.
+  On a phone the card covers the screen. Every line comes from the fight's logs (`summary.silverLog`,
+  `summary.sanityLog`, Run.endFight), so the lines always add up to the purse.
 - Screens arrive with a short 4-frame rise of their panels.
 - **Contrast in a fight**: the library behind it falls back into the dark, the board brightens a little and stands
   on a hard shadow, and dust drifts over it. The army columns keep their full light.

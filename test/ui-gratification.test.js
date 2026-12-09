@@ -540,9 +540,56 @@ test('a won fight\'s end card shows when a rule of yours with no icon of its own
     assert.equal(await rows.count(), 1);
     assert.match(await rows.first().textContent(), /An ability×2/);
     assert.equal(await rows.first().locator('img.spr').count() > 0, true, 'drawn with a sprite, never a missing name');
-    await page.locator('.endcard [data-act="continue-fight"]').click();
+    // The Reckoning counts the purse a line at a time (owner, 9 Dec 2026): Continue pressed during the count shows it
+    // counted and leads nowhere yet; the next press leads on. Asked and pressed in one step, so the count cannot end between.
+    const counting = await page.evaluate(() => { const was = !!document.querySelector('.endcard .endbox.counting'); document.querySelector('.endcard [data-act="continue-fight"]').click(); return was; });
+    if (counting) {
+      assert.equal(await page.locator('.endcard .endbox.counting').count(), 0, 'the first press shows the count done');
+      assert.equal(await page.locator('.endcard .rk-row.rk-wait').count(), 0, 'every line in sight');
+      assert.equal(await page.locator('[data-act="reward"]').count(), 0, 'and leads nowhere yet');
+      await page.locator('.endcard [data-act="continue-fight"]').click();
+    }
     await page.locator('[data-act="reward"]').first().waitFor({ timeout: 10000 });
     assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+// The owner, 8 Dec 2026: "I had a rank 2 run across the board and die but its blood pattern appeared on the tile it came
+// from not where the horror was." Who falls in a clash falls where the clash was, played or skipped.
+test('a clash\'s blood is where the clash was: a 2 that ran across the board and lost bleeds on the horror\'s square', async t => {
+  const browser = await launch(t);
+  if (!browser) return;
+  try {
+    for (const skip of [false, true]) {
+      const run = descentFight(5, [], { warlord: 1, major: 1, banner: 1 });
+      board(run, [
+        ['book', 'player', q => q.type === 'banner', 6, 0],
+        ['two', 'player', q => q.type === 'runner', 6, 3],
+        ['mate', 'player', mover(q => q.type !== 'runner'), 6, 6],
+        ['seven', 'enemy', q => q.type === 'warlord', 1, 3, { revealed: true }],
+        ['other', 'enemy', mover(q => q.type !== 'warlord'), 0, 0],
+        ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
+      ]);
+      const { page, errors } = await open(browser, run);
+      await ready(page);
+      // Every fall and stain the clash leaves, by its square.
+      await page.evaluate(() => {
+        window.__falls = [];
+        const X = FD.FX, kill = X.kill, add = X.addStain;
+        X.kill = o => { window.__falls.push(['kill', o.r, o.c]); return kill(o); };
+        X.addStain = s => { if (s.kind === 'blood') window.__falls.push(['stain', s.r, s.c]); return add(s); };
+      });
+      await cell(page, 6, 3).click();
+      await cell(page, 1, 3).click();
+      if (skip) await page.mouse.click(5, 5);   // a click skips the scene: only what stays on the stone is left
+      await page.waitForFunction(() => window.__falls.length > 0, null, { timeout: 10000 });
+      await page.waitForTimeout(400);
+      const falls = await page.evaluate(() => window.__falls.slice());
+      assert.ok(falls.every(([, r, c]) => r === 1 && c === 3), `${skip ? 'skipped' : 'played'}: on the horror's square, ${JSON.stringify(falls)}`);
+      assert.equal(run.fight.game.pieces.find(p => p.owner === 'player' && p.type === 'runner').r, 6, 'the 2 started six rows down');
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
   } finally { await browser.close(); }
 });
 
@@ -754,7 +801,8 @@ function accoladesFight() {
   return run;
 }
 
-test('the end card keeps the purse in sight: Silver and Sanity before the accolades; a short card shows the rarest two and does not scroll at 1280x800', async t => {
+test('the end card keeps the purse in sight: the accolades under the result, the reckoning\'s lines, then Silver and Sanity above the buttons; a short card shows the rarest two and does not scroll at 1280x800', async t => {
+  // The Reckoning (owner, 9 Dec 2026): the purse comes after the lines it sums, and stays in sight on every screen.
   const browser = await launch(t);
   if (!browser) return;
   try {
@@ -771,20 +819,21 @@ test('the end card keeps the purse in sight: Silver and Sanity before the accola
       await page.locator('.endcard [data-act="continue-fight"]').waitFor({ state: 'visible', timeout: 30000 });
       const m = await page.evaluate(() => {
         const box = document.querySelector('.endcard .endbox'), foot = box.querySelector('.af-footer'), list = box.querySelector('.af-accolades');
-        const res = [...box.querySelectorAll('.af-resource')];
+        const rows = box.querySelector('.rk-rows'), res = [...box.querySelectorAll('.rk-sum')];
+        const before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
         return {
           scrollTop: box.scrollTop, scroll: box.scrollHeight - box.clientHeight, foot: foot.getBoundingClientRect().top,
-          res: res.map(x => x.getBoundingClientRect().top), after: res.every(x => !!(x.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING)),
+          res: res.map(x => x.getBoundingClientRect().bottom), order: before(list, rows) && res.every(x => before(rows, x)),
           inHead: !!list.closest('.af-head'), lines: list.querySelectorAll('li').length,
           shown: [...list.querySelectorAll('li')].filter(li => getComputedStyle(li).display !== 'none').map(li => li.textContent),
         };
       });
       assert.equal(m.lines, 4, `${name}: four lines kept`);
-      assert.ok(m.after && !m.inHead, `${name}: the list after the Silver and Sanity panels`);
+      assert.ok(m.order && !m.inHead, `${name}: the accolades, then the reckoning's lines, then Silver and Sanity`);
       assert.equal(m.scrollTop, 0);
       assert.equal(m.res.length, 2);
-      for (const top of m.res) assert.ok(top < m.foot - 8, `${name}: the purse is in sight above the buttons (${top} < ${m.foot})`);
-      if (name === 'desktop') assert.equal(m.shown.length, 4, 'room for all four');
+      for (const bottom of m.res) assert.ok(bottom <= m.foot, `${name}: the purse is in sight above the buttons (${bottom} <= ${m.foot})`);
+      if (name === 'desktop' || name === 'phone') assert.equal(m.shown.length, 4, `${name}: room for all four`);   // a phone's card fills the screen
       else assert.deepEqual(m.shown, ['Flawless: none of yours fell', 'An upset: your 1 over their 7'], `${name}: the rarest two on a short card`);
       if (name === 'laptop' || name === 'desktop') assert.ok(m.scroll <= 0, `${name}: the card does not scroll (${m.scroll})`);
       assert.deepEqual(errors, []);
@@ -799,7 +848,7 @@ test('a scrolling end card shows nothing under its buttons: their ground reaches
   const browser = await launch(t);
   if (!browser) return;
   try {
-    for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['small phone', { width: 360, height: 640 }]]) {
+    for (const [name, viewport] of [['short phone', { width: 375, height: 600 }], ['small phone', { width: 360, height: 640 }]]) {   // a 390x844 phone's card no longer scrolls
       const { page, errors } = await open(browser, accoladesFight(), { anim: 'off', sound: false, viewport, mobile: true });
       await ready(page);
       await page.keyboard.press('C');

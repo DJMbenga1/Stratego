@@ -154,7 +154,7 @@
     formation: false,       // a piece with a friend beside it wins tied fights (the Grand Army)
     diagSupport: false,     // this side's supported attacks count a friend on a diagonal of the defender too (the Grand Army's Formation)
     strongroom: false,      // with two of this side's traps truly shown beside its Volume, an attack on the Volume fails (the Watch)
-    morale: false,          // a veteran (3 kills, career and fight) that destroys a horror makes the horrors beside it falter (the Grand Army)
+    morale: false,          // a veteran (5 kills, career and fight) that destroys a horror makes the horrors beside it falter (the Grand Army)
     forward: 0,             // times a fight two pieces move in one turn (the Grand Army)
     tunnel: false,          // pieces can step under one lake square to the open square beyond (the Dig)
     masksHold: false,       // a disguise survives moving in a way its false rank can't (the Burglars)
@@ -226,7 +226,9 @@
     buyoff: 0,              // times a fight a hidden horror may be bought (the Burglars; the run pays silver)
     stackMax: 0,            // dogs that may share a square, the top one included (the Kennel; 0 is one)
     memory: false,          // a veteran's kills of a horror kind are remembered (the Grand Army)
-    knownRanks: null,       // horror kinds that start face up, from earlier in the descent
+    knownRanks: null,       // horror kinds that start face up, from earlier in the descent (memoryCounts, set only when
+                            // there is a count: each kind the veterans destroyed earlier in the descent, how often; no
+                            // default here, so a game without it is the game it was, byte for byte)
     burrow: false,          // a 3 opens two mouths on shelving or water; either side may step through (the Dig)
     train: false,           // four engines may be coupled into one train at placement (the Works)
     trainBends: false,      // on compact descent boards the cars can follow the front around a corner

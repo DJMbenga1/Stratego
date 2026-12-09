@@ -242,12 +242,12 @@ test('Steel is the Grand Army’s alone; the signatures are each expedition’s 
   }
 });
 
-test('Veterans: the Grand Army’s kills teach abilities again (2nd common, 5th uncommon) and every 3rd raises a rank', () => {
+test('Veterans: the Grand Army’s kills teach abilities again (5th common, 15th uncommon) and every 10th raises a rank', () => {
   // The base rules hold the Veterans' choice (js/expansions.js veteranChoice): the rank earned waits for the player
   // after the reward (promote, or keep the rank and learn an ability), never taken unasked.
   const run = fresh(3, 'grandarmy');
-  const sum = winFight(run, 'fight', g => { const p = g.pieces.find(x => x.owner === 'player' && x.type === 'major'); p.kills = 5; });
-  const u = run.army.find(x => x.kills === 5);
+  const sum = winFight(run, 'fight', g => { const p = g.pieces.find(x => x.owner === 'player' && x.type === 'major'); p.kills = 15; });
+  const u = run.army.find(x => x.kills === 15);
   assert.ok(u);
   assert.ok(sum.quirks.length >= 2, 'two lessons');
   assert.ok(!sum.promoted, 'no rank taken unasked');
@@ -256,13 +256,39 @@ test('Veterans: the Grand Army’s kills teach abilities again (2nd common, 5th 
   // The choice's flag named off: the third kill raises a rank at once.
   const old = fresh(3, 'grandarmy');
   Run.setFlags(old, ['-veteranChoice']);
-  const s1 = winFight(old, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 5; });
+  const s1 = winFight(old, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 15; });
   assert.ok(s1.quirks.length >= 2, 'two lessons');
   assert.ok(s1.promoted && s1.promoted.length === 1);
   assert.ok(!s1.veteranChoice);
   const other = fresh(3, 'dig');
-  const s2 = winFight(other, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 5; });
+  const s2 = winFight(other, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 15; });
   assert.equal(s2.quirks.length, 0, 'not for the others');
+});
+
+// The owner, 8 Dec 2026: the veterans' rewards came far too often. One comes every 5th kill: an ability at the 5th, a
+// rank (or an ability, the Veterans' choice) at the 10th, an ability at the 15th, a rank at the 20th.
+test('Veterans: nothing before the 5th kill; then a reward every 5th kill, ability and rank in turn', () => {
+  const run = fresh(3, 'grandarmy');
+  const sum4 = winFight(run, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 4; });
+  assert.equal(sum4.quirks.length, 0, 'no ability at the 2nd, 3rd or 4th');
+  assert.ok(!sum4.veteranChoice, 'no rank at the 3rd');
+  const u = run.army.find(x => x.kills === 4);
+  const step = (kills, quirks, owed) => {
+    const before = u.kills, s = { quirks: [] };
+    u.kills = kills;
+    Run.veteranMilestones(run, u, before, s);
+    assert.equal(s.quirks.length, quirks, `abilities at ${kills}`);
+    const every = C.STARTS.grandarmy.run.fieldPromote;
+    assert.equal(Math.floor(kills / every) - Math.floor(before / every), owed, `ranks at ${kills}`);
+  };
+  step(5, 1, 0);
+  step(9, 0, 0);
+  step(10, 0, 1);
+  step(15, 1, 0);
+  step(20, 0, 1);
+  step(25, 1, 0);
+  assert.deepEqual(Run.VETERAN_AT.map(([at]) => at), [5, 15, 25]);
+  assert.equal(C.STARTS.grandarmy.run.fieldPromote, 10);
 });
 
 test('Finds: every elite and master the Dig wins turns up a relic', () => {
@@ -381,7 +407,7 @@ function playExpedition(id, seed) {
   // The second pass's placement choices and hidden abilities, at random.
   if (pm.orders) Engine.deployAction(s, 'player', 'orders', Engine.ORDERS[Math.floor(rng() * Engine.ORDERS.length)]);
   // Veterans (the Grand Army's morale and memory read the descent's kills): some pieces come in with kills.
-  if (pm.morale) for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && rng() < 0.4) p.career = 3;
+  if (pm.morale) for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && rng() < 0.4) p.career = Engine.VETERAN;
   for (let k = 0; k < (pm.layWalls || 0); k++) { const ts = Engine.ACTIONS.lay.targets(Engine.viewFor(s, 'player'), 'player'); if (ts.length) Engine.deployAction(s, 'player', 'lay', ts[Math.floor(rng() * ts.length)]); }
   const marks = id === 'order' ? ['drowned', 'barnacled', 'hollow'] : id === 'works' ? ['boiler'] : [];
   for (const p of s.pieces) if (p.owner === 'player' && INFO[p.type].mover && marks.length && rng() < 0.3) p.quirks = [marks[Math.floor(rng() * marks.length)]];
@@ -554,9 +580,9 @@ test('The Grand Army’s order is remembered, set as the lineup locks; Fix bayon
   Run.beginFight(run);
   assert.equal(Run.steelCost(run), 0);
   const nq = fresh(32, 'grandarmy'); nq.lastOrder = 'noQuarter';
-  const sum = winFight(nq, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 1; });
-  assert.ok(nq.army.some(u => u.kills === 2), 'one kill counted twice');
-  assert.ok(sum.quirks.length >= 1, 'a Veteran’s lesson at 2');
+  const sum = winFight(nq, 'fight', g => { g.pieces.find(x => x.owner === 'player' && x.type === 'major').kills = 3; });
+  assert.ok(nq.army.some(u => u.kills === 6), 'three kills counted twice');
+  assert.ok(sum.quirks.length >= 1, 'a Veteran’s lesson at 5');
 });
 
 test('The Dig’s buried finds: two hide in the walls; one dug out is kept when the fight is won', () => {
@@ -806,9 +832,9 @@ test('At twelve dogs, three share a square and an attack kills only the top', ()
   assert.ok(stood && stood.alive && !stood.revealed, 'the dog under stays hidden on the square');
 });
 
-test('The second time a veteran destroys a kind of horror, that kind starts face up next fight', () => {
+test('A veteran’s kills of a kind are counted, and a remembered kind starts face up next fight', () => {
   const s = hand([['warlord', 5, 3], ['banner', 7, 7]], [['captain', 4, 3], ['captain', 4, 4], ['seer', 3, 6], ['banner', 0, 0]], { player: { memory: true } });
-  byId(s, 'p0').kills = 2;
+  byId(s, 'p0').kills = 4;   // its fifth kill makes it a veteran (Engine.VETERAN)
   show(s, 'p0'); show(s, 'e0');
   Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
   assert.equal(s.memo.player.memory.captain, 1);
@@ -817,10 +843,32 @@ test('The second time a veteran destroys a kind of horror, that kind starts face
   Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 4 });
   assert.equal(s.memo.player.memory.captain, 2);
   assert.equal(s.memo.player.memory.seer, undefined, 'a captain is not a seer');
+  // The mark says how near its kind is, counting the descent's before this fight.
+  const s1 = hand([['warlord', 5, 3], ['banner', 7, 7]], [['captain', 4, 3], ['banner', 0, 0]], { player: { memory: true, memoryCounts: { captain: 9 } } });
+  byId(s1, 'p0').kills = 4;
+  show(s1, 'p0'); show(s1, 'e0');
+  const ev = Engine.applyMove(s1, { pieceId: 'p0', r: 4, c: 3 });
+  const mark = Engine.firedFor(ev, 'player').find(e => e.rule === 'memory');
+  assert.deepEqual([mark.data.n, mark.data.total, mark.data.of], [1, 10, 10]);
+  assert.match(C.firedText(mark, 'player', s1), /: 10 of 10, and from the next fight every one starts face up\./);
   const s2 = hand([['major', 6, 1], ['banner', 7, 7]], [['captain', 2, 2], ['seer', 2, 4], ['banner', 0, 0]], { player: { memory: true, knownRanks: ['captain'] } });
   Engine.fire(s2, 'fightStart', { side: 'player' });
   assert.equal(byId(s2, 'e0').revealed, true);
   assert.equal(byId(s2, 'e1').revealed, false);
+});
+
+// The owner, 8 Dec 2026: a kind starts face up the tenth time the veterans destroy it (the second, before).
+test('The tenth time the Grand Army’s veterans destroy a kind of horror, that kind starts face up for the rest of the descent', () => {
+  const known = remembered => {
+    const run = fresh(21, 'grandarmy');
+    run.remembered = remembered;
+    enterFight(run, 'fight'); Run.lockLineup(run);
+    return run.fight.game.mods.player;
+  };
+  assert.equal(known({ captain: 9, seer: 2 }).knownRanks, null, 'nine is not enough, nor two');
+  assert.deepEqual(known({ captain: 10, seer: 2 }).knownRanks, ['captain']);
+  assert.deepEqual(known({ captain: 10, seer: 2 }).memoryCounts, { captain: 10, seer: 2 });
+  assert.equal(Engine.MEMORY_AT, 10);
 });
 
 test('A 3 cuts a burrow during the fight, and either side comes out the far side of the other mouth', () => {

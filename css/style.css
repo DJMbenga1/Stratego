@@ -1999,56 +1999,99 @@ body.stacks .card, body.stacks #screen .box.paper { position: relative; }
 .ability-key.tone-neutral { background: #383631; color: #e0d7c6; border-color: #777063; }
 .ability-key.glossary-word { padding: 0 2px; border-bottom: 1px dotted currentColor; }
 
-/* Aftermath: two distinct resources, compact expedition record and optional battle ledger. */
-.endcard { background: rgba(7,6,11,.88); padding: clamp(6px,2vw,18px); }
-.endbox.aftermath { --af-pad: clamp(8px,2vw,16px); width: min(100%, 560px); min-width:0; max-height:100%; overflow-y:auto; padding: var(--af-pad); display:flex; flex-direction:column; gap:12px; scrollbar-width:thin; }
-.af-head { text-align:center; padding:2px 0 12px; border-bottom:1px solid #514653; }
-.af-kicker { color:var(--muted,#a69aad); font-size:11px; letter-spacing:.18em; }
-.aftermath .af-head h2 { font-size:clamp(26px,5vw,36px); line-height:1; margin:4px 0; text-shadow:0 3px #15141d; }
-.af-encounter { display:block; color:#c1b5a6; font-size:12px; margin:6px 0; }
-.af-head p { margin:4px 0 0; font-size:12px; line-height:1.35; }
-.af-resources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.af-resource { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; padding:10px 6px; border:1px solid #79603f; box-shadow:inset 0 0 0 2px #17121b; background:linear-gradient(180deg,#32291f,#211d22); }
-.af-resource.af-sanity { border-color:#6e4d7d; background:linear-gradient(180deg,#30223b,#211b2b); }
-.af-resource-label { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--ink); }
-.af-resource-label .spr { width:24px; height:24px; image-rendering:pixelated; }
-.af-silver { color:var(--amber-l); }
-.af-sanity { color:var(--glow); }
-.af-value { font:400 clamp(22px,4vw,33px)/1 var(--px); font-variant-numeric:tabular-nums; }
-.af-resource.af-negative .af-value { color:#f18e95; }
-.af-balance { font-size:12px; color:var(--ink); text-align:center; }
-.af-before { font-size:11px; color:#b3a6b5; font-variant-numeric:tabular-nums; }
-.af-section { border-top:1px solid #514653; padding-top:9px; min-width:0; }
-.af-section h3, .af-details h4 { font-size:13px; margin:0 0 7px; color:#e2c8a4; }
-.af-field { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.af-field > div { display:flex; align-items:baseline; gap:8px; min-width:0; }
-.af-field strong { color:var(--ink); font:400 22px/1 var(--px); }
-.af-field span { font-size:12px; color:#c1b5c3; line-height:1.2; }
-.af-units { display:flex; flex-wrap:wrap; gap:4px 10px; margin:6px 0 0; }
-.af-unit { display:inline-flex; align-items:center; gap:4px; font-size:12px; }
-.af-unit .spr,.af-gains .spr,.af-firings .spr { width:24px; height:24px; flex:none; }
-.af-lost { color:var(--blood); }
-.af-note { font-size:11px; color:#b6a8b8; margin:6px 0 0; }
-.af-notice { margin:0; padding:7px 9px; border-left:3px solid var(--blood); background:#3b222c; font-size:12px; line-height:1.3; }
-.af-gains,.af-firings { list-style:none; padding:0; margin:0; display:grid; gap:4px; }
-.af-gains li,.af-firings li { display:flex; align-items:center; gap:7px; min-width:0; font-size:12px; }
-.af-firings li > span:not(.spr) { flex:1; }
-.af-firings li > b { color:#d3b9d7; font-variant-numeric:tabular-nums; }
-.af-details { border-top:1px solid #514653; padding-top:8px; font-size:12px; }
-.af-details summary { cursor:pointer; color:#c2b3cd; padding:2px 0; }
-.af-details summary:focus-visible { outline:2px solid var(--amber-l); }
-.af-ledger-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 8px; margin:8px 0; align-items:center; }
-.af-ledger-row > strong { grid-column:1/-1; font-weight:normal; }
-.af-ledger-row > span { color:var(--ink); font-size:11px; }
-/* The buttons stay in view on a card that scrolls; their ground reaches down over the card's own padding (--af-pad), so
- * nothing scrolled under them shows in the strip below. */
-.af-footer { position:sticky; bottom:calc(-1 * var(--af-pad, 0px)); display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:6px; padding-top:9px; padding-bottom:var(--af-pad, 0px); margin-bottom:calc(-1 * var(--af-pad, 0px)); background:var(--void,#15141d); border-top:1px solid #514653; margin-top:auto; z-index:2; }
-.af-footer .btn { min-width:0; white-space:normal; font-size:clamp(12px,2vw,16px); line-height:1.1; }
-@media (max-width:420px) { .endbox.aftermath { gap:8px; --af-pad:6px; padding:var(--af-pad); } .af-resource { padding:6px 3px; } .af-head { padding-bottom:6px; } .af-field span { font-size:11px; } .af-ledger-row { grid-template-columns:1fr 1fr; } .af-ledger-row > b { grid-column:1/-1; } }
-
-/* Do not shrink summary sections to fit a short board; scroll the content instead. */
-.aftermath > * { flex-shrink:0; }
-.af-footer { box-shadow:0 -8px 10px #15141db0; }
+/* The Reckoning (owner, 9 Dec 2026; js/ui.js renderEndcard): the end card is an enamel sign. A plate names the result
+ * (signal yellow a victory, red a defeat, black a stalemate); under it the lines of the reckoning, each source of
+ * silver and sanity ruled to its figure with a leader of dots (skin rk-dots), counted in a beat at a time; the purse on
+ * two signs beneath, rolling to its balance; what the fight changed; your soldiers by rank, those down greyed. */
+.endcard { background: rgba(7,6,11,.88); padding: clamp(6px, 1.2vw, 10px); }
+.endbox.aftermath { --af-pad: clamp(8px,2vw,16px); width: min(100%, 540px); min-width: 0; max-height: 100%; overflow-y: auto; padding: var(--af-pad) calc(var(--af-pad) + 4px); display: flex; flex-direction: column; gap: 6px; scrollbar-width: thin; background: #1f1e25; }
+.aftermath > * { flex-shrink: 0; }
+.rk-head { display: grid; justify-items: center; gap: 4px; text-align: center; padding-top: 2px; }
+.endbox.aftermath .rk-plq { margin: 0; padding: 5px 26px; font: 700 clamp(22px, 4.6vw, 28px)/1 var(--title); letter-spacing: .08em; text-transform: uppercase; text-shadow: none;
+  border-style: solid; border-width: var(--sk-turn-you-bw); border-image: var(--sk-turn-you); color: #1f1e25; }
+.endbox.aftermath .rk-plq.loss { border-image: var(--sk-btn-blood); color: #fff1ee; }
+.endbox.aftermath .rk-plq.draw { border-image: var(--sk-btn-iron); color: var(--ink); }
+.rk-sub { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 10px; }
+.rk-head p { margin: 0; font-size: 14px; line-height: 1.3; color: var(--ink); }
+.rk-head .af-encounter { font-size: 12px; color: var(--dim); }
+.rk-h { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font: 700 12px/1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.rk-h::after { content: ''; flex: 1; height: 2px; background: #3a3844; }
+.rk-none { margin: 0; font-size: 13px; color: var(--dim); }
+.rk-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rk-row { display: grid; grid-template-columns: 24px auto minmax(12px, 1fr) auto; align-items: center; gap: 8px; min-height: 24px; padding: 1px 8px; background: #24232b; font-size: 14px; line-height: 1.2; }
+.rk-tx small { font-size: 12px; color: var(--dim); }
+.rk-row:nth-child(even) { background: #1c1b21; }
+.rk-ic .spr { display: block; width: 24px; height: 24px; }
+.rk-tx { min-width: 0; color: var(--ink); }
+.rk-tx b { font-weight: 400; color: var(--amber-l); }
+.rk-dots { align-self: end; height: 2px; margin-bottom: 7px; background: var(--sk-rk-dots) 0 0 / var(--sk-rk-dots-size) repeat-x; image-rendering: pixelated; }
+.rk-v { font: 700 16px/1 var(--title); color: var(--amber-l); min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.rk-row.rk-sanity .rk-v { color: var(--glow); }
+.rk-row.rk-neg .rk-v { color: var(--blood); }
+.rk-tag { justify-self: end; padding: 0 5px; font: 400 11px/16px var(--title); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap;
+  border-style: solid; border-width: var(--sk-tag-bone-bw); border-image: var(--sk-tag-bone); color: #f4ecd6; }
+.rk-tag.good { border-image: var(--sk-tag-good); color: #f4ffe8; }
+.rk-tag.brass { border-image: var(--sk-tag-brass); color: #fff0bf; }
+.rk-tag.eld { border-image: var(--sk-tag-eld); color: #fff4fd; }
+/* Counting: a line not yet counted keeps its place (the card never grows); one counted steps in from the left. */
+.rk-row.rk-wait { visibility: hidden; }
+.rk-row.rk-in { animation: rk-in calc(120ms * var(--motion)) steps(3) both; }
+@keyframes rk-in { from { opacity: 0; translate: -8px 0; } }
+.rk-tot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rk-sum { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 10px; border-style: solid; border-width: var(--sk-panel-bw); border-image: var(--sk-panel); }
+.rk-sum.af-sanity { border-image: var(--sk-panel-foe); }
+.rk-sum > .spr { flex: none; width: 24px; height: 24px; }
+.rk-sum > div { min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 6px; }
+.rk-k { grid-column: 1 / -1; font: 700 11px/1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.rk-n { font: 700 20px/1 var(--title); color: var(--ink); font-variant-numeric: tabular-nums; }
+.rk-n.rk-roll { animation: rk-roll calc(140ms * var(--motion)) steps(2) both; }
+@keyframes rk-roll { 50% { color: var(--amber-l); translate: 0 -2px; } }
+.af-sanity .rk-n.rk-roll { animation-name: rk-roll-san; }
+@keyframes rk-roll-san { 50% { color: var(--glow); translate: 0 -2px; } }
+.rk-max { font-size: 13px; color: var(--dim); }
+.rk-sum small { grid-column: 1 / -1; font-size: 12px; line-height: 1.1; color: var(--dim); margin-top: 2px; }
+.rk-figs { list-style: none; margin: 0; padding: 8px 0 2px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 8px; }
+.rk-fig { display: grid; justify-items: center; gap: 3px; min-width: 44px; }
+.rk-well { position: relative; width: 38px; height: 38px; display: grid; place-items: end center; padding-bottom: 2px;
+  border-style: solid; border-width: var(--sk-art-win-bw); border-image: var(--sk-art-win); background: var(--sk-art-bg) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+.rk-well .spr { width: 30px; height: 30px; }
+.rk-fig.down .rk-well .spr { opacity: .3; filter: grayscale(1); }
+.rk-rank { position: absolute; right: -8px; bottom: -8px; width: 22px; height: 26px; font-size: 0; color: transparent; image-rendering: pixelated;
+  background: var(--rks, var(--sk-rks-grandarmy)) calc(var(--n, 0) * -22px) 0 / 220px 26px no-repeat; }
+.rk-fig.down .rk-well::after { content: ''; position: absolute; inset: -2px; z-index: 2; background: var(--sk-strike) center / 100% 100% no-repeat; image-rendering: pixelated; }
+.rk-kills { position: absolute; left: -8px; top: -8px; z-index: 3; display: inline-flex; align-items: center; gap: 1px; padding: 0 3px 0 1px; font: 400 11px/14px var(--title); color: #fff0bf;
+  border-style: solid; border-width: var(--sk-tag-brass-bw); border-image: var(--sk-tag-brass); }
+.rk-kills .spr { width: 16px; height: 16px; }
+.rk-note { margin: -2px 0 0; text-align: center; font-size: 12px; color: var(--dim); }
+.af-notice { margin: 0; padding: 4px 10px; font-size: 13px; line-height: 1.3; text-align: center; border-style: solid; border-width: var(--sk-tag-bad-bw); border-image: var(--sk-tag-bad); color: #fff1ee; }
+.af-notice.eld { border-image: var(--sk-tag-eld); color: #fff4fd; }
+/* The rules that fired: shut until asked for, on a black plate. */
+.rk-details { font-size: 13px; }
+.rk-details summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; font: 700 12px/1 var(--title); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 4px 0; }
+.rk-details summary::-webkit-details-marker { display: none; }
+.rk-details summary::before { content: ''; width: 10px; height: 10px; background: var(--sk-grat-pip) 0 0 / 10px 10px no-repeat; image-rendering: pixelated; }
+.rk-details summary b { font-weight: 400; color: var(--amber-l); }
+.rk-details summary:hover { color: var(--ink); }
+.rk-details summary:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 2px; }
+.af-firings { list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 12px; }
+.af-firings li { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; }
+.af-firings .spr { width: 24px; height: 24px; flex: none; }
+.af-firings li > span:not(.spr) { flex: 1; min-width: 0; }
+.af-firings li > b { color: var(--amber-l); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* The buttons stay in view on a card that scrolls; their ground reaches down over the card's own padding. */
+.af-footer { position: sticky; bottom: calc(-1 * var(--af-pad, 0px)); display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 8px; padding: 6px 0 var(--af-pad, 0px); margin-bottom: calc(-1 * var(--af-pad, 0px)); background: #1f1e25; margin-top: auto; z-index: 2; }
+.af-footer .btn { min-width: 0; white-space: normal; font-size: clamp(12px, 2vw, 14px); line-height: 1.1; }
+.counting .af-footer [data-act="continue-fight"] { opacity: .55; }
+/* A phone: the card over the whole screen (the board there is too short to hold the count), the board under it. */
+@media (max-width: 640px) {
+  .endcard { position: fixed; z-index: 40; padding: max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 420px) {
+  .endbox.aftermath { gap: 8px; --af-pad: 6px; }
+  .rk-row { gap: 6px; padding: 3px 6px; font-size: 13px; }
+  .rk-sum { padding: 4px 6px; gap: 6px; } .rk-sum > .spr { width: 24px; height: 24px; } .rk-n { font-size: 20px; }
+  .rk-fig { min-width: 44px; }
+}
 
 /* Contextual markers for active relic effects, not build hints. */
 .watch-chalk-mark { position:absolute; inset:auto 3px 2px auto; color:#f0d9a0; font-size:13px; line-height:1; pointer-events:none; z-index:3; }
@@ -2293,15 +2336,13 @@ body.stacks .card, body.stacks #screen .box.paper { position: relative; }
 /* The combo's count grows a step at 3, and again at 4 and more on an amber plaque (js/skin.js plq-combo); a combo of 3
  * or more rings its squares amber and brass (hl-combo). */
 .board .hl.combo { border-width: var(--sk-hl-combo-bw); border-image: var(--sk-hl-combo); animation-duration: calc(1200ms * var(--motion)); }
-/* The end card's accolades: at most four short lines after the Silver and Sanity panels (the purse first), two to a
- * row, each with a brass pip. On a short card (a phone, a laptop's 800 px window) only the first two show, the rarest,
- * so the card keeps its room for the purse and its buttons. */
+/* The end card's accolades: at most four short lines under the result, each on a catalogue card (grat-card, as the
+ * board's words), the first brass-edged. On a short card (a phone, a laptop's 800 px window) only the first two show,
+ * the rarest, so the card keeps its room for the reckoning and its buttons. */
 .endcard { container: endcard / size; }
-.af-accolades { list-style: none; margin: -4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; text-align: left; }
-.af-accolades li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; line-height: 14px; color: #e2c8a4; }
-.af-accolades li::before { content: ''; flex: none; width: 10px; height: 10px; background: var(--sk-grat-pip) 0 0 / 10px 10px no-repeat; image-rendering: pixelated; }
-.af-accolades li:only-child { grid-column: 1 / -1; justify-content: center; }
-@media (max-width: 420px) { .af-accolades { grid-template-columns: minmax(0, 1fr); margin: 0; } }
+.af-accolades { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
+.af-accolades li { padding: 0 6px; font: 400 12px/16px var(--px); color: #23160a; white-space: nowrap; border-style: solid; border-width: var(--sk-grat-card-bw); border-image: var(--sk-grat-card); }
+.af-accolades li:first-child { border-width: var(--sk-grat-card-brass-bw); border-image: var(--sk-grat-card-brass); }
 @container endcard (max-height: 720px) { .af-accolades li:nth-child(n+3) { display: none; } }
 /* A move queued while the board was not yours: the route's ring where it goes, a little brighter. */
 .cell .route-dot.end.queued { opacity: 1; z-index: 2; }

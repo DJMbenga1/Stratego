@@ -157,7 +157,7 @@ Every faction concept is **Planned** except those below. A faction relic carries
 | The Alpha’s Studded Collar (spec: The Alpha’s Death) | Kennel | **Built, batch I1** | apart from the Oilcloth Will (spec: The Black Testament) (any soldier, every ability) and the Broken Colour-Staff (spec: The Broken Standard) (a veteran, two, chosen) |
 | The Colonel's Epaulettes | Grand Army | **Built, batch I1** | the Veterans' milestones only, never the veteran mark Colours of the Old Regiment reads |
 | The Broken Colour-Staff (spec: The Broken Standard) | Grand Army | **Built, batch I1** | narrower than the Oilcloth Will (spec: The Black Testament): a veteran, two abilities, the heir chosen among those that fought |
-| The Colonel's Will | Grand Army | **Built, batch I1** | the milestone abilities only (2nd, 5th, 8th kill), not the flagged Veterans' choice |
+| The Colonel's Will | Grand Army | **Built, batch I1** | the milestone abilities only (5th, 15th, 25th kill), not the flagged Veterans' choice |
 | The Boston Calling Card | Burglars | **Built, batch I3** | beside the doctrine's three disguises (deploy only) and the Sleight: a disguise won back in the fight, put on free |
 | The Crooked Purse | Burglars | **Built, batch I3** | reads the bribe (Buy, 40 silver); the price is the run's, written while held |
 | The Two-Handed Bill of Sale (spec: The Crooked Contract) | Burglars | **Built, batch I3** | beside the take's 25% off: a quarter more, one purchase at a time |
@@ -328,7 +328,7 @@ every strike are as they were. The board shows a piece's catalog marks as one ba
 | The Boy’s Enlistment Card (spec: The Last Recruit) (`last_recruit`) | common | A reserve called up after a loss fights two ranks higher in its first attack. Dealt only with a relic that calls reserves (`needs: 'reserve'`). | two more ranks |
 | The Papier-Mache Mask (spec: The Abandoned Face) (`abandoned_face`) | common | A soldier whose disguise comes off (shown or broken) fights two ranks higher in its next attack, once a soldier. | two more ranks |
 | The Private’s Pay Book (spec: The Last Among Men) (`last_among_men`) | uncommon | The first rank 1 a clash would destroy in each fight stands: nothing falls where it alone would, the horror alone where both would. | one more soldier |
-| Colours of the Old Regiment (`colours_old_regiment`) | uncommon, Grand Army | A soldier beside a veteran (two kills or more, the first milestone) fights one rank higher. | one more rank |
+| Colours of the Old Regiment (`colours_old_regiment`) | uncommon, Grand Army | A soldier beside a veteran (five kills or more, the first milestone) fights one rank higher. | one more rank |
 | The Mummer’s Crown (spec: The Inverted Crown) (`inverted_crown`) | rare | Ranks 1 to 3 fight two higher, 5 to 7 two lower. | both grow |
 | The Stairwell Pendulum (spec: The Pendulum) (`pendulum`) | rare | Attacks fight two higher on the odd rounds, one lower on the even; the swing is told as each turn of yours begins. | the swing grows, the back-swing stays one |
 | The Redrawn Order of Battle (spec: The Broken Hierarchy) (`broken_hierarchy`) | rare | One rank for each lower-ranked soldier of yours beside it, at most two. | two more at most |
@@ -589,7 +589,7 @@ Decisions:
 ### Batch I1: the Grand Army's veterans and the Kennel's pack
 
 The first faction sub-batch (docs/RELIC_CATALOG.md section 2, faction relics). Each is dealt only to its expedition
-(`party`). A **veteran** is a soldier of two kills or more, the Veterans' first milestone and the mark Colours of the Old
+(`party`). A **veteran** is a soldier of five kills or more (two before 8 Dec 2026), the Veterans' first milestone and the mark Colours of the Old
 Regiment reads; a **dog** is one of the Kennel's pack (`C.STARTS.kennel.animals`: the Mastiff, the Terriers, the Mad
 Dog). Permanent soldiers only: a piece the fight made (`p.temp`), a borrowed horror or a levy never counts and never
 learns. Five of the six are the run's (js/run.js `veteranMilestones`, `catalogDevelop`); the Breeding Cage plays in the
@@ -597,8 +597,8 @@ fight (js/catalog-relics.js).
 
 | Relic | Rarity | Rule (as printed) | Copies |
 | --- | --- | --- | --- |
-| The Colonel's Epaulettes (`colonels_epaulettes`) | uncommon | Each ability a veteran learns by its kills comes one kill earlier: at the 1st, 4th and 7th kill, not the 2nd, 5th and 8th. None comes twice. | Each ability 2 kills earlier, never before the 1st. |
-| The Broken Colour-Staff (spec: The Broken Standard) (`broken_standard`) | rare | The first veteran of yours (two kills or more) down as a won fight ends, each floor, leaves two of its abilities: for each, you choose a soldier that fought and stands to learn it. The veteran keeps its own. | The first 2 veterans down each floor. |
+| The Colonel's Epaulettes (`colonels_epaulettes`) | uncommon | Each ability a veteran learns by its kills comes two kills earlier: at the 3rd, 13th and 23rd kill, not the 5th, 15th and 25th. None comes twice. (Two kills, not one, since the milestones moved, 8 Dec 2026.) | Each ability 4 kills earlier, never before the 1st. |
+| The Broken Colour-Staff (spec: The Broken Standard) (`broken_standard`) | rare | The first veteran of yours (five kills or more) down as a won fight ends, each floor, leaves two of its abilities: for each, you choose a soldier that fought and stands to learn it. The veteran keeps its own. | The first 2 veterans down each floor. |
 | The Colonel's Will (`colonels_will`) | legendary | Each ability a veteran learns by its kills is learned too by another soldier of yours that can take it (the one holding fewest abilities). What it learns this way teaches no one else. | 2 other soldiers learn each ability. |
 | The Breeding Cage (`breeding_cage`) | uncommon | Every third dog of yours to fall in a fight brings a Terrier onto your rows, shown, for that fight only: the first in each fight. A dog counts once; a Terrier it brought never counts. | The first 2 Terriers in each fight. |
 | The Whelping Basket (spec: The Endless Litter) (`endless_litter`) | rare | Win a fight with three or more of your dogs standing, and a Terrier joins the pack for good. | 2 Terriers a win. |
