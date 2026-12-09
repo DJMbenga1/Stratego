@@ -850,7 +850,7 @@ test('A veteran’s kills of a kind are counted, and a remembered kind starts fa
   const ev = Engine.applyMove(s1, { pieceId: 'p0', r: 4, c: 3 });
   const mark = Engine.firedFor(ev, 'player').find(e => e.rule === 'memory');
   assert.deepEqual([mark.data.n, mark.data.total, mark.data.of], [1, 10, 10]);
-  assert.match(C.firedText(mark, 'player', s1), /: 10 of 10, and from the next fight every one starts face up\./);
+  assert.match(C.firedText(mark, 'player', s1), /: 10 of 10, and from the next fight every one starts revealed\./);
   const s2 = hand([['major', 6, 1], ['banner', 7, 7]], [['captain', 2, 2], ['seer', 2, 4], ['banner', 0, 0]], { player: { memory: true, knownRanks: ['captain'] } });
   Engine.fire(s2, 'fightStart', { side: 'player' });
   assert.equal(byId(s2, 'e0').revealed, true);
