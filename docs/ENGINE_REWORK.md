@@ -16,13 +16,17 @@ Then, the same day:
   severely punished."
 - "Tactics should just be extra actions that are readied when their precondition is met. I don't think longer chains
   should give anything except a dopamine hit. Relics may change tactics and rarely give an action (I like exceptions)."
+- "I like the idea of tactics/relics being sold for sanity and silver at their respective shops. I love your tactics
+  and relics for each build/expedition idea."
 
 So:
 
 - **Relics** are few and strong, shape the whole descent, may change tactics, and give an action only as a rare
   exception (section 9).
 - **Tactics** are many and small: each is one extra action that lights up when its precondition is met, and you take it
-  when you choose (section 4). They never cost or need sanity.
+  when you choose (section 4). Using one never costs or needs sanity.
+- **Two purses, two shops.** Tactics are sold for sanity in the Reading Room; relics for silver at the Antiquary
+  (sections 8 and 9.4).
 - **The chain** is for show: the plaque, its bell, its colours, the end card's record. Nothing reads it, and it earns
   nothing (section 6). Rewards don't depend on how you win, so a champion 7 or a swarm of 2s is never behind.
 - **Combos may break the game.** Only a true loop, where nothing on the board has changed, is stopped (section 4.3).
@@ -99,7 +103,7 @@ relic draw weighs action relics double (`C.ACTION_WEIGHT`) to make them arrive a
 
 A tactic is a card you keep for the descent, like a relic. Every tactic you hold is in your kit; there is no deck, no
 hand and no draw. It shows in the HUD's row after your relics, as a token that is **dim** until its precondition is
-met and **lit** while it is ready. Tactics never cost sanity and never need it.
+met and **lit** while it is ready. Using a tactic never costs sanity and never needs it.
 
 Every tactic prints three things:
 
@@ -237,8 +241,8 @@ Tactics come from every win; relics come from masters. What you take doesn't dep
 - Passing everything pays half the silver, as today.
 - This replaces the ordinary-win alternation of docs/ARMY_PACE.md. A screen holds one piece card, so a fight adds at
   most one piece, and it costs a tactic.
-- Outside the screens, relics also come from the Antiquary (dear), events, the Dig's finds and the curio (section
-  9.4).
+- Outside the screens, tactics are bought for sanity in the Reading Room (section 8), and relics for silver at the
+  Antiquary, or found in events, the Dig's finds and the curio (section 9.4).
 
 ### 7.2 The numbers
 
@@ -251,11 +255,13 @@ A descent is about 15 fights: six masters, and about nine ordinary fights and el
 | Ordinary wins (~6) | 6 to 12 | 0 | 6 |
 | Elites (~3) | 6 | 0 | 3 |
 | Masters (6) | 6 | 6 | 6 |
+| The Reading Room (one a floor or more) | ~0 to 12 | | |
 | The Antiquary, events, finds | | ~1 to 3 | |
-| **A descent** | **~19 to 25** | **~8 to 10** | 15 |
+| **A descent** | **~19 to 37** | **~8 to 10** | 15 |
 
 Relics fall from at most about 11 today (docs/REWARD_SIM.md) to about 8, and each is much stronger. Tactics are the
-steady flow. The counts (two on an ordinary win, two at an elite) are the levers the playbot tunes.
+steady flow, and a player who keeps their sanity high can buy many more. The counts (two on an ordinary win, two at an
+elite) and the Reading Room's prices are the levers the playbot tunes.
 
 ### 7.3 The piece card
 
@@ -269,9 +275,13 @@ roster fills it. Abilities still give extra actions, so training feeds every bui
 - **Drill** at rest sites: once a visit, the night stays yours, as the Binding and the Workshop do. Upgrade one tactic
   a step: its maneuver becomes a tactical action, or its precondition loosens (a 2 becomes a 2 or 3). Upgrading is how
   a kit becomes yours.
-- **Not the trader**, at first. Silver buys pieces and relics; tactics are earned. Otherwise the Burglars' take would
-  buy every kit. This can be revisited once tactics are measured.
-- **Never sanity.** The Reading Room keeps its rites and mutations, which give their own actions.
+- **The Reading Room, for sanity.** Every Reading Room gets a shelf of two tactics, priced in sanity by rarity (first
+  guesses: common 4, uncommon 6, rare 9; 1 more on Floors IV to VI, as rites and mutations are). The shelf follows the
+  room's rules: bought stock leaves it empty, Ask for another rerolls it for 2, Lucid adds a third tactic, and Shaken
+  or Broken closes it with the room's other shelves. One new kind of room leans to tactics, as the others lean to rites
+  or mutations: **the Staff Library**, two shelves of tactics.
+- **Not the trader.** Silver buys pieces and relics; sanity buys tactics. The two purses each have their shop, so the
+  Order, which keeps its sanity high, buys tactics, and the Burglars, rich in silver, buy relics.
 - The Register: tactics are accessions like any card. A few are sealed behind deeds (docs/ACCESSIONS.md section 3);
   `ALL_ACCESSIONS_OPEN` deals them all.
 
@@ -341,7 +351,9 @@ maneuver of a 2, 3 or 4 sets off another. That is allowed.
 ### 9.4 Where relics come from
 
 - **Masters:** a choice of three, by the master's table, with its evolution card and legendary pity as today.
-- **The Antiquary,** at its prices; **events;** **the curio.**
+- **The Antiquary, for silver,** at the price of each rarity (uncommon about 85, rare 120, legendary 190 today; with no
+  commons, every relic there is a real purchase). Prices are tuned once relics are stronger. The Burglars' discount
+  applies. **Events;** **the curio.**
 - **The Dig's finds,** as today. With relics rarer, the expedition that digs them up means more.
 - **The Burglars' fence** still sells and steals them.
 - **Not** ordinary wins or elites. Elites give rarer tactics instead.
@@ -419,7 +431,7 @@ A chain of 4 and two horrors destroyed by one piece. Both armies leave the fight
 | `js/tactics.js` (new) | each tactic's precondition and action |
 | `js/combos.js` | the combo relics' rules, held by tactics (the Parade Mace and the Butcher's Bill stay relics) |
 | `js/content.js` | `C.TACTICS` (name, rarity, precondition, action, stack, icon, lore, build), the starting tactics, glossary and How to play |
-| `js/run.js` | `run.tactics`, the reward screens, Drill, the save conversion |
+| `js/run.js` | `run.tactics`, the reward screens, the Reading Room's tactics shelf and the Staff Library (`C.READING_ROOMS`), the Antiquary's prices, Drill, the save conversion |
 | `js/ui.js`, `js/skin.js` | tactic tokens in the HUD row (dim and lit art), number keys, the reward screen, the plaque counting actions |
 | `tools/relic-lab` | a Tactics tab and the relic audit's verdicts |
 | `tools/playbot`, `tools/power-audit.js` | the bot uses ready tactics; chain length recorded per fight, floor, expedition and build |
@@ -438,7 +450,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **0. Decide** | the owner answers section 15 | this page updated with the answers |
 | **1. Go again and the chain** | go again as a rule; the plaque counts actions; the playbot records chain length | a baseline of chain lengths per floor, expedition and build |
 | **2. Tactics** | `C.TACTICS`, the kit, ready and use, the HUD row and number keys, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
-| **3. Rewards** | the three screens; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.2 |
+| **3. Rewards and shops** | the three screens; the ordinary-win alternation retired; tactics in the Reading Room for sanity, relics at the Antiquary for silver | the playbot's pace per floor matches section 7.2 |
 | **4. The other action relics** | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.3 | every relic passes section 9.2's tests |
 | **6. Drill and the occult** | Drill at rest sites; the go-again rites and mutations | a descent can upgrade its kit |
@@ -454,7 +466,10 @@ The game stays whole throughout.
 - Tactics are a kit, shown in the relic row. Each is an extra action, ready when its precondition is met.
 - Relics are rarer and powerful. They may change tactics, and rarely give an action themselves.
 - Abilities, mutations and rites still give extra actions.
-- Tactics never cost or need sanity.
+- Using a tactic never costs or needs sanity. Tactics are bought for sanity in the Reading Room; relics for silver at
+  the Antiquary.
+- Tactics and relics are drafted for each build and each expedition (sections 4.5, 9.3 and 11), with a starting
+  tactic for each expedition.
 - Relic and tactic combos may break the game; only a true loop is stopped.
 - The chain gives nothing but the plaque, its sound and the end card's record. A champion 7 or a swarm of 2s is never
   behind for not chaining.
@@ -464,16 +479,14 @@ The game stays whole throughout.
 1. **A ready tactic stays ready until used,** across turns, until the fight ends; it can't ready twice while lit; it
    is never readied by its own action. *Default: yes.*
 2. **The screens** (section 7.1): ordinary wins three tactics and a piece, take two; elites three tactics a rarity up
-   and a piece, take two tactics and the piece; masters a relic, a tactic and the piece. Relics otherwise only from
-   the Antiquary, events and finds. *Default: as written.*
-3. **The piece card:** a recruit, or training once your roster fills your field. *Default: yes.*
-4. **Where tactics come from:** rewards, a starting tactic, Drill at rest sites; not the trader. *Default: as
-   listed.*
+   and a piece, take two tactics and the piece; masters a relic, a tactic and the piece. *Default: as written.*
+3. **The Reading Room's tactics** (section 8): a shelf of two in every room, the Staff Library with two shelves, prices
+   4, 6 and 9 by rarity. *Default: as written,* tuned by the playbot.
+4. **The piece card:** a recruit, or training once your roster fills your field. *Default: yes.*
 5. **The relic audit:** about 80 to 100 relics, no commons, each strong enough to build a descent around, in fair
    shares across the builds; the Parade Mace and the Butcher's Bill kept as the exceptions that give actions. Claude
    proposes every verdict and the owner overrules. *Default: yes.*
 6. **Information stays with relics** (Recon, reveals, the Spirit Trumpet). *Default: yes.*
-7. **Signatures stay** (G) and count as a link; each expedition gets one starting tactic. *Default: yes.*
 
 ## 16. Risks, and how they will be measured
 
