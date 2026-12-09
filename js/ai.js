@@ -561,9 +561,11 @@
   // `step` a square, to `wait` squares off where the menace beats it striking first; a hidden piece the menace loses or
   // trades to striking (a martyr) walks up to it at `wall`; the rest fear it `fear` more.
   // The lean is the activity's mean rank less the army's: from `lean0` below it the 1s to 3s do the work (a swarm, full
-  // `leanSpan` further), and the officers press forward `push` more and are drawn to the small prey `prey` more.
+  // `leanSpan` further), and the officers press forward `push` more and are drawn to the small prey `prey` more; the
+  // `huntN` busiest pieces at least `small` likely a 1 to 3 each get a hunter, an officer that takes it striking at `sure`
+  // or more, walking to it at `hunt` a square.
   const HABIT = { kill: 2, active: 4, big: 6, menace: 0.5, step: 0.35, wait: 2, wall: 0.25, fear: 0.6, lowRank: 3, swarmMin: 8,
-    lean0: -0.5, leanSpan: 1, push: 0.6, prey: 1.0, skill0: 0.5 };
+    lean0: -0.5, leanSpan: 1, push: 0.6, prey: 1.0, huntN: 2, small: 0.6, sure: 0.7, hunt: 0.4, skill0: 0.5 };
   const HUNT ={ dangerHidden: 0.45, dangerKnown: 0.40, sure: 1.5, safe: 0.3 };
   // Sound play (P5; docs/AI.md 3.7-3.8 and "As built"). seven: a quiet step of the 7 beside a hidden piece that may beat
   // it costs that chance times its worth; once the 1s are in the falls the 7 presses twice as hard.
@@ -1223,6 +1225,27 @@
     // A swarm's push: my officers (the 4s to 6s; the 7 at half while a 1 of yours may stand) forward and to small prey.
     const hbS = HB ? HB.swarm * hbK : 0;
     const hbOfficer = t => (INFO[t].rank >= 4 && INFO[t].rank <= 6 ? 1 : t === 'warlord' ? (oneGone ? 1 : 0.5) : 0);
+    // And a hunter for each of your busiest small pieces (HABIT.huntN, the likeliest 1 to 3 first by their work): the
+    // nearest officer of mine (the 7 once your 1s are gone) that takes it striking at HABIT.sure or more, one each, walks
+    // to it at HABIT.hunt a square times the swarm and the chance it is small.
+    let hbHunts = null;
+    if (hbS > 0) {
+      hbHunts = new Map();
+      const targets = oppAlive.filter(q => q.r >= 0 && (HB.act.get(q.id) || 0) > 0 && (HB.low.get(q.id) || 0) >= HABIT.small)
+        .sort((a, b) => (HB.act.get(b.id) - HB.act.get(a.id)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, HABIT.huntN);
+      for (const q of targets) {
+        const dq = dist(q), D = walkTo(q);
+        let best = null, bc = Infinity;
+        for (const p of view.pieces) {
+          if (p.owner !== me || !p.alive || p.r < 0 || hbOfficer(p.type) < 1 || hbHunts.has(p.id) || (hbCounter && p.id === hbCounter.id)) continue;
+          let beat = 0;
+          for (const t in dq) { const a = code(p, q, p.type, t); if (a === 0 || a === 3) beat += dq[t]; }
+          const c = D[p.r * view.cols + p.c];
+          if (beat >= HABIT.sure && c < bc) { bc = c; best = p; }
+        }
+        if (best && bc < Infinity) hbHunts.set(best.id, { D, w: HABIT.hunt * hbS * (HB.low.get(q.id) || 0) });
+      }
+    }
     function positional(r, c, p, goneId) {
       if (!INFO[p.type].mover) return 0;
       const prog = me === 'enemy' ? r : view.rows - 1 - r;
@@ -1951,14 +1974,16 @@
     // A counter the menace beats striking first waits HABIT.wait squares off on the walk (the menace comes to it, or a
     // rule of mine gives it the step and the strike in one turn); a wall walks up to it.
     const habitStep = (p, m) => {
-      if (!hbD) return 0;
-      if (hbCounter && p.id === hbCounter.id) {
+      if (!hbD && !hbHunts) return 0;
+      if (hbD && hbCounter && p.id === hbCounter.id) {
         if (hbWait <= 1) return stepOn(hbD, p, m, HABIT.step * hbM);
         const a = hbD[p.r * view.cols + p.c], b = hbD[m.r * view.cols + m.c];
         if (a === Infinity || b === Infinity) return stepOn(hbD, p, m, HABIT.step * hbM);
         return (Math.max(a, hbWait) - Math.max(b, hbWait)) * HABIT.step * hbM;
       }
-      if (hbWalls.has(p.id)) return stepOn(hbD, p, m, HABIT.wall * hbM);
+      if (hbWalls && hbWalls.has(p.id)) return stepOn(hbD, p, m, HABIT.wall * hbM);
+      const H = hbHunts && hbHunts.get(p.id);
+      if (H) return stepOn(H.D, p, m, H.w);
       return 0;
     };
     const huntStep = (p, m) => {

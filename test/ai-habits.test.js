@@ -114,7 +114,7 @@ test('the read\'s lean: your 1s to 3s doing the work read as a swarm, your offic
   assert.equal(read(setup(smallOut(0, false).P, E, { coord: 1 })).swarm, 0);
 });
 
-test('against a swarm the horrors\' officers press forward to the small prey more than with no read', () => {
+test('against a swarm the horrors\' officers press forward and hunt your busiest small pieces, more than with no read', () => {
   const on = smallOut(5, false), off = smallOut(0, false);
   for (const skill of [1, 3]) {
     const a = scored(setup(on.P, on.E, { coord: 1 }), skill), b = scored(setup(off.P, off.E, { coord: 1 }), skill);
@@ -124,6 +124,9 @@ test('against a swarm the horrors\' officers press forward to the small prey mor
       const x = step(a, t, r, c), y = step(b, t, r, c);
       assert.ok(x.s > y.s + 0.05, `skill ${skill} ${t}: ${x.s} vs ${y.s}`);
     }
+    // Your busiest small pieces each draw a hunter: an officer of theirs that takes it, walking to it.
+    assert.ok(a.some(x => ['captain', 'colonel', 'major'].indexOf(x.p.type) >= 0 && x.info.counter > 0), `skill ${skill}: a hunter's step`);
+    assert.ok(b.every(x => !x.info.counter), `skill ${skill}: no hunter with no read`);
     // A small piece of theirs gains nothing from it.
     const ra = step(a, 'runner', 1, 1), rb = step(b, 'runner', 1, 1);
     if (ra && rb) assert.ok(Math.abs(ra.s - rb.s) < 0.05, `the runner: ${ra.s} vs ${rb.s}`);
