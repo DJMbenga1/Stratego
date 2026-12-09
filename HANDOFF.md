@@ -59,7 +59,8 @@ pieces took, the marks); classic play is as it was and the clue reads none of it
   what the rest of the army is, so a shown idle piece swung it: the bot's Volume disguised as a 7 made plain play look
   small). The bar on it was raised (plain 58 of 80) before the share replaced it.
 - **Tests:** `test/ai-habits.test.js` (the menace read and its honesty, the counter and its wait, the share, the
-  officers' answer to a swarm; none under the classic rules).
+  officers' answer to a swarm; none under the classic rules). The horrors now keep half their army more often, so the
+  Watchman's waking test (test/varietybot.test.js) plays on past the third seed, to the twelfth, until a fight wakes it.
 
 ## The horrors defend their Volume (8 Dec 2026)
 The owner: "I think we should continue to generally improve the horror AI." Traces of the smart bot's fights showed the

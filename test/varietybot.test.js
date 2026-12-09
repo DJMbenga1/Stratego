@@ -66,10 +66,11 @@ test('a look-ahead world that wakes the master is charged cfg.wakePrice for its 
 test('the fight record says the lead at waking, the lead changes after it, and the Steels that saved a losing attack', () => {
   // The classic rules (combat {}): the Watchman wakes (half its army lost) on turn 20 or later. The combat rules (the
   // game's): two actions a turn, and the horrors' pursuit, bring those losses sooner, so no pace is held there: the
-  // waking turn is one the fight reached.
+  // waking turn is one the fight reached. The horrors keep their army whole more often there (a fight they win ends
+  // before half is lost), so the fights go on past the third seed until one wakes, to the twelfth.
   for (const [label, combat, pace] of [['the classic rules', {}, 20], ['the combat rules', null, 1]]) {
     let woke = 0;
-    for (let seed = 1; seed <= 3; seed++) {
+    for (let seed = 1; seed <= 12 && (seed <= 3 || !woke); seed++) {
       const f = Sim.playFloorFight(seed, 0, 'smart', Object.assign({ boss: 'watchman', samples: 1, depth: 1, width: 2 }, combat ? { combat } : {}), 'boss');
       assert.equal(f.hasWake, true);
       assert.ok(f.leadChangesAwake >= 0 && f.leadChangesAwake <= f.leadChanges);
@@ -78,7 +79,7 @@ test('the fight record says the lead at waking, the lead changes after it, and t
       if (f.woke) { woke++; assert.equal(typeof f.leadAtWake, 'number'); assert.ok(f.turnWoke >= pace && f.turnWoke <= f.turns, `${label}: woke on turn ${f.turnWoke} of ${f.turns}`); }
       else assert.equal(f.leadChangesAwake, 0);
     }
-    assert.ok(woke >= 1, label + ': the Watchman woke in at least one of three fights');
+    assert.ok(woke >= 1, label + ': the Watchman woke in at least one fight');
   }
 });
 
