@@ -69,7 +69,8 @@ function report(a, D, R, seeds, floors, kind) {
     const B = builds();
     L.push('## The builds', '', `Each build fought ${seeds} fights on each of Floors ${floors.join(', ')} on matched seeds, under the base rules, the bot`,
       `${kind}${a.search === '0' ? ' without look-ahead' : ''}. "bare" is the expedition with nothing given; the others are the Battle Laboratory's builds (tools/playbot/lab.js), the`,
-      'occult ones built, their relics, abilities, rites and pacts given, not bought.', '');
+      'occult ones built, their relics, abilities, rites and pacts given, not bought. A build that gives an ability to a piece',
+      'the Floor I army does not have (a seer, a 1) plays only the later floors.', '');
     L.push(...table('Floor (every build)', by(R, f => 'Floor ' + f.floor), floors.map(n => 'Floor ' + n)));
     const names = Object.keys(B).filter(k => R.some(f => f.build === k));
     for (const g of ['bare', 'lab', 'occult']) {
