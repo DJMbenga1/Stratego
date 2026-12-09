@@ -566,7 +566,10 @@
   const GUARD = { flat: 0.8, near: 3, k: 0.5, kMin: 0.15 };
   // Combat rules: the Volume's lethal danger (scoreMoves, VG): the least chance the player is taken to strike it, and
   // the share of a raider's danger a step that sets a piece able to beat it beside it earns.
-  const VGUARD = { kMin: 0.35, prep: 0.5, approach: 0.4, race: 0.3, depth: 3, decay: 0.5 };
+  // The keeper: a piece of theirs known at `known` from 2 to `horizon` turns off my Volume, my answer `keepSpan` turns
+  // late counting in full, `keepDecay` a turn further off, weighed at `keep`.
+  const VGUARD = { kMin: 0.35, prep: 0.5, approach: 0.4, race: 0.3, depth: 3, decay: 0.5,
+    keep: 0.3, known: 0.8, horizon: 6, keepSpan: 2, keepDecay: 0.7 };
   // Combat rules: the read of the other side's habits (habitsOf; scoreMoves, HB). A piece's activity is its moves plus
   // `kill` for each horror it took; at `active` it counts in full. A menace is a piece likely `big` (a 6 or 7) times its
   // activity, at `menace` or more. Its counter (the piece likeliest to take it striking, at the least cost) walks to it at
@@ -1745,9 +1748,67 @@
       }
       return 1 - keep;
     }
+    /* The keeper (the same layer): a piece of theirs whose kind I know (shown, or marked one kind at VGUARD.known) that
+     * walks to a square beside my Volume in 2 to VGUARD.horizon turns (a way in: not one a piece of mine it does not
+     * beat holds) needs one of my movers that beats or trades it there in time: beside a way in, or on it, a turn before
+     * it arrives (the race's timing, past the race's depth and
+     * from anywhere on the board). Each such piece's lateness (the turns my nearest answer is late, over VGUARD.keepSpan,
+     * at most 1) times its mass, VGUARD.keepDecay a turn further off, summed; a piece no mover of mine answers is none of
+     * the keeper's. A move changes only its mover's own walk (or takes the piece off, or the mover). */
+    const KEEPER = RACE ? (() => {
+      const { cols } = VG, INF = 99, horizon = VGUARD.horizon;
+      const entries = VG.adjV2.map(([r, c]) => r * cols + c);
+      const raiders = [], walks = new Map();
+      const walkOf = (g, i) => { const k = g.id + '@' + i; let d = walks.get(k); if (!d) { d = RACE.walk(i, 0, 1, horizon); walks.set(k, d); } return d; };
+      for (const q of oppAlive) {
+        if (q.r < 0) continue;
+        const dq = dist(q);
+        let top = null, tm = 0;
+        for (const ty in dq) if (dq[ty] > tm) { tm = dq[ty]; top = ty; }
+        if (!top || !INFO[top].mover || tm < VGUARD.known || restsOpp(q, top)) continue;
+        const two = VG.twice(q) ? 1 : 0, reach = reachOpp(oppMods, top);
+        const w = RACE.walk(q.r * cols + q.c, 1, reach, horizon + two);
+        let tR = INF;
+        const ways = [];
+        for (const e of entries) {
+          if (w[e] >= INF) continue;
+          // An entry held by a piece of mine it does not beat is no way in.
+          const o = grid[e];
+          if (o && o.owner === me && vgCode(q, o, top, o.type) !== 0) continue;
+          ways.push(e);
+          tR = Math.min(tR, w[e] - two);
+        }
+        if (tR < 2 || tR > horizon) continue;
+        const savers = RACE.defenders.filter(g => { const x = vgCode(g, q, g.type, top); return x === 0 || x === 2 || x === 3; });
+        if (!savers.length) continue;
+        raiders.push({ q, tR, m: tm, ways, savers: new Set(savers.map(g => g.id)), wt: Math.pow(VGUARD.keepDecay, tR - 2) });
+      }
+      const isSaver = id => raiders.some(K => K.savers.has(id));
+      return { raiders, walkOf, isSaver, INF };
+    })() : null;
+    function keeper(T, mover, gone) {
+      if (!KEEPER || !KEEPER.raiders.length) return 0;
+      const { raiders, walkOf, INF } = KEEPER;
+      let s = 0;
+      for (const K of raiders) {
+        if (K.q.id === gone) continue;
+        let tK = INF;
+        for (const g of RACE.defenders) {
+          if (!K.savers.has(g.id)) continue;
+          let i = g.r * VG.cols + g.c;
+          if (mover && g.id === mover.id) { if (T < 0) continue; i = T; }
+          const d = walkOf(g, i);
+          for (const e of K.ways) { const t = RACE.reachE(d, e); if (t < tK) tK = t; }
+        }
+        const late = tK >= INF ? 1 : Math.min(1, Math.max(0, tK - (K.tR - 1)) / VGUARD.keepSpan);
+        s += K.m * K.wt * late;
+      }
+      return s;
+    }
     if (VG) {
       VG.per = []; VG.tL = new Set(); VG.tA = new Set();
       VG.L0 = lethal(-1, -1, null, null, VG.per, VG.tL); VG.A0 = approach(-1, -1, null, null, VG.tA); VG.R0 = race(-1, null, null);
+      VG.K0 = keeper(-1, null, null);
     }
     // The three counts after a move from F to T (T < 0: the mover gone; gone: a piece of theirs taken off), as changes
     // from where they stand; a quiet move that touches no square a count looked at, and a mover too far to reach the
@@ -1757,7 +1818,9 @@
       const L = quiet && !VG.tL.has(F) && !VG.tL.has(T) ? 0 : lethal(F, T, p, gone) - VG.L0;
       const A = quiet && !VG.tA.has(F) && !VG.tA.has(T) ? 0 : approach(F, T, p, gone) - VG.A0;
       const R = quiet && !RACE.near(F) && !RACE.near(T) ? 0 : race(T, p, gone) - VG.R0;
-      return L + VGUARD.approach * A + VGUARD.race * R;
+      // The keeper: only a saver's own walk, a piece of theirs taken off, or a saver lost changes it.
+      const K = KEEPER && KEEPER.raiders.length && (!quiet || KEEPER.isSaver(p.id)) ? keeper(T, p, gone) - VG.K0 : 0;
+      return L + VGUARD.approach * A + VGUARD.race * R + VGUARD.keep * K;
     }
     // The lethal term for a quiet move of p to m, and the prep against a raider already there.
     function lethalQuiet(p, m) {

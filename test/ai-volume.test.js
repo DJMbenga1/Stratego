@@ -3,7 +3,7 @@
  * The shield: under two actions a turn the horrors' setup leaves no raid on the first turn, legal, the Cleared Aisle's
  * traps kept off the front row, and the player's default setup (drawn by the same planner) left as it was. The defence:
  * a hidden piece of theirs that can reach a square striking the Volume is answered by a guard, from skill 1, and not
- * under the classic rules nor at skill 0. */
+ * under the classic rules nor at skill 0. The keeper: the one piece that beats a shown raider comes home in time. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Engine = require('../js/engine.js');
@@ -48,14 +48,14 @@ test('the shield keeps the Cleared Aisle: no trap of the horrors\' moved onto a 
 });
 
 /* ---------- The defence in play ---------- */
-const piece = (id, owner, type, r, c) => ({ id, owner, type, r, c, alive: true, revealed: false, seen: null, mask: null, moved: false,
-  movedFar: false, far: 0, steps: 0, lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: null, withdraws: 0, withdrawFrom: [] });
+const piece = (id, owner, type, r, c, x) => Object.assign({ id, owner, type, r, c, alive: true, revealed: false, seen: null, mask: null, moved: false,
+  movedFar: false, far: 0, steps: 0, lastFrom: null, quirks: [], moveOnce: 0, kills: 0, unit: null, withdraws: 0, withdrawFrom: [] }, x || {});
 function setup(player, enemy, combat) {
   const P = Engine.PRESETS.skirmish;
   const s = Engine.createGame(Object.assign({}, P, { presetId: P.id, armies: { player: P.army, enemy: P.army }, combat: combat || {}, seed: 7 }));
   s.pieces = [];
-  player.forEach(([type, r, c], i) => s.pieces.push(piece('p' + i, 'player', type, r, c)));
-  enemy.forEach(([type, r, c], i) => s.pieces.push(piece('e' + i, 'enemy', type, r, c)));
+  player.forEach(([type, r, c, x], i) => s.pieces.push(piece('p' + i, 'player', type, r, c, x)));
+  enemy.forEach(([type, r, c, x], i) => s.pieces.push(piece('e' + i, 'enemy', type, r, c, x)));
   for (const side of ['player', 'enemy']) {
     s.armies[side] = {};
     for (const p of s.pieces) if (p.owner === side) s.armies[side][p.type] = (s.armies[side][p.type] || 0) + 1;
@@ -94,4 +94,39 @@ test('the defence: a hidden piece that can reach the Volume\'s open side is answ
 test('the defence is a combat rule of the guard layer: none under the classic rules, none at skill 0', () => {
   for (const skill of [1, 3]) assert.ok(scored({}, skill).every(y => !y.x.info.lethal), `classic, skill ${skill}`);
   assert.ok(scored({ coord: 1 }, 0).every(y => !y.x.info.lethal), 'skill 0');
+});
+
+/* ---------- The keeper ---------- */
+// The horrors' Volume in the corner (0,0), a trap at (0,1): the one way in is (1,0). Your 7, shown, at (3,2) walks there
+// in four turns; their 1, the one piece that beats it, stands at (0,4), four turns from standing beside the way in: a
+// turn late. With the keeper off (VGUARD.keep 0) the same scorer runs, so the difference is the keeper's alone.
+const KP = x => [['banner', 5, 5], ['mine', 5, 4], ['warlord', 3, 2, x], ['captain', 4, 3], ['assassin', 4, 5], ['runner', 5, 0], ['sapper', 5, 2]];
+const KE = [['banner', 0, 0], ['mine', 0, 1], ['assassin', 0, 4], ['captain', 1, 3], ['runner', 1, 5]];
+const SHOWN = { revealed: true, seen: 'fight', moved: true, steps: 3 };
+function keepScores(x, combat, skill, keep) {
+  const was = AI.VGUARD.keep;
+  AI.VGUARD.keep = keep;
+  try {
+    const s = setup(KP(x), KE, combat);
+    s.turn = 'enemy';
+    const v = Engine.viewFor(s, 'enemy');
+    const sc = AI.scoreMoves(v, { profile: C.aiProfileOf(skill, 'fight'), noise: false });
+    const at = (r, c) => sc.find(y => y.m.pieceId === 'e2' && y.m.r === r && y.m.c === c);
+    return { home: at(0, 3).s, away: at(0, 5) && at(0, 5).s };
+  } finally { AI.VGUARD.keep = was; }
+}
+
+test('the keeper: against your shown 7 walking to their Volume, their 1 comes home in time, and pays for walking away', () => {
+  for (const skill of [1, 3]) {
+    const on = keepScores(SHOWN, { coord: 1 }, skill, AI.VGUARD.keep), off = keepScores(SHOWN, { coord: 1 }, skill, 0);
+    assert.ok(on.home > off.home + 0.05, `skill ${skill}, the step home: ${on.home} vs ${off.home}`);
+    assert.ok(on.away < off.away - 0.05, `skill ${skill}, the step away: ${on.away} vs ${off.away}`);
+  }
+  // Your 7 hidden (a piece that has moved, its kind unknown): nothing for the keeper.
+  const hid = { moved: true, steps: 3 };
+  const a = keepScores(hid, { coord: 1 }, 1, AI.VGUARD.keep), b = keepScores(hid, { coord: 1 }, 1, 0);
+  assert.ok(Math.abs(a.home - b.home) < 1e-9 && Math.abs(a.away - b.away) < 1e-9, JSON.stringify([a, b]));
+  // Under the classic rules: none.
+  const c = keepScores(SHOWN, {}, 1, AI.VGUARD.keep), d = keepScores(SHOWN, {}, 1, 0);
+  assert.ok(Math.abs(c.home - d.home) < 1e-9 && Math.abs(c.away - d.away) < 1e-9, JSON.stringify([c, d]));
 });
