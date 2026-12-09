@@ -14,7 +14,8 @@
  * - The Moth-Mother's Wick: where one of yours falls a candle burns all fight; a horror on it or beside it (a step
  *   more a copy past the first) is shown.
  * And the rest of the register's fight rules:
- * - The Sounding Cane: one more Probe a fight a copy.
+ * - The Sounding Cane: the Probe (O), once a fight a copy: a piece of yours beside a hidden horror learns whether it
+ *   ranks above, level with or below it (js/combat.js; no longer a base rule, the owner, 9 Dec 2026).
  * - The Medal for Gallantry: a Heroic Defence (one of yours of lower printed rank holds against a horror that attacked
  *   it) keeps a free Step for the defender (its sanity is the run's).
  * - The Reaper's Ledger: two or more horrors felled by one move or action of yours grant a Command, a copy each.
@@ -196,8 +197,9 @@
     /* ---------- The Sounding Cane ---------- */
     defineRule({
       id: 'soundingCane', mod: 'soundingCane', seen: 'owner',
+      // The Probe's uses count the Cane's copies (js/combat.js) where the rule's own mod seeded them; else they start here.
       on: { fightStart(s, ctx, side, fx) {
-        if (!s.mods[side].probe) return;
+        if (s.mods[side].probe) return;
         fx.gain(side, 'probe', n(s.mods[side], 'soundingCane'));
       } },
     });

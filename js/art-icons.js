@@ -3202,6 +3202,8 @@
     r_edge_of_madness: ["................", "................", ".....aaaaaa.....", "...aaddddddaa...", "..adeeeddddcca..", "..adeffeddddca..", ".adeffeeddcccca.", ".adeffedddccbca.", ".adeeeddddcbcca.", ".addeedddccbcca.", "..adddddccccca..", "..acdddcccccba..", "...aaccccccaa...", ".....aaaaaa.....", "................", "................"],
     r_dark_assembly: ["................", "..aaaaaaaaaaaa..", "..ammmmmmmmmma..", "..amffffffffma..", "..amfaafaaffma..", "..amffffffffma..", "..amfaafaaffma..", "..amffffffffma..", "..amfaafaaffma..", "..amffffffffma..", "..amfaafaaffma..", "..amffffffffma..", "..ammmmmmmmmma..", "..aaaaaaaaaaaa..", "................", "................"],
     r_unquiet_champion: ["................", "..aa............", ".akka...........", ".akkka..........", "..akkka.........", "...adeda........", "....akkka.......", ".....akkka......", "......adeda.....", ".......akkka....", "........akkka...", ".........adeda..", "..........akkka.", "...........akka.", "............aa..", "................"],
+    // The Spirit Trumpet (the Probe made a relic, 9 Dec 2026): a tin seance cone, brass-banded, whispering.
+    r_spirit_trumpet: ["..n..........n..", ".n.n...aa...n.n.", "....n.aiga.n....", "......aiga......", ".....aihhga.....", ".....aihhga.....", "....adeddcda....", "....aihhhhga....", "...aihhhhhhga...", "...aihhhhhhga...", "..aiihhhhhhhga..", "..aihhhhhhhgga..", ".aiihhhhhhhhgga.", ".adeddddddddcda.", "..aaaaaaaaaaaa..", "................"],
   })) D[id] = { w: 16, h: 16, outline: contentPal.a, pal: contentPal, rows };
   // The accessions (docs/ACCESSIONS.md): the register's relics, in the content palette.
   for (const [id, rows] of Object.entries({

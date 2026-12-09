@@ -90,8 +90,8 @@ const beats = page => page.evaluate(() => window.__beats.slice());
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')).fight);
 
 // Your 4 strikes their 4, revealed in the fight: a soldier of yours beside it (Supported attack) and the first attack on a
-// horror revealed in combat (the Ratcatcher’s Hunting Ledger): 4, then 5, then 6, and the 4 falls; Exploitation gives an
-// extra move. (The Column Drill-Book once gave this step; under the base rules its column follows instead, an extra move
+// horror revealed in combat (the Ratcatcher’s Hunting Ledger): 4, then 5, then 6, and the 4 falls; its Exploitation (an
+// ability) gives an extra move. (The Column Drill-Book once gave this step; under the base rules its column follows instead, an extra move
 // and no rank: js/revisions.js.)
 function spearFight() {
   const run = descentFight(5, { host: { major: 2, captain: 1, banner: 1 }, relics: ['hunting_ledger'] });
@@ -104,6 +104,7 @@ function spearFight() {
     ['theirFour', 'enemy', q => q.type === 'major', 4, 4, { revealed: true, seen: 'fight' }],
     ['other', 'enemy', mover(), 1, 1],
   ]);
+  P.four.quirks = (P.four.quirks || []).concat(['exploitation']);   // the ability: no base rule gives the step
   return { run, P };
 }
 

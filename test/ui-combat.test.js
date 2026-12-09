@@ -1,9 +1,10 @@
 'use strict';
 /* The combat rules on the fight screen (docs/COMBAT.md), in the browser: a descent fight placed and begun plays two
  * actions a turn (one move keeps the turn, End turn F hands it over, the horrors play their turn and give it back),
- * Probe (O) feels out a hidden horror and a fact appears, the tactical swap (C) trades two soldiers, Exploitation's
- * follow-up can be declined (Z), the battlefield conditions and pressure draw their marks, and How to play and Fight
- * rules explain the turn. Skipped where Playwright or its Chromium is not installed. */
+ * the Spirit Trumpet (O, a legendary relic: the Probe made one) reveals a hidden horror, the tactical swap (C) trades
+ * two soldiers, Exploitation's follow-up (an ability now) can be declined (Z), the battlefield conditions and pressure
+ * draw their marks, and How to play and Fight rules explain the turn. Skipped where Playwright or its Chromium is not
+ * installed. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
@@ -162,7 +163,7 @@ function sparse(run, place) {
 }
 const mover = t => q => Engine.INFO[q.type].mover && (!t || t(q));
 
-test('Probe (O) feels out a hidden horror, the swap (C) trades two soldiers, and Exploitation can be declined (Z)', async t => {
+test('the Spirit Trumpet (O) reveals a hidden horror, the swap (C) trades two soldiers, and Exploitation can be declined (Z)', async t => {
   const browser = await launch(t);
   if (!browser) return;
   try {
@@ -179,20 +180,26 @@ test('Probe (O) feels out a hidden horror, the swap (C) trades two soldiers, and
       ['other', 'enemy', mover(), 1, 3],
     ]);
     assert.ok(P.prober.id !== P.mate.id);
+    // No Probe and no Exploitation of the base rules (the owner, 9 Dec 2026): the relic and the ability bring them.
+    const g0 = run.fight.game;
+    assert.ok(!g0.mods.player.probe && !g0.mods.player.exploit, 'neither is a base rule');
+    g0.mods.player.spiritTrumpet = 1;
+    P.striker.quirks = ['exploitation'];
     const { page, errors } = await open(browser, run);
     await page.locator('.fight-id .st[data-ready="true"]').waitFor();
-    // Probe: O; the one soldier beside a hidden horror is taken at once, and the horror is lit.
-    const probe = page.locator('[data-act="pair"][data-id="probe"]');
-    assert.equal(await probe.getAttribute('data-key'), 'O');
+    assert.equal(await page.locator('[data-act="pair"][data-id="probe"]').count(), 0, 'no Probe button');
+    // The Spirit Trumpet: O; the one soldier beside a hidden horror is taken at once, and the horror is lit.
+    const trumpet = page.locator('[data-act="pair"][data-id="spiritTrumpet"]');
+    assert.equal(await trumpet.getAttribute('data-key'), 'O');
     await page.keyboard.press('O');
-    assert.equal(await probe.getAttribute('aria-pressed'), 'true');
+    assert.equal(await trumpet.getAttribute('aria-pressed'), 'true');
     assert.ok(await cell(page, 3, 1).evaluate(el => el.classList.contains('can-attack')), 'the horror beside it is lit');
     await cell(page, 3, 1).click();
     const g1 = await saved(page);
-    assert.equal(g1.turn, 'player', 'a probe is free');
-    assert.equal(g1.uses.player.probe, 0, 'once a fight');
-    assert.ok(((g1.facts.player || {})[P.hidden.id] || []).length > 0, 'the probe taught a fact about the horror');
-    assert.match(await page.locator('#fight-report-preview').textContent() + (await page.locator('.fight-info .sr').textContent()), /Probe/);
+    assert.equal(g1.turn, 'player', 'the trumpet is free');
+    assert.ok(g1.pieces.find(q => q.id === P.hidden.id).revealed, 'the horror is revealed');
+    assert.deepEqual(g1.memo.player.trumpet, { key: g1.moves.player || 0, n: 1 }, 'once a turn');
+    assert.match(await page.locator('#fight-report-preview').textContent() + (await page.locator('.fight-info .sr').textContent()), /Spirit Trumpet/);
     // Escape puts a pick down.
     await page.keyboard.press('C');
     assert.equal(await page.locator('[data-act="pair"][data-id="swap"]').getAttribute('aria-pressed'), 'true');
@@ -211,7 +218,7 @@ test('Probe (O) feels out a hidden horror, the swap (C) trades two soldiers, and
     assert.deepEqual(at(P.mate.id), [4, 1]);
     assert.equal(g2.turn, 'player', 'the swap is the maneuver: the tactical action is left');
     assert.deepEqual(await plate(page), { who: 'Your turn', slots: 'maneuver:done,tactical:open' }, 'the swap took the maneuver');
-    // The attack on a revealed horror: Exploitation offers a step; Z declines it, and the turn passes.
+    // The attack on a revealed horror by the piece with Exploitation offers a step; Z declines it, and the turn passes.
     await cell(page, 5, 4).click();
     await cell(page, 4, 4).click();
     const decline = page.locator('[data-act="action"][data-id="decline"]');
@@ -251,7 +258,8 @@ test('the battlefield conditions and pressure draw their marks', async t => {
     await rules.waitFor();
     assert.match(await rules.textContent(), /Forbidden Manuscript/);
     assert.match(await rules.textContent(), /two actions/i);
-    assert.match(await rules.textContent(), /Probe \(O\)/);
+    assert.match(await rules.textContent(), /Supported attack/);
+    assert.doesNotMatch(await rules.textContent(), /Probe|Exploitation/, 'no longer usual rules');
     await page.close();
     // The Shifting Shelves: two passages, in warning the round before they change.
     const sh = descentFight('shelves');
@@ -298,7 +306,9 @@ test('How to play explains the turn as two actions, and its Glossary names the t
     await page.locator('[data-act="howto"]').click();
     const text = await page.locator('#modal .rules-page').textContent();
     assert.match(text, /Two actions, with two different pieces/);
-    for (const w of ['maneuver', 'tactical action', 'End turn', 'Supported attack', 'Probe', 'Tactical swap', 'Exploitation', 'Decline', 'Pressure']) assert.ok(text.includes(w), w);
+    for (const w of ['maneuver', 'tactical action', 'End turn', 'Supported attack', 'Tactical swap', 'Decline', 'Pressure']) assert.ok(text.includes(w), w);
+    // Exploitation and the Probe are no longer basic rules (the owner, 9 Dec 2026): an ability and a relic say them.
+    for (const w of ['Probe', 'Exploitation']) assert.ok(!text.includes(w), w);
     // The basic rules only (owner, 9 Dec 2026): a battlefield condition or an objective is told in Fight rules, not here.
     for (const w of ['Forbidden Manuscript', 'Shifting Shelves', 'The Breach']) assert.ok(!text.includes(w), w);
     await page.locator('[data-act="howto-sec"][data-id="glossary"]').click();

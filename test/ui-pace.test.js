@@ -65,6 +65,12 @@ function sparse(run, place, turn = 'player', walls = null) {
   return out;
 }
 const mover = t => q => Engine.INFO[q.type].mover && (!t || t(q));
+// Probe and Exploitation are no base rules: a Sounding Cane gives the probe, the ability the follow-up step.
+function canePlay(run, striker) {
+  const g = run.fight.game;
+  g.mods.player.soundingCane = 1; g.uses.player.probe = 1;
+  striker.quirks = (striker.quirks || []).concat(['exploitation']);
+}
 async function open(browser, run, { anim = 'full', motion = 'no-preference', deduce, noWorker = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: motion });
   const errors = [];
@@ -275,6 +281,7 @@ test('Off in the animation setting plays nothing: no slide, no scene, no highlig
       ['hidden', 'enemy', mover(), 3, 1],
       ['other', 'enemy', mover(), 1, 3],
     ]);
+    canePlay(run, P.striker);
     // The setting alone (the system asks for no reduced motion).
     const { page, errors } = await open(browser, run, { anim: 'off' });
     await ready(page);
@@ -318,6 +325,7 @@ test('the squares a rule acted on light and go, two of your rules show a count, 
       ['hidden', 'enemy', mover(), 3, 1],
       ['other', 'enemy', mover(), 1, 3],
     ]);
+    canePlay(run, P.striker);
     const { page, errors } = await open(browser, run);
     await ready(page);
     // What lights at the moment a press is told (read in the same breath, so a slow machine cannot miss it).

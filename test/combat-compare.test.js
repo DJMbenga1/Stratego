@@ -43,7 +43,9 @@ test('under the classic rules the record holds no combat rule and one move a tur
 test('under the combat rules the record counts second actions and the rules held', () => {
   const t = playFloorFight(3, 2, 'basic', { start: 'grandarmy' }, 'elite');
   const c = t.cmb;
-  for (const id of ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'intent']) assert.ok(c.rules.indexOf(id) >= 0, id);
+  for (const id of ['coord', 'support', 'swap', 'forwardDeploy', 'pressure', 'intent']) assert.ok(c.rules.indexOf(id) >= 0, id);
+  // Exploitation and the Probe are no base rules (the owner, 9 Dec 2026): a Terror 0 fight holds neither.
+  for (const id of ['exploit', 'probe']) assert.ok(c.rules.indexOf(id) < 0, id);
   assert.equal(c.cap, 800);
   assert.ok(c.side.player.second > 0 && c.side.enemy.second > 0);
   assert.ok((c.side.player.movesPerTurn[2] || 0) > 0);

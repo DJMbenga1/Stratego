@@ -43,7 +43,7 @@ A deed is a key in `run.deeds`, counted (`n` times in one descent) or kept as a 
 | `breachTen` | won by the Breach by your tenth turn |
 | `oneStruckSeven` | won, and a 1 of yours struck down their 7 in it |
 | `trapTookOne` | won, and one of their 1s fell to a trap of yours in it |
-| `probedFell` | won, and a horror you Probed fell in it |
+| `probedFell` | won, and a horror you Probed, took a Recon of (the Parley Flag's too) or revealed with the Spirit Trumpet fell in it |
 | `unseenFive` | won with five of your pieces (not the Volume) never shown |
 | `allShown` | won with every soldier you fielded shown or fallen |
 | `fiveFellWon` | won with five of your pieces fallen |

@@ -66,8 +66,9 @@ test('a flagged ability plays only under its flag: held with the flag off it is 
 });
 
 test('the new abilities: each a flag of its own, an ability that fits, says how its copies stack, and is offered only under its flag', () => {
+  // Eleven, and Exploitation, the base rule made an ability (the owner, 9 Dec 2026).
   const ids = Object.keys(Engine.EXPANSIONS.abilities);
-  assert.equal(ids.length, 11);
+  assert.equal(ids.length, 12);
   for (const id of ids) {
     assert.equal(Engine.XFLAGS[id].group, 'ability');
     const q = Content.QUIRKS[id];

@@ -254,7 +254,15 @@ function skipCall(g) {
 const LIVE = require('../../js/ai.js');
 function combatCall(g, cfg) {
   const view = Engine.viewFor(g, 'player');
-  const P = Engine.ACTIONS.probe, S = Engine.ACTIONS.swap;
+  const P = Engine.ACTIONS.probe, S = Engine.ACTIONS.swap, T = Engine.ACTIONS.spiritTrumpet;
+  // The Spirit Trumpet (a legendary relic, the Probe made one): a free reveal, always taken while a turn's use is left,
+  // on the hidden horror beside the most movers of yours (an attack may follow on what it shows), then the first.
+  if (cfg.trumpet !== false && T && T.canUse(view, 'player')) {
+    const ts = T.targets(view, 'player'), at = {};
+    for (const t of ts) { const p = view.pieces.find(q => q.id === t.by); if (p && p.type && Engine.INFO[p.type].mover) at[t.at] = (at[t.at] || 0) + 1; }
+    const pick = ts.slice().sort((a, b) => (at[b.at] || 0) - (at[a.at] || 0))[0];
+    if (pick) return { id: 'spiritTrumpet', target: pick };
+  }
   if (cfg.probe !== false && P && LIVE.chooseProbe && P.canUse(view, 'player')) {
     const a = LIVE.chooseProbe(view, {});
     if (a) return a;

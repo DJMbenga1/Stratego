@@ -526,7 +526,11 @@
     if (ev.side === 'player' && (f.ambushes || 0) >= 3) deed(run, 'ambushThree');
     for (const e of ev.fired || []) {
       if (e.side !== 'player') continue;
-      if (e.rule === 'probe' && e.data && e.data.kind === 'probe' && e.ids && e.ids[1] != null) d.probed.push(e.ids[1]);
+      // A horror felt out without an attack: a Probe, the Parley Flag's or a Recon's comparison, the Spirit Trumpet's
+      // reveal (the Probe left the base rules, the owner, 9 Dec 2026, so the Sounding Cane's deed reads all of them).
+      const felt = e.data && (e.data.kind === 'probe' || e.data.kind === 'parley' || e.data.kind === 'recon') && e.ids && e.ids[1] != null ? e.ids[1]
+        : e.rule === 'spiritTrumpet' && e.data && e.data.kind === 'trumpet' && e.ids && e.ids[0] != null ? e.ids[0] : null;
+      if (felt != null) d.probed.push(felt);
       if (e.rule === 'swap' && e.data && e.data.kind === 'swap') d.swaps++;
       if (e.rule === 'manuscript' && e.data && e.data.kind === 'manuscript') d.manuscript = true;
     }
@@ -2352,12 +2356,14 @@
    * setupFight deals the board and the encounter. lockLineup resolves any adaptive host rules, places the horrors on
    * a board with none of your pieces, then lays yours out. The UI does this on entry and can reopen an editable setup. */
   /* ---------- The combat rules (docs/COMBAT.md) ----------
-   * Every fight plays them: two actions a turn, Exploitation, the Probe, supported attacks, the tactical swap, anti-stall
-   * pressure, and on the horrors' side forward ranks and intentions. An ordinary or elite fight may also have one
+   * Every fight plays them: two actions a turn, supported attacks, the tactical swap, anti-stall pressure, and on the
+   * horrors' side forward ranks and intentions. Exploitation and the Probe are no longer base rules (the owner, 9 Dec
+   * 2026): Exploitation is an ability, the Probe's reveal the Spirit Trumpet (a legendary relic), the Probe's comparison
+   * the Sounding Cane's; the horrors play them back from the Terrors (The Press, They Remember: terrorCombat). An ordinary or elite fight may also have one
    * battlefield condition (the Forbidden Manuscript or the Shifting Shelves), dealt from the encounter's own hash, so no
    * die of the run's is drawn for it; a master's fight has its ordeals instead. run.combat (tests and the playtest bots
    * only): an object naming exactly the rules the fights play instead, {} for the classic rules. */
-  const COMBAT_RULES = ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'intent'];
+  const COMBAT_RULES = ['coord', 'support', 'swap', 'forwardDeploy', 'pressure', 'intent'];
   const CONDITIONS = ['manuscript', 'shelves'];
   function conditionOf(kind, seed) {
     if (kind === 'boss') return null;
@@ -2373,6 +2379,18 @@
     if (kind === 'boss') return null;
     const k = Engine.hashOf(seed, 'objective') % 6;
     return k < 4 ? null : OBJECTIVES[k - 4];
+  }
+  /* Exploitation and the Probe left the base rules (the owner, 9 Dec 2026: "As for whether or not horrors should
+   * continue to use them, my vote is no. Though it would be interesting to maybe have them added as a part of the
+   * terror system to make the AI harder"). The horrors play them again, as the rules they were (js/combat.js), from
+   * the Terrors: The Press (1) gives them Exploitation, They Remember (3) the Probe, once a fight. Set on their side
+   * only, so you never hold them by it. A test or bot that names its rules (run.combat) plays exactly those. */
+  function terrorCombat(run) {
+    const out = {};
+    if (!run || run.mode !== 'run' || (run.combat && typeof run.combat === 'object')) return out;
+    if (hasTerror(run, 1)) out.exploit = 1;
+    if (hasTerror(run, 3)) out.probe = 1;
+    return out;
   }
   function combatOf(run, f) {
     const out = {};
@@ -2702,6 +2720,8 @@
     if (waitingEnemy.length) emods.kennel = waitingEnemy;
     // The Unquiet Host (Terror 4, js/terrors.js): how many fallen horrors rise again this fight.
     if (run.mode === 'run' && hasTerror(run, 4)) emods.terror_unquiet = C.TERROR.unquiet[Math.max(0, Math.min(C.TERROR.unquiet.length, run.act) - 1)];
+    // The Press and They Remember (Terrors 1 and 3): Exploitation and the Probe, the horrors' alone (terrorCombat).
+    Object.assign(emods, terrorCombat(run));
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: composition(units), enemy }, maxTurns: f.maxTurns,
       mods: { player: pmods, enemy: emods }, twists: f.twists, wake: f.wake || null, seed: f.seed,
@@ -7336,7 +7356,7 @@
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
-    eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
+    eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, terrorCombat, conditionOf, OBJECTIVES, objectiveOf,
     setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, MENTION_KILLS, mentionAbilities, mentionWhy, mention, FITTINGS, fittingsFor, fitWhy, fit, POSSESSION_SANITY, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT, VETERAN_MARK, EPAULETTE_KILLS,
   };
 });
