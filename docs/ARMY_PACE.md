@@ -248,3 +248,35 @@ The owner settled the alternation's details: a relic win offers **three relics, 
   relics (12.6 before).
 - **Where it is written**: How to play (Your army, Relics), the README's rewards, docs/REWARD_ECONOMY.md (rules 1 and 2,
   the tables), docs/REWARD_SIM.md (`node tools/reward-sim.js`), test/reward-economy.test.js.
+
+## The smart bot, before and after (9 Dec 2026)
+
+The smart playbot (look-ahead on, Terror 0, every accession dealt) played 28 descents to Floor III's master in each arm,
+the same seeds and expeditions (the eight in turn): **before** (every ordinary win a piece win) and **the alternation**.
+Paired on seeds that reached the same fight in both arms:
+
+| The first fight of its kind | Pairs | Roster | Fielded | Relics | Horrors | Won |
+|---|---:|---|---|---|---|---|
+| Floor I's master | 19 | 8.5 → 8.2 | 8.6 → 8.3 | 1.7 → 1.9 | 7.3 → 7.3 | 13 → 13 |
+| Floor II, first ordinary | 12 | 10.9 → 10.5 | 10.8 → 10.6 | 3.0 → 3.3 | 7.5 → 7.4 | 10 → 10 |
+| Floor II's master | 6 | 15.3 → 14.0 | 13.8 → 13.7 | 3.8 → 5.2 | 8.5 → 8.3 | 6 → 6 |
+| Floor III, first ordinary | 6 | 17.2 → 15.8 | 15.0 → 14.8 | 4.8 → 6.2 | 9.2 → 8.8 | 6 → 6 |
+| Floor III's master | 6 | 19.7 → 17.7 | 14.8 → 13.8 | 6.2 → 8.7 | 13.0 → 12.8 | 6 → 5 |
+
+- **The roster grows slower and the relics faster**, as the map walk said, but by less: the bot's paths hold about two
+  ordinary fights a floor, so a floor has one relic win, and elites, masters and recruit rooms still bring pieces.
+- **The board still fills.** The bot fields every piece it may, and by Floor II's master both arms field about 14:
+  the alternation changes the bench, not the board. Movers that never moved in a fight (and lived) were 17% of the
+  fielded movers before and 19% after (55 matched fights past the second): no change beyond the noise.
+- **Wins did not move**: Floor III reached 8 → 9 of 28, its master beaten 6 → 6. Most descents end on Floor I in both
+  arms (the first relic win comes at the second ordinary win), so these are few pairs; read them as a direction.
+- If pieces standing about on the board is still the trouble, the alternation alone does not reach it. The field size
+  stays, so the next levers are the pieces elites and masters bring (idea A4 for the masters), the recruit rooms, and
+  the price of a piece (idea A3).
+
+One descent (the Asylum, seed 5) stopped on the horrors' illegal move: a hidden piece with Attendant’s Grip held a
+horror down alone, which the horrors' view could not see. Fixed: a grip that alone holds a piece down is felt, shown in
+that side's view on its holder (still hidden), and tested in test/expansions.test.js.
+
+Measured with a scratch harness over `tools/playbot/sim.js` (`playDescent(seed, 'smart', { terror: 0, unlocks: 'all',
+start })`, the before arm keeping `run.stats.ordinaryWins` at 0 at each fight's start).
