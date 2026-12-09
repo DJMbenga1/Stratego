@@ -13,13 +13,21 @@ test/fixtures/mk-rewards.js` takes a new baseline, only on purpose).
 
 ## The rules (flag on)
 
-1. **An ordinary victory develops the army.** Its screen holds recruits, a training or refit card and no routine relic
-   card (js/run.js `battleRewardOptions`). Relics that deal cards keep them: the Patron’s Engraved Card’s rares, the Sexton’s
-   Burial Book, the Dig's finds, the Quartermaster, every faction's own acquisition.
-2. **An elite adds a relic choice.** After its reward screen (development, as an ordinary victory's) comes a second
-   screen of three different relics drawn by the **ordinary** table (`economySpoils`, kept as `pending.spoils` and shown
-   by `chooseReward` as its own screen): take one, or take half the silver a declined reward pays. The first is drawn
-   with affinity, the second complements what you hold where the complement draw is on.
+1. **Ordinary wins alternate a piece and a relic** (the owner, 9 Dec 2026, reversing the first version of this rule;
+   docs/ARMY_PACE.md). A descent counts its ordinary wins (`run.stats.ordinaryWins`; elites and masters never count).
+   An odd one is a **piece win**: its screen develops the army, recruits and a training or refit card, and no relic
+   card (js/run.js `battleRewardOptions`). An even one is a **relic win** (`Run.relicWin`): its screen is a choice of
+   **three different relics** by the **ordinary** table and nothing else (`relicWinOptions`, `C.ECONOMY.ordinaryChoice`;
+   the first drawn with affinity, the second complementing), taken by one card or passed for half the silver a declined
+   reward pays (`pending.relicWin`, `victorySpoils`). Relics that deal cards keep them: the Patron’s Engraved Card’s
+   rares (on either screen), the Sexton’s Burial Book, the Dig's finds, the Quartermaster, every faction's own
+   acquisition.
+2. **An elite gives both.** After its reward screen (development, as a piece win's) comes a second screen of three
+   different relics drawn by the **elite's** table (`economySpoils`, kept as `pending.spoils` and shown by `chooseReward`
+   as its own screen): take one, or take half the silver a declined reward pays. The first is drawn with affinity, the
+   second complements what you hold where the complement draw is on. The elite's table sits between the ordinary and the
+   master's (the owner, 9 Dec 2026: elites and masters "weighted toward higher rarity"); it opens no rarity the ordinary
+   table closes on a floor.
 3. **A master adds an exceptional choice.** The same second screen, three cards by the **master's** table, the first
    relic drawn with affinity. On Floor III, while no legendary has been offered, the first relic is a legendary (legendary
    pity, `C.LEGEND_PITY_FLOOR`). An evolution card, when due (from Floor III, one master in three by the descent's
@@ -43,18 +51,18 @@ test/fixtures/mk-rewards.js` takes a new baseline, only on purpose).
 
 Rare pity (`C.PITY_RARE`, eight reward cards below rare) is counted under the economy only by draws that could deal a
 rare and fires only where the floor allows one, so Floor I neither counts nor fires it. At most one legendary stands on
-a screen or shelf. Pity counts the elite's and master's cards, never the Antiquary's or a curio's.
+a screen or shelf. Pity counts a relic win's, the elite's and the master's cards, never the Antiquary's or a curio's.
 
 ## The tables (`C.ECONOMY_ODDS`, weights by floor)
 
-| Floor | Ordinary: elite's choice, Antiquary | Master's choice, curio |
-| --- | --- | --- |
-| I | 80 / 20 / 0 / 0 | 45 / 55 / 0 / 0 |
-| II | 65 / 30 / 5 / 0 | 30 / 60 / 10 / 0 |
-| III | 50 / 37 / 12 / 1 | 15 / 50 / 30 / 5 |
-| IV | 40 / 40 / 18 / 2 | 10 / 45 / 35 / 10 |
-| V | 30 / 42 / 24 / 4 | 5 / 35 / 45 / 15 |
-| VI | 20 / 42 / 32 / 6 | 0 / 25 / 50 / 25 (no master screen on Floor VI; the curio uses it) |
+| Floor | Ordinary: a relic win's choice, the Antiquary | Elite's choice | Master's choice, curio |
+| --- | --- | --- | --- |
+| I | 80 / 20 / 0 / 0 | 60 / 40 / 0 / 0 | 45 / 55 / 0 / 0 |
+| II | 65 / 30 / 5 / 0 | 45 / 45 / 10 / 0 | 30 / 60 / 10 / 0 |
+| III | 50 / 37 / 12 / 1 | 32 / 45 / 20 / 3 | 15 / 50 / 30 / 5 |
+| IV | 40 / 40 / 18 / 2 | 25 / 43 / 26 / 6 | 10 / 45 / 35 / 10 |
+| V | 30 / 42 / 24 / 4 | 17 / 39 / 35 / 9 | 5 / 35 / 45 / 15 |
+| VI | 20 / 42 / 32 / 6 | 10 / 34 / 41 / 15 | 0 / 25 / 50 / 25 (no master screen on Floor VI; the curio uses it) |
 
 Common / uncommon / rare / legendary. These are per-draw weights, not the chance of a rarity on a whole screen; each is
 weighed by its rarity's share (copies held fade a relic by a fifth, `C.STACK_FADE`, and a legendary by half again while
@@ -62,9 +70,11 @@ another is held, `C.LEGEND_TAKEN`).
 
 ## Saves and the screens
 
-`pending.spoils` (the relic choice) is kept and cleaned by `sanitize` as a draft's spoils always were; a curio waits in
+`pending.spoils` (the relic choice) is kept and cleaned by `sanitize` as a draft's spoils always were, and so is a relic
+win's screen (`pending.relicWin`) and the count of ordinary wins (`run.stats.ordinaryWins`); a curio waits in
 `run.catalogQueue`; the Antiquary's shelf is the shop's `pending.relics` with `pending.antiquary`. The screens are the
-existing card screens: the reward screen, then "Elite spoils" or the master's ("It is dead"), take one card or silver;
+existing card screens: the reward screen, then "Elite spoils" or the master's ("It is dead"), take one card or silver; a
+relic win's "Spoils", take one card or silver;
 the Antiquary's shelf in the shop's relic row; the curio as a queued card ("Take it, or pass."). Nothing new is shown in
 play.
 

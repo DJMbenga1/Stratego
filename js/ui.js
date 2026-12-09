@@ -137,7 +137,7 @@
       ['Draw back', 'A losing attacker goes back to its square instead of falling. Both pieces are still revealed.'],
       ['Turn, round', 'A turn is one side’s two actions. A round is your turn and theirs.'],
       ['Maneuver', 'The turn’s move that does not attack.'],
-      ['Tactical action', 'The turn’s other action: a move, an attack, or an action such as Probe.'],
+      ['Tactical action', 'The turn’s other action: a move, an attack, or an action such as Survey.'],
       ['Extra move, extra action', 'One a relic, an ability or a rule gives on top of the turn’s two.'],
       ['Once a fight, once a turn', 'How often something can be used. Each copy you hold adds a use.'],
       ['Arrange, lineup, bench', 'Arrange is the setup before a fight. The lineup is who takes the field; the bench is the rest of your pieces.'],
@@ -1397,7 +1397,9 @@
    * side by side, either one first. Escape, a right-click or a square outside the pair cancels. */
   // The Parley Flag (an accession) picks its pair as a Probe does: one of your hidden soldiers, then a hidden horror beside it.
   // The Lodger's Rent-Book (an accession) picks two of their pieces side by side, either one first.
-  const PAIR_ACTS = ['probe', 'swap', 'parleyFlag', 'rentBook'];
+  // The Spirit Trumpet (a legendary relic) picks as a Probe does, and a lit horror picked first is revealed at once
+  // (which piece of yours stands beside it does not matter).
+  const PAIR_ACTS = ['probe', 'swap', 'parleyFlag', 'rentBook', 'spiritTrumpet'];
   function pairTargets(id) {
     const g = game();
     if (!g || PAIR_ACTS.indexOf(id) < 0 || !Engine.canAction(g, 'player', id)) return [];
@@ -1417,7 +1419,7 @@
       const mine = [...new Set(pairList(id).map(x => x[0]))].filter(x => (byId(x) || {}).owner === 'player');
       // The soldier already chosen is the one that acts; a probe with one soldier able to probe starts from it.
       if (ui.sel && mine.indexOf(ui.sel) >= 0) ui.pairBy = ui.sel;
-      else if (id === 'probe' && mine.length === 1) ui.pairBy = mine[0];
+      else if ((id === 'probe' || id === 'spiritTrumpet') && mine.length === 1) ui.pairBy = mine[0];
     }
     ui.sel = null;
     if (ui.pairMode) SND.play('ui-press');
@@ -1433,6 +1435,7 @@
     if (!from.length) return close();
     // A first pick of a horror with one soldier beside it probes at once (a probe is once a fight: never after another pick).
     if (id === 'probe' && !ui.pairBy && p.owner !== 'player' && from.length === 1) return pairUse(id, from[0][2]);
+    if (id === 'spiritTrumpet' && p.owner !== 'player') return pairUse(id, from[0][2]);
     ui.pairBy = ui.pairBy === p.id ? null : p.id; ui.inspect = p.id;
     SND.play(!ui.pairBy ? 'brd-deselect' : p.owner === 'player' ? 'brd-select' : 'ui-press');
     return render();
@@ -1453,6 +1456,7 @@
     if (ui.pairMode !== id) return '';
     const by = ui.pairBy && byId(ui.pairBy);
     if (id === 'probe') return !by ? 'Choose the piece that probes, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the piece that probes it.';
+    if (id === 'spiritTrumpet') return by && by.owner === 'player' ? 'Choose a lit hidden horror beside it to reveal.' : 'Choose a lit hidden horror to reveal.';
     if (id === 'parleyFlag') return !by ? 'Choose the hidden piece that parleys, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the piece that parleys with it.';
     if (id === 'rentBook') return by ? 'Choose the lit piece of theirs beside it: the two swap squares.' : 'Choose one of two pieces of theirs side by side.';
     return by ? 'Choose the piece beside it to trade squares with.' : 'Choose one of two pieces side by side.';
@@ -2061,6 +2065,8 @@
     ui.paceTurn = T;
     const probed = ui.probed || (ui.probed = []);
     for (const e of acts) if (e.rule === 'probe' && e.side === 'player' && e.ids && e.ids[1] && probed.indexOf(e.ids[1]) < 0) probed.push(e.ids[1]);
+    // The Spirit Trumpet (the Probe made a relic): the horror it revealed.
+    for (const e of acts) if (e.rule === 'spiritTrumpet' && e.side === 'player' && e.ids && e.ids[0] && probed.indexOf(e.ids[0]) < 0) probed.push(e.ids[0]);
     const fell = !!(g.phase === 'over' && g.winner === 'player' && f && f.boss);
     const shown = !!(ev.attack && (ev.side === 'player' ? !ev.attack.defWasRevealed : !ev.wasRevealed))
       || g.pieces.some(p => p.owner === 'enemy' && p.revealed && !before.revealed.has(p.id));
@@ -2788,7 +2794,7 @@
     if (SIG_RARE.indexOf(e.rule) >= 0) return 'rare';
     if ((relics || []).some(id => C.RELICS[id].rarity === 'legendary')) return 'rare';
     const d = e.data || {};
-    if (C.firedKind(e) === 'reveal' || d.kind === 'followUp') return 'major';
+    if (C.firedKind(e) === 'reveal' || d.kind === 'followUp' || e.rule === 'exploitation') return 'major';   // Exploitation, the ability, arms its step at once
     if ((e.ids || []).some(id => before.alive && before.alive.has(id) && !(byId(id) || {}).alive)) return 'major';
     return 'minor';
   }
@@ -3009,7 +3015,7 @@
   // A feat: the title card over the board, its sound, a burst at its square and a restrained shake.
   const FEAT_SOUND = { assassin: 'clash-assassin', heroic: 'clash-heroic', odds: 'clash-odds', stroke: 'clash-stroke', risen: 'clash-risen' };
   // An extra action given: yours (Exploitation's step its own), or theirs.
-  const extraSound = x => (x.side !== 'player' ? 'hor-extra' : x.src === 'exploit' ? 'brd-exploit' : 'brd-extra');
+  const extraSound = x => (x.side !== 'player' ? 'hor-extra' : x.src === 'exploit' || x.src === 'exploitation' ? 'brd-exploit' : 'brd-extra');
   // A rule's name over a soldier: the horrors' voice, an expedition's own rule, or a rule's tap by its weight.
   const CARD_SOUND = { mob: 'exp-kennel-mob', kennel: 'exp-kennel-out', steam: 'exp-works-steam', bellSnare: 'exp-watch-ring' };
   const cardSound = card => (card.side === 'enemy' ? 'hor-voice' : CARD_SOUND[card.first && card.first.rule]
@@ -5298,8 +5304,10 @@
   /* Fight rules' "This fight" (docs/COMBAT.md): the fight's battlefield condition and objective, each in full, then the
    * usual turn rules in one row of names, each name opening its rule (docs/GLOSSARY.md 3: How to play explains them).
    * A fight with none of them plays the classic rules. */
-  const COMBAT_TURN = ['coord', 'endTurn', 'support', 'swap', 'exploit', 'decline', 'probe', 'pressure', 'forwardDeploy'];
-  const COMBAT_HELD = { endTurn: 'coord', decline: 'exploit' };
+  // Exploitation and the Probe left the usual rules (the owner, 9 Dec 2026): the Terror that gives the horrors one names
+  // it, and the Sounding Cane's Probe is among your relics. Decline answers any earned action, under two actions a turn.
+  const COMBAT_TURN = ['coord', 'endTurn', 'support', 'swap', 'decline', 'pressure', 'forwardDeploy'];
+  const COMBAT_HELD = { endTurn: 'coord', decline: 'coord' };
   function combatBox(g, f) {
     const held = id => { const k = COMBAT_HELD[id] || id; return !!(g.mods.player[k] || g.mods.enemy[k]); };
     const rules = COMBAT_TURN.filter(held), conds = ['manuscript', 'shelves'].filter(id => g.mods.enemy[id]);
@@ -6038,9 +6046,11 @@
         if (PAIR_ACTS.includes(A.id)) {
           // Probe (free, once a fight) and the tactical swap (a maneuver) pick their pair on the board.
           const active = ui.pairMode === A.id, can = myTurn && Engine.canAction(g, 'player', A.id);
-          acts.push(fightAction('pair', C.RULE_NAMES[A.id] || A.id, { id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: A.id === 'probe',
-            active, pressed: active, disabled: !can && !active, uses: A.id === 'swap' ? null : uses[A.id] || 0, prompt: pairPrompt(A.id),
-            why: A.id === 'parleyFlag' ? 'Reveal one of your hidden pieces; learn how a hidden horror beside it compares with it.'
+          acts.push(fightAction('pair', C.RULE_NAMES[A.id] || A.id, { id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: A.id === 'probe' || A.id === 'spiritTrumpet',
+            active, pressed: active, disabled: !can && !active, prompt: pairPrompt(A.id),
+            uses: A.id === 'swap' ? null : A.id === 'spiritTrumpet' ? Engine.trumpetLeft(g, 'player') : uses[A.id] || 0,
+            why: A.id === 'spiritTrumpet' ? 'Reveal a hidden horror beside a piece of yours. Once a turn.'
+              : A.id === 'parleyFlag' ? 'Reveal one of your hidden pieces; learn how a hidden horror beside it compares with it.'
               : A.id === 'rentBook' ? 'Swap two of their pieces that stand side by side. Earned for every 2 they lose.' : undefined }));
           continue;
         }
@@ -6231,7 +6241,7 @@
       else if (ex && ex.armed && ex.src === 'breakthrough') { const z = actKeys.stay || Engine.ACTIONS.stay.key; hint = ex.thenChain ? `The Storming Ladder: step one square, or stay (${z}). The Signaller’s Flags still comes after.` : `The Storming Ladder: step one square onto an empty square, or stay (${z}).`; }
       else if (ex && ex.armed && ex.src === 'chain') hint = 'The Signaller’s Flags: move a piece that has not moved. It may attack only a revealed horror, never a book.';
       // Combat rules: the follow-ups of Exploitation and the Forbidden Manuscript.
-      else if (ex && ex.armed && ex.src === 'exploit') hint = `Exploitation: another piece may step one square, without attacking, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
+      else if (ex && ex.armed && (ex.src === 'exploit' || ex.src === 'exploitation')) hint = `Exploitation: another piece may step one square, without attacking, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (ex && ex.armed && ex.src === 'manuscript') hint = `The Forbidden Manuscript: another piece may move at once, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'The Fallen Officer’s Sword: one of the lit pieces, beside your fallen officer, may move twice this turn.';
       // The action economy (js/grants.js): any other earned action says its source, its soldier, what it may do and
@@ -7308,13 +7318,12 @@
           <li>A fight where nothing happens for long brings <b>Pressure</b>: both books are slowly revealed. If both sides pass, or neither can reach the other, the side with more of its strength left wins.</li>
           <li><b>A lost or drawn fight ends the descent.</b> Your pieces that fall are back for the next fight.</li></ul>
         <h3>Your turn</h3>
-        <ul><li><b>Two actions, with two different pieces</b>, in either order: a <b>maneuver</b> (a move that does not attack) and a <b>tactical action</b> (a move, an attack, or an action such as Probe). <b>End turn</b> (F) gives up the second.</li>
+        <ul><li><b>Two actions, with two different pieces</b>, in either order: a <b>maneuver</b> (a move that does not attack) and a <b>tactical action</b> (a move, an attack, or an action such as Survey). <b>End turn</b> (F) gives up the second.</li>
           <li>A piece moves one square: up, down, left or right, never diagonally. Runners run any distance in a straight line. Traps and books never move.</li>
-          <li>The buttons under a chosen piece are what it can do now. Relics and abilities may add extra moves and actions.</li></ul>
+          <li>The buttons under a chosen piece are what it can do now. Relics and abilities may add extra moves and actions; <b>Decline</b> (Z) passes one up.</li></ul>
         <h3>Attacking</h3>
         <ul><li>Move onto a horror to attack it. Both pieces are revealed. The higher rank wins and the loser falls; equal ranks both fall.</li>
           <li><b>Supported attack</b>: if another of your movers already stands beside the horror, you fight one rank higher (never against a trap or a book).</li>
-          <li><b>Exploitation</b>: once a turn, when you destroy a horror that was already revealed, another of your pieces may step one square. <b>Decline</b> (Z) passes it up.</li>
           <li><b>Tactical swap</b> (C): two of your movers side by side trade squares, as the turn’s maneuver.</li></ul>
         <h3>The ranks</h3>
         <table class="ladder howto-ranks"><thead><tr><th>Rank</th><th>Yours</th><th>Theirs</th><th>What it does</th></tr></thead><tbody>${rankRows}</tbody></table>
@@ -7323,17 +7332,16 @@
           <li>A <b>trap</b> destroys any piece that attacks it, except a <b>3</b>, which clears it.</li>
           <li>The <b>${P('martyr')}</b> (and their ${E('martyr')}) takes whatever destroys it down too. The <b>${P('seer')}</b> (and their ${E('seer')}) draws back from one losing attack a fight.</li></ul>
         <h3>Learning what they are</h3>
-        <ul><li>Attacking is the only sure way. Spend weak pieces to find their strong ones, and keep your own strong ones hidden until they matter.</li>
+        <ul><li>Attacking is the main and surest way. Spend weak pieces to find their strong ones, and keep your own strong ones hidden until they matter. Some relics and abilities reveal or learn more, each by its own card.</li>
           <li>A horror that moves is not a trap or a book; one that runs more than one square is a runner.</li>
-          <li><b>Probe</b> (O), once a fight: a mover of yours beside a hidden horror learns whether it ranks above, level with or below it. The horrors learn the same of your piece.</li>
           <li><b>Pencil marks</b> (Settings) show what each hidden horror could still be. Right-click a horror (long press, or K) to note your own guess.</li>
           <li><b>Bluffing</b>: the horrors know only what you have shown them. A disguise shows them a false rank until that piece fights.</li></ul>
         <h3>Your army</h3>
         <ul><li>Every fight opens at <b>Arrange</b>: choose who takes the field, place them on your two rows, then <b>Start fight</b> (F). Each expedition fields its own number of pieces; the rest wait on the bench.</li>
-          <li>After a won fight, recruit a piece, train one (a rank higher) or teach one an <b>ability</b>. An ability is a rule printed on one piece: point at its name for what it does.</li>
+          <li>After a won fight, recruit a piece, train one (a rank higher) or teach one an <b>ability</b>. Every second ordinary win offers a choice of three relics instead; elite fights and masters give both. An ability is a rule printed on one piece: point at its name for what it does.</li>
           <li>Your roster has no limit, and a piece may hold any number of abilities.</li></ul>
         <h3>Relics</h3>
-        <ul><li>A relic is carried by your whole expedition and works in every fight, on its own. Elite fights, masters, the trader and some rooms offer them.</li>
+        <ul><li>A relic is carried by your whole expedition and works in every fight, on its own. Every second ordinary win, elite fights, masters, the trader and some rooms offer them.</li>
           <li>A relic you use yourself has a button in the fight, with its key. Point at a relic in the bar above for its card.</li>
           <li><b>Copies stack.</b> Hold a relic (or teach an ability) more than once and each copy adds to the first; its card says what the count does.</li></ul>
         <h3>Rites, mutations and pacts</h3>

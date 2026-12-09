@@ -4,14 +4,18 @@
  * forward deployment and intentions, anti-stall pressure, and the two battlefield conditions (the Forbidden
  * Manuscript, the Shifting Shelves). Each is held through a side mod of its own id, which Run.fightGame sets for every
  * fight of a descent (Run.combatOf); a game made without them (Engine.createGame with no cfg.combat, as the engine's own
- * tests make them) plays the classic rules. The mods are set on both sides alike (forwardDeploy and intent on the
- * horrors only), so both views print them, the horrors' sampled worlds carry them (Search.worldFromView copies
- * view.mods and view.memo), and a save keeps them on the game.
+ * tests make them) plays the classic rules. Exploitation and the Probe are no longer base rules (the owner, 9 Dec
+ * 2026): a descent sets them on the horrors' side only from the Terrors (The Press, They Remember: Run.terrorCombat),
+ * the Probe on yours only from the Sounding Cane, and a test may still name either in cfg.combat. Your own forms are an
+ * ability (Exploitation, js/expansions.js) and a legendary relic (the Spirit Trumpet, below). The mods are set on both
+ * sides alike (forwardDeploy and intent on the horrors only), so both views print them, the horrors' sampled worlds
+ * carry them (Search.worldFromView copies view.mods and view.memo), and a save keeps them on the game.
  *
  * State lives in s.memo[side] (public: both views hold it, so nothing hidden may go there):
  *   coord:   { key, acts: [{ ids, tactical }] }  the baseline actions taken this turn (key: s.moves[side] when taken)
  *   xQueue:  { key, list: [extra] }               extra moves of these rules waiting behind the established ones
  *   exploit: key                                   the turn Exploitation last armed
+ *   trumpet: { key, n }                            the Spirit Trumpet's reveals this turn
  *   pressure (enemy memo): { quiet, stage, low, depth, seen }
  *   manuscript (enemy memo): { r, c, by }
  *   shelves (enemy memo): { cells, next, open }
@@ -247,10 +251,12 @@
       const pool = can.length ? can : CMP;
       return pool[Math.min(pool.length - 1, Math.floor(x * pool.length))];
     }
+    // Held through the combat rule's mod (a count, or true for one) or the Sounding Cane's copies (js/accessions.js,
+    // which gains them as the fight starts when the rule's mod is not set).
     defineAction({
       id: 'probe', key: 'O', kind: 'free', mod: 'probe',
-      uses: m => (m.probe ? (typeof m.probe === 'number' ? m.probe : 1) : 0),
-      canUse: (v, side) => myTurn(v, side) && on(v, side, 'probe') && ((v.uses && v.uses[side] && v.uses[side].probe) || 0) > 0,
+      uses: m => (m.probe ? (typeof m.probe === 'number' ? m.probe : 1) : 0) + Engine.copies(m, 'soundingCane'),
+      canUse: (v, side) => myTurn(v, side) && ((v.uses && v.uses[side] && v.uses[side].probe) || 0) > 0,
       targets: probeTargets,
       apply(s, side, t, fx) {
         const p = Engine.byId(s, t.by), q = Engine.byId(s, t.at);
@@ -264,6 +270,38 @@
         return [{ ids: [p.id, q.id], data: { kind: 'probe', answer } }].concat(more || []);
       },
     });
+    /* ---------- The Spirit Trumpet (a legendary relic; the owner, 9 Dec 2026) ----------
+     * The Probe made a relic: once a turn a copy, free (it takes no action), on its side's turn, a piece of the side
+     * reveals a hidden horror beside it, without attacking. Any piece of the side may be the one beside it (a trap, the
+     * book), so which piece stands there tells nothing of its kind, and nothing is learned of it. A trap or the book
+     * is revealed as any horror is: the relic names no exception. A piece a rule cannot reveal (Lidless, the Hand of
+     * Glory) stays hidden and the use is spent, as the Missing Courier's Dispatch's is. The turn's count is in
+     * s.memo[side].trumpet ({ key: the turn, n: used }), public: every use is seen. The horrors never hold it. */
+    const trumpetN = (m) => Math.min(Engine.MANY, Engine.copies(m, 'spiritTrumpet'));
+    const trumpetUsed = (v, side) => { const t = v.memo && v.memo[side] && v.memo[side].trumpet; return t && t.key === turnKey(v, side) ? t.n : 0; };
+    function trumpetTargets(v, side) {
+      const out = [];
+      for (const p of v.pieces) {
+        if (p.owner !== side || !p.alive || p.r == null || p.r < 0) continue;
+        for (const q of v.pieces) if (q.owner !== side && q.alive && q.r >= 0 && !q.revealed && adj(p, q)) out.push({ by: p.id, at: q.id });
+      }
+      return out;
+    }
+    // What is left of the turn's reveals (the fight screen's count on the button).
+    Engine.trumpetLeft = (v, side) => Math.max(0, trumpetN(v.mods[side]) - trumpetUsed(v, side));
+    defineAction({
+      id: 'spiritTrumpet', key: 'O', kind: 'free', held: m => trumpetN(m) > 0,
+      canUse: (v, side) => myTurn(v, side) && trumpetN(v.mods[side]) > trumpetUsed(v, side) && trumpetTargets(v, side).length > 0,
+      targets: (v, side) => (trumpetN(v.mods[side]) > trumpetUsed(v, side) ? trumpetTargets(v, side) : []),
+      apply(s, side, t, fx) {
+        const p = Engine.byId(s, t.by), q = Engine.byId(s, t.at);
+        if (!p || !q || !p.alive || !q.alive || p.owner !== side || q.owner === side || !adj(p, q) || q.revealed) return false;
+        fx.memo(side, 'trumpet', { key: turnKey(s, side), n: trumpetUsed(s, side) + 1 });
+        const shown = fx.reveal(q.id, 'rule');
+        return shown ? { ids: [q.id], data: { kind: 'trumpet', type: q.type } } : { ids: [], data: { kind: 'blocked' } };
+      },
+    });
+
     /* The comparison a probe makes, p (side's) with q (a hidden piece beside it): what each side learns. Shared by the
      * Probe and every Recon an ability or relic grants (js/expansions.js): one rule of information for all of them. */
     function compareWith(s, side, p, q, fx) {

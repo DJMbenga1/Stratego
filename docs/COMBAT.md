@@ -12,8 +12,6 @@ Lullaby on the screen. The code is in section 19.
 | Rule | id | Side | Key |
 | --- | --- | --- | --- |
 | Two actions a turn | `coord` | both | End turn F |
-| Exploitation | `exploit` | both | Decline Z |
-| The Probe | `probe` | both | O |
 | Supported attacks | `support` | both | |
 | The tactical swap | `swap` | both | C |
 | Forward ranks | `forwardDeploy` | the horrors | |
@@ -23,8 +21,10 @@ Lullaby on the screen. The code is in section 19.
 | The Shifting Shelves (a battlefield condition) | `shelves` | both, when dealt | |
 | The Breach (an objective) | `breach` | both, when dealt | |
 | The Breaking (an objective) | `rout` | both, when dealt | |
+| Exploitation (section 4) | `exploit` | the horrors, from Terror 1 (The Press) | |
+| The Probe (section 6) | `probe` | the horrors, from Terror 3 (They Remember); you with the Sounding Cane | O |
 
-- **Every fight** plays the first eight: every fight of a descent, masters' included, and a single fight outside a
+- **Every fight** plays the first six: every fight of a descent, masters' included, and a single fight outside a
   descent.
 - **An ordinary or elite fight** is also dealt, from the encounter's own hash (no die of the run's is drawn):
   - a battlefield condition: none, the Manuscript or the Shelves, a third each, so about two fights in three have one;
@@ -106,6 +106,11 @@ turn begins has lost (section 14).
 
 ## 4. Exploitation (Decline Z)
 
+No longer a base rule (the owner, 9 Dec 2026): the horrors play it from Terror 1, The Press (`Run.terrorCombat`), and a
+piece of yours plays it as an ability, Exploitation (`js/expansions.js`, its own rule `exploitation`): once a turn for
+each copy, when that piece destroys a horror that was already revealed, another piece of yours may step one square,
+without attacking (Decline Z passes it up). The rule as the horrors play it:
+
 - Once a turn, when a piece of a side wins an attack on a piece that was already face up (truly shown, not a disguise
   it wore), **another piece of that side may step one square without attacking**.
 - It is an extra move: it uses neither of the turn's actions, and it waits behind any other extra move (section 5).
@@ -134,7 +139,13 @@ turn begins has lost (section 14).
   the action left, and otherwise passes.
 - End turn clears the armed extra move and the queue at once.
 
-## 6. The Probe (O)
+## 6. The Probe (O), and the Spirit Trumpet
+
+No longer a base rule (the owner, 9 Dec 2026): the horrors play it from Terror 3, They Remember (`Run.terrorCombat`),
+and you only with the Sounding Cane, one Probe a fight for each copy (`js/accessions.js`). In its place you may find
+**the Spirit Trumpet** (O), a legendary relic: once a turn for each copy, free, a hidden horror beside a piece of yours
+is revealed, without attacking it (`spiritTrumpet` in `js/combat.js`; `s.memo[side].trumpet` counts the turn's uses).
+The horrors never hold it. The Probe as it plays:
 
 - **Once a fight, free** (it takes no action), on its side's turn: a mover beside a hidden piece of the other side
   learns how that piece's rank compares with its own: **above, level with, or below**.
@@ -714,7 +725,7 @@ fight under these rules is more fun, tenser or clearer.
 
 | Piece | File |
 | --- | --- |
-| The rules, the conditions and the objectives: two actions a turn, End turn, Decline, Exploitation, the Probe, the swap, pressure, the Manuscript, the Shelves, the Breach, the Breaking (`Engine.COMBAT_RULES`, `Engine.OBJECTIVES`) | `js/combat.js` |
+| The rules, the conditions and the objectives: two actions a turn, End turn, Decline, Exploitation, the Probe, the Spirit Trumpet, the swap, pressure, the Manuscript, the Shelves, the Breach, the Breaking (`Engine.COMBAT_RULES`, `Engine.OBJECTIVES`) | `js/combat.js` |
 | The turn's hooks, the queue and its lapsed follow-ups (`expArmQueued`), a forced pass said as End turn (`coordPassSaid`), supported attacks (`supported`, `knownMover`), forward squares, the swap's step, the victory registry (`Engine.defineVictory`, `checkEnd`, `apart`: `apartNow`, `APART_ROUNDS`) | `js/engine.js`, the "Combat rules" blocks |
 | Turn actions as the turn's tactical action (`Engine.turnActionOpen`) | `js/rules.js` |
 | Which rules a fight plays (`Run.combatOf`, `conditionOf`, `objectiveOf`), the intention clue's event | `js/run.js` |

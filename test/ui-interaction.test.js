@@ -322,6 +322,7 @@ test('target marks match Deduce’s classification with Deduction help on, and a
       ['low', 'enemy', mover(q => rank(q) <= 2), 0, 2],
     ]);
     const g0 = run.fight.game;
+    g0.mods.player.soundingCane = 1; g0.uses.player.probe = 1;
     const want = expectedMarks(g0, P.striker.id);
     assert.equal(Object.keys(want).length, 3);
     assert.equal(want['3,3'].know, 'known');
@@ -412,6 +413,7 @@ test('the chosen soldier’s own actions sit under it, with their keys, uses and
       ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
       ['hidden', 'enemy', mover(), 3, 3],
     ]);
+    run.fight.game.mods.player.soundingCane = 1; run.fight.game.uses.player.probe = 1;
     const { page, errors } = await open(browser, run);
     await ready(page);
     const board = await page.locator('.board').boundingBox();

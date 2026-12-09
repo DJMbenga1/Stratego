@@ -14,8 +14,8 @@ section 3); "convertible" a rank that could become an action, not built.
 | effective strength | 10 | 55 | 9 | 16 |
 | horizontal development | 0 | 0 | 0 | 0 |
 | army size | 26 | 2 | 1 | 0 |
-| action generation | 51 | 31 | 5 | 6 |
-| information | 72 | 30 | 8 | 7 |
+| action generation | 51 | 32 | 5 | 6 |
+| information | 73 | 30 | 8 | 7 |
 | battlefield control | 56 | 4 | 0 | 2 |
 | mobility | 0 | 4 | 1 | 1 |
 | survivability | 51 | 4 | 2 | 1 |
@@ -297,6 +297,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Spare Spool | battlefield control | – | preserve | – |  |
 | The Speaker’s Gavel | army size | horizontal development | preserve | – |  |
 | The Spiked Iron Crown | printed rank | survivability | preserve | – |  |
+| The Spirit Trumpet | information | – | preserve | – |  |
 | The Spliced Portrait | printed rank | horizontal development | preserve | – |  |
 | The Spring-Latched Firebox | battlefield control | action generation | preserve | – |  |
 | The Spring-Loaded Valve | battlefield control | action generation | preserve | – |  |
@@ -403,6 +404,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Entrenched | effective strength | – | preserve | `entrenched` |  |
 | Excavator | effective strength | – | preserve | `excavator` |  |
 | Executioner | information | effective strength | preserve | – |  |
+| Exploitation | action generation | information | preserve | `exploitation` |  |
 | Extended Spool | battlefield control | – | preserve | `extendedSpool` |  |
 | False Housing | information | – | preserve | `falseHousing` |  |
 | False Trail | action generation | – | preserve | `falseTrail` |  |

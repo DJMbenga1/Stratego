@@ -49,6 +49,9 @@ const COUNTED = { breakthrough: ['breakthrough', 2], chain_of_command: ['chain',
 const CARD_COUNT = new Set(['breakthrough', 'chain_of_command', 'professional_army', 'reserve_battalion', 'second_line', 'emergency_commission', 'final_muster']);
 // These passive triggers record each successful effect in per-fight memo.
 const MEMO_COUNT = new Set(['surveyors_chain', 'unposted_letter', 'counterfeit_obituary', 'lullaby_legs']);
+// A once-a-fight action whose relic's own rule gives the use as the fight starts: the Sounding Cane's Probe (the Probe
+// left the base rules, the owner, 9 Dec 2026, so no mod seeds it as the game is made; js/accessions.js).
+const START_COUNT = { sounding_cane: 'probe' };
 test('only declared counted relics and once-a-fight actions fill a uses entry', () => {
   for (const [id, R] of Object.entries(C.RELICS)) {
     const s = hand([['major', 5, 3], ['banner', 7, 7], ['sapper', 6, 0], ['seer', 6, 1], ['mine', 7, 3]], [['major', 0, 3], ['banner', 0, 0]], { player: R.mods || {} });
@@ -58,6 +61,14 @@ test('only declared counted relics and once-a-fight actions fill a uses entry', 
     if (ONCE_A_FIGHT[id]) { assert.equal(s.uses.player[ONCE_A_FIGHT[id]], 1, R.name + ': once a fight'); assert.match(R.text, /^Once a fight/, R.name); continue; }
     if (own) { assert.equal(s.uses.player[own], COUNTED[id][1], R.name); continue; }
     if (MEMO_COUNT.has(id)) { assert.match(R.text, /^Once a fight/, R.name); continue; }
+    if (START_COUNT[id]) {
+      assert.match(R.text, /^Once a fight/, R.name);
+      const g = hand([['major', 5, 3], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: R.mods || {} });
+      g.phase = 'deploy';
+      Engine.startBattle(g);
+      assert.equal(g.uses.player[START_COUNT[id]], 1, R.name + ': once a fight, from the fight\'s start');
+      continue;
+    }
     if (CARD_COUNT.has(id)) continue;
     assert.doesNotMatch(R.text, /(once|twice|three times) (a|per) fight/i, R.name + ': no count on the card');
   }

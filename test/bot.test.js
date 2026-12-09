@@ -212,9 +212,10 @@ test('a forced-hold fight with all nine relics: every rule held, no illegal choi
 test('the combat rules: the bot plays two actions a turn, ends a turn (End turn, or Decline) only when no move is worth more than standing still, with nothing illegal and within its bound; the classic rules never see it', () => {
   const skips = { classic: 0, combat: 0 }, moves = { classic: 0, combat: 0 }, turns = { classic: 0, combat: 0 };
   for (const [label, combat] of [['classic', {}], ['combat', null]]) {
-    // Three fights each, and up to three more under the combat rules while none has ended a turn early (the horrors'
-    // setup moves which fights do: 8 Dec 2026, the Volume's shield).
-    for (let seed = 1; seed <= 6 && (seed <= 3 || (label === 'combat' && skips.combat === 0)); seed++) {
+    // Three fights each, and up to seven more under the combat rules while none has ended a turn early (the horrors'
+    // setup moves which fights do: 8 Dec 2026, the Volume's shield; with Exploitation no base rule, 9 Dec 2026, no
+    // Decline comes of a won attack, and the first early end is the ninth fight's).
+    for (let seed = 1; seed <= 10 && (seed <= 3 || (label === 'combat' && skips.combat === 0)); seed++) {
       const t = Sim.playFloorFight(seed, 1, 'basic', Object.assign({ search: 0 }, combat ? { combat } : {}));
       assert.equal(t.illegal, 0, label + ': no illegal move or action');
       assert.equal(t.timeout, false, label + ': the fight ends within the bound');

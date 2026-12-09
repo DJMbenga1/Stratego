@@ -526,7 +526,11 @@
     if (ev.side === 'player' && (f.ambushes || 0) >= 3) deed(run, 'ambushThree');
     for (const e of ev.fired || []) {
       if (e.side !== 'player') continue;
-      if (e.rule === 'probe' && e.data && e.data.kind === 'probe' && e.ids && e.ids[1] != null) d.probed.push(e.ids[1]);
+      // A horror felt out without an attack: a Probe, the Parley Flag's or a Recon's comparison, the Spirit Trumpet's
+      // reveal (the Probe left the base rules, the owner, 9 Dec 2026, so the Sounding Cane's deed reads all of them).
+      const felt = e.data && (e.data.kind === 'probe' || e.data.kind === 'parley' || e.data.kind === 'recon') && e.ids && e.ids[1] != null ? e.ids[1]
+        : e.rule === 'spiritTrumpet' && e.data && e.data.kind === 'trumpet' && e.ids && e.ids[0] != null ? e.ids[0] : null;
+      if (felt != null) d.probed.push(felt);
       if (e.rule === 'swap' && e.data && e.data.kind === 'swap') d.swaps++;
       if (e.rule === 'manuscript' && e.data && e.data.kind === 'manuscript') d.manuscript = true;
     }
@@ -2352,12 +2356,14 @@
    * setupFight deals the board and the encounter. lockLineup resolves any adaptive host rules, places the horrors on
    * a board with none of your pieces, then lays yours out. The UI does this on entry and can reopen an editable setup. */
   /* ---------- The combat rules (docs/COMBAT.md) ----------
-   * Every fight plays them: two actions a turn, Exploitation, the Probe, supported attacks, the tactical swap, anti-stall
-   * pressure, and on the horrors' side forward ranks and intentions. An ordinary or elite fight may also have one
+   * Every fight plays them: two actions a turn, supported attacks, the tactical swap, anti-stall pressure, and on the
+   * horrors' side forward ranks and intentions. Exploitation and the Probe are no longer base rules (the owner, 9 Dec
+   * 2026): Exploitation is an ability, the Probe's reveal the Spirit Trumpet (a legendary relic), the Probe's comparison
+   * the Sounding Cane's; the horrors play them back from the Terrors (The Press, They Remember: terrorCombat). An ordinary or elite fight may also have one
    * battlefield condition (the Forbidden Manuscript or the Shifting Shelves), dealt from the encounter's own hash, so no
    * die of the run's is drawn for it; a master's fight has its ordeals instead. run.combat (tests and the playtest bots
    * only): an object naming exactly the rules the fights play instead, {} for the classic rules. */
-  const COMBAT_RULES = ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'intent'];
+  const COMBAT_RULES = ['coord', 'support', 'swap', 'forwardDeploy', 'pressure', 'intent'];
   const CONDITIONS = ['manuscript', 'shelves'];
   function conditionOf(kind, seed) {
     if (kind === 'boss') return null;
@@ -2373,6 +2379,18 @@
     if (kind === 'boss') return null;
     const k = Engine.hashOf(seed, 'objective') % 6;
     return k < 4 ? null : OBJECTIVES[k - 4];
+  }
+  /* Exploitation and the Probe left the base rules (the owner, 9 Dec 2026: "As for whether or not horrors should
+   * continue to use them, my vote is no. Though it would be interesting to maybe have them added as a part of the
+   * terror system to make the AI harder"). The horrors play them again, as the rules they were (js/combat.js), from
+   * the Terrors: The Press (1) gives them Exploitation, They Remember (3) the Probe, once a fight. Set on their side
+   * only, so you never hold them by it. A test or bot that names its rules (run.combat) plays exactly those. */
+  function terrorCombat(run) {
+    const out = {};
+    if (!run || run.mode !== 'run' || (run.combat && typeof run.combat === 'object')) return out;
+    if (hasTerror(run, 1)) out.exploit = 1;
+    if (hasTerror(run, 3)) out.probe = 1;
+    return out;
   }
   function combatOf(run, f) {
     const out = {};
@@ -2702,6 +2720,8 @@
     if (waitingEnemy.length) emods.kennel = waitingEnemy;
     // The Unquiet Host (Terror 4, js/terrors.js): how many fallen horrors rise again this fight.
     if (run.mode === 'run' && hasTerror(run, 4)) emods.terror_unquiet = C.TERROR.unquiet[Math.max(0, Math.min(C.TERROR.unquiet.length, run.act) - 1)];
+    // The Press and They Remember (Terrors 1 and 3): Exploitation and the Probe, the horrors' alone (terrorCombat).
+    Object.assign(emods, terrorCombat(run));
     const g = Engine.createGame(Object.assign({}, board, {
       armies: { player: composition(units), enemy }, maxTurns: f.maxTurns,
       mods: { player: pmods, enemy: emods }, twists: f.twists, wake: f.wake || null, seed: f.seed,
@@ -5332,6 +5352,8 @@
     if (f.kind === 'boss') run.lastFell = [...new Set(f.fellUnits || [])];
     run.stats.fights++;
     if (won) run.stats.wins++; else run.stats.losses++;
+    // Ordinary wins, counted for the alternation of a piece and a relic (relicWin): elites and masters never count.
+    if (won && f.kind === 'fight') run.stats.ordinaryWins = (run.stats.ordinaryWins || 0) + 1;
     if (won && f.clerkClaims > 0) {
       const old = run.clerksCarbon?.floor === run.act ? run.clerksCarbon.used : 0;
       run.clerksCarbon = { floor: run.act, used: old + f.clerkClaims };
@@ -5621,7 +5643,12 @@
       return endRun(run, true, 'victory', summary);
     }
     if (won) {
-      run.screen = 'reward'; run.pending = { options: battleRewardOptions(run, f.kind), mixedReward: true, boss: f.kind === 'boss', elite: f.kind === 'elite' };
+      // An ordinary win alternates (the owner, 9 Dec 2026): the first a piece, the second a relic, and so on. A relic
+      // win's screen is a choice of relics alone; a piece win's is the army's development as before.
+      const relics = f.kind === 'fight' && relicWin(run) ? relicWinOptions(run) : [];
+      run.screen = 'reward';
+      if (relics.length) run.pending = { options: relics, boss: false, elite: false, victorySpoils: true, relicWin: true };
+      else run.pending = { options: battleRewardOptions(run, f.kind), mixedReward: true, boss: f.kind === 'boss', elite: f.kind === 'elite' };
       // The revised reward economy: the elite's or master's relic choice, its own screen after this one.
       const spoils = economySpoils(run, f.kind);
       if (spoils.length) run.pending.spoils = spoils;
@@ -6043,12 +6070,33 @@
     const id = relicDraw(run, kind === 'elite' ? 'elite' : 'lane', { affinity: true });
     return id ? [{ kind: 'relic', id, lane: 'relic' }] : [];
   }
+  /* The alternation of an ordinary win (the owner, 9 Dec 2026; docs/ARMY_PACE.md): under the revised reward economy,
+   * a descent's ordinary wins alternate a piece and a relic, the first a piece. relicWin reads the count endFight has
+   * just made (run.stats.ordinaryWins): an even count is a relic win. Elites and masters give both, as before. */
+  const relicWin = run => flagOn(run, 'rewardEconomy') && run.mode === 'run' && (run.stats?.ordinaryWins || 0) > 0 && run.stats.ordinaryWins % 2 === 0;
+  /* A relic win's screen: a choice of C.ECONOMY.ordinaryChoice relics by the ordinary table (a reward's draw, so rare
+   * pity counts it), the first with affinity and the second complementing what you hold; take one, or half the silver.
+   * The Patron’s Engraved Card adds its rare cards here as on any victory's screen (from Floor III). */
+  function relicWinOptions(run) {
+    drawState(run);
+    const out = [], ids = () => out.map(o => o.id);
+    for (let i = 0; i < C.ECONOMY.ordinaryChoice; i++) {
+      const id = relicDraw(run, 'lane', { table: 'ordinary', affinity: i === 0, complement: i === 1, not: ids() });
+      if (id) out.push({ kind: 'relic', id, lane: 'relic' });
+    }
+    const patron = run.act >= 3 ? effects(run).run.monstrousPatron || 0 : 0;
+    for (let i = 0; i < patron; i++) {
+      const id = relicDraw(run, 'lane', { rarity: 'rare', not: ids() });
+      if (id && C.RELICS[id].rarity === 'rare') out.push({ kind: 'relic', id, lane: 'relic', patron: true });
+    }
+    return out;
+  }
   /* The revised reward economy (the flag rewardEconomy, docs/REWARD_ECONOMY.md): the relic choice after a victory's
-   * reward, shown as its own screen (pending.spoils: take one card, or half the silver). An ordinary fight deals none;
-   * an elite three relics by the ordinary table; a master three cards by the master's table, the first relic drawn with
-   * affinity and, on Floor III while no legendary has been offered, a legendary (legendary pity). A master's
-   * evolution card, when one is due, takes the first of the three places and is never held back by pity. The
-   * economy's limits hold for every relic card (relicDraw). */
+   * reward, shown as its own screen (pending.spoils: take one card, or half the silver). An ordinary fight deals none
+   * here (a relic win is its own screen, relicWinOptions); an elite three relics by the elite's table; a master three
+   * cards by the master's table, the first relic drawn with affinity and, on Floor III while no legendary has been
+   * offered, a legendary (legendary pity). A master's evolution card, when one is due, takes the first of the three
+   * places and is never held back by pity. The economy's limits hold for every relic card (relicDraw). */
   function economySpoils(run, kind) {
     if (!flagOn(run, 'rewardEconomy') || (kind !== 'elite' && kind !== 'boss')) return [];
     drawState(run);
@@ -6067,7 +6115,7 @@
     // The Hunter's Covenant (a pact): one more relic in an elite's spoils, a copy each.
     const more = Math.min(Engine.MANY, pactCount(run, 'huntersCovenant'));
     for (let i = 0; i < C.ECONOMY.eliteChoice + more; i++) {
-      const id = relicDraw(run, 'elite', { affinity: i === 0, complement: i === 1, not: ids() });
+      const id = relicDraw(run, 'elite', { table: 'elite', affinity: i === 0, complement: i === 1, not: ids() });
       if (id) out.push({ kind: 'relic', id, lane: 'relic' });
     }
     return out;
@@ -7299,7 +7347,7 @@
     setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainAvailable, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets, riteForm, storedForm, riteDraft, giveRite,
-    VERSION, MIN_VERSION, OLD_SAVE, startOf, groundChoices, chooseGround, buyoffPrice: buyoff, rankFits, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, planRooms, taleDue, taleWhy, TWICE_TOLD, thinVeil, afterReward, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, startOf, groundChoices, chooseGround, buyoffPrice: buyoff, rankFits, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, planRooms, taleDue, taleWhy, TWICE_TOLD, thinVeil, afterReward, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, relicWin, relicWinOptions, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, tollParts, readingRoom, readingDraw, mutationRecipients, mutationPrice, changedCost, boonsOf, boonChoices, claimBoon, declineBoon, anatomyScan, inLineup, canEditLineup, editLineup, previewGame,
@@ -7308,7 +7356,7 @@
     relicDraw, findDraw, takeFind, heldTags, affinity, drawState, provisionPool, provisionShelf, provisionPrice, doctrineGives,
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
-    eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, conditionOf, OBJECTIVES, objectiveOf,
+    eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, terrorCombat, conditionOf, OBJECTIVES, objectiveOf,
     setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, MENTION_KILLS, mentionAbilities, mentionWhy, mention, FITTINGS, fittingsFor, fitWhy, fit, POSSESSION_SANITY, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT, VETERAN_MARK, EPAULETTE_KILLS,
   };
 });

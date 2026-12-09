@@ -82,6 +82,10 @@ function board(run, place, { turn = 'player', walls = null, lakes = [], keepObje
 }
 const mover = t => q => Engine.INFO[q.type].mover && (!t || t(q));
 const weak = mover(q => Engine.INFO[q.type].rank < 7 && q.type !== 'martyr' && q.type !== 'seer');
+// Exploitation and the Probe are no base rules (the owner, 9 Dec 2026): the Sounding Cane gives you the Probe (O), and
+// Exploitation is an ability a piece holds.
+const cane = run => { const g = run.fight.game; g.mods.player.soundingCane = 1; g.uses.player.probe = 1; };
+const exploits = p => { p.quirks = (p.quirks || []).concat(['exploitation']); return p; };
 
 /* Opens the saved fight. The page records what it shows, as it shows it: the most particles alive at once
  * (window.__live, from the layer's data-live), every word put beside a square (window.__calls), and every sound asked of
@@ -278,7 +282,7 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     // Probe a hidden horror, swap two soldiers, then your 4 strikes their shown 4 with a soldier of yours beside it: the
     // support turns a trade into a win (and Exploitation follows), four of your rules in one turn.
     const run = descentFight(5, [], { major: 2, captain: 1, banner: 1 });
-    board(run, [
+    const B1 = board(run, [
       ['book', 'player', q => q.type === 'banner', 6, 0],
       ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
       ['prober', 'player', mover(q => q.type !== 'major'), 4, 1],
@@ -290,6 +294,7 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
       ['hidden', 'enemy', mover(), 3, 1],
       ['other', 'enemy', mover(), 1, 3],
     ]);
+    cane(run); exploits(B1.four);
     const { page, errors } = await open(browser, run);
     await ready(page);
     const chipNow = () => page.evaluate(() => { const c = document.querySelector('.combo-chip'); return c ? { n: c.querySelector('.cc-n').textContent, cls: c.className } : null; });
@@ -339,7 +344,7 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
 
     // Three rules (Probe, the swap, Exploitation): the chain at 3, a step larger; the count is the chain's alone (no word).
     const run3 = descentFight(5);
-    board(run3, [
+    const B3 = board(run3, [
       ['book', 'player', q => q.type === 'banner', 6, 0],
       ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
       ['striker', 'player', q => q.type === 'warlord', 5, 4],
@@ -349,6 +354,7 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
       ['hidden', 'enemy', mover(), 3, 1],
       ['other', 'enemy', mover(), 1, 3],
     ]);
+    cane(run3); exploits(B3.striker);
     const second = await open(browser, run3);
     const p3 = second.page;
     await ready(p3);
@@ -383,6 +389,7 @@ test('First blood beside its square; no word ever over the chosen soldier\'s pla
       ['hidden', 'enemy', mover(), 2, 4],
       ['other', 'enemy', mover(), 0, 0],
     ]);
+    cane(run);
     const { page, errors } = await open(browser, run);
     await ready(page);
     await cell(page, 4, 3).click();
@@ -418,7 +425,7 @@ test('accolades: the end card says what happened worth remembering, the same whe
     // You swap two soldiers, your 1 strikes their shown 7, and you decline Exploitation: they have no move left.
     const play = async hiddenKind => {
       const run = descentFight(5, ['assassin'], { warlord: 1, major: 1, captain: 1, banner: 1 });
-      board(run, [
+      const A = board(run, [
         ['book', 'player', q => q.type === 'banner', 6, 0],
         ['one', 'player', q => q.type === 'assassin', 4, 3],
         ['mate', 'player', mover(q => q.type !== 'assassin'), 5, 5],
@@ -427,6 +434,7 @@ test('accolades: the end card says what happened worth remembering, the same whe
         ['x', 'enemy', q => q.type === hiddenKind, 0, 0],
         ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
       ], { lakes: [[0, 1], [1, 0]] });
+      exploits(A.one);
       const { page, errors } = await open(browser, run);
       await ready(page);
       await page.keyboard.press('C');
@@ -789,7 +797,7 @@ test('the particle sprites and the word\'s card are pixel art from the skin, lit
 // The accolades fight (as above): a swap, your 1 over their shown 7, a decline; Victory with four lines to say.
 function accoladesFight() {
   const run = descentFight(5, ['assassin'], { warlord: 1, major: 1, captain: 1, banner: 1 });
-  board(run, [
+  const B = board(run, [
     ['book', 'player', q => q.type === 'banner', 6, 0],
     ['one', 'player', q => q.type === 'assassin', 4, 3],
     ['mate', 'player', mover(q => q.type !== 'assassin'), 5, 5],
@@ -798,6 +806,7 @@ function accoladesFight() {
     ['x', 'enemy', q => q.type === 'major', 0, 0],
     ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
   ], { lakes: [[0, 1], [1, 0]] });
+  exploits(B.one);   // the step to decline: Exploitation is an ability now
   return run;
 }
 
