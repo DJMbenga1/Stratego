@@ -43,10 +43,14 @@ section 15) was merged and measured: Floor II fight batches, the bot handed reli
   strikes with the turn's own action (seed 11: your 4 walked through their 3s to the Volume in six turns). The three
   together chain, each move they give setting off the next (seed 13: one turn of 32 moves, the whole army across the
   board and the Volume taken before the horrors moved; Node stops a turn at 40 moves, `Engine.SIM_GUARD`, a browser
-  never). **For the owner:** no decision of the horrors answers a turn of thirty moves (their Floor II army has no
-  traps and their own extra moves stay capped), so three common relics decide Floor II; whether that is the build the
-  owner wants, or the chain should stop somewhere (a move a relic gave setting off no other relic, say), is the
-  owner's call, and nothing of the relics was changed here.
+  never). No decision of the horrors answers a turn of thirty moves (their Floor II army has no traps and their own
+  extra moves stay capped). The owner has said combos may break the game (docs/ENGINE_REWORK.md, planned), so nothing of
+  the relics was changed; the numbers are here for weighing the rework's tactics: one common relic, the Baton, takes
+  Floor II from 44% to 75%.
+- **When the engine rework is built:** these relics become tactics. The horrors read a second move of one piece from
+  the relics by name (`extraTwice`, `drumTwice`: the Baton, the Fife, the Parade Mace, the Rearguard's Flask, the Side
+  Drum); a tactic that gives a piece an action before the turn's own (or after a move of another) belongs in that list,
+  and `arrive` reads it as every turn.
 - **Two moves of one piece, in the general threat model** (js/ai.js `extraTwice`, `drumTwice`): the Volume guard read
   the relics that give your piece an extra action before the turn's own (the Baton, the Fife, the Parade Mace, the
   Rearguard's Flask), but the threat every move weighs did not: a horror two squares from your piece, an empty square
