@@ -11,11 +11,11 @@ section 3); "convertible" a rank that could become an action, not built.
 | Dimension | Relics | Abilities | Mutations | Rites |
 | --- | --- | --- | --- | --- |
 | printed rank | 59 | 0 | 0 | 0 |
-| effective strength | 9 | 55 | 9 | 16 |
+| effective strength | 10 | 55 | 9 | 16 |
 | horizontal development | 0 | 0 | 0 | 0 |
 | army size | 26 | 2 | 1 | 0 |
-| action generation | 49 | 31 | 5 | 6 |
-| information | 69 | 30 | 8 | 7 |
+| action generation | 51 | 31 | 5 | 6 |
+| information | 72 | 30 | 8 | 7 |
 | battlefield control | 56 | 4 | 0 | 2 |
 | mobility | 0 | 4 | 1 | 1 |
 | survivability | 51 | 4 | 2 | 1 |
@@ -43,6 +43,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Engineer’s Kit | battlefield control | information | preserve | – |  |
 | General Ashby’s Whistle | action generation | – | migrate | `generalsWhistle` | Gave back spent Forward! uses only: dead outside the Grand Army (weak). Flagged: an Act for any expedition. |
 | Hand Mirror | information | battlefield control | preserve | – |  |
+| Inspector Hale’s Reward | information | economy | preserve | – |  |
 | Laudanum | economy | – | preserve | – |  |
 | Leaf of the Forty-first Volume | information | – | preserve | – |  |
 | Planchette | information | survivability | preserve | – |  |
@@ -117,6 +118,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Dark Assembly | army size | survivability | preserve | – |  |
 | The Day-Room Clock | action generation | – | preserve | – |  |
 | The Deserter’s Discharge Paper | information | effective strength | preserve | – |  |
+| The Dissection Notebook | information | – | preserve | – |  |
 | The Doctor’s Thesis | information | – | preserve | – |  |
 | The Domino Box | action generation | printed rank | preserve | – |  |
 | The Dormitory Key | printed rank | effective strength | preserve | – |  |
@@ -134,6 +136,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Engineer’s Iron Mantlet | battlefield control | effective strength | preserve | – |  |
 | The Engineer’s Wheeled Gabion | battlefield control | action generation | preserve | – |  |
 | The Engineers’ Union Token | battlefield control | – | preserve | – |  |
+| The Eye-Struck Penny | information | economy | preserve | – |  |
 | The Fallen Officer’s Sword | action generation | printed rank | preserve | – | A counted chain; its exception for Fleet is replaced by the grant policy under the flag. |
 | The False-Bottomed Valise | information | battlefield control | preserve | – |  |
 | The Fencing Master’s Glove | action generation | battlefield control | preserve | – |  |
@@ -159,6 +162,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Giant’s Tooth | action generation | effective strength | preserve | – |  |
 | The Gibbering Idol | action generation | – | preserve | – |  |
 | The Gilded Finial | action generation | printed rank | preserve | – |  |
+| The Gilt-Collared Sword-Cane | effective strength | economy | preserve | – |  |
 | The Glass Coffin | printed rank | information | preserve | – |  |
 | The Gnawed Whistle | army size | effective strength | preserve | – |  |
 | The Gull Row Wards | battlefield control | mobility | preserve | – |  |
@@ -276,6 +280,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Self-Annotating Octavo | information | – | preserve | – |  |
 | The Sergeant’s Roll-Call Board | army size | action generation | migrate | `secondMuster` | A rank once a fight (weak). Flagged: kept Strikes. |
 | The Sexton’s Burial Book | survivability | – | preserve | – |  |
+| The Shipping Office Articles | action generation | army size | preserve | – |  |
 | The Siege Wheel | battlefield control | action generation | preserve | – |  |
 | The Signaller’s Flags | action generation | effective strength | migrate | `chainCommand` | Moved only revealed soldiers (contradicted hidden play). Flagged: a Strike by any soldier. |
 | The Silver Pyx | printed rank | survivability | preserve | – |  |
@@ -300,6 +305,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Stolen Signet | printed rank | information | preserve | – |  |
 | The Storming Ladder | action generation | printed rank | preserve | – | A Step; the grants flag removes its pairing with the Signaller’s Flags. |
 | The Struck-Through Roll | printed rank | army size | preserve | – |  |
+| The Subscribers’ Book | action generation | economy | preserve | – |  |
 | The Supernumeraries’ List | army size | survivability | preserve | – |  |
 | The Surveyor’s Journal | battlefield control | survivability | preserve | – |  |
 | The Thimblerigger’s Cups | information | effective strength | preserve | – |  |

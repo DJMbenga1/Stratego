@@ -932,7 +932,7 @@ const RELIC_NEEDS = {
   engineers_kit: ['sapper'], engineers_union: ['sapper'], walking_wards: ['mine'], iron_foundry: ['mine'],
   peoples_army: ['runner', 'seer', 'assassin', 'martyr'], officers_commission: ['captain'],
   black_company: ['assassin'], fourth_regiment: ['major'], the_opening: ['sapper'],
-  executioners_contract: ['assassin'], anatomical_studies: ['assassin'],
+  executioners_contract: ['assassin'], gilded_blade: ['assassin'], anatomical_studies: ['assassin'],
   // The combo relics (docs/COMBOS.md): the ranks each one's trigger reads.
   relay_baton: ['runner', 'seer', 'sapper', 'major'], skirmish_drum: ['runner', 'seer', 'assassin', 'martyr'], sabre_knot: ['captain', 'warlord'],
   fencing_glove: ['major', 'colonel'], cutlers_whetstone: ['colonel'], gilded_finial: ['warlord'], snare_flag: ['mine'],

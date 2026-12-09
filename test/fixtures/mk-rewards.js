@@ -17,6 +17,9 @@
  * their Floor III wait, and twelve relics were retired, so every case draws differently; with the old rarities, floors
  * and the retired relics put back every case matched the record before exactly (the combo relics and the action
  * weight are flags, off under the classic rules).
+ * Taken again the same day when the owner brought six of the twelve back (the Shipping Office Articles, the Subscribers'
+ * Book, the Sword-Cane and Inspector Hale's Reward join the classic pools; the Penny and the Notebook are catalog flags,
+ * off there); with those six taken out the code is the code of the record before.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-rewards.js  */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');

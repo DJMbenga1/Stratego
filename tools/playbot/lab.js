@@ -24,8 +24,8 @@ const ARCHETYPES = {
   mutations: { start: 'library', relics: ['grimoire', 'psalm', 'elder_sign'] },
   formations: { start: 'grandarmy', relics: ['spearhead', 'shield_wall', 'killing_field', 'officers_guard'] },
   assassination: { start: 'burglars', relics: ['silver_dagger', 'black_powder', 'red_fuse', 'anatomical_studies'] },
-  // The economic build's silver relics were retired (docs/COMBOS.md section 5): the Works keeps its spring and the price of knowing.
-  economic: { start: 'works', relics: ['price_of_knowledge', 'broken_spring'] },
+  // Letters of Credit were retired (docs/COMBOS.md section 5); the build's other silver relics came back.
+  economic: { start: 'works', relics: ['benefactor', 'investigators_reward', 'gilded_blade', 'broken_spring'] },
   // The combo relics (docs/COMBOS.md): a turn of many moves.
   combos: { start: 'grandarmy', relics: ['relay_baton', 'skirmish_drum', 'sabre_knot', 'domino_box', 'butchers_bill'] },
   comboMarch: { start: 'kennel', relics: ['reveille_bugle', 'regimental_fife', 'giants_tooth', 'parade_mace'] },
@@ -73,7 +73,7 @@ const OCCULT = {
   ritualSwarm: { start: 'kennel', lore: ['endlessVerse'], rites: ['drawnBlade', 'stolenSecond', 'hastenedStep'], readRites: ['stolenSecond', 'drawnBlade', 'hastenedStep'],
     quirks: [['runner', 'joinedFlesh'], ['martyr', 'joinedFlesh']] },
   occultEngineering: { start: 'works', lore: ['bookUnchanged'], rites: ['borrowedStep', 'hastenedStep'], readRites: ['hastenedStep', 'borrowedStep'], quirks: [['sapper', 'stoneBones'], ['martyr', 'secondHeart']] },
-  lucidPurse: { start: 'grandarmy', relics: ['ordered_mind', 'price_of_knowledge'], lore: ['clearFlame'], mind: 'lucid' },
+  lucidPurse: { start: 'grandarmy', relics: ['benefactor', 'ordered_mind', 'price_of_knowledge'], lore: ['clearFlame'], mind: 'lucid' },
   pactOfficers: { start: 'grandarmy', relics: ['officers_commission'], pacts: ['hollowThrone', 'debtOfBlood'], quirks: [['captain', 'secondHeart'], ['major', 'stoneBones']] },
   sacrificialIntel: { start: 'asylum', relics: ['martyrs_testament', 'funeral_bell', 'red_catalogue'], lore: ['grammarGrief'], rites: ['borrowedEye'], readRites: ['borrowedEye'],
     quirks: [['seer', 'echoFlesh']] },

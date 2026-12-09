@@ -331,7 +331,7 @@ test('every combo report line is one line, and the other side reads it in their 
 });
 
 test('a retired relic held in a save is paid back at its price', () => {
-  for (const id of ['letters_of_credit', 'spare_wick', 'all_seeing_coin', 'narrow_defeat']) {
+  for (const id of ['letters_of_credit', 'spare_wick', 'counterseal', 'narrow_defeat']) {
     assert.equal(C.RELICS[id], undefined, id);
     assert.ok(C.RETIRED_RELICS[id] && C.RETIRED_RELICS[id].price > 0, id);
   }
@@ -341,4 +341,22 @@ test('a retired relic held in a save is paid back at its price', () => {
   const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
   assert.equal(back.silver, before + C.RETIRED_RELICS.letters_of_credit.price + C.RETIRED_RELICS.spare_wick.price);
   assert.ok(back.relics.indexOf('letters_of_credit') < 0);
+});
+
+test('the six relics the owner brought back are dealt again, and Inspector Hale’s Reward pays 10 silver', () => {
+  for (const id of ['notes_dissection', 'all_seeing_coin', 'mercenary_charter', 'benefactor', 'gilded_blade', 'investigators_reward']) {
+    assert.ok(C.RELICS[id], id);
+    assert.equal(C.RETIRED_RELICS[id], undefined, id);
+  }
+  assert.match(C.RELICS.investigators_reward.text, /10 silver/);
+  for (const n of [1, 2]) {
+    // A revealed horror runner destroyed by attacking: 10 silver a copy, paid when the fight is won.
+    const s = hand([['colonel', 3, 2]], [['runner', 2, 2], ['banner', 0, 5]], { investigatorsReward: n });
+    go(s, 'p0', 2, 2);
+    assert.equal(s.memo.player.catalogBattle.silver, 10 * n, n + ' copies');
+  }
+  // A hidden horror destroyed pays nothing.
+  const t = hand([['colonel', 3, 2]], [['runner', 2, 2, { revealed: false, seen: null }], ['banner', 0, 5]], { investigatorsReward: 1 });
+  go(t, 'p0', 2, 2);
+  assert.ok(!(t.memo.player.catalogBattle && t.memo.player.catalogBattle.silver));
 });
