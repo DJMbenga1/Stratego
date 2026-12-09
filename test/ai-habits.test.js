@@ -67,7 +67,7 @@ test('the read is honest: dealing your hidden pieces again changes nothing in it
   [by('p1').type, by('p2').type] = [by('p2').type, by('p1').type];
   [by('p6').type, by('p7').type] = [by('p7').type, by('p6').type];
   const a = read(s), b = read(t);
-  assert.deepEqual([a.lean, a.swarm, a.menace && a.menace.q.id, [...a.act]], [b.lean, b.swarm, b.menace && b.menace.q.id, [...b.act]]);
+  assert.deepEqual([a.share, a.swarm, a.menace && a.menace.q.id, [...a.act]], [b.share, b.swarm, b.menace && b.menace.q.id, [...b.act]]);
 });
 
 test('a menace\'s counter: the horrors\' 1 walks to your 7 and the martyr with it; under the classic rules neither', () => {
@@ -91,26 +91,30 @@ test('a counter your 7 beats striking first waits two squares off, where your 7 
   assert.ok(far.find(x => x.p.type === 'assassin' && x.m.r === 2 && x.m.c === 0).info.counter > 0);
 });
 
-// Your small pieces out in front, your officers at home: two runners and a seer shown (the seer come into the horrors'
-// half), a 3 hidden that has moved.
+// Your small pieces out in front, your officers at home: two runners, a seer and a sapper shown (the seer and the 3 come
+// into the horrors' half), your 7 shown and idle at home.
 const smallOut = (steps, kills) => {
-  const sh = { revealed: true, seen: 'fight', moved: true, steps };
+  const sh = { revealed: true, seen: 'fight', moved: !!steps, steps };
   return {
-    P: [['runner', 3, 2, sh], ['runner', 2, 4, sh], ['seer', 3, 3, sh], ['sapper', 3, 6, { moved: true, steps: steps ? 4 : 0 }],
-      ['warlord', 6, 2], ['captain', 6, 4], ['colonel', 5, 3], ['assassin', 6, 1], ['mine', 6, 3], ['banner', 6, 5], ['major', 5, 0]],
+    P: [['runner', 3, 2, sh], ['runner', 2, 4, sh], ['seer', 3, 3, sh], ['sapper', 3, 6, Object.assign({}, sh, { steps: steps ? 4 : 0 })],
+      ['warlord', 6, 2, { revealed: true, seen: 'fight' }], ['captain', 6, 4], ['colonel', 5, 3], ['assassin', 6, 1], ['mine', 6, 3], ['banner', 6, 5], ['major', 5, 0]],
     E: [['banner', 0, 3], ['mine', 0, 2], ['mine', 0, 4], ['assassin', 1, 0], ['martyr', 0, 6], ['captain', 0, 1], ['colonel', 1, 2],
-      ['sapper', 1, 3], ['runner', 0, 0], ['major', 1, 5], ['warlord', 0, 5]].concat(kills ? [['seer', -1, -1, { dead: true, killedBy: 'runner' }]] : []),
+      ['sapper', 1, 3], ['runner', 0, 0], ['major', 1, 5], ['warlord', 0, 5]].concat(kills ? [['seer', -1, -1, { dead: true, killedBy: 'sapper' }]] : []),
   };
 };
 
-test('the read\'s lean: your 1s to 3s doing the work read as a swarm, your officers doing it as none', () => {
+test('the read\'s share: your 1s to 3s doing more than their part of the known work read as a swarm, your officers doing it as none', () => {
   const { P, E } = smallOut(5, true);
   const h = read(setup(P, E, { coord: 1 }));
-  assert.ok(h.lean < -1 && h.swarm >= 0.5, JSON.stringify({ lean: h.lean, swarm: h.swarm }));
+  // The known pieces, runners left out: the seer, the 3 and your 7. The 1s to 3s did all the work and are two of three.
+  assert.ok(Math.abs(h.share - (1 - 2 / 3)) < 1e-9 && h.swarm === 1, JSON.stringify({ share: h.share, swarm: h.swarm }));
   // The same board with your officers shown and doing the moving instead.
   const P2 = P.map(([t, r, c, x]) => (['warlord', 'captain', 'colonel'].indexOf(t) >= 0 ? [t, r, c, shown({ steps: 5 })] : [t, r, c, x && x.revealed ? Object.assign({}, x, { steps: 0 }) : x]));
   const h2 = read(setup(P2, E, { coord: 1 }));
-  assert.ok(h2.lean > 0 && h2.swarm === 0, JSON.stringify({ lean: h2.lean, swarm: h2.swarm }));
+  assert.ok(h2.share < 0 && h2.swarm === 0, JSON.stringify({ share: h2.share, swarm: h2.swarm }));
+  // Your runners alone doing the work (every army scouts with them): no swarm.
+  const P3 = P.map(([t, r, c, x]) => [t, r, c, x && x.revealed && t !== 'runner' ? Object.assign({}, x, { steps: 0 }) : x]);
+  assert.equal(read(setup(P3, smallOut(5, false).E, { coord: 1 })).swarm, 0);
   // Too little done to read: no swarm.
   assert.equal(read(setup(smallOut(0, false).P, E, { coord: 1 })).swarm, 0);
 });
@@ -120,7 +124,7 @@ test('against a swarm the horrors\' officers are drawn to the small prey and hun
   for (const skill of [1, 3]) {
     const a = scored(setup(on.P, on.E, { coord: 1 }), skill), b = scored(setup(off.P, off.E, { coord: 1 }), skill);
     const step = (sc, t, r, c) => sc.find(x => x.p.type === t && x.m.r === r && x.m.c === c);
-    // The colonel's step toward your runner at (3,2) and your seer at (3,3), and the 4's toward the seer.
+    // The colonel's step toward your runner at (3,2) and your seer at (3,3), and the 4's toward the seer and the 3.
     for (const [t, r, c] of [['colonel', 2, 2], ['major', 2, 5]]) {
       const x = step(a, t, r, c), y = step(b, t, r, c);
       assert.ok(x.s > y.s + 0.05, `skill ${skill} ${t}: ${x.s} vs ${y.s}`);

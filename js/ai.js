@@ -504,7 +504,8 @@
    * the work, from the public record alone: each piece's moves (steps), the horrors its shown pieces took (the killers
    * of the viewer's fallen, by kind, shared among its pieces shown as that kind) and the marks (belief, the viewer's).
    * Returns { act: id -> activity, low: id -> the chance a piece is a 1 to 3 given it moves, menace: { q, m } or null,
-   * lean: the activity's mean rank less the army's (0 below HABIT.swarmMin of activity), swarm: 0 to 1 }. */
+   * share: the 1s to 3s' share of the known work less their share of the known pieces (0 below HABIT.swarmMin of
+   * work), swarm: 0 to 1 }. */
   function habitsOf(view, belief) {
     const me = view.side, opp = Engine.opponent(me);
     belief = belief || beliefs(view);
@@ -514,30 +515,41 @@
       if (p.owner === opp && p.revealed && p.type) shown[p.type] = (shown[p.type] || 0) + 1;
     }
     const act = new Map(), low = new Map();
-    let menace = null, sumA = 0, sumAR = 0, sumR = 0, sumM = 0;
+    let menace = null, sumA = 0, sumAS = 0, sumN = 0, sumS = 0;
     for (const q of view.pieces) {
-      if (q.owner !== opp || !q.alive || q.r < 0) continue;
-      const dq = Deduce.distOf(belief, q);
-      let mv = 0, rk = 0, lo = 0, big = 0;
+      if (q.owner !== opp) continue;
+      const dead = !q.alive;
+      if (!dead && q.r < 0) continue;
+      // A fallen piece is known by its kind; one on the board by the marks.
+      const dq = dead ? (q.type ? { [q.type]: 1 } : null) : Deduce.distOf(belief, q);
+      if (!dq) continue;
+      let mv = 0, lo = 0, big = 0, run = 0, loNR = 0, top = 0;
       for (const t in dq) {
         if (!INFO[t] || !INFO[t].mover) continue;
-        mv += dq[t]; rk += dq[t] * INFO[t].rank;
+        mv += dq[t]; top = Math.max(top, dq[t]);
         if (INFO[t].rank <= HABIT.lowRank) lo += dq[t];
         if (INFO[t].rank >= HABIT.big) big += dq[t];
+        if (t === 'runner') run += dq[t]; else if (INFO[t].rank <= HABIT.lowRank) loNR += dq[t];
       }
       if (mv <= 0) continue;
       const kills = q.revealed && q.type && killsBy[q.type] ? killsBy[q.type] / Math.max(1, shown[q.type] || 1) : 0;
       const a = (q.steps || 0) + HABIT.kill * kills;
+      // The swarm reads the pieces I know (fallen, shown, or marked one kind), runners left out: every army scouts with
+      // its runners, and a hidden piece's marks say only what the rest of the army is.
+      if (mv - run > 0 && (dead || q.revealed || top / mv >= HABIT.known)) {
+        const w = (mv - run) / mv;
+        sumA += a * w; sumAS += a * loNR / mv; sumN += w; sumS += loNR / mv;
+      }
+      if (dead) continue;
       act.set(q.id, a);
       low.set(q.id, lo / mv);
-      sumA += a; sumAR += a * rk / mv; sumR += rk; sumM += mv;
       const m = big * Math.min(1, a / HABIT.active);
       if (m >= HABIT.menace && (!menace || m > menace.m + 1e-9)) menace = { q, m };
     }
-    const read = sumA >= HABIT.swarmMin && sumM > 0;
-    const lean = read ? sumAR / sumA - sumR / sumM : 0;
-    const swarm = read ? Math.max(0, Math.min(1, (HABIT.lean0 - lean) / HABIT.leanSpan)) : 0;
-    return { act, low, menace, lean, swarm };
+    const read = sumA >= HABIT.swarmMin && sumN > 0;
+    const share = read ? sumAS / sumA - sumS / sumN : 0;
+    const swarm = read ? Math.max(0, Math.min(1, (share - HABIT.share0) / HABIT.shareSpan)) : 0;
+    return { act, low, menace, share, swarm };
   }
 
   /* ---------- Move choice ---------- */
@@ -560,12 +572,14 @@
   // activity, at `menace` or more. Its counter (the piece likeliest to take it striking, at the least cost) walks to it at
   // `step` a square, to `wait` squares off where the menace beats it striking first; a hidden piece the menace loses or
   // trades to striking (a martyr) walks up to it at `wall`; the rest fear it `fear` more.
-  // The lean is the activity's mean rank less the army's: from `lean0` below it the 1s to 3s do the work (a swarm, full
-  // `leanSpan` further), and the officers are drawn to the small prey `prey` more; the `huntN` busiest pieces at least
-  // `small` likely a 1 to 3 that have come into my half each get a hunter, an officer that takes it striking at `sure` or
-  // more, walking to it at `hunt` a square. (A push forward as well cost officers: measured, HANDOFF.md.)
-  const HABIT = { kill: 2, active: 4, big: 6, menace: 0.5, step: 0.35, wait: 2, wall: 0.25, fear: 0.6, lowRank: 3, swarmMin: 8,
-    lean0: -0.5, leanSpan: 1, prey: 1.0, huntN: 2, small: 0.6, sure: 0.7, hunt: 0.4, skill0: 0.5 };
+  // The share reads the pieces I know (fallen, shown, or marked one kind at `known`), runners left out, from `swarmMin`
+  // of their work: the 1s to 3s' share of that work less their share of those pieces. From `share0` they do more than
+  // their part (a swarm, full `shareSpan` further), and the officers are drawn to the small prey `prey` more; the `huntN`
+  // busiest pieces at least `small` likely a 1 to 3 that have come into my half each get a hunter, an officer that takes
+  // it striking at `sure` or more, walking to it at `hunt` a square. (A push forward as well cost officers, and a lean of
+  // mean ranks read every army's scouting as a swarm: measured, HANDOFF.md.)
+  const HABIT = { kill: 2, active: 4, big: 6, menace: 0.5, step: 0.35, wait: 2, wall: 0.25, fear: 0.6, lowRank: 3, swarmMin: 6,
+    known: 0.8, share0: 0.1, shareSpan: 0.2, prey: 1.0, huntN: 2, small: 0.6, sure: 0.7, hunt: 0.4, skill0: 0.5 };
   const HUNT ={ dangerHidden: 0.45, dangerKnown: 0.40, sure: 1.5, safe: 0.3 };
   // Sound play (P5; docs/AI.md 3.7-3.8 and "As built"). seven: a quiet step of the 7 beside a hidden piece that may beat
   // it costs that chance times its worth; once the 1s are in the falls the 7 presses twice as hard.
