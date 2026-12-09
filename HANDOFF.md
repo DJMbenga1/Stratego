@@ -46,8 +46,8 @@ from Terror 1 and 3 only), and the low-skill horrors had leaned on both. (docs/A
   playouts, 2 worlds at the least, 3 plies, width 3) that runs when a piece of yours comes within 3 of what might be
   their Volume or the endgame begins (row 3 keeps its attacks gate). `AI.profileFor` resolves a row at the scorer's
   and the search's way in; classic play keeps the rows as they were, so the classic control's recorded fights hold.
-  Floor II 56 → 40 of 80 (33 fights flipped to the horrors, 17 back; they took your Volume 19 → 34 times), Floor IV
-  24 → 22 of 40 (9 and 7), Floor III (skill 2) 45 → 45 of 60 (9 and 9). CPU per horror decision in Node: median 22 → 64 ms, p95 66 → 306 ms (skill 4 itself:
+  Floor II 56 → 40 of 80 (26 fights flipped to the horrors, 10 back; they took your Volume 19 → 34 times), Floor IV
+  24 → 22 of 40 (8 and 6), Floor III (skill 2) 45 → 45 of 60 (6 and 6). CPU per horror decision in Node: median 22 → 64 ms, p95 66 → 306 ms (skill 4 itself:
   202 and 469); the browser's guard of 400 ms holds the rest.
 - **Two moves of one piece:** your extra move to another piece (Forward!, the Parade Mace, the Relay Baton, the
   Regimental Fife, the Rearguard's Flask in a small army) lets the piece you moved first take the turn's second action
@@ -72,8 +72,9 @@ The owner: "Continue to find ways to improve the AI." (docs/AI.md "The Volume's 
   18: your shown 1 stood beside their Volume three turns, their 4 beyond it read as answering it, their own 1 was never
   called back, and your 1 took the Volume). The walk now stops at them (test/ai-volume.test.js, "behind the wall").
 - **Measured** (the smart bot, fights, matched seeds, before Probe and Exploitation left the base rules; main's relics
-  of 9 Dec changed the baseline: Floor II 46 of 80, Floor III 44 of 60, Floor IV 25 of 40): Floor II 46 → 36 (18 fights flipped to the horrors, 8 back; the bot took
-  their Volume 40 → 26 times, they took yours 29 → 37), Floor III 44 → 42 (6 and 4), Floor IV 25 → 26 (5 and 6): 115 → 104 of 180 fights.
+  of 9 Dec changed the baseline: Floor II 46 of 80, Floor III 44 of 60, Floor IV 25 of 40): Floor II 46 → 36 (12 fights flipped to the horrors, 2 back; the bot took
+  their Volume 40 → 26 times, they took yours 29 → 37), Floor III 44 → 42 (2 and 0), Floor IV 25 → 26 (2 and 3): 115 → 104 of 180 fights. (The flips matched by seed;
+  first written from the batches' finishing order, 9 Dec 2026, and corrected.)
 - **What their marks misread** (not yet answered): every attack they scored on a hidden piece of yours, its chance to
   stand on the square after, against the truth (calwin, the scratch tools): where your piece has moved and stands beside
   theirs, Floor II 0.32 predicted and 0.19 true (their officers 0.64 and 0.47), Floor IV 0.17 and 0.01 (their officers
