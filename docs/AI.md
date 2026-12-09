@@ -483,8 +483,8 @@ shown as that kind; a kill counts as two moves) and the marks.
 - The lean is the activity's mean rank less your army's (each piece's rank by the marks, given it moves; read from 8
   moves of activity): from −0.5 down your 1s to 3s do the work (σ full at −1.5), and their officers press forward (the
   4s to 6s, their 7 at half while a 1 of yours may stand: the advance ×(1 + 0.6σ)) and are drawn to your small pieces
-  (the pull to prey ×(1 + σ × the chance it is a 1 to 3)); and each of your two busiest pieces likely (0.6) a 1 to 3
-  gets a hunter, the nearest of their officers that takes it striking at 0.7 or more, one each, walking to it (0.4 a
+  (the pull to prey ×(1 + σ × the chance it is a 1 to 3)); and each of your two busiest pieces likely (0.6) a 1 to 3,
+  and not likely a runner (no officer catches one), gets a hunter, the nearest of their officers that takes it striking at 0.7 or more, one each, walking to it (0.4 a
   square times σ and that chance). Early scouting reads a little: a typical opening's lean is about −0.8.
 - Never under the classic rules; the clue reads none of it (`AI.publicClue`). test/ai-habits.test.js.
 

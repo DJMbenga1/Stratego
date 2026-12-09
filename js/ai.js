@@ -1225,13 +1225,13 @@
     // A swarm's push: my officers (the 4s to 6s; the 7 at half while a 1 of yours may stand) forward and to small prey.
     const hbS = HB ? HB.swarm * hbK : 0;
     const hbOfficer = t => (INFO[t].rank >= 4 && INFO[t].rank <= 6 ? 1 : t === 'warlord' ? (oneGone ? 1 : 0.5) : 0);
-    // And a hunter for each of your busiest small pieces (HABIT.huntN, the likeliest 1 to 3 first by their work): the
-    // nearest officer of mine (the 7 once your 1s are gone) that takes it striking at HABIT.sure or more, one each, walks
-    // to it at HABIT.hunt a square times the swarm and the chance it is small.
+    // And a hunter for each of your busiest small pieces (HABIT.huntN, the likeliest 1 to 3 first by their work; not a
+    // likely runner, which no officer catches): the nearest officer of mine (the 7 once your 1s are gone) that takes it
+    // striking at HABIT.sure or more, one each, walks to it at HABIT.hunt a square times the swarm and the chance it is small.
     let hbHunts = null;
     if (hbS > 0) {
       hbHunts = new Map();
-      const targets = oppAlive.filter(q => q.r >= 0 && (HB.act.get(q.id) || 0) > 0 && (HB.low.get(q.id) || 0) >= HABIT.small)
+      const targets = oppAlive.filter(q => q.r >= 0 && (HB.act.get(q.id) || 0) > 0 && (HB.low.get(q.id) || 0) >= HABIT.small && (dist(q).runner || 0) < 0.5)
         .sort((a, b) => (HB.act.get(b.id) - HB.act.get(a.id)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, HABIT.huntN);
       for (const q of targets) {
         const dq = dist(q), D = walkTo(q);
