@@ -938,10 +938,15 @@
     if (g) g.sanity = { n: run.sanity, max: run.maxSanity };
     return run.sanity;
   }
-  function silver(run, d) {
+  /* src (optional): where the change came from, for the end card's reckoning. In a fight (and as it ends) every change
+   * is kept on the fight's silver log as [src, got], the way the sanity accounts keep theirs; nothing reads it but the
+   * end card. */
+  function silver(run, d, src) {
     const before = run.silver;
     run.silver = Math.max(0, run.silver + d);
-    trackFightResource(run, 'silver', run.silver - before);
+    const got = run.silver - before;
+    if (got && run.mode === 'run' && run.fight && run.fight.game) (run.fight.silverLog ||= []).push([src || null, got]);
+    trackFightResource(run, 'silver', got);
     deedMax(run, 'silverHeld', run.silver);
     const g = run.fight && run.fight.game;
     if (g) g.silver = run.silver;
@@ -3673,7 +3678,7 @@
     // The Probate Stamps: the first soldier down as the fight ends pays 3 silver a rank and 2 an ability, at most 24 a copy.
     if (fx.inheritanceTax && fallen.length) {
       const u = fallen[0], one = Math.min(24, 3 * ((INFO[u.type] && INFO[u.type].rank) || 0) + 2 * ordinaryOf(run, u).length), pay = one * fx.inheritanceTax;
-      if (pay) { silver(run, pay); catalogNote(run, 'inheritance_tax', `The Probate Stamps: +${pay} silver for your fallen ${C.label('player', u.type)}.`, summary); }
+      if (pay) { silver(run, pay, 'inheritance_tax'); catalogNote(run, 'inheritance_tax', `The Probate Stamps: +${pay} silver for your fallen ${C.label('player', u.type)}.`, summary); }
     }
     // The Cracked Mirror: a win under half the limit offers a mutation to a standing soldier, once a floor a copy.
     if (fx.crackedMirror && run.sanity * 2 < run.maxSanity) {
@@ -3956,7 +3961,9 @@
         reward('duelPurse', duel);
         reward('gildedDuel', gilded);
         reward('scavenger', scavenged);
-        if (duel || gilded || scavenged) silver(run, duel + gilded + scavenged);
+        if (duel) silver(run, duel, 'duelPurse');
+        if (gilded) silver(run, gilded, 'gildedDuel');
+        if (scavenged) silver(run, scavenged, 'scavenger');
         // Crane’s Blank Coin (part E2): a soldier of the army (never a copy, a borrowed piece, a levy or the Tome) counts the
         // victories the Purse paid for (u.dev.duels, across fights); at every third it learns an ability a copy. A levy
         // (a soldier for the floor) is no permanent soldier.
@@ -4000,7 +4007,7 @@
           if (fx.gildedBlade) {
             run.bladeKills = (run.bladeKills || 0) + 1;
             const bounty = Math.min(Engine.MANY, run.bladeKills * 3 * fx.gildedBlade);
-            silver(run, bounty);
+            silver(run, bounty, 'gildedBlade');
             reward('gildedBlade', bounty);
           }
         }
@@ -4022,7 +4029,7 @@
         ev.ambush = { silver: C.SILVER.ambush + (fx.run.ambushSilver || 0), sanity: fx.run.ambushSanity || 0, estimate };
         run.fight.ambushes++;
         if (run.mode === 'run') {
-          silver(run, ev.ambush.silver); sanity(run, ev.ambush.sanity, 'recovery', 'ambush');
+          silver(run, ev.ambush.silver, 'ambush'); sanity(run, ev.ambush.sanity, 'recovery', 'ambush');
           run.fight.silverGained += ev.ambush.silver; run.stats.ambushes++;
         }
       }
@@ -4030,7 +4037,7 @@
     if (run.mode === 'run') {
       const fx = effects(run);
       const died = g.pieces.filter(p => p.owner === 'player' && !p.alive && !deadBefore.has(p.id) && p.type !== 'banner');
-      if (died.length && fx.run.silverPerDeath) { silver(run, died.length * fx.run.silverPerDeath); ev.deathSilver = died.length * fx.run.silverPerDeath; }
+      if (died.length && fx.run.silverPerDeath) { silver(run, died.length * fx.run.silverPerDeath, 'silverPerDeath'); ev.deathSilver = died.length * fx.run.silverPerDeath; }
     }
     noteDeeds(run, ev, aliveFoes, tk, null);
     return ev;
@@ -4652,7 +4659,7 @@
       if (delusion0) sanity(run, -delusion0, 'spend', 'collectiveDelusion');
       ev.delusionSanity = delusion0; run.fight.sanityLost = (run.fight.sanityLost || 0) + delusion0;
     }
-    if (id === 'buyoff' && run.mode === 'run') { silver(run, -buyoff(run)); ev.silverSpent = buyoff(run); }
+    if (id === 'buyoff' && run.mode === 'run') { silver(run, -buyoff(run), 'buyoff'); ev.silverSpent = buyoff(run); }
     // The Crooked Purse (batch I3) reads what each bribe cost, by the bought piece (memo.bribes, yours alone).
     if (id === 'buyoff' && run.mode === 'run' && g.mods.player.crookedPurse) {
       const b = (ev.fired || []).find(e => e.rule === 'buyoff' && e.side === 'player' && e.ids && e.ids.length);
@@ -5405,7 +5412,9 @@
         p.owner === 'player' && p.committed && p.alive && INFO[p.type].mover).map(p => Object.assign({ id: p.id, type: p.type }, p.formerQuirks && p.formerQuirks.length ? { quirks: p.formerQuirks.slice() } : {}));
       const gain0 = f.kind === 'boss' ? C.SILVER.boss : range(run, f.kind === 'elite' ? C.SILVER.elite : C.SILVER.win);
       const gain = fx.run.kingsRansom ? 0 : gain0;
-      const total = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) + pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
+      const base = Math.round(gain * (fx.run.silverMult || 1)), perWin = Math.round((gain + (fx.run.silverPerWin || 0)) * (fx.run.silverMult || 1)) - base;
+      const shelf = pactCount(run, 'hungryShelf') * C.PACTS.hungryShelf.silver;
+      const total = base + perWin + shelf;
       // The flagged revisions (js/revisions.js): the Game Book pays for a decisive win, the Casualty Return forgives one grave.
       const falls = Object.values(g.falls.player).reduce((n, x) => n + (Number(x) || 0), 0);
       const flawless = Engine.perfectExpeditionPays(!!(run.flags && run.flags.perfectExpedition), falls) * (fx.run.perfectExpedition || 0);
@@ -5421,7 +5430,10 @@
       const daybook = 10 * loreCount(run, 'fencesDaybook');
       if (daybook) summary.daybook = daybook;
       summary.silver = total + flawless + hunt + credit + edge + daybook + (summary.muster || 0) + (g.memo.player?.catalogBattle?.silver || 0) + (g.memo.player?.cutpurse || 0);
-      silver(run, summary.silver);
+      // Paid as one purse, part by part, so the end card's reckoning can name each (its sum is summary.silver).
+      for (const [src, n] of [['win', base], ['silverPerWin', perWin], ['pact:hungryShelf', shelf], ['perfectExpedition', flawless], ['grandHunt', hunt],
+        ['victoryCredit', credit], ['edgeOfMadness', edge], ['lore:fencesDaybook', daybook], ['musterRoll', summary.muster || 0],
+        ['catalogBattle', g.memo.player?.catalogBattle?.silver || 0], ['cutpurse', g.memo.player?.cutpurse || 0]]) if (n) silver(run, n, src);
       // A master's fall gives back C.SANITY.bossWin, or bossSleep when it is destroyed before its wake fired (docs/SANITY.md
       // 6.4); a master with no wake gives bossWin. The roll call (5.2) and Laudanum, which pays only on a roll call, below.
       let heal = f.kind === 'boss' ? (f.wake && !g.awake ? C.SANITY.bossSleep : C.SANITY.bossWin) : 0;
@@ -5461,7 +5473,7 @@
       if (fx.run.finds && !last && ((fx.run.findsSure && f.kind !== 'fight') || rand(run) < fx.run.finds)) {
         found = findDraw(run);
         if (found.length) summary.find = found.length > 1 ? 'two relics turned up in the spoil; keep one' : 'a relic turned up in the spoil';
-        else { silver(run, 40); summary.find = '40 silver in the spoil'; }
+        else { silver(run, 40, 'spoil'); summary.find = '40 silver in the spoil'; }
       }
       if (f.kind === 'boss') run.mastersSlain = (run.mastersSlain || 0) + 1;
       // The Grammar of Waking (lore, an accession): a master slain after it woke raises the limit by 2 a copy.
@@ -5573,6 +5585,9 @@
       book.fearShown = f.fearShown || 0; book.fearHeld = f.fearHeld || 0;
       summary.casualties = book;
       if (f.sanityAccounts) summary.accounts = { kinds: f.sanityAccounts.kinds, srcs: f.sanityAccounts.srcs };
+      // The end card's reckoning: each change of silver and of sanity in the fight and as it ended, in order.
+      summary.silverLog = (f.silverLog || []).slice();
+      summary.sanityLog = ((f.sanityAccounts && f.sanityAccounts.log) || []).filter(x => x[2] || x[3]).map(x => [x[0], x[1], x[2], x[3]]);
       summary.mind = f.mind || null;
     }
     if (f.resources) {

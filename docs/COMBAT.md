@@ -516,7 +516,7 @@ Purely presentational, quick and skippable, read from what you saw, never taking
   decline, each pressure stage, the Manuscript read, the Shelves shifting, a Breach arrival, the Breaking near, a
   combo (rising with its count), a master's fall, a flawless win and the fight's end. At most three for one event,
   and never more than three ringing at once.
-- **Accolades** on the end card: at most four lines of what happened worth remembering, the rarest first (a master
+- **Accolades** on the end card (the Reckoning, docs/ART_DIRECTION.md): at most four lines of what happened worth remembering, the rarest first (a master
   felled, a won objective, flawless, your upsets, the longest chain, first blood). Words only: no rating, no advice,
   no reward. The fight's record is kept beside the save, so a reload tells the same.
 
