@@ -18,6 +18,8 @@ Then, the same day:
   should give anything except a dopamine hit. Relics may change tactics and rarely give an action (I like exceptions)."
 - "I like the idea of tactics/relics being sold for sanity and silver at their respective shops. I love your tactics
   and relics for each build/expedition idea."
+- "When a player starts a descent they should be offered a choice of a rare unit, a rare tactic, or rare relic (note I
+  did not say legendary, those should stay extra special)."
 
 So:
 
@@ -25,6 +27,7 @@ So:
   exception (section 9).
 - **Tactics** are many and small: each is one extra action that lights up when its precondition is met, and you take it
   when you choose (section 4). Using one never costs or needs sanity.
+- **Every descent opens with a choice:** a rare piece, a rare tactic or a rare relic, never a legendary (section 7.1).
 - **Two purses, two shops.** Tactics are sold for sanity in the Reading Room; relics for silver at the Antiquary
   (sections 8 and 9.4).
 - **The chain** is for show: the plaque, its bell, its colours, the end card's record. Nothing reads it, and it earns
@@ -228,7 +231,29 @@ and an action.
 
 ## 7. Rewards
 
-### 7.1 The screens
+### 7.1 The set-out choice
+
+As a descent begins, before the first room of Floor I, the player is offered three cards and takes **one**:
+
+- **a rare piece:** a recruit of the expedition's at the recruit draw's rare rarity, which is a piece carrying a rare
+  ability (`recruitDraft` already grades recruits common, uncommon, rare and legendary by their abilities);
+- **a rare tactic;**
+- **a rare relic.**
+
+**Never a legendary.** Legendary relics, legendary tactics and the legendary recruits (the named specialists) stay
+extra special: they come from masters, from legendary pity on Floor III, and from the rarest events, never from the
+start.
+
+- All three are drawn with the expedition's affinity, so the choice fits the army it joins, and only from cards the
+  Register has opened (`ALL_ACCESSIONS_OPEN` deals them all).
+- The choice comes on top of the expedition's starting army, its own relic and its starting tactic. It is the first
+  decision of the build: which way this descent will grow.
+- Its cards are drawn on a stream of their own (as the Reading Room's are), so the map's and the fights' dice are the
+  same whichever card is taken.
+- A single fight has no set-out choice; it isn't a descent.
+- The bots take the card their build wants (the playbot records which), so the three can be compared.
+
+### 7.2 The screens
 
 Tactics come from every win; relics come from masters. What you take doesn't depend on how you won.
 
@@ -244,7 +269,7 @@ Tactics come from every win; relics come from masters. What you take doesn't dep
 - Outside the screens, tactics are bought for sanity in the Reading Room (section 8), and relics for silver at the
   Antiquary, or found in events, the Dig's finds and the curio (section 9.4).
 
-### 7.2 The numbers
+### 7.3 The numbers
 
 A descent is about 15 fights: six masters, and about nine ordinary fights and elites (docs/ROGUELIKE.md). With about
 3 elites:
@@ -252,18 +277,19 @@ A descent is about 15 fights: six masters, and about nine ordinary fights and el
 | | Tactics | Relics | Pieces at most |
 | --- | ---: | ---: | ---: |
 | Starting kit | 1 | 1 (the expedition's own) | |
+| The set-out choice | 0 or 1 | 0 or 1 | 0 or 1 |
 | Ordinary wins (~6) | 6 to 12 | 0 | 6 |
 | Elites (~3) | 6 | 0 | 3 |
 | Masters (6) | 6 | 6 | 6 |
 | The Reading Room (one a floor or more) | ~0 to 12 | | |
 | The Antiquary, events, finds | | ~1 to 3 | |
-| **A descent** | **~19 to 37** | **~8 to 10** | 15 |
+| **A descent** | **~19 to 38** | **~8 to 11** | 15 to 16 |
 
 Relics fall from at most about 11 today (docs/REWARD_SIM.md) to about 8, and each is much stronger. Tactics are the
 steady flow, and a player who keeps their sanity high can buy many more. The counts (two on an ordinary win, two at an
 elite) and the Reading Room's prices are the levers the playbot tunes.
 
-### 7.3 The piece card
+### 7.4 The piece card
 
 A recruit while your roster is smaller than your field, and **training** (an ability for a piece of yours) once your
 roster fills it. Abilities still give extra actions, so training feeds every build, the champion's most of all.
@@ -431,7 +457,7 @@ A chain of 4 and two horrors destroyed by one piece. Both armies leave the fight
 | `js/tactics.js` (new) | each tactic's precondition and action |
 | `js/combos.js` | the combo relics' rules, held by tactics (the Parade Mace and the Butcher's Bill stay relics) |
 | `js/content.js` | `C.TACTICS` (name, rarity, precondition, action, stack, icon, lore, build), the starting tactics, glossary and How to play |
-| `js/run.js` | `run.tactics`, the reward screens, the Reading Room's tactics shelf and the Staff Library (`C.READING_ROOMS`), the Antiquary's prices, Drill, the save conversion |
+| `js/run.js` | `run.tactics`, the set-out choice (`newRun`), the reward screens, the Reading Room's tactics shelf and the Staff Library (`C.READING_ROOMS`), the Antiquary's prices, Drill, the save conversion |
 | `js/ui.js`, `js/skin.js` | tactic tokens in the HUD row (dim and lit art), number keys, the reward screen, the plaque counting actions |
 | `tools/relic-lab` | a Tactics tab and the relic audit's verdicts |
 | `tools/playbot`, `tools/power-audit.js` | the bot uses ready tactics; chain length recorded per fight, floor, expedition and build |
@@ -450,7 +476,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **0. Decide** | the owner answers section 15 | this page updated with the answers |
 | **1. Go again and the chain** | go again as a rule; the plaque counts actions; the playbot records chain length | a baseline of chain lengths per floor, expedition and build |
 | **2. Tactics** | `C.TACTICS`, the kit, ready and use, the HUD row and number keys, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
-| **3. Rewards and shops** | the three screens; the ordinary-win alternation retired; tactics in the Reading Room for sanity, relics at the Antiquary for silver | the playbot's pace per floor matches section 7.2 |
+| **3. Rewards and shops** | the set-out choice; the three screens; the ordinary-win alternation retired; tactics in the Reading Room for sanity, relics at the Antiquary for silver | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.3 | every relic passes section 9.2's tests |
 | **6. Drill and the occult** | Drill at rest sites; the go-again rites and mutations | a descent can upgrade its kit |
@@ -468,6 +494,8 @@ The game stays whole throughout.
 - Abilities, mutations and rites still give extra actions.
 - Using a tactic never costs or needs sanity. Tactics are bought for sanity in the Reading Room; relics for silver at
   the Antiquary.
+- A descent opens with a choice of a rare piece, a rare tactic or a rare relic. Never a legendary: legendaries stay
+  extra special.
 - Tactics and relics are drafted for each build and each expedition (sections 4.5, 9.3 and 11), with a starting
   tactic for each expedition.
 - Relic and tactic combos may break the game; only a true loop is stopped.
@@ -478,7 +506,7 @@ The game stays whole throughout.
 
 1. **A ready tactic stays ready until used,** across turns, until the fight ends; it can't ready twice while lit; it
    is never readied by its own action. *Default: yes.*
-2. **The screens** (section 7.1): ordinary wins three tactics and a piece, take two; elites three tactics a rarity up
+2. **The screens** (section 7.2): ordinary wins three tactics and a piece, take two; elites three tactics a rarity up
    and a piece, take two tactics and the piece; masters a relic, a tactic and the piece. *Default: as written.*
 3. **The Reading Room's tactics** (section 8): a shelf of two in every room, the Staff Library with two shelves, prices
    4, 6 and 9 by rarity. *Default: as written,* tuned by the playbot.
@@ -487,6 +515,8 @@ The game stays whole throughout.
    shares across the builds; the Parade Mace and the Butcher's Bill kept as the exceptions that give actions. Claude
    proposes every verdict and the owner overrules. *Default: yes.*
 6. **Information stays with relics** (Recon, reveals, the Spirit Trumpet). *Default: yes.*
+7. **The set-out choice's piece** is a recruit at the rare grade the recruit draw already uses (a piece with a rare
+   ability), and its tactic may be any rare tactic, go again included. *Default: yes,* watched on Floor I (section 16).
 
 ## 16. Risks, and how they will be measured
 
@@ -508,4 +538,7 @@ The game stays whole throughout.
   Checked at 860 px tall and below.
 - **Relics too strong.** A relic built to change a descent can also end one. The power audit
   (`tools/power-audit.js`) and the Battle Laboratory check each legendary against the floors it can come on.
+- **A strong start.** A rare go-again tactic or a rare relic from the first fight could make Floor I too easy. Measure:
+  Floor I win rates by which set-out card was taken; if one card runs away, its draw narrows (no go again at the start,
+  say).
 - **Saves.** Every action relic in a saved descent maps to a tactic; tested by loading old saves.
