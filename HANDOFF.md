@@ -30,6 +30,36 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Controls:** full mouse and keyboard (every button shows its key; Fight rules is T; the expedition wheel turns on the arrow keys or A/D, Enter sets out; party action is Q; Steel is E; Trade is I, with Feint on V; Survey is Y; Fortify (Engineer’s Kit) is J; the Missing Courier’s Dispatch is U; Stand down (an extra move a stacked count gave) is X; Stay (the Storming Ladder’s step) is Z; Pass (a side that can only make pinned attacks) is B; Seize (the Asylum, under half sanity) is H; Buy (the Burglars) is S; at placement the Runner’s Field Notes’ picks are U and the Masonry Lens’ switch E; Burrow (the Dig) is L and Couple (the Works) is C; coach Got it is O).
 - **Layout and pieces (owner, 30 Nov 2026):** the map and the board are the biggest thing on screen (`body.fit`: the board is the largest square the window leaves; in a fight the board sits between your army column (left) and the horrors' (right), as tall as the board; on phones the armies become strips above and below the board). **(1 Dec 2026)** The owner had the fight screen's right-hand column removed (Inspect, the Ranks box, Field notes): above the board there is only one bar (the fight's name and turn, the latest event with the hint under it, the action buttons, and a master's twists and doctrine as its last row), then the coach and the deployment trays when they apply. Everything Inspect used to say is on the details cards, including what an attack by the selected piece would do (`attackTip`); on a touch screen a tap on a piece shows its card. Pieces are never shown by a personal name, only role and rank (`C.label`); `u.name` still exists in saves but no screen or message uses it. The party is its own **Army tab** (key P, Esc back). Pointing at or focusing a piece, a piece in an army column, a party piece or an offer shows a details card (`tipHtml` in `ui.js`); a hidden horror's card shows only what you have learned of it (facts and pencil marks), and a grey (not found) chip in their column stands for its kind only, never a square (`hiddenKindTip`). The UI iterates `Engine.TYPES`/`INFO` for ranks, never a fixed list.
 
+## The horrors read your habits (9 Dec 2026)
+The owner: "The AI in general should be more responsive to how a player is playing. If I'm moving a big rank 7
+frequently the AI should send a counter, if I'm running a bunch of small low ranks, the ai should send its larger units,
+etc." Built as the read of your habits (`HABIT`, js/ai.js `habitsOf`, docs/AI.md "The read of your habits"): combat
+rules only, every skill (skill 0 at half), from the public record alone (each piece's moves, the horrors your shown
+pieces took, the marks); classic play is as it was and the clue reads none of it.
+- **A menace and its counter:** one of yours likely a 6 or 7 that does the work (moves and kills) is a menace. The
+  horrors' mover likeliest to take it striking at the least cost (their 1 for your 7) walks to it along the walk round
+  the water, stopping two squares off where your piece would strike it first; hidden pieces your piece loses or trades
+  to (a martyr) walk up to it, and every other piece of theirs fears it more.
+- **A swarm and their officers:** the read takes the pieces of yours they know (fallen, shown, or marked one kind),
+  runners left out, and compares your 1s to 3s' share of their work with their share of them. Where your small pieces
+  do more than their part, their officers are drawn to your small pieces, and your two busiest small pieces that come
+  into their half each get a hunter, an officer that takes it.
+- **The bot's styles:** `batch.js --style heavy|swarm` (and `--cfg '{"styleW":n}'`, 1 by default) push the bot's 6s and
+  7s, or its 1s to 3s (tools/playbot/players.js `STYLE`); the fights record who killed whom (`myDeadBy`, `theirDeadBy`)
+  and which kinds moved (`movedKinds`). The search outweighs the style: at weight 1 the bot's 7 makes 25% of its moves
+  (heavy) against 23% plain, and at weight 6 the swarm moves its 7 17% of the time.
+- **Measured** (the smart bot, fights, matched seeds, the bot's wins before the read and after): plain play, Floor II
+  57 → 59 of 80 (6 fights flip each way), Floor IV 27 → 24 of 40; the hard swarm (weight 6), Floor II 37 → 30 of 40
+  (7 flips to the horrors, none back), their officers taking 37 → 42 of your small pieces; the heavy 7, Floor II 33 → 33
+  of 40, your 7 falling 5 → 8 times (to a 1: 3 → 5). A move is as quick (Floor IV median 47 ms → 43).
+- **Tried and dropped:** the officers' push forward against a swarm, and hunters anywhere on the board, cost them
+  officers and fights (plain Floor II 57 → 63); hunters chasing your runners, which no officer catches; and a first read,
+  the activity's mean rank less the army's, that read every army's scouting as a swarm (a hidden piece's marks say only
+  what the rest of the army is, so a shown idle piece swung it: the bot's Volume disguised as a 7 made plain play look
+  small). The bar on it was raised (plain 58 of 80) before the share replaced it.
+- **Tests:** `test/ai-habits.test.js` (the menace read and its honesty, the counter and its wait, the share, the
+  officers' answer to a swarm; none under the classic rules).
+
 ## The horrors defend their Volume (8 Dec 2026)
 The owner: "I think we should continue to generally improve the horror AI." Traces of the smart bot's fights showed the
 horrors' commonest loss: a piece of yours walking in on their Volume over two or three turns while its guards wandered
