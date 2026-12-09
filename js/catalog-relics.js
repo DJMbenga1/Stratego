@@ -47,7 +47,7 @@
     catalog('oldCollar', 'old_collar', 'The Old Collar', 'A Kennel dog of rank 1 or 2 standing at the end of three won fights learns an ability.', 'B');
     catalog('gospelOfRebirth', 'gospel_of_rebirth', 'The Tide-Line Gospel', 'Each rise again adds a rank for the rest of the fight, up to three.', 'B');
     // Batch C: traps and wire.
-    catalog('travellingSnare', 'travelling_snare', 'The Travelling Snare', 'A trap that destroys a horror and stands may step once more.', 'C');
+    catalog('travellingSnare', 'travelling_snare', 'The Travelling Snare', 'A trap that destroys a horror and stands may step once more (where traps walk, keeps a maneuver).', 'C');
     catalog('spoolBlackWire', 'spool_black_wire', 'Spool of Black Wire', 'The Watch’s wire may be drawn twice more in each fight.', 'C');
     catalog('watchmansReel', 'watchmans_reel', 'The Watchman’s Reel', 'Every second move of your traps lets the wire be drawn once more, up to twice.', 'C');
     defineGrant('travellingSnare', { type: 'step', origin: 'relic', what: 'the walking trap that destroyed a horror', banked: true });
@@ -91,20 +91,20 @@
     catalog('emptySheath', 'empty_sheath', 'The Empty Sheath', 'The first horror you knew and destroy in each fight keeps a look for the piece that destroyed it.', 'F');
     catalog('poachersGlove', 'poachers_glove', 'The Poacher’s Glove', 'Choose a trap as you arrange: it may step twice more in each fight.', 'F');
     catalog('deadMansWire', 'dead_mans_wire', 'Dead Man’s Wire', 'The first of yours to fall beside a trap in each fight gives that trap two more steps.', 'F');
-    catalog('unbrokenLine', 'unbroken_line', 'The Drill Sergeant’s Pace Stick', 'The first draw-back by Steel in each fight keeps a free step for a piece beside it.', 'F');
-    catalog('nestingInstinct', 'nesting_instinct', 'The Kennel’s Nesting Box', 'A dog that comes out from under a fallen dog keeps an attack on a horror you know.', 'F');
-    catalog('falseRetreat', 'false_retreat', 'The Flat-Noted Bugle', 'A piece that draws back fights two ranks higher in its next attack; the first in each fight keeps an attack too.', 'F');
-    catalog('locksmithsHand', 'locksmiths_hand', 'The Locksmith’s Hand', 'The first step of a trap of yours each turn gives the turn its move back.', 'F');
-    catalog('commonMan', 'common_man', 'The Unranked Ration Card', 'Each rank 1 you field keeps a free step for itself.', 'F');
-    catalog('blackCommunion', 'black_communion', 'The Black Glass Chalice', 'Each rite you read in a fight keeps a free step or a look for one of your mutated pieces.', 'F');
-    catalog('gnawedWhistle', 'gnawed_whistle', 'The Gnawed Whistle', 'The first dog to destroy a horror each turn lets another dog near it step toward the place.', 'F');
-    catalog('funeralProcession', 'funeral_procession', 'The Mourning Band', 'When one of yours falls, a piece beside it may step into its square, once a round.', 'F');
-    catalog('otherVoice', 'other_voice', 'The Night-Ward Speaking Tube', 'Once in each fight, pay 6 sanity for one more move or attack.', 'F');
-    catalog('generalsLastOrder', 'generals_last_order', 'The General’s Sealed Envelope', 'When your highest-ranked piece falls, every other piece keeps a free step and fights two ranks higher in its next clash.', 'F');
-    catalog('surveyorsCompass', 'surveyors_compass', 'Surveyor’s Compass', 'A piece coming out of a tunnel or a burrow for the first time in each fight keeps one more move or attack.', 'F');
-    catalog('livingPerimeter', 'living_perimeter', 'The Watch’s Pole Lantern', 'A horror the wire destroys keeps a free step for each trap holding the stretch that destroyed it, once a round.', 'F');
-    catalog('movingFortress', 'moving_fortress', 'The Siege Wheel', 'Once a turn, when a piece of yours steps, a trap beside where it stood may step too.', 'F');
-    catalog('greatLocomotive', 'great_locomotive', 'The Locomotive Builder’s Plate', 'Once a turn, the train’s lead engine may take three steam from the engines behind it for one more move or attack.', 'F');
+    catalog('unbrokenLine', 'unbroken_line', 'The Drill Sergeant’s Pace Stick', 'The first draw-back by Steel in each fight keeps a maneuver for a piece beside it.', 'F');
+    catalog('nestingInstinct', 'nesting_instinct', 'The Kennel’s Nesting Box', 'A dog that comes out from under a fallen dog keeps a tactical action.', 'F');
+    catalog('falseRetreat', 'false_retreat', 'The Flat-Noted Bugle', 'A piece that draws back fights two ranks higher in its next attack; the first in each fight keeps a tactical action too.', 'F');
+    catalog('locksmithsHand', 'locksmiths_hand', 'The Locksmith’s Hand', 'Each step of a trap of yours on your turn gives a piece a tactical action.', 'F');
+    catalog('commonMan', 'common_man', 'The Unranked Ration Card', 'Each rank 1 you field keeps a maneuver for itself.', 'F');
+    catalog('blackCommunion', 'black_communion', 'The Black Glass Chalice', 'Each rite you read in a fight keeps a maneuver or a Recon for one of your mutated pieces.', 'F');
+    catalog('gnawedWhistle', 'gnawed_whistle', 'The Gnawed Whistle', 'A dog that destroys a horror lets another dog near the kill keep a maneuver.', 'F');
+    catalog('funeralProcession', 'funeral_procession', 'The Mourning Band', 'When one of yours falls, a piece beside it keeps a maneuver.', 'F');
+    catalog('otherVoice', 'other_voice', 'The Night-Ward Speaking Tube', 'Once in each fight, pay 6 sanity: a piece gets a tactical action.', 'F');
+    catalog('generalsLastOrder', 'generals_last_order', 'The General’s Sealed Envelope', 'When your highest-ranked piece falls, every other piece keeps a maneuver and fights two ranks higher in its next attack.', 'F');
+    catalog('surveyorsCompass', 'surveyors_compass', 'Surveyor’s Compass', 'A piece coming out of a tunnel or a burrow for the first time in each fight keeps a tactical action.', 'F');
+    catalog('livingPerimeter', 'living_perimeter', 'The Watch’s Pole Lantern', 'A horror the wire destroys gives each trap holding that stretch a kept maneuver.', 'F');
+    catalog('movingFortress', 'moving_fortress', 'The Siege Wheel', 'When a piece of yours steps, a trap beside where it stood keeps a maneuver.', 'F');
+    catalog('greatLocomotive', 'great_locomotive', 'The Locomotive Builder’s Plate', 'The train’s lead engine may take three steam from the engines behind it for another tactical action.', 'F');
 
     // Batch G: what a fight leaves the army (the run's: js/run.js catalogDevelop, gainMutation, madmansTestament).
     catalog('namelessDead', 'nameless_dead', 'The Mass Grave Register', 'The first piece of yours down as a won fight ends, each floor, leaves one of its abilities as a free lesson.', 'G');
@@ -196,7 +196,7 @@
     catalog('listeningWire', 'listening_wire', 'The Listening Wire', 'A trap that destroys its attacker reveals the two hidden horrors nearest.', 'E1');
     catalog('wiremansPurse', 'wiremans_purse', 'The Wireman’s Purse', 'A trap that destroys its attacker pays 8 silver.', 'E1');
     catalog('peoplesMuster', 'peoples_muster', 'The Spare Slips', 'Each conscript stands up with the next lowest of your fallen 1s and 2s.', 'E1');
-    catalog('chosenMuster', 'chosen_muster', 'The Picked Slips', 'Each conscript stands up with one more ability for the fight and a free step.', 'E1');
+    catalog('chosenMuster', 'chosen_muster', 'The Picked Slips', 'Each conscript stands up with one more ability for the fight and a kept maneuver.', 'E1');
     catalog('wanderingBastion', 'wandering_bastion', 'The Engineer’s Wheeled Gabion', 'The Engineer’s Kit has as many uses again, free, that leave the turn’s move.', 'E1');
     catalog('ironBastion', 'iron_bastion', 'The Engineer’s Iron Mantlet', 'A piece attacked beside a barricade your Kit raised fights two ranks higher.', 'E1');
     // Batch I6: the faction relics of the Machinist's Works (its gears, its restorations and its steam).
@@ -209,7 +209,7 @@
     // The evolutions, part E2: branches of the Funeral Bell, the Broken Spring (the Works'), the Duelist's Purse and Twin
     // Graves, offered as part E1's are.
     catalog('tollReturning', 'toll_of_returning', 'The Bell Tower’s Fee Box', 'The first paid raising in each fight costs half.', 'E2');
-    catalog('marchOfDead', 'march_of_dead', 'The Funeral Bell’s Rope', 'A returning piece gives every piece beside it a kept step and a rank for its next attack.', 'E2');
+    catalog('marchOfDead', 'march_of_dead', 'The Funeral Bell’s Rope', 'A returning piece gives every piece beside it a kept maneuver and a rank for its next attack.', 'E2');
     catalog('dividedCurrent', 'divided_current', 'The Spring-Loaded Valve', 'Each steam the Broken Spring passes sends one more to an engine within its reach.', 'E2');
     catalog('centralFurnace', 'central_furnace', 'The Spring-Latched Firebox', 'The steam engines near your chosen furnace build past full goes into it.', 'E2');
     catalog('gildedDuel', 'gilded_duel', 'Crane’s Gold-Stitched Purse', 'The Duelist’s Purse pays its bounty twice.', 'E2');
@@ -263,6 +263,10 @@
     const lostBy = (c, n) => !!c && c.kind === 'rank' && c.lost && c.theirs - c.mine === n;
     const memoOf = (s, side) => (s.memo && s.memo[side]) || {};
     const n = (s, side, id) => copies(s.mods && s.mods[side], id);
+    // The two actions (js/grants.js twoActions; the owner, 9 Dec 2026): a relic that gives an action is never once a turn
+    // or once a round. Where its copies counted its turns, each copy gives one more each time it fires (perRound).
+    const two = (s, side) => !!(Engine.twoActionsOn && Engine.twoActionsOn(s, side));
+    const capped = (s, side, used, k) => !two(s, side) && used >= k;
 
     /* ---------- Batch A ---------- */
     defineRule({
@@ -402,7 +406,7 @@
           return { ids: [t.id], data: { kind: 'step', n: k } };
         }
         // A trap that walks freely keeps a free step instead, once a round.
-        if (memoOf(s, side).travellingSnare === s.turnCount) return;
+        if (!two(s, side) && memoOf(s, side).travellingSnare === s.turnCount) return;
         fx.memo(side, 'travellingSnare', s.turnCount);
         const bank = ((s.memo[side] && s.memo[side].bank) || []).concat([Object.assign({ src: 'travellingSnare', type: 'step', by: t.id, free: true }, k > 1 ? { n: k } : {})]);
         fx.memo(side, 'bank', bank);
@@ -953,6 +957,15 @@
     function keep(s, side, fx, entries) {
       if (entries.length) fx.memo(side, 'bank', (memoOf(s, side).bank || []).concat(entries));
     }
+    /* The two actions: a kept maneuver goes where its piece may move (no square named, no place to close on), and a relic
+     * that was once a round a copy keeps one more for each copy (n) each time it fires. */
+    const keptTwo = (s, side, k, e) => {
+      if (!two(s, side)) return e;
+      const out = Object.assign({}, e);
+      delete out.to; delete out.toward;
+      if (k > 1) out.n = k;
+      return out;
+    };
     // As a turn of yours ends: the kept actions of this source whose time is out lapse.
     function lapse(s, ctx, side, fx, src) {
       if (ctx.side !== side) return;
@@ -1122,9 +1135,12 @@
         const p = ctx.piece;
         if (!p || p.owner !== side || ctx.side !== side || p.type !== 'mine' || s.phase !== 'battle' || (ctx.how && ctx.how !== 'step')) return;
         const m = memoOf(s, side).locksmithsHand, turn = s.turnCount, used = m && m.turn === turn ? m.n : 0;
-        if (used >= n(s, side, 'locksmithsHand') || Engine.grantBlocked(s, side, 'locksmithsHand', ctx, slotTaken(s, side))) return;
+        // The two actions: no once a turn, but never set off by a step made under its own action.
+        const under = Engine.currentEvent && Engine.currentEvent(s);
+        if (two(s, side) && under && under.extraMove === 'locksmithsHand') return;
+        if (capped(s, side, used, n(s, side, 'locksmithsHand')) || Engine.grantBlocked(s, side, 'locksmithsHand', ctx, slotTaken(s, side))) return;
         fx.memo(side, 'locksmithsHand', { turn, n: used + 1 });
-        fx.arm(side, { src: 'locksmithsHand', type: 'act' });
+        for (let i = 0, k = two(s, side) ? n(s, side, 'locksmithsHand') : 1; i < k; i++) fx.arm(side, { src: 'locksmithsHand', type: 'act' });
         return { ids: [p.id], data: { kind: 'move' } };
       } },
     });
@@ -1167,13 +1183,13 @@
           const p = ctx.piece, k = ctx.killer;
           if (!p || p.owner === side || !k || k.owner !== side || s.turn !== side || !isMover(k)) return;
           const m = memoOf(s, side).gnawedWhistle, used = m && m.turn === s.turnCount ? m.n : 0;
-          if (used >= n(s, side, 'gnawedWhistle')) return;
+          if (capped(s, side, used, n(s, side, 'gnawedWhistle'))) return;
           const at = [p.r, p.c];
           const dogs = s.pieces.filter(q => q.owner === side && q.alive && !q.piled && q.r >= 0 && q.id !== k.id && isMover(q) && Math.abs(q.r - at[0]) + Math.abs(q.c - at[1]) <= 2);
           if (!dogs.length) return;
           fx.memo(side, 'gnawedWhistle', { turn: s.turnCount, n: used + 1 });
           const group = groupOf(s, 'gnawedWhistle');
-          keep(s, side, fx, dogs.map(q => ({ src: 'gnawedWhistle', type: 'step', by: q.id, free: true, toward: at, group, until: nextTurn(s) })));
+          keep(s, side, fx, dogs.map(q => keptTwo(s, side, n(s, side, 'gnawedWhistle'), { src: 'gnawedWhistle', type: 'step', by: q.id, free: true, toward: at, group, until: nextTurn(s) })));
           return { ids: dogs.map(q => q.id), data: { kind: 'step' } };
         },
         turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'gnawedWhistle'),
@@ -1188,12 +1204,12 @@
           const p = ctx.piece;
           if (!p || p.owner !== side || !isMover(p) || s.phase !== 'battle' || p.r < 0) return;
           const round = untilOf(s, side), m = memoOf(s, side).funeralProcession, used = m && m.round === round ? m.n : 0;
-          if (used >= n(s, side, 'funeralProcession')) return;
+          if (capped(s, side, used, n(s, side, 'funeralProcession'))) return;
           const near = besideOf(s, p.r, p.c, side, q => q.id !== p.id && isMover(q) && !q.piled);
           if (!near.length) return;
           fx.memo(side, 'funeralProcession', { round, n: used + 1 });
           const group = groupOf(s, 'funeralProcession');
-          keep(s, side, fx, near.map(q => ({ src: 'funeralProcession', type: 'step', by: q.id, free: true, to: [p.r, p.c], group, until: nextTurn(s) })));
+          keep(s, side, fx, near.map(q => keptTwo(s, side, n(s, side, 'funeralProcession'), { src: 'funeralProcession', type: 'step', by: q.id, free: true, to: [p.r, p.c], group, until: nextTurn(s) })));
           return { ids: near.map(q => q.id), data: { kind: 'step' } };
         },
         turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'funeralProcession'),
@@ -1273,9 +1289,9 @@
           const anchors = perimeterAnchors(s, side, ctx);
           if (!anchors.length) return;
           const round = untilOf(s, side), m = memoOf(s, side).livingPerimeter, used = m && m.round === round ? m.n : 0;
-          if (used >= n(s, side, 'livingPerimeter')) return;
+          if (capped(s, side, used, n(s, side, 'livingPerimeter'))) return;
           fx.memo(side, 'livingPerimeter', { round, n: used + 1 });
-          keep(s, side, fx, anchors.map(q => ({ src: 'livingPerimeter', type: 'step', by: q.id, free: true, until: nextTurn(s) })));
+          keep(s, side, fx, anchors.map(q => keptTwo(s, side, n(s, side, 'livingPerimeter'), { src: 'livingPerimeter', type: 'step', by: q.id, free: true, until: nextTurn(s) })));
           return { ids: anchors.map(q => q.id), data: { kind: 'step', n: anchors.length } };
         },
         turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'livingPerimeter'),
@@ -1290,12 +1306,12 @@
           const p = ctx.piece;
           if (!p || p.owner !== side || ctx.side !== side || !isMover(p) || (ctx.how && ctx.how !== 'step') || !ctx.from || s.phase !== 'battle') return;
           const m = memoOf(s, side).movingFortress, used = m && m.turn === s.turnCount ? m.n : 0;
-          if (used >= n(s, side, 'movingFortress')) return;
+          if (capped(s, side, used, n(s, side, 'movingFortress'))) return;
           const traps = besideOf(s, ctx.from[0], ctx.from[1], side, q => q.type === 'mine');
           if (!traps.length) return;
           fx.memo(side, 'movingFortress', { turn: s.turnCount, n: used + 1 });
           const group = groupOf(s, 'movingFortress');
-          keep(s, side, fx, traps.map(q => ({ src: 'movingFortress', type: 'step', by: q.id, free: true, group, until: nextTurn(s) })));
+          keep(s, side, fx, traps.map(q => keptTwo(s, side, n(s, side, 'movingFortress'), { src: 'movingFortress', type: 'step', by: q.id, free: true, group, until: nextTurn(s) })));
           return { ids: traps.map(q => q.id), data: { kind: 'step' } };
         },
         turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'movingFortress'),
@@ -1311,7 +1327,7 @@
         const ids = trainOf(v, side), m = v.memo && v.memo[side] && v.memo[side].greatLocomotive;
         const lead = ids && byId(v, ids[0]);
         return v.phase === 'battle' && v.turn === side && !!v.mods[side].greatLocomotive && !!lead && lead.alive && trailingSteam(v, ids) >= 3
-          && (m && m.turn === v.turnCount ? m.n : 0) < copies(v.mods[side], 'greatLocomotive') && Engine.grantOpen(v, side, 'greatLocomotive', !slotTaken(v, side));
+          && (two(v, side) || (m && m.turn === v.turnCount ? m.n : 0) < copies(v.mods[side], 'greatLocomotive')) && Engine.grantOpen(v, side, 'greatLocomotive', !slotTaken(v, side));
       },
       targets: () => [null],
       apply(s, side, t, fx) {
@@ -2242,7 +2258,7 @@
       const m = s.mods && s.mods[side], k = copies(m, 'marchOfDead');
       if (!k || !copies(m, 'funeralBell') || s.phase !== 'battle' || !p || p.owner !== side || !p.alive || p.r == null) return [];
       const memo = memoOf(s, side).marchOfDead, got = memo && memo.turn === marchTurn(s) ? memo.got : {};
-      return besideOf(s, p.r, p.c, side, q => isMover(q) && !q.piled && q.id !== p.id).filter(q => (got[q.id] || 0) < k).map(q => q.id);
+      return besideOf(s, p.r, p.c, side, q => isMover(q) && !q.piled && q.id !== p.id).filter(q => two(s, side) || (got[q.id] || 0) < k).map(q => q.id);
     }
     Engine.marchCovers = marchCovers;
     // Each soldier it reaches keeps a free step (the bank, drawn with J on your turn) and fights one rank higher in its next

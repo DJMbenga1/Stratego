@@ -40,30 +40,30 @@
     const heldBy = (s, side, src, by, list) => (list || bankOf(s, side)).filter(b => b.src === src && b.by === by).reduce((a, b) => a + (b.n || 1), 0);
 
     /* ---------- The new abilities (the first addendum's section 5) ---------- */
-    ability('quickstep', { name: 'Quickstep', text: 'Once a fight, after this piece moves without attacking, it may step one square more at once, without attacking. Each copy adds one.' },
+    ability('quickstep', { name: 'Quickstep', text: 'Once a fight, after this piece moves without attacking, it gets another maneuver. Each copy adds one.' },
       { type: 'step', what: 'the piece with Quickstep' });
     ability('fieldScout', { name: 'Field Scout', text: 'Once a turn, when this piece ends a move beside a hidden horror, it keeps a Recon for later in the fight: it compares itself with a hidden horror beside it, as a probe does. It holds one for each copy.' },
       { type: 'recon', what: 'the scout', banked: true });
-    ability('readiedBlade', { name: 'Readied Blade', text: 'Each fight starts with this piece keeping an attack for later. Each copy keeps one more.' },
+    ability('readiedBlade', { name: 'Readied Blade', text: 'Each fight starts with this piece keeping a tactical action for later. Each copy keeps one more.' },
       { type: 'strike', what: 'the piece with the readied blade', banked: true });
-    ability('vanguard', { name: 'Vanguard', text: 'Once a fight, after this piece moves toward the horrors without attacking, it may step one square more and then attack. Each copy adds one.' },
+    ability('vanguard', { name: 'Vanguard', text: 'Once a fight, after this piece moves toward the horrors without attacking, it gets another maneuver, then a tactical action. Each copy adds one.' },
       { type: 'advance', what: 'the vanguard' });
     ability('chainScout', { name: 'Chain Scout', text: 'Once a fight, after this piece makes a Recon (a probe, or a kept Recon drawn), it keeps another for later. Each copy adds one.' },
       { type: 'recon', what: 'the scout that just looked', banked: true });
-    ability('opportunist', { name: 'Opportunist', text: 'Once a turn, when an attack of yours draws back from a horror beside this piece, this piece may attack at once. Each copy adds one a turn.' },
+    ability('opportunist', { name: 'Opportunist', text: 'Once a turn, when an attack of yours draws back from a horror beside this piece, this piece gets a tactical action. Each copy adds one a turn.' },
       { type: 'strike', what: 'an opportunist beside the horror' });
-    ability('relentless', { name: 'Relentless', text: 'Once a fight, after this piece wins an attack, it may attack again at once. Each copy adds one.' },
+    ability('relentless', { name: 'Relentless', text: 'Once a fight, after this piece wins an attack, it gets another tactical action. Each copy adds one.' },
       { type: 'strike', what: 'the relentless piece' });
-    ability('commandingPresence', { name: 'Commanding Presence', text: 'Once a fight, after this officer moves or attacks, a lower-ranked piece beside it may move or attack at once. Each copy adds one.' },
+    ability('commandingPresence', { name: 'Commanding Presence', text: 'Once a fight, after this officer moves or attacks, a lower-ranked piece beside it gets a tactical action. Each copy adds one.' },
       { type: 'command', what: 'a lower-ranked piece beside the officer' });
     ability('unseenHand', { name: 'Unseen Hand', text: 'Once a fight, as a free action on your turn, this piece trades squares with a friend beside it. Both are seen to move. Each copy adds one.' },
       { type: 'swap', what: 'the piece with the unseen hand', banked: true });
-    ability('deathlessAdvance', { name: 'Deathless Advance', text: 'Once a fight, when this piece rises again (the Drowned, Hollow Return, the Raise, a Recruiter), it keeps a free step for later: one square, no attack. Each copy adds one.' },
+    ability('deathlessAdvance', { name: 'Deathless Advance', text: 'Once a fight, when this piece rises again (the Drowned, Hollow Return, the Raise, a Recruiter), it keeps a maneuver for later. Each copy adds one.' },
       { type: 'step', what: 'the piece that rose', banked: true });
     ability('perfectInstinct', { name: 'Perfect Instinct', text: 'Once a fight, when this piece is revealed, it keeps a Recon for later in the fight. Each copy adds one.' },
       { type: 'recon', what: 'the piece that was seen', banked: true });
     // Exploitation, the base rule made an ability (the owner, 9 Dec 2026: "Exploitation could become a unit ability").
-    ability('exploitation', { name: 'Exploitation', text: 'Once a turn, when this piece attacks and destroys a horror that was already revealed, another piece of yours may step one square at once, without attacking. Decline (Z) passes it up. Each copy adds one a turn.' },
+    ability('exploitation', { name: 'Exploitation', text: 'Once a turn, when this piece attacks and destroys a horror that was already revealed, another piece of yours gets a maneuver. Decline (Z) passes it up. Each copy adds one a turn.' },
       { type: 'step', what: 'another piece' });
     // The Spirit Trumpet, the Probe made a legendary relic (the owner, 9 Dec 2026; its action is js/combat.js). Behind a
     // flag of its own as every newer relic is, so the classic rules (a test's comparison) draw as they did.
@@ -200,26 +200,26 @@
       if (grant && !Engine.GRANT_SOURCES['x' + id]) defineGrant('x' + id, Object.assign({ origin: 'ability' }, grant));
       (EXPANSIONS.conversions = EXPANSIONS.conversions || {})[id] = f;
     };
-    conversion('patientHunter', { name: 'Patient Hunter: the ambush', replaces: true, text: 'While it stays still, every two pieces the horrors lose keep it an attack for later. It holds one for each copy. Moving or attacking resets the wait.' },
+    conversion('patientHunter', { name: 'Patient Hunter: the ambush', replaces: true, text: 'While it stays still, every two pieces the horrors lose keep it a tactical action for later. It holds one for each copy. Moving or attacking resets the wait.' },
       { type: 'strike', what: 'the patient hunter', banked: true });
-    conversion('standardBearer', { name: 'Standard Bearer: the rally', replaces: true, text: 'While its abilities are revealed, once a turn, when a piece beside it wins an attack, another piece beside it may move or attack at once. Each copy adds one a turn.' },
+    conversion('standardBearer', { name: 'Standard Bearer: the rally', replaces: true, text: 'While its abilities are revealed, once a turn, when a piece beside it wins an attack, another piece beside it gets a tactical action. Each copy adds one a turn.' },
       { type: 'command', what: 'a piece beside the bearer' });
-    conversion('colonelsFace', { name: 'Colonel’s Face: the unmasking', replaces: true, text: 'Starts disguised as a 7 if your army fields one. When revealed, each striking 1 beside it keeps an attack for later (one for each copy).' },
+    conversion('colonelsFace', { name: 'Colonel’s Face: the unmasking', replaces: true, text: 'Starts disguised as a 7 if your army fields one. When revealed, each striking 1 beside it keeps a tactical action for later (one for each copy).' },
       { type: 'strike', what: 'a striking 1 beside the false colonel', banked: true });
-    conversion('groundreader', { name: 'Groundreader: sure footing', text: 'As well: when its reading finds no trap beside it on your turn, it may step one square more at once, without attacking.' },
+    conversion('groundreader', { name: 'Groundreader: sure footing', text: 'As well: when its reading finds no trap beside it on your turn, it gets another maneuver.' },
       { type: 'step', what: 'the groundreader' });
-    conversion('cartographer', { name: 'Cartographer: the clear row', text: 'As well: when its count finds no trap left, on your turn, the 3 may step one square more at once, without attacking.' },
+    conversion('cartographer', { name: 'Cartographer: the clear row', text: 'As well: when its count finds no trap left, on your turn, the 3 gets another maneuver.' },
       { type: 'step', what: 'the cartographer' });
     conversion('signaller', { name: 'Signaller: the last signal', text: 'As well: when it is destroyed, the piece nearest it keeps a Recon for later.' },
       { type: 'recon', what: 'the piece nearest the signaller', banked: true });
-    conversion('warden', { name: 'Warden: the gate holds', text: 'As well: when it destroys a horror that attacked it, a piece beside it keeps an attack for later.' },
+    conversion('warden', { name: 'Warden: the gate holds', text: 'As well: when it destroys a horror that attacked it, a piece beside it keeps a tactical action for later.' },
       { type: 'strike', what: 'a piece beside the warden', banked: true });
     conversion('mason', { name: 'Mason: quick work', text: 'Its barricade work no longer takes the turn: after it, you still make your move (it is the turn’s maneuver).' });
-    conversion('bodyguard', { name: 'Bodyguard: the counterblow', text: 'As well: when it steps in and wins, it keeps an attack for later.' },
+    conversion('bodyguard', { name: 'Bodyguard: the counterblow', text: 'As well: when it steps in and wins, it keeps a tactical action for later.' },
       { type: 'strike', what: 'the bodyguard', banked: true });
-    conversion('recruiter', { name: 'Recruiter: fall in', text: 'As well: the runner or seer it stands up keeps a free step for later.' },
+    conversion('recruiter', { name: 'Recruiter: fall in', text: 'As well: the runner or seer it stands up keeps a maneuver for later.' },
       { type: 'step', what: 'the recruit', banked: true });
-    conversion('hollowReturn', { name: 'Hollow Return: the return', text: 'As well: when it returns, it keeps an attack for later.' },
+    conversion('hollowReturn', { name: 'Hollow Return: the return', text: 'As well: when it returns, it keeps a tactical action for later.' },
       { type: 'strike', what: 'the 1 that returned', banked: true });
 
     const nearestMover = (s, side, at, not) => s.pieces.filter(q => q.owner === side && mover(q) && q.id !== not && q.r >= 0).sort((a, b) => dist(a, at) - dist(b, at) || (a.id < b.id ? -1 : 1))[0];
@@ -347,12 +347,12 @@
       ((EXPANSIONS.parties = EXPANSIONS.parties || {})[p] = EXPANSIONS.parties[p] || []).push(id);
     };
     party('veteranChoice', 'grandarmy', { name: 'Veterans: a choice', text: 'A field promotion is yours to take or refuse: promote the piece, or keep its rank and teach it an ability. Every promotion a piece earns in one fight is counted.' });
-    party('commissioned', 'grandarmy', { group: 'ability', name: 'Commissioned', text: 'A veteran ability: once a turn, when it wins an attack, a lower-ranked piece beside it may move or attack at once.' },
+    party('commissioned', 'grandarmy', { group: 'ability', name: 'Commissioned', text: 'A veteran ability: once a turn, when it wins an attack, a lower-ranked piece beside it gets a tactical action.' },
       { type: 'command', what: 'a lower rank beside the commissioned piece' });
     party('entrenched', 'grandarmy', { group: 'ability', name: 'Entrenched', text: 'A veteran ability: it defends one rank higher while two or more friends stand beside it.' });
     party('seasoned', 'grandarmy', { group: 'ability', name: 'Seasoned', text: 'A veteran ability: once a fight, its attack that would end in a tie destroying both draws back instead.' });
     party('regimentalColours', 'grandarmy', { group: 'ability', name: 'Regimental Colours', text: 'A veteran ability: your 1s, 2s and 3s beside it defend one rank higher.' });
-    party('leadFromFront', 'grandarmy', { group: 'ability', name: 'Lead from the Front', text: 'A veteran ability: once a fight, when it wins with a friend beside the horror, a piece beside it may attack at once.' },
+    party('leadFromFront', 'grandarmy', { group: 'ability', name: 'Lead from the Front', text: 'A veteran ability: once a fight, when it wins with a friend beside the horror, a piece beside it gets a tactical action.' },
       { type: 'strike', what: 'a piece beside the leader' });
     // Seasoned: a draw-back from a tie (the engine asks every rescue rule held, in order; js/engine.js applyMove).
     defineRule({
@@ -417,9 +417,9 @@
 
     /* ---------- The Dig: reshaping the field (the third addendum, section 2) ---------- */
     party('digManeuvers', 'dig', { name: 'Engineering maneuvers', text: 'Knocking shelving down and opening a burrow mouth no longer take the turn: after either, you still make your move (each is the turn’s maneuver).' });
-    party('shaftStrike', 'dig', { name: 'The Shaft: up and at them', text: 'The piece the Shaft brings up may step one square or attack at once.' },
+    party('shaftStrike', 'dig', { name: 'The Shaft: up and at them', text: 'The piece the Shaft brings up gets a tactical action at once.' },
       { type: 'act', what: 'the piece the Shaft brought up', origin: 'signature' });
-    party('burrowRun', 'dig', { name: 'The burrow run', text: 'When the second burrow mouth opens, the piece nearest it keeps a move for later.' },
+    party('burrowRun', 'dig', { name: 'The burrow run', text: 'When the second burrow mouth opens, the piece nearest it keeps a maneuver for later.' },
       { type: 'move', what: 'the piece nearest the new mouth', origin: 'doctrine', banked: true });
     party('shoring', 'dig', { group: 'ability', name: 'Shoring', text: 'An engineering ability: defends one rank higher beside ground your side altered.' });
     party('excavator', 'dig', { group: 'ability', name: 'Excavator', text: 'An engineering ability: a find dug up in a fight it fought returns 1 sanity.' });
@@ -459,12 +459,12 @@
     });
 
     /* ---------- The Burglars: deceive (the third addendum, section 3) ---------- */
-    party('sleightStep', 'burglars', { name: 'Sleight: a quiet step', text: 'After Sleight, one of the two pieces it traded keeps a move for later in the fight, without attacking; drawing it spends the other’s. Once a fight.' },
+    party('sleightStep', 'burglars', { name: 'Sleight: a quiet step', text: 'After Sleight, one of the two pieces it traded keeps a maneuver for later in the fight; drawing it spends the other’s. Once a fight.' },
       { type: 'move', what: 'a piece Sleight traded', origin: 'signature', banked: true });
-    party('bribeMove', 'burglars', { name: 'Bribery: the first errand', text: 'A horror you buy keeps a move for later in the fight, without attacking.' },
+    party('bribeMove', 'burglars', { name: 'Bribery: the first errand', text: 'A horror you buy keeps a maneuver for later in the fight.' },
       { type: 'move', what: 'the horror you bought', origin: 'doctrine', banked: true });
     party('catFooted', 'burglars', { group: 'ability', name: 'Cat-footed', text: 'A burglar’s ability: once a fight, when anything but a fight would reveal it while it wears a disguise, the disguise falls instead and it stays hidden.' });
-    party('secondStory', 'burglars', { group: 'ability', name: 'Second Story', text: 'A burglar’s ability: once a fight, after it wins a backstab, it may move at once, without attacking.' },
+    party('secondStory', 'burglars', { group: 'ability', name: 'Second Story', text: 'A burglar’s ability: once a fight, after it wins a backstab, it gets a maneuver.' },
       { type: 'move', what: 'the burglar that stabbed' });
     party('insideMan', 'burglars', { group: 'ability', name: 'Inside Man', text: 'A burglar’s ability: attacks one rank higher against a horror you have identified (seen, other than at the start, or narrowed to one kind).' });
     party('cutpurse', 'burglars', { group: 'ability', name: 'Cutpurse', text: 'A burglar’s ability: each horror it destroys by a backstab pays 4 silver when the fight is won.' });
@@ -543,7 +543,7 @@
     /* ---------- The Order: death and the tide (the third addendum, section 4) ---------- */
     party('raiseChoice', 'order', { name: 'Raise: the chosen dead', text: 'The Raise stands up your strongest fallen piece by default; you may choose another fallen piece instead.' });
     party('saltbound', 'order', { group: 'ability', name: 'Saltbound', text: 'A tide-mark: defends one rank higher beside your flood. It can never draw back.' });
-    party('theReturned', 'order', { group: 'ability', name: 'The Returned', text: 'A tide-mark: the first time it rises in a fight, it keeps an attack for later. Its fall costs 1 sanity more.' },
+    party('theReturned', 'order', { group: 'ability', name: 'The Returned', text: 'A tide-mark: the first time it rises in a fight, it keeps a tactical action for later. Its fall costs 1 sanity more.' },
       { type: 'strike', what: 'the piece that returned', banked: true });
     party('consecrated', 'order', { group: 'ability', name: 'Consecrated', text: 'A tide-mark: once your side has read a rite in a fight, it fights one rank higher. It starts every fight revealed.' });
     party('theVessel', 'order', { group: 'ability', name: 'The Vessel', text: 'A tide-mark: the first time it falls in a fight, you recover 2 sanity. It is never raised.' });
@@ -616,13 +616,13 @@
     // live in js/content.js (SANITY, routLines, routedBy, listenerCharge), read by js/run.js.
     party('committalConsent', 'asylum', { standard: true, name: 'Committal: your word', text: 'A strapped-down horror whose loss has come does not turn at once: it stays strapped down while you authorise its committal (L), paying its sanity, or decline it (R), paying nothing. An offer not answered by the end of your next turn is declined.' });
     party('committalRecords', 'asylum', { name: 'Committal: a record for each', text: 'Each horror the Restraint straps down keeps its own record: a second Restraint never overwrites the first, and each commits when its loss comes.' });
-    party('clinicalInsight', 'asylum', { name: 'Clinical Insight', text: 'Once a turn, when your reconnaissance identifies a horror you had never identified, the piece nearest it keeps a free step for later. Horrors known as the fight starts never count.' },
+    party('clinicalInsight', 'asylum', { name: 'Clinical Insight', text: 'Once a turn, when your reconnaissance identifies a horror you had never identified, the piece nearest it keeps a maneuver for later. Horrors known as the fight starts never count.' },
       { type: 'step', what: 'the piece nearest the horror identified', origin: 'doctrine', banked: true });
     party('admissionAbility', 'asylum', { name: 'Admission: what it knew', text: 'Admitting a horror, you may pay 4 sanity more for it to keep one ability: one it held, or one your study of its kind finds.' });
     party('observation', 'asylum', { group: 'ability', name: 'Observation', text: 'A clinical ability: attacks one rank higher against a horror you have learned anything of (seen in the fight, or a pencil mark).' });
     party('clinicalDetachment', 'asylum', { group: 'ability', name: 'Clinical Detachment', text: 'A clinical ability: while it stands, the first horror sighted in a fight that would cost sanity costs none.' });
     party('attendantsGrip', 'asylum', { group: 'ability', name: 'Attendant’s Grip', text: 'A clinical ability: it counts twice toward holding a horror down.' });
-    party('treatmentResponse', 'asylum', { group: 'ability', name: 'Treatment Response', text: 'A clinical ability: once a turn, after it destroys a held horror, it may move at once, without attacking.' },
+    party('treatmentResponse', 'asylum', { group: 'ability', name: 'Treatment Response', text: 'A clinical ability: once a turn, after it destroys a held horror, it gets a maneuver.' },
       { type: 'move', what: 'the piece that treated the horror' });
     party('specimenNotes', 'asylum', { group: 'ability', name: 'Specimen Notes', text: 'A clinical ability: when a fight is won, recover 1 sanity for each of your mutated pieces still standing.' });
     party('compulsion', 'asylum', { group: 'ability', name: 'Compulsion', text: 'A clinical ability: once a fight, when your side Restrains or Seizes a horror, it keeps a Recon for later.' },
@@ -747,14 +747,14 @@
 
     /* ---------- The Watch: ground held (the third addendum, section 8) ---------- */
     party('wireRedraw', 'watch', { name: 'Draw the Wire: again', text: 'Once Draw the Wire is spent, the wire may be drawn once more in the fight: to reconnect it after an anchor falls, or to move a standing wire to new anchors. One wire at a time. Each Extended Spool on a living trap adds one more.' });
-    party('advanceLine', 'watch', { name: 'Advance the Line', text: 'Once a turn, after a vault attack wins, the vaulted trap keeps a free step for later in the fight.' },
+    party('advanceLine', 'watch', { name: 'Advance the Line', text: 'Once a turn, after a vault attack wins, the vaulted trap keeps a maneuver for later in the fight.' },
       { type: 'step', what: 'the vaulted trap', banked: true });
-    party('grateSteps', 'watch', { name: 'Drop Grate: its own steps', text: 'A Drop Grate no longer moves as Creeping does: each copy keeps a free step for the fight instead, and a step reveals the trap. Creeping is unchanged.' },
+    party('grateSteps', 'watch', { name: 'Drop Grate: its own steps', text: 'A Drop Grate no longer moves as Creeping does: each copy keeps a maneuver for the fight instead, and a step reveals the trap. Creeping is unchanged.' },
       { type: 'step', what: 'the Drop Grate', banked: true });
     party('volumeGuard', 'watch', { name: 'The Volume’s guard', text: 'A trap beside your book holds its post: it steps only to another square beside it.' });
     // The refits (fitted at the Trapworks, js/run.js trapFittingsFor), a trap's alone.
     party('reinforcedSpring', 'watch', { group: 'ability', name: 'Reinforced Spring', text: 'A refit: the first time in each fight a 3 would clear this trap, the trap holds: both stand, revealed. Each copy, once more.' });
-    party('ratchet', 'watch', { group: 'ability', name: 'Ratchet', text: 'A refit: each time this trap destroys an attacker, it keeps a free step for later in the fight.' },
+    party('ratchet', 'watch', { group: 'ability', name: 'Ratchet', text: 'A refit: each time this trap destroys an attacker, it keeps a maneuver for later in the fight.' },
       { type: 'step', what: 'the trap with the ratchet', banked: true });
     party('falseHousing', 'watch', { group: 'ability', name: 'False Housing', text: 'A refit: the first time a rule (not a fight) would reveal this hidden trap, it stays hidden. Each copy, once more a fight.' });
     party('signalBell', 'watch', { group: 'ability', name: 'Signal Bell', text: 'A refit: when this trap destroys an attacker, learn which hidden horrors near where the attacker started are rank 4 or higher, one square further for each copy (with a Bell Snare, its reach grows).' });
@@ -882,16 +882,16 @@
       if (grant) defineGrant(id, Object.assign({ origin: 'mutation' }, grant));
       (EXPANSIONS.mutationForms = EXPANSIONS.mutationForms || []).push(id);
     };
-    mutation('gillsStep', { name: 'Gills: through the water', text: 'Once a fight, after a piece with Gills moves onto water without attacking, it may step one square more at once, without attacking.' },
+    mutation('gillsStep', { name: 'Gills: through the water', text: 'Once a fight, after a piece with Gills moves onto water without attacking, it gets another maneuver.' },
       { type: 'step', what: 'the piece with Gills' });
-    mutation('manyJointedStrike', { name: 'Many-jointed: the diagonal Strike', text: 'Once a fight, after a Many-jointed piece moves without attacking, it may attack one square diagonally at once.' },
+    mutation('manyJointedStrike', { name: 'Many-jointed: the diagonal Strike', text: 'Once a fight, after a Many-jointed piece moves without attacking, it gets another tactical action.' },
       { type: 'strike', what: 'the Many-jointed piece' });
     mutation('lidlessWatch', { name: 'Lidless: the unblinking eye', text: 'Once a fight, when a Lidless piece ends a move beside a hidden horror, it keeps a Recon for later in the fight.' },
       { type: 'recon', what: 'the Lidless piece', banked: true });
-    mutation('paleHungerAdvance', { name: 'Pale Hunger: the hunt goes on', text: 'Once a fight, after the attack of a piece with Pale Hunger destroys a hidden horror, it may step one square and then attack.' },
+    mutation('paleHungerAdvance', { name: 'Pale Hunger: the hunt goes on', text: 'Once a fight, after the attack of a piece with Pale Hunger destroys a hidden horror, it gets a maneuver, then a tactical action.' },
       { type: 'advance', what: 'the piece with Pale Hunger' });
     // The rites that buy an action (one flag: riteActions; js/content.js RITES, priced per reading in sanity).
-    defineFlag('riteActions', { group: 'rite', name: 'Rites that buy actions', text: 'Three rites join the Tide-Book and the Reading Room: The Hastened Step (a piece keeps a free step), The Drawn Blade (a piece keeps an attack), The Opened Eye (a piece keeps a Recon). Each reading costs its sanity.' });
+    defineFlag('riteActions', { group: 'rite', name: 'Rites that buy actions', text: 'Three rites join the Tide-Book and the Reading Room: The Hastened Step (a piece keeps a maneuver), The Drawn Blade (a piece keeps a tactical action), The Opened Eye (a piece keeps a Recon). Each reading costs its sanity.' });
     defineGrant('riteActions', { type: 'act', origin: 'rite', what: 'the piece the rite names', banked: true });
     EXPANSIONS.actionRites = { hastenedStep: { type: 'step', free: true }, drawnBlade: { type: 'strike', attackOnly: true, optional: true, standDown: true }, openedEye: { type: 'recon' } };
     defineRule({

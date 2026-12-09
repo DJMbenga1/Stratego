@@ -33,9 +33,10 @@ these things.
 | **draw back** | a losing attacker goes back to its square instead of falling; both pieces are revealed | withdraw, retreat |
 | **turn** | one side's two actions | move (for the whole turn) |
 | **round** | your turn and theirs | |
-| **maneuver** | the turn's move that does not attack | |
-| **tactical action** | the turn's other action: a move, an attack, or an action button (a survey and the like) | turn action |
-| **extra move** / **extra action** | a move or action a relic, ability or rule gives on top of the two | bonus move |
+| **maneuver** | a move that does not attack (a runner's runs): one of the turn's two actions, and the one kind of extra move | step, free step, move one square, Step, Move |
+| **tactical action** | the turn's other action: a move, an attack, or an action button (a survey and the like); the other kind of extra action | turn action, Strike, Act, Command, "may attack at once" |
+| **extra action** | another maneuver or another tactical action a relic, ability, rite or rule gives on top of the two; it **gets** one ("a piece of yours gets a tactical action"). An Advance is a maneuver, then a tactical action | extra move, bonus move |
+| **keeps** ... **for later (J)** | an extra action kept in the fight, taken on your turn with J: a kept maneuver, a kept tactical action, a kept Recon | banked step, free step |
 | **fight** | one battle on one board | battle, combat, skirmish (except "Quick skirmish", the menu's single fight) |
 | **once a fight** / **once a turn** / **a copy** | how often | once per fight, per turn, per copy |
 | **setup** | placing your pieces before the fight; **Arrange** is the screen | deployment, placement |

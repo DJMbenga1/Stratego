@@ -352,10 +352,12 @@ test('the words: Forward!, Stand down, Stay, Fleet and the Shaft say the turn as
     counts[combat.coord ? 'coord' : 'classic'] = n;
   }
   assert.deepEqual(counts, { classic: 2, coord: 3 }, 'one extra move each way');
-  assert.match(C.RULE_TIPS.forward, /one extra move this turn/);
+  // The two actions (js/grants.js twoActions): the extra is a tactical action for a different piece.
+  assert.match(C.RULE_TIPS.forward, /a different piece of yours gets a tactical action/);
   assert.ok(!/two different pieces move in the same turn/.test(C.RULE_TIPS.forward));
   const fwd = C.firedText({ rule: 'forward', side: 'player', ids: [], data: {} }, 'player', null);
-  assert.match(fwd, /one extra move/);
+  assert.match(fwd, /gets a tactical action/);
+  assert.match(C.firedText({ rule: 'forward', side: 'enemy', ids: [], data: {} }, 'player', null), /one extra move for them/);
   // Stand down under two actions a turn: the piece holds and the turn goes on to its action left (the report says when it
   // ends); under the classic rules the turn passes.
   const s = setup([['captain', 5, 0], ['sapper', 5, 2], ['banner', 5, 5]], [['major', 0, 0], ['banner', 0, 5]], { coord: true });

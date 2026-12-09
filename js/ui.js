@@ -136,9 +136,10 @@
       ['Learn', 'One side finds out something of a hidden piece. The other side is not told, and the piece stays hidden.'],
       ['Draw back', 'A losing attacker goes back to its square instead of falling. Both pieces are still revealed.'],
       ['Turn, round', 'A turn is one side’s two actions. A round is your turn and theirs.'],
-      ['Maneuver', 'The turn’s move that does not attack.'],
-      ['Tactical action', 'The turn’s other action: a move, an attack, or an action such as Survey.'],
-      ['Extra move, extra action', 'One a relic, an ability or a rule gives on top of the turn’s two.'],
+      ['Maneuver', 'A move that does not attack: one of the turn’s two actions, and what an extra maneuver gives. A runner’s maneuver runs.'],
+      ['Tactical action', 'The turn’s other action: a move, an attack, or an action such as Survey. An extra tactical action is the same.'],
+      ['Extra action', 'Another maneuver or another tactical action a relic, an ability, a rite or a rule gives on top of the turn’s two. It has no limit a turn; you may decline it (Z).'],
+      ['Kept action', 'An extra action kept for later in the fight: a maneuver, a tactical action or a Recon, taken on your turn (J).'],
       ['Once a fight, once a turn', 'How often something can be used. Each copy you hold adds a use.'],
       ['Arrange, lineup, bench', 'Arrange is the setup before a fight. The lineup is who takes the field; the bench is the rest of your pieces.'],
       ['Objective', 'A second way to win a fight, besides taking the book, named before the fight starts.'],
@@ -1262,13 +1263,13 @@
     bridle: ['The Mare’s Bridle: choose a lit horror. Their next move must be its move.'],
     minersLamp: ['Choose a piece of yours to lift the lamp. It is revealed.'],
     curseTablet: ['Choose a horror to curse.'],
-    emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an empty square beside it.'],
+    emptyCartridge: ['Choose a rank 1 or 2 for a maneuver.', 'Choose a lit square.'],
     secondMuster: ['Choose a piece beside the arriving reserve.'],
     brokenSpring: ['Choose a nearby engine to receive one steam instead of the bonus move.'],
-    specialistStep: ['Choose a specialist who has banked a step.', 'Choose a lit square for a free step.'],
-    flywheel: ['Choose an engine with steam.', 'Choose a lit square for a free step.'],
-    ruthlessPursuit: ['Choose a mover beside the horror that retreated.', 'Choose a lit square for a free step.'],
-    peoplesArmy: ['Choose a mover of yours.', 'Choose a lit empty square for a free step.'],
+    specialistStep: ['Choose a specialist who keeps a maneuver.', 'Choose a lit square.'],
+    flywheel: ['Choose an engine with steam.', 'Choose a lit square for its maneuver.'],
+    ruthlessPursuit: ['Choose a piece beside the horror that drew back.', 'Choose a lit square for its maneuver.'],
+    peoplesArmy: ['Choose a mover of yours.', 'Choose a lit square for its maneuver.'],
     demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
     burrow: ['Burrow: choose the 3.', 'Burrow: choose the shelving, the water, or the stone around the board beside it. Your 3 is revealed, and the turn passes. The second mouth joins the two. Either side may step through.'],
     shaft: ['Choose a piece next to a wall or water.', 'Choose a highlighted square to surface. This ends your turn.'],
@@ -1281,7 +1282,7 @@
     drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be revealed.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
     // The action economy (js/revisions.js): a kept action, and Overdrive.
-    drawBanked: ['Choose a piece holding a kept action.', 'Choose its lit square, or the piece again for a kept attack.'],
+    drawBanked: ['Choose a piece holding a kept action.', 'Choose a lit square for its maneuver, or the piece again for its tactical action.'],
     overdrive: ['Overdrive: choose an engine at full steam. After your next move it moves or attacks again.'],
     // The revised catalog (js/catalog-relics.js).
     forgottenFace: ['The Painted-Over Portrait: choose one of your revealed pieces to hide again.'],
@@ -1875,7 +1876,7 @@
     const both = c.n >= 2;
     return { maneuver: both || (c.n === 1 && !c.first) ? 'done' : 'open', tactical: both || (c.n === 1 && c.first) ? 'done' : 'open', extra: c.armed ? 'open' : null };
   }
-  const SLOT_WORDS = { maneuver: 'maneuver', tactical: 'tactical action', extra: 'extra move' };
+  const SLOT_WORDS = { maneuver: 'maneuver', tactical: 'tactical action', extra: 'extra action' };
   const slotWords = (slot, side) => slot ? `${side === 'enemy' ? 'Their' : 'Your'} ${SLOT_WORDS[slot]}` : side === 'enemy' ? 'Their move' : 'Your move';
   // The horrors' staged turn, while it plays and until the board is yours again.
   const foeStage = g => (ui.foeTurn && g && ui.foeTurn.game === g ? ui.foeTurn : null);
@@ -3007,7 +3008,7 @@
     const el = document.createElement('div');
     el.className = `extra-notice ${x.side === 'enemy' ? 'foe' : 'you'}`;
     el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `<i class="ic x"></i><b>${x.side === 'enemy' ? 'Their extra move' : 'Extra move'}</b>${x.name ? `<small>${esc(x.name)}</small>` : ''}`;
+    el.innerHTML = `<i class="ic x"></i><b>${x.side === 'enemy' ? 'Their extra action' : 'Extra action'}</b>${x.name ? `<small>${esc(x.name)}</small>` : ''}`;
     el.style.setProperty('--life', Math.round(SIG.extra * k) + 'ms');
     housing.append(el);
     sigLater(SIG.extra * k, () => el.remove());
@@ -5078,7 +5079,9 @@
     return { side: g.turn, slots: slotsFrom(coordNow(g, g.turn)) };
   }
   const SLOT_LABEL = { maneuver: 'Maneuver', tactical: 'Tactical', extra: 'Extra' };
-  const SLOT_SAY = { maneuver: 'Maneuver: a move that does not attack.', tactical: 'Tactical action: a move, an attack, or an action such as a prod.', extra: 'Extra move: a move a rule or relic gave.' };
+  const SLOT_SAY = { maneuver: 'Maneuver: a move that does not attack.', tactical: 'Tactical action: a move, an attack, or an action such as a prod.', extra: 'Extra action: another maneuver or tactical action a relic, ability or rule gave.' };
+  // The extra action armed for you, by its kind (the two actions, js/grants.js): Maneuver or Tactical on its plate.
+  const extraKind = g => { const x = g && g.extra && g.extra.player; return x && x.armed && (x.type === 'maneuver' || x.type === 'tactical') ? x.type : null; };
   const SLOT_STATE = { open: 'still to take', done: 'taken', now: 'being taken', skip: 'not taken' };
   const SLOT_IC = { maneuver: 'm', tactical: 't', extra: 'x' };
   function turnPlate(g, status, ready) {
@@ -5087,7 +5090,8 @@
     const think = ui.thinking && who === 'foe' ? '<span class="think" aria-hidden="true"></span>' : '';
     const slots = T && T.slots ? ['maneuver', 'tactical', 'extra'].filter(k => T.slots[k]).map(k => {
       const st = T.slots[k], say = `${SLOT_SAY[k]} ${who === 'foe' ? 'Theirs' : 'Yours'}: ${SLOT_STATE[st]}.`;
-      return `<span class="tp-slot ${k} ${st}" role="img" aria-label="${esc(say)}" title="${esc(say)}"><i class="ic ${SLOT_IC[k]}" aria-hidden="true"></i>${SLOT_LABEL[k]}</span>`;
+      const label = k === 'extra' && who === 'you' && extraKind(g) ? SLOT_LABEL[extraKind(g)] : SLOT_LABEL[k];
+      return `<span class="tp-slot ${k} ${st}" role="img" aria-label="${esc(say)}" title="${esc(say)}"><i class="ic ${SLOT_IC[k]}" aria-hidden="true"></i>${label}</span>`;
     }).join('') : '';
     return `<span class="turn-plate ${who}"><span class="st" data-ready="${ready}">${think}${esc(status)}</span>${slots ? `<span class="tp-slots">${slots}</span>` : ''}</span>`;
   }
@@ -6058,7 +6062,7 @@
           const on = !!ex && ex.src === 'forward';
           // The Hobnailed Boots: after a step that was not an attack, the same piece may move again (the lock is lifted).
           const prompt = !on ? '' : ex.armed ? (ex.lock == null ? 'Move again with this piece or another.' : 'Move a different piece.')
-            : m.forcedMarch ? 'Make your first move. A move without an attack lets this piece move again.' : 'Make your first move; a different piece then moves at once, an extra move.';
+            : m.forcedMarch ? 'Make your first move. A first move that does not attack gives this piece another maneuver.' : 'Make your first move; a different piece then gets a tactical action.';
           acts.push(fightAction('forward', 'Forward!', { icon: C.RULE_ICON.forward, key, preferred: true, active: on, pressed: on,
             uses: uses.forward || 0, disabled: !(myTurn && Engine.canForward(g, 'player')), prompt,
           }));
@@ -6238,10 +6242,10 @@
     if (g.phase === 'battle' && g.turn === 'player') {
       const ex = g.extra && g.extra.player;
       if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `The Fallen Officer’s Sword: your ${nm('player', a.type)} moves again.`; }
-      else if (ex && ex.armed && ex.src === 'breakthrough') { const z = actKeys.stay || Engine.ACTIONS.stay.key; hint = ex.thenChain ? `The Storming Ladder: step one square, or stay (${z}). The Signaller’s Flags still comes after.` : `The Storming Ladder: step one square onto an empty square, or stay (${z}).`; }
-      else if (ex && ex.armed && ex.src === 'chain') hint = 'The Signaller’s Flags: move a piece that has not moved. It may attack only a revealed horror, never a book.';
+      else if (ex && ex.armed && ex.src === 'breakthrough') { const z = actKeys.stay || Engine.ACTIONS.stay.key; const go = ex.type === 'maneuver' ? 'take a maneuver' : 'step one square onto an empty square'; hint = ex.thenChain ? `The Storming Ladder: ${go}, or stay (${z}). The Signaller’s Flags still comes after.` : `The Storming Ladder: ${go}, or stay (${z}).`; }
+      else if (ex && ex.armed && ex.src === 'chain') hint = ex.type === 'tactical' ? 'The Signaller’s Flags: a tactical action for any piece of yours.' : 'The Signaller’s Flags: move a piece that has not moved. It may attack only a revealed horror, never a book.';
       // Combat rules: the follow-ups of Exploitation and the Forbidden Manuscript.
-      else if (ex && ex.armed && (ex.src === 'exploit' || ex.src === 'exploitation')) hint = `Exploitation: another piece may step one square, without attacking, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
+      else if (ex && ex.armed && (ex.src === 'exploit' || ex.src === 'exploitation')) hint = `Exploitation: ${ex.type === 'maneuver' ? 'a maneuver for another piece' : 'another piece may step one square, without attacking'}, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (ex && ex.armed && ex.src === 'manuscript') hint = `The Forbidden Manuscript: another piece may move at once, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'The Fallen Officer’s Sword: one of the lit pieces, beside your fallen officer, may move twice this turn.';
       // The action economy (js/grants.js): any other earned action says its source, its soldier, what it may do and
@@ -7320,7 +7324,8 @@
         <h3>Your turn</h3>
         <ul><li><b>Two actions, with two different pieces</b>, in either order: a <b>maneuver</b> (a move that does not attack) and a <b>tactical action</b> (a move, an attack, or an action such as Survey). <b>End turn</b> (F) gives up the second.</li>
           <li>A piece moves one square: up, down, left or right, never diagonally. Runners run any distance in a straight line. Traps and books never move.</li>
-          <li>The buttons under a chosen piece are what it can do now. Relics and abilities may add extra moves and actions; <b>Decline</b> (Z) passes one up.</li></ul>
+          <li>The buttons under a chosen piece are what it can do now.</li>
+          <li><b>Extra actions</b>: relics, abilities and rites give another <b>maneuver</b> or another <b>tactical action</b>, as often as they fire; a runner’s maneuver runs. A kept one waits for later (J). <b>Decline</b> (Z) passes one up.</li></ul>
         <h3>Attacking</h3>
         <ul><li>Move onto a horror to attack it. Both pieces are revealed. The higher rank wins and the loser falls; equal ranks both fall.</li>
           <li><b>Supported attack</b>: if another of your movers already stands beside the horror, you fight one rank higher (never against a trap or a book).</li>

@@ -1469,6 +1469,10 @@
 
     // Relics: actual game events only. No reserve/return conflation, no hidden-rank guess as a fact.
     const relicDist = (p, q) => Math.abs(p.r - q.r) + Math.abs(p.c - q.c);
+    // The two actions (js/grants.js): a free step is a kept maneuver, the piece's own moves that do not attack (a runner
+    // runs; engine shiftPiece, MANEUVER_SHIFTS). twoOf(v, side): whether the side plays them.
+    const twoOf = (v, side) => !!(Engine.twoActionsOn && Engine.twoActionsOn(v, side));
+    const maneuverTo = (v, p) => Engine.maneuverSquares(v, p).map(m => ({ by: p.id, r: m.r, c: m.c }));
     const relicHidden = (s, side, at, radius) => s.pieces.filter(p => p.alive && p.owner !== side &&
       !p.revealed && !p.mask && !p.piled && INFO[p.type]?.mover && relicDist(p, at) >= 1 && relicDist(p, at) <= radius)
       .sort((a, b) => relicDist(a, at) - relicDist(b, at) || a.r - b.r || a.c - b.c);
@@ -1524,7 +1528,7 @@
       targets(v, side) {
         const charges = (v.memo[side]?.emptyCartridge?.charges || []).filter(c => c.ready === v.moves[side]);
         return mine(v, side).filter(p => lowRelicMover(p) && charges.some(c => c.dead !== p.id))
-          .flatMap(p => Engine.movesFor(v, p).filter(m => relicDist(p, m) === 1 && !m.attack && !m.burrow && !m.tunnel && !m.vault && !m.pile && !m.layTrap && !Engine.pieceAt(v, m.r, m.c) && !Engine.isLake(v, m.r, m.c) && (!Engine.poolAt(v, m.r, m.c) || Engine.poolAt(v, m.r, m.c).owner === side))
+          .flatMap(p => Engine.movesFor(v, p).filter(m => (relicDist(p, m) === 1 || twoOf(v, side) && (m.r === p.r || m.c === p.c)) && !m.attack && !m.burrow && !m.tunnel && !m.vault && !m.pile && !m.layTrap && !Engine.pieceAt(v, m.r, m.c) && !Engine.isLake(v, m.r, m.c) && (!Engine.poolAt(v, m.r, m.c) || Engine.poolAt(v, m.r, m.c).owner === side))
           .map(m => ({ by: p.id, r: m.r, c: m.c })));
       },
       apply(s, side, t, fx) {
@@ -1744,7 +1748,8 @@
           if (s.phase !== 'battle' || ctx.side !== side || s.turn !== side || Engine.grantBlocked(s, side, 'funeralBell', null, s.extra[side])) return;
           const old = s.memo[side]?.funeralBell || {};
           const spent = old.turn === s.turnCount ? old.spent : 0;
-          if (spent >= Engine.copies(s.mods[side], 'funeralBell')) return;
+          // The two actions: no once a turn; each copy gives one maneuver each time.
+          if (!twoOf(s, side) && spent >= Engine.copies(s.mods[side], 'funeralBell')) return;
           // The Funeral Bell’s Rope (an evolution of the Bell's, js/catalog-relics.js) widens this step: the soldiers it
           // reaches keep a step of their own, so the Bell's goes only to those it leaves (never two for one soldier).
           const marched = Engine.marchCovers ? Engine.marchCovers(s, side, p) : [];
@@ -1752,7 +1757,8 @@
             .filter(q => q?.owner === side && INFO[q.type].mover && marched.indexOf(q.id) < 0).map(q => q.id);
           if (!friends.length || !friends.some(id => Engine.movesFor(s, Engine.byId(s, id))
               .some(m => !Engine.pieceAt(s, m.r, m.c)))) return;
-          fx.arm(side, { lock: { among: friends }, src: 'funeralBell', ifEmpty: true, ownerOnly: true, noAttack: true, oneStep: true, standDown: true });
+          for (let i = 0, k = twoOf(s, side) ? Engine.copies(s.mods[side], 'funeralBell') : 1; i < k; i++)
+            fx.arm(side, { lock: { among: friends }, src: 'funeralBell', ifEmpty: true, ownerOnly: true, noAttack: true, oneStep: true, standDown: true });
           fx.memo(side, 'funeralBell', { turn: s.turnCount, spent: spent + 1 }, true);
           return { ids: [p.id], data: { kind: 'funeralBell' } };
         },
@@ -1772,7 +1778,7 @@
     });
     // The flagged Catalogue: an entry owed, the slot free, and a soldier that has not moved this turn able to act.
     const catalogueAct = (v, side) => myTurn(v, side) && !(v.extra[side] && (v.extra[side].armed || v.extra[side].primed)) &&
-      (v.memo[side]?.xCatalogue?.owed || 0) > 0 && (!v.movedThisTurn[side].length || !Engine.armRefusal(v, side, { lock: { not: v.movedThisTurn[side].slice() } }));
+      (v.memo[side]?.xCatalogue?.owed || 0) > 0 && (!v.movedThisTurn[side].length || !Engine.armRefusal(v, side, { lock: twoOf(v, side) ? null : { not: v.movedThisTurn[side].slice() } }));
     // Combat rules (coord): Consult the Catalogue stays first-only, as Forward! does (see there): it takes no baseline
     // action but primes a follow-up by a different piece that arms after the turn's next move, so it is taken before
     // the turn's first move.
@@ -1788,7 +1794,7 @@
           const x = s.memo[side].xCatalogue;
           // Before the turn's first move it primes (the action comes after that move, by any soldier); after it, it arms.
           if (!s.movedThisTurn[side].length) s.extra[side] = { primed: true, anyone: true, src: 'redCatalogue', type: 'act' };
-          else if (!Engine.armExtra(s, side, { lock: { not: s.movedThisTurn[side].slice() }, src: 'redCatalogue', type: 'act', optional: true, standDown: true })) return false;
+          else if (!Engine.armExtra(s, side, { lock: twoOf(s, side) ? null : { not: s.movedThisTurn[side].slice() }, src: 'redCatalogue', type: 'act', optional: true, standDown: true })) return false;
           fx.memo(side, 'xCatalogue', { ...x, owed: x.owed - 1 });
           return { data: { kind: 'entry' } };
         }
@@ -1817,7 +1823,7 @@
       targets(v, side) {
         const at = v.memo[side]?.ruthlessPursuit?.at;
         if (!at) return [];
-        return mine(v, side).filter(p => INFO[p.type].mover && distanceTo(p, at) === 1).flatMap(p =>
+        return mine(v, side).filter(p => INFO[p.type].mover && distanceTo(p, at) === 1).flatMap(p => twoOf(v, side) ? maneuverTo(v, p) :
           Engine.movesFor(v, p).filter(m => Math.abs(p.r - m.r) + Math.abs(p.c - m.c) === 1 &&
             distanceTo(m, at) <= 2 && !Engine.isLake(v, m.r, m.c) && !Engine.pieceAt(v, m.r, m.c))
             .map(m => ({ by: p.id, r: m.r, c: m.c })));
@@ -1855,7 +1861,7 @@
       canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'specialistStep', !v.extra[side]) && !!v.mods[side].specialistStep,
       targets(v, side) {
         return mine(v, side).filter(p => p.combatMark?.steps > 0 && !Engine.bound(v, p) &&
-          (Engine.abilityHeld(v, p, 'wakeStep') || Engine.abilityHeld(v, p, 'livingMine'))).flatMap(p =>
+          (Engine.abilityHeld(v, p, 'wakeStep') || Engine.abilityHeld(v, p, 'livingMine'))).flatMap(p => p.type !== 'mine' && twoOf(v, side) ? maneuverTo(v, p) :
           Engine.guardPost(v, p, Engine.DIRS.map(([dr, dc]) => ({ by: p.id, r: p.r + dr, c: p.c + dc }))
             .filter(t => Engine.inBounds(v, t.r, t.c) && !Engine.isLake(v, t.r, t.c) && !Engine.pieceAt(v, t.r, t.c) &&
               (p.type === 'mine' || Engine.movesFor(v, p).some(m => m.r === t.r && m.c === t.c)))));
@@ -2130,6 +2136,7 @@
         const out = [];
         for (const p of mine(view, side)) {
           if (!INFO[p.type].mover) continue;
+          if (twoOf(view, side)) { out.push(...maneuverTo(view, p)); continue; }
           for (const m of Engine.movesFor(view, p)) {
             if (Math.abs(p.r - m.r) + Math.abs(p.c - m.c) !== 1 ||
                 Engine.isLake(view, m.r, m.c) || Engine.pieceAt(view, m.r, m.c)) continue;
@@ -2491,7 +2498,8 @@
     });
     // The flagged Signaller’s Flags (js/revisions.js): a Strike, by any soldier that has not moved, hidden or not.
     const chainExtra = (s, side) => Object.assign({
-      lock: { not: (s.movedThisTurn[side] || []).slice() },
+      // The two actions: any piece of yours, the one that destroyed included (no "has not moved this turn").
+      lock: twoOf(s, side) ? null : { not: (s.movedThisTurn[side] || []).slice() },
       noHidden: true, noVolume: true, openTarget: true, src: 'chain',
       standDown: Engine.copies(s.mods[side], 'chain') >= 2,
     }, s.mods[side].xf_chainCommand ? { noHidden: false, attackOnly: true, type: 'strike', standDown: true, optional: true } : {});
@@ -3039,7 +3047,7 @@
       canUse: (v, side) => myTurn(v, side) && Engine.grantOpen(v, side, 'flywheel', !v.extra[side]) && !!v.mods[side].hasFlywheel,
       targets(v, side) {
         return mine(v, side).filter(p => Engine.abilityHeld(v, p, 'flywheel') &&
-          (p.steam || 0) >= flywheelCost(v, p)).flatMap(p => Engine.movesFor(v, p)
+          (p.steam || 0) >= flywheelCost(v, p)).flatMap(p => twoOf(v, side) ? maneuverTo(v, p) : Engine.movesFor(v, p)
           .filter(m => Math.abs(p.r - m.r) + Math.abs(p.c - m.c) === 1 && !Engine.isLake(v, m.r, m.c) && !Engine.pieceAt(v, m.r, m.c))
           .map(m => ({ by: p.id, r: m.r, c: m.c })));
       },

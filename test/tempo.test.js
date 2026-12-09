@@ -248,7 +248,7 @@ test('The Fallen Officer’s Sword: your officer falls; on your next turn a piec
   assert.deepEqual(s.extra.player.lock, { only: 'p2' });
   assert.equal(Engine.movesFor(s, Engine.byId(s, 'p1')).length, 0, 'only the avenger moves again');
   assert.equal(s.memo.player.vengeance, undefined, 'one avenger');
-  assert.equal(C.firedText(av[0], 'player', s), 'The Fallen Officer’s Sword: your Orderly Sergeant may move again this turn.');
+  assert.equal(C.firedText(av[0], 'player', s), 'The Fallen Officer’s Sword: your Orderly Sergeant gets another tactical action.');
   assert.equal(C.firedText(av[0], 'enemy', s), 'The Fallen Officer’s Sword: their piece moves again this turn.', 'a hidden avenger is not named');
   mv(s, 'p2', 5, 4);
   assert.equal(s.turn, 'enemy');

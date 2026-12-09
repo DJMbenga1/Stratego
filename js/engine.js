@@ -1283,9 +1283,16 @@
     if (!p || !p.alive || !inBounds(s, r, c) || isLake(s, r, c) || pieceAt(s, r, c)) return false;
     if (s.phase === 'battle' && rootedHolds(s, p)) return false;   // Rooted Flesh: nothing but its own move shifts it
     const me = p.owner, from = [p.r, p.c], m = s.mods[me] || MOD_DEFAULTS;
-    const hit = wireHit(p, { r, c }, wireCells(s, opponent(me)), true);
+    // A kept maneuver (the two actions, js/grants.js: a free step made a maneuver) moves as its piece moves: a run of a
+    // runner's crosses the ground between (a wire on it is sprung) and shows its reach, as any run does.
+    const run = MANEUVER_SHIFTS.has(how) && (from[0] === r || from[1] === c) ? Math.abs(r - from[0]) + Math.abs(c - from[1]) : 1;
+    const hit = wireHit(p, { r, c }, wireCells(s, opponent(me)), run < 2);
+    if (hit && run > 1 && (hit[0] !== r || hit[1] !== c)) { r = hit[0]; c = hit[1]; }
+    const dist = Math.abs(r - from[0]) + Math.abs(c - from[1]) > 1 && run > 1 ? Math.abs(r - from[0]) + Math.abs(c - from[1]) : 1;
     p.lastFrom = from; p.r = r; p.c = c;
-    p.moved = true; p.steps = (p.steps || 0) + 1; p.far = Math.max(p.far || 0, 1);
+    p.moved = true; p.steps = (p.steps || 0) + 1; p.far = Math.max(p.far || 0, dist);
+    if (dist > 1) p.movedFar = true;
+    if (dist > 1 && p.mask && !m.masksHold && stepReach(m, p.mask) < dist) { ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' }); p.mask = null; }
     // A trap's free step of its own (the Living Mine, specialistStep) is no move of Creeping's: its charge stays
     // (docs/ACTION_ECONOMY.md section 5: every other shift of a trap spends it, as before).
     // A kept free step drawn from the bank (the action economy's flagged grants: Advance the Line, Drop Grate's own steps,
@@ -1297,9 +1304,11 @@
     if (p.mask && ((!m.masksHold && !INFO[p.mask].mover) || dogFace)) { ev.notes.push({ kind: 'maskBroken', id: p.id, why: 'move' }); p.mask = null; }
     if (s.lastMoved) s.lastMoved[me] = p.id;
     if (hit) springWire(s, p, from, hit, ev, depth + 1);
-    else fire(s, 'moved', { side: me, piece: p, from, to: [r, c], span: 1, how: how || 'step' }, depth + 1);
+    else fire(s, 'moved', { side: me, piece: p, from, to: [r, c], span: dist, how: how || 'step' }, depth + 1);
     return true;
   }
+  // The shifts that are kept maneuvers (the two actions): a free step of these may be a run.
+  const MANEUVER_SHIFTS = new Set(['bank', 'emptyCartridge', 'ruthlessPursuit', 'specialistStep', 'peoplesArmy', 'flywheel']);
   /* The entries one observer may read: a rule seen only by its holder is dropped for the other side. */
   function firedFor(ev, observer) {
     return ((ev && ev.fired) || []).filter(e => e.seen !== 'owner' || e.side === observer);
@@ -1558,6 +1567,10 @@
    * the move cap. Without the flag none of them is asked. EMERGENCY_MOVES ends a horrors' turn that runs away whatever
    * the rules say: a guard for simulations, never reached by a rule working as written. Your turn has none (uncapped). */
   const EMERGENCY_MOVES = 48;
+  /* A guard for simulations alone (the two actions: a relic's actions have no limit, so a bot that always takes the next
+   * one could play one turn for ever). Where there is no page (Node: the tests and the playbots) your turn arms no extra
+   * action past SIM_GUARD.moves moves; in the game (a browser) it is null and your turn has no limit. A test may set it. */
+  const SIM_GUARD = { moves: typeof window === 'undefined' && typeof document === 'undefined' ? 40 : null };
   const GRANT_HOOKS = {};
   const grantMode = (s, side) => !!(GRANT_HOOKS.on && GRANT_HOOKS.on(s, side));
   function lockAllows(s, side, lock, id) {
@@ -1572,6 +1585,10 @@
     if (s.phase !== 'battle') return 'the fight is over';
     if (s.turn !== side) return 'not its turn';
     const gm = grantMode(s, side);
+    // The two actions (js/grants.js, twoActions): the grant is tested as the maneuver or tactical action it is armed as,
+    // and one that would go round (its source granted from this very board earlier in the turn) is refused.
+    if (gm && GRANT_HOOKS.shape) extra = GRANT_HOOKS.shape(s, side, extra);
+    if (gm && GRANT_HOOKS.looped && GRANT_HOOKS.looped(s, side, extra)) return 'a loop';
     // The grants flag: a grant not yet counted this turn (no gid) is refused past the turn's ceiling of grants.
     if (gm && !(extra && extra.gid) && GRANT_HOOKS.ceilingHit(s, side)) return 'the turn holds no more extra actions';
     if (!gm && extra?.ifEmpty && s.extra[side]) return 'another extra move is already armed';
@@ -1580,6 +1597,7 @@
     // (extra.counted: the Fallen Officer’s Sword chain of two or more, docs/STACKING.md 7.8) is bounded by its own count instead.
     if (!(extra && extra.counted) && (s.movedThisTurn[side] || []).length >= maxMoves(s, side)) return 'three moves a turn at most';
     if (gm && !uncapped(side) && (s.movedThisTurn[side] || []).length >= EMERGENCY_MOVES) return 'the turn ran away';
+    if (gm && uncapped(side) && SIM_GUARD.moves && (s.movedThisTurn[side] || []).length >= SIM_GUARD.moves) return 'the turn ran away';
     const was = s.extra[side];
     s.extra[side] = Object.assign({}, extra, { armed: true });
     const any = legalMoves(s, side).length > 0;
@@ -1593,6 +1611,8 @@
     // that finds it free is armed, and counted against the turn's ceiling the first time it is granted.
     if (grantMode(s, side)) {
       const fresh = !extra.gid;
+      if (GRANT_HOOKS.shape) extra = GRANT_HOOKS.shape(s, side, extra);
+      if (fresh && GRANT_HOOKS.markLoop) GRANT_HOOKS.markLoop(s, side, extra);
       extra = GRANT_HOOKS.decorate(s, side, extra);
       const cur = s.extra[side];
       if (cur && (cur.armed || cur.primed)) return GRANT_HOOKS.queue(s, side, extra);
@@ -4562,7 +4582,7 @@
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
     MANY, copies, quirkCount, quirkN, uncapped, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, PIECE_MODS, barAction, actionBarred, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
-    PRIVATE_MEMO, PUBLIC_MARKS, GRANT_HOOKS, IDENTITY_FIELDS, grantMode, EMERGENCY_MOVES, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
+    PRIVATE_MEMO, PUBLIC_MARKS, GRANT_HOOKS, IDENTITY_FIELDS, grantMode, EMERGENCY_MOVES, SIM_GUARD, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, floodSanity, floodHigh, floodLucid, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, burrowPairs, mouthJoined, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
