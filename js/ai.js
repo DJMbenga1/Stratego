@@ -756,7 +756,7 @@
   }
   /* The answers among those held that can change a score in this position (for the end card's 'How they played', which
    * must say only what they did): a face answer needs a face from the start that their own marks doubt (the face term
-   * reads only doubted faces, and only the Wreckers’ False Light makes Deduce doubt one); a guard answer needs their Volume standing,
+   * reads only doubted faces: the Wreckers’ False Light makes Deduce doubt one, disguises make their own marks, faceDoubt); a guard answer needs their Volume standing,
    * and the Shaft's needs it beside water. Read from their own view and their own marks only. */
   function answersActing(view, side, belief) {
     const held = answersHeld(view, side), me = view.side;

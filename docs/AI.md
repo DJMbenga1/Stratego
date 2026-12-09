@@ -122,6 +122,8 @@ The design below was written against an older commit; this section is the record
 | the Volume's shield (`SHIELD`, combat rules, the horrors' own setup) | a raid's moves / mends / redraws | 2 (3 with the Hobnailed Boots and a Forward!) / 6 / 6 | measured: a first-turn raid could take the Volume in 40 of 240 setups (Floors I-VI, 40 each) before it, 4 after |
 | the Volume's defence (`VGUARD`, combat rules, from skill 1) | the player model's floor / a raider's prep / the approach / the race / its depth / a turn further | 0.35 / 0.5 / ×0.4 / ×0.3 / 3 turns / ×0.5 | first guess, then measured (HANDOFF.md); heavier weights left the horrors passive |
 | the read of your habits (`HABIT`, combat rules, every skill; skill 0 at half) | a kill / full activity / a menace / the counter's step / its wait / a wall's step / the rest's fear / a known piece / the share read from / a swarm from / to full over / the officers' pull to small prey / the hunted / a hunter / its step | as 2 moves / 4 / p(6 or 7) × activity ≥ 0.5 / 0.35 a square × the menace / 2 squares off where your piece beats it striking / 0.25 / danger ×(1 + 0.6 × the menace) / fallen, shown or marked one kind at 0.8, not a runner / 6 moves of their work / a share of 0.1 / 0.2 more / prey ×(1 + σ × p(1 to 3)) / your 2 busiest in their half at p(1 to 3) ≥ 0.6, not a likely runner / the nearest officer taking it at ≥ 0.7, one each / 0.4 a square × σ × p(1 to 3) | measured on the bot's play styles: plain play about even, a hard swarm won 37 → 30 of 40 (HANDOFF.md) |
+| the doubt of a face from the start (`DISGUISE`, every skill; js/ai.js `faceDoubt`) | a face's lie / with the Plaster Mask, for each pair of faces past the free disguises / at most | 0.85 × the free disguises, shared over the faces / 0.5 / 0.95 | measured on the bot's disguised Volume: calibration and fights (HANDOFF.md) |
+| the 1's worth while your 7 lives (`ONE_WORTH`, combat rules; js/ai.js `makeValuer`, the search's `worthIn`) | the worth | 6 (4 under the classic rules) | measured (HANDOFF.md) |
 | twists (P5) | before its own shuffle / a mend within / a piece a twist named / a loss that wakes it / a kill that wakes the Mourner | cover 0 and +0.3 for a known piece / 2 moves: losses ×0.8 / +0.4 at EV ≥ 0 / ×0.7 / +0.5 × the chance of killing a mover | design for the first three; the wake terms are new |
 | signatures (P5) | the Jemmy spent / a strapped piece / the Kennel's waiting pieces | cover ×0.85 off the back row / guards nothing / count as movers left | answers public signatures |
 | temper (P8) | draw, Floors I-VI (ordinary fights and elites) | hungry 0.40, 0.30, 0.26, 0.24, 0.22, 0.20; patient 0.40, 0.30, 0.26, 0.24, 0.24, 0.24; searching 0.20, 0.26, 0.24, 0.24, 0.24, 0.24 (from skill 1); cunning 0, 0.14, 0.24, 0.28, 0.30, 0.32 (from skill 2) | first guess, shaped by the design ("Floor I is mostly Hungry and Patient"; the skill gates are the design's) |
@@ -491,6 +493,26 @@ shown as that kind; a kill counts as two moves) and the marks.
   piece, a disguised Volume, swung it); a push of the officers forward as well (their advance ×(1 + 0.6σ), hunters
   anywhere) cost them officers and fights (HANDOFF.md).
 - Never under the classic rules; the clue reads none of it (`AI.publicClue`). test/ai-habits.test.js.
+
+**Disguises doubted** (every skill, both rule sets; js/ai.js `faceDoubt`, `DISGUISE`). Your pencil marks (Deduce) trust a
+face shown from the start unless it contradicts something, and so did the horrors' marks: a Volume worn as a 7 was
+never one of the pieces they hunted (Floor II, where the bot wears that disguise in every fight: where their weighted
+chance of your Volume said 0.89 it was your Volume 52% of the time, and where their marks were sure, 73%; their 24 hunts
+of a hidden piece found it twice). Their marks now doubt it themselves, from your public rules alone (`view.mods`: your
+free disguises, the Plaster Mask, the Leaf of the Forty-first Volume), and your marks are untouched:
+- Each face from the start lies with chance 0.85 × your free disguises (with the Plaster Mask, 0.5 more for each pair of
+  faces past them, the other of the pair its price), shared over your faces less the ones the Leaf shows true, at most
+  0.95. A face of the Volume is never doubted (only the Wreckers' False Light may wear one, and Deduce doubts those).
+- The marks are a mix of hypotheses: every face true; each face alone a lie (a hidden piece of any other kind: a
+  disguise never wears its own); and, where two may lie, every face a lie. A hypothesis the marks cannot keep is dropped.
+- A face read so is marked doubted, as the False Light's are, so everything that takes a doubted face for a hidden
+  piece does here too: the worlds of the search, the hunts, the answer to disguises (a cheap piece at the face first,
+  from skill 2, which no longer waits for the False Light), the end card's list of what they believed.
+- Measured: where their weighted chance of your Volume is 0.7 or more it is your Volume 94% of the time, and where the
+  marks are sure, every time. test/ai-review.test.js.
+
+**The 1's worth** (combat rules; `ONE_WORTH`): while your 7 lives, their 1 is worth 6 to them, not 4, so it is kept back
+from your runners and cheap trades (before, it fell to your runners in 17 of 80 Floor II fights). Classic play keeps 4.
 
 **The intention's clue** (combat rules, `intent`): on a public schedule the report carries one line, read from their
 temperament and public facts alone, never a hidden kind (`AI.publicClue`; the words are js/content.js `INTENT_CLUES`,
