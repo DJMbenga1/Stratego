@@ -276,6 +276,8 @@
     smokedMirror: 0, minersLamp: 0, curseTablet: 0,
     // The accessions (js/accessions.js, docs/ACCESSIONS.md): cards sealed in the register until their deed is done.
     shelfMark: 0, watchLamp: 0, restorersThread: 0, followersGlass: 0, mothWick: 0, soundingCane: 0, gallantryMedal: 0,
+    // The Spirit Trumpet, the Probe made a legendary relic (js/combat.js; the owner, 9 Dec 2026).
+    spiritTrumpet: 0,
     reapersLedger: 0, parleyFlag: 0, stackKey: 0, bookExchanges: 0, marshalBelow: 0, brokenColours: 0, copyistsGloves: 0,
     handOfGlory: 0, rentBook: 0, unpickersNeedle: 0, maresBridle: 0, twiceTold: 0,
     // The gates the horrors' side holds for a rite or relic of yours (js/rites.js, js/accessions.js; set by js/run.js).
@@ -3735,7 +3737,7 @@
       checkMaskContradictions(s, ev.notes);
       // span: the squares the move covered as the other side read it (a tunnel or a pack's step is one); attack: whether
       // it was an attack (Fleet runs again only after a run that did not attack).
-      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, defenderId: ev.attack?.defenderId, bodyguard: ev.attack?.bodyguard || null, backstab: !!ev.attack?.backstab, wasMask: ev.attack ? ev.wasMask || null : null, steamed: !!steamed, vault: !!legal.vault, diagonal: !!legal.diagonal, defWasRevealed: ev.attack ? !!ev.attack.defWasRevealed : null, playerEyeSights });
+      fire(s, 'afterMove', { side: me, mover: p, extra: spent ? Object.assign({}, spent) : null, span: dist, attack: !!ev.attack, clearedTrap: ev.attack?.defType === 'mine' && ev.attack.result === 'attacker', from, attackResult: ev.attack?.result, defeated: ev.attack?.defType, defenderId: ev.attack?.defenderId, bodyguard: ev.attack?.bodyguard || null, backstab: !!ev.attack?.backstab, wasMask: ev.attack ? ev.wasMask || null : null, steamed: !!steamed, vault: !!legal.vault, diagonal: !!legal.diagonal, defWasRevealed: ev.attack ? !!ev.attack.defWasRevealed : null, defMask: ev.attack ? ev.attack.defMask || null : null, playerEyeSights });
       s.lastMove = ev;
       s.history.push({ side: ev.side, pieceId: ev.pieceId, from, to, attack: ev.attack });
       // Forward!: the first of two moves keeps the turn, if another piece can make the second (the arm guard).

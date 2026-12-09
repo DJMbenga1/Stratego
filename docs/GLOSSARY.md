@@ -34,7 +34,7 @@ these things.
 | **turn** | one side's two actions | move (for the whole turn) |
 | **round** | your turn and theirs | |
 | **maneuver** | the turn's move that does not attack | |
-| **tactical action** | the turn's other action: a move, an attack, or an action button (a probe, a survey and the like) | turn action |
+| **tactical action** | the turn's other action: a move, an attack, or an action button (a survey and the like) | turn action |
 | **extra move** / **extra action** | a move or action a relic, ability or rule gives on top of the two | bonus move |
 | **fight** | one battle on one board | battle, combat, skirmish (except "Quick skirmish", the menu's single fight) |
 | **once a fight** / **once a turn** / **a copy** | how often | once per fight, per turn, per copy |

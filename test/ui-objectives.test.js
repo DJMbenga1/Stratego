@@ -681,7 +681,7 @@ test('Stay and Decline share Z and are never offered together: a side has one ar
   assert.ok(Engine.canAction(g, 'player', 'stay'));
   assert.ok(!Engine.canAction(g, 'player', 'decline'));
   // Exploitation's follow-up (optional: true).
-  g.extra.player = { armed: true, optional: true, src: 'exploit', lock: { not: [] }, noAttack: true, oneStep: true };
+  g.extra.player = { armed: true, optional: true, src: 'exploitation', lock: { not: [] }, noAttack: true, oneStep: true };
   assert.ok(!Engine.canAction(g, 'player', 'stay'));
   assert.ok(Engine.canAction(g, 'player', 'decline'));
 });
@@ -731,7 +731,7 @@ test('keys: no two controls on the screen share one, at Arrange or in battle; an
     await page.close();
 
     // The Storming Ladder’s step armed: Stay holds Z, and no Decline is offered; Exploitation's: Decline holds Z, and no Stay.
-    for (const [extra, shown, hidden] of [[{ stay: true, src: 'breakthrough' }, 'stay', 'decline'], [{ optional: true, src: 'exploit' }, 'decline', 'stay']]) {
+    for (const [extra, shown, hidden] of [[{ stay: true, src: 'breakthrough' }, 'stay', 'decline'], [{ optional: true, src: 'exploitation' }, 'decline', 'stay']]) {
       const r2 = descent(SEED.none);
       Run.beginFight(r2);
       const g2 = r2.fight.game;
@@ -874,7 +874,7 @@ test('key texts: every key an action\'s words name is the key its button shows, 
       await page.close();
     }
     // An extra move armed: Stay (the Storming Ladder’s step), Decline (Exploitation's follow-up), Stand down (Fleet's run again).
-    for (const [extra, shows] of [[{ stay: true, src: 'breakthrough' }, 'stay'], [{ optional: true, src: 'exploit' }, 'decline'], [{ standDown: true, src: 'fleet' }, 'standDown']]) {
+    for (const [extra, shows] of [[{ stay: true, src: 'breakthrough' }, 'stay'], [{ optional: true, src: 'exploitation' }, 'decline'], [{ standDown: true, src: 'fleet' }, 'standDown']]) {
       const run = deep('grandarmy');
       Run.beginFight(run);
       const g = run.fight.game;

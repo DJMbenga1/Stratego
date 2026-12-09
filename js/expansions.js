@@ -62,6 +62,9 @@
       { type: 'step', what: 'the piece that rose', banked: true });
     ability('perfectInstinct', { name: 'Perfect Instinct', text: 'Once a fight, when this piece is revealed, it keeps a Recon for later in the fight. Each copy adds one.' },
       { type: 'recon', what: 'the piece that was seen', banked: true });
+    // Exploitation, the base rule made an ability (the owner, 9 Dec 2026: "Exploitation could become a unit ability").
+    ability('exploitation', { name: 'Exploitation', text: 'Once a turn, when this piece attacks and destroys a horror that was already revealed, another piece of yours may step one square at once, without attacking. Decline (Z) passes it up. Each copy adds one a turn.' },
+      { type: 'step', what: 'another piece' });
 
     // Chain Scout: a Recon by its holder keeps another (called by the Recon draw in js/revisions.js and by the probe).
     Engine.afterRecon = function afterRecon(s, side, p, fx, list) {
@@ -162,6 +165,26 @@
           bankIt(s, side, fx, { src: 'perfectInstinct', type: 'recon', by: p.id });
           counted(s, side, pid('perfectInstinct', p), fx);
           return { ids: [p.id], data: { kind: 'instinct' }, seen: 'owner' };
+        },
+      },
+    });
+
+    /* ---------- Exploitation (an ability; the base rule it was, js/combat.js, before 9 Dec 2026) ----------
+     * When this piece destroys a horror already revealed (truly, not a face it wore: a disguise is no reveal), another
+     * piece of its side may step one square, without attacking: once a turn a copy. Not on a seized move (the Asylum
+     * moving a horror), and declined with Z, as the base rule was. A rule of its own, so the screen and the report name
+     * it (Exploitation, not "An ability"). */
+    defineRule({
+      id: 'exploitation', always: true,
+      on: {
+        afterMove(s, ctx, side, fx) {
+          const p = ctx.mover;
+          if (ctx.side !== side || !p || ctx.attackResult !== 'attacker' || !ctx.defWasRevealed || ctx.defMask || s.seizeHold) return;
+          const n = N(s, p, 'exploitation');
+          if (!n || count(s, side, pid('exploitation', p)).turn >= n || blocked(s, side, 'exploitation', ctx)) return;
+          fx.arm(side, { lock: { not: [p.id] }, oneStep: true, noAttack: true, src: 'exploitation', type: 'step', optional: true });
+          counted(s, side, pid('exploitation', p), fx);
+          return { ids: [p.id], data: { kind: 'exploitation' } };
         },
       },
     });
