@@ -1,7 +1,8 @@
 'use strict';
 /* The revised reward economy (the catalog's section 8, the flag rewardEconomy, docs/REWARD_ECONOMY.md), a base rule of
- * the game (the owner, 7 Dec 2026: every flag is a standard rule, played in every descent). In the base game an ordinary
- * victory deals no relic card, an elite and a master add a choice of three relics by their tables, the trader is the
+ * the game (the owner, 7 Dec 2026: every flag is a standard rule, played in every descent). In the base game ordinary
+ * wins alternate the army's development and a choice of three relics (the owner, 9 Dec 2026), an elite and a master
+ * add a choice of three relics by their tables, the trader is the
  * Antiquary with five or six relics, an unknown encounter sometimes leaves a curio, and no floor deals a rarity its
  * table holds at nothing, whatever pity, affinity, copies held or an empty pool would do. Saves keep the choices.
  * Under the classic rules (the flag named off) every draw is the one it was (test/fixtures/rewards-classic.json). */
@@ -69,22 +70,102 @@ test('the economy is a base rule: every descent plays it; it is off only by name
   assert.match(ui, /p\.antiquary \? 'The Antiquary' : 'The trader'/);
 });
 
-test('an ordinary victory develops the army: no relic card on its screen and no relic choice after it', () => {
+// Back to the map from a reward: each screen passed (an elite's development, then its relic choice).
+function leave(run) { for (let i = 0; i < 4 && run.screen === 'reward'; i++) Run.chooseReward(run, null); }
+// A won ordinary fight, elite or master on the opening row, again and again.
+function winAgain(run, kind) {
+  leave(run);
+  run.screen = 'map'; run.pending = null; run.map.rows[0][0].visited = false;
+  return winFight(run, kind);
+}
+
+test('ordinary wins alternate a piece and a relic: the first develops the army, the second offers three relics alone', () => {
+  // The owner, 9 Dec 2026 (docs/ARMY_PACE.md). A fresh descent has no ordinary win yet: the screen is the development.
   for (let seed = 1; seed <= 60; seed++) {
-    const run = fresh(seed, PARTIES[seed % PARTIES.length], 1 + seed % 6);
+    const act = 1 + seed % 6;
+    const run = fresh(seed, PARTIES[seed % PARTIES.length], act);
+    assert.equal(Run.relicWin(run), false);
     const cards = Run.battleRewardOptions(run, 'fight');
     assert.equal(relicCards(cards).length, 0, 'seed ' + seed);
     assert.ok(cards.length >= 2);
-    assert.deepEqual(Run.economySpoils(run, 'fight'), []);
+    assert.deepEqual(Run.economySpoils(run, 'fight'), [], 'an ordinary win never adds a second screen');
+    // An even count is a relic win: three different relics by the ordinary table, and nothing else.
+    run.stats.ordinaryWins = 2;
+    assert.ok(Run.relicWin(run));
+    const relics = Run.relicWinOptions(run);
+    assert.equal(relics.length, C.ECONOMY.ordinaryChoice);
+    assert.equal(C.ECONOMY.ordinaryChoice, 3);
+    assert.ok(relics.every(o => o.kind === 'relic'));
+    assert.equal(new Set(relics.map(o => o.id)).size, 3, 'three different relics');
+    assert.ok(relics.every(o => allowed('ordinary', act, o.id)), `seed ${seed} Floor ${act}`);
+    run.stats.ordinaryWins = 3;
+    assert.equal(Run.relicWin(run), false);
   }
+  // Through won fights: a piece, a relic, the elite both (its win leaves the count), a piece, a relic.
   const run = fresh(4, 'grandarmy', 1);
-  winFight(run, 'fight');
-  assert.equal(run.screen, 'reward');
-  assert.equal(relicCards(run.pending.options).length, 0);
-  assert.ok(!run.pending.spoils);
-  // The Patron’s Engraved Card still deals its rare cards from Floor III: a relic that deals cards keeps them.
-  const p = fresh(9, 'grandarmy', 3); p.relics.push('monstrous_patron');
-  if (C.RELICS.monstrous_patron) assert.ok(relicCards(Run.battleRewardOptions(p, 'fight')).some(o => o.patron));
+  const screens = [];
+  for (const kind of ['fight', 'fight', 'elite', 'fight', 'fight']) {
+    winAgain(run, kind);
+    assert.equal(run.screen, 'reward');
+    const p = run.pending;
+    screens.push(p.relicWin ? 'relics' : p.mixedReward ? 'army' + (p.spoils ? '+relics' : '') : '?');
+    if (p.relicWin) {
+      assert.equal(p.options.length, 3);
+      assert.ok(p.options.every(o => o.kind === 'relic'), 'a relic win shows relics alone');
+      assert.ok(p.victorySpoils && !p.mixedReward && !p.spoils);
+    } else assert.equal(relicCards(p.options).length, 0);
+  }
+  assert.deepEqual(screens, ['army', 'relics', 'army+relics', 'army', 'relics']);
+  assert.equal(run.stats.ordinaryWins, 4);
+  // A relic win is taken by one card, or passed for half the silver; its screen survives a save.
+  const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
+  assert.ok(saved.pending.relicWin);
+  assert.deepEqual(saved.pending.options.map(o => o.id), run.pending.options.map(o => o.id));
+  assert.equal(saved.stats.ordinaryWins, 4);
+  const pick = saved.pending.options[1].id, held = saved.relics.length;
+  assert.ok(Run.chooseReward(saved, 1));
+  assert.equal(saved.relics.length, held + 1);
+  assert.ok(saved.relics.includes(pick));
+  assert.equal(saved.screen, 'map');
+  const s0 = run.silver;
+  assert.equal(Run.takeSilver(run), Math.floor(C.TAKE_SILVER[0] / 2));
+  Run.chooseReward(run, null);
+  assert.equal(run.silver - s0, Math.floor(C.TAKE_SILVER[0] / 2));
+  assert.equal(run.screen, 'map');
+  // The Patron’s Engraved Card still deals its rare cards from Floor III, on either screen.
+  if (C.RELICS.monstrous_patron) {
+    const p = fresh(9, 'grandarmy', 3); p.relics.push('monstrous_patron');
+    assert.ok(relicCards(Run.battleRewardOptions(p, 'fight')).some(o => o.patron));
+    p.stats.ordinaryWins = 2;
+    assert.ok(Run.relicWinOptions(p).some(o => o.patron && rarity(o.id) === 'rare'));
+  }
+  // Under the classic rules every ordinary win develops the army, as it did.
+  const old = fresh(4, 'grandarmy', 1, ['-rewardEconomy']);
+  for (let i = 0; i < 2; i++) { winAgain(old, 'fight'); assert.ok(old.pending.mixedReward && !old.pending.relicWin); }
+  assert.equal(Run.relicWin(old), false);
+});
+
+test('an elite\'s relics lean higher than a relic win\'s: the elite\'s table opens the same rarities and weighs them up', () => {
+  const T = C.ECONOMY_ODDS;
+  for (let f = 0; f < 6; f++) {
+    assert.equal(T.elite[f].reduce((a, b) => a + b, 0), 100);
+    T.elite[f].forEach((w, i) => {
+      assert.equal(w > 0, T.ordinary[f][i] > 0, `Floor ${f + 1}: the elite's table opens what the ordinary opens`);
+    });
+    assert.ok(T.elite[f][0] < T.ordinary[f][0] && T.elite[f][0] > T.master[f][0], `Floor ${f + 1}: fewer commons than the ordinary, more than the master's`);
+  }
+  // Dealt: over many seeds an elite's cards stand above a relic win's on the same floor.
+  const rank = id => C.RARITIES.indexOf(rarity(id));
+  for (const act of [2, 4]) {
+    let e = 0, o = 0, ne = 0, no = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const a = fresh(seed, PARTIES[seed % PARTIES.length], act);
+      for (const c of Run.economySpoils(a, 'elite')) { e += rank(c.id); ne++; }
+      const b = fresh(seed, PARTIES[seed % PARTIES.length], act); b.stats.ordinaryWins = 2;
+      for (const c of Run.relicWinOptions(b)) { o += rank(c.id); no++; }
+    }
+    assert.ok(e / ne > o / no + 0.1, `Floor ${act}: elite ${(e / ne).toFixed(2)} against a relic win ${(o / no).toFixed(2)}`);
+  }
 });
 
 test('an elite adds a separate choice of three relics after its reward, taken by one card or for half the silver', () => {
@@ -94,7 +175,7 @@ test('an elite adds a separate choice of three relics after its reward, taken by
   const spoils = run.pending.spoils;
   assert.equal(spoils.length, 3);
   assert.equal(new Set(spoils.map(o => o.id)).size, 3, 'three different relics');
-  assert.ok(spoils.every(o => allowed('ordinary', 2, o.id)));
+  assert.ok(spoils.every(o => allowed('elite', 2, o.id)));
   // Passing the reward screen leads to the relic choice; taking a relic ends it.
   Run.chooseReward(run, null);
   assert.equal(run.screen, 'reward');
@@ -158,7 +239,9 @@ test('hard floor limits: no draw deals a rarity its table holds at nothing, what
     run.pity.rare = seed % 2 ? 99 : 0;
     if (seed % 3 === 0) for (const id of Run.relicPool(run, 'common').slice(0, 20)) run.relics.push(id, id);
     run.flags.complementDraw = 1;
-    for (const o of Run.economySpoils(run, 'elite')) { assert.ok(allowed('ordinary', act, o.id), `elite Floor ${act}: ${o.id} ${rarity(o.id)}`); if (rarity(o.id) === 'rare') rares++; }
+    for (const o of Run.economySpoils(run, 'elite')) { assert.ok(allowed('elite', act, o.id) && allowed('ordinary', act, o.id), `elite Floor ${act}: ${o.id} ${rarity(o.id)}`); if (rarity(o.id) === 'rare') rares++; }
+    run.stats.ordinaryWins = 2;
+    for (const o of Run.relicWinOptions(run)) if (!o.patron) assert.ok(allowed('ordinary', act, o.id), `relic win Floor ${act}: ${o.id} ${rarity(o.id)}`);
     if (act < 6) for (const o of Run.economySpoils(run, 'boss')) if (o.id) assert.ok(allowed('master', act, o.id), `master Floor ${act}: ${o.id} ${rarity(o.id)}`);
     Run.openShop(run);
     for (const o of run.pending.relics) if (!o.stolen) assert.ok(allowed('ordinary', act, o.id), `Antiquary Floor ${act}: ${o.id} ${rarity(o.id)}`);

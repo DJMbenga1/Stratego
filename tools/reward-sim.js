@@ -33,7 +33,7 @@ const FLOORS = C.ACTS.length;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 const RAR = C.RARITIES;
 const pct = (a, b) => (b ? (100 * a / b).toFixed(1) : '0.0');
-const tableOf = source => (source === 'master choice' || source === 'curio' || source === 'master card') ? 'master' : 'ordinary';
+const tableOf = source => (source === 'master choice' || source === 'curio' || source === 'master card') ? 'master' : source === 'elite choice' ? 'elite' : 'ordinary';
 const allowedBy = (table, act, rarity) => C.ECONOMY_ODDS[table][act - 1][RAR.indexOf(rarity)] > 0;
 // The kinds the report reads: action generation (the catalog's batch F, or tempo), strength (batch E, or elite) and
 // intelligence (batch D, or intel and probe).
@@ -74,8 +74,11 @@ function descent(arm, start, seed) {
         if (node.kind === 'boss' && act >= FLOORS) break;     // the last master gives no screen
         const kind = node.kind, p0 = run.pity.rare;
         const dyn = kind === 'boss' && act >= 3 && Run.relicCount(run, 'silver_dagger') > 0 && !run.relics.some(id => C.RELICS[id] && C.RELICS[id].evolution === 'silver_dagger');
-        const cards = Run.battleRewardOptions(run, kind).filter(o => o.kind === 'relic');
-        const spoils = Run.economySpoils(run, kind);
+        // An ordinary win alternates a piece and a relic (docs/ARMY_PACE.md): a relic win's screen is its choice of three.
+        if (kind === 'fight') run.stats.ordinaryWins = (run.stats.ordinaryWins || 0) + 1;
+        const relicWin = kind === 'fight' && Run.relicWin(run);
+        const cards = relicWin ? [] : Run.battleRewardOptions(run, kind).filter(o => o.kind === 'relic');
+        const spoils = relicWin ? Run.relicWinOptions(run) : Run.economySpoils(run, kind);
         const name = kind === 'fight' ? 'fight card' : kind === 'elite' ? 'elite card' : 'master card';
         const all = [];
         for (const o of cards) {
@@ -84,13 +87,13 @@ function descent(arm, start, seed) {
         }
         for (const o of spoils) {
           if (o.evolution) { all.push(o); continue; }
-          offer(act, kind === 'boss' ? 'master choice' : 'elite choice', o.id); all.push(o);
+          offer(act, o.patron ? 'patron card' : relicWin ? 'relic win' : kind === 'boss' ? 'master choice' : 'elite choice', o.id, { named: !!o.patron }); all.push(o);
         }
         if (dyn) { evo.eligible++; if (all.some(o => o.evolution)) evo.dealt++; }
         const rareDealt = all.some(o => o.id && C.RELICS[o.id].rarity === 'rare');
         if (p0 >= C.PITY_RARE && rareDealt) pity.fired++;
         pity.max = Math.max(pity.max, p0);
-        if (kind !== 'fight' || cards.length) pity.waits.push(p0);
+        if (kind !== 'fight' || cards.length || relicWin) pity.waits.push(p0);
         screens.push({ act, kind, relics: all.length });
         // The policy: the economy's choice first (its first card), else the screen's relic card.
         const pick = spoils[0] || cards.find(o => !o.patron) || cards[0];
@@ -233,7 +236,7 @@ function main() {
   L.push('## Rarity frequencies against the tables (economy on)');
   L.push('');
   L.push('Each cell: the share of cards dealt, and in brackets the table\'s weight. The weights are per draw; a share differs where a rarity\'s pool is small (copies held fade it) or empty (it falls to an allowed rarity). A master on Floor III deals a legendary first while none has been offered (legendary pity, and the tables offer none before Floor III), so its legendary share there stands well above 5; once a legendary is taken every legendary chance is halved (`C.LEGEND_TAKEN`). The Burglars\' fence, a rare the relic names, is left out of the Antiquary\'s rows.');
-  for (const [source, table, title] of [['elite choice', 'ordinary', 'An elite\'s choice of three'], ['master choice', 'master', 'A master\'s choice of three'], ['antiquary', 'ordinary', 'The Antiquary\'s shelf'], ['curio', 'master', 'The curio (unknown encounters)'], ['quartermaster', null, 'The Quartermaster (the find\'s odds, held to the floor\'s limits)']]) {
+  for (const [source, table, title] of [['relic win', 'ordinary', 'A relic win\'s choice of three (every second ordinary win)'], ['elite choice', 'elite', 'An elite\'s choice of three'], ['master choice', 'master', 'A master\'s choice of three'], ['antiquary', 'ordinary', 'The Antiquary\'s shelf'], ['curio', 'master', 'The curio (unknown encounters)'], ['quartermaster', null, 'The Quartermaster (the find\'s odds, held to the floor\'s limits)']]) {
     L.push('');
     L.push(`### ${title}`);
     L.push('');

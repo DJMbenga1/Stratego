@@ -2,7 +2,7 @@
 /* The army's pace (docs/ARMY_PACE.md): how fast pieces and relics come, floor by floor.
  *
  *   node tools/army-pace.js [--seeds 30] [--floors 2] [--path fights|random] [--policy piece|mixed|relic]
- *                           [--design today|every|half|big|masters]
+ *                           [--design alternate|before|every|half|early|big|masters] [--reset]
  *
  * Walks the real maps of Floors I to --floors (Run.generateMap, Run.enterNode) for every expedition, wins every fight and
  * deals each room's screens with the run's own functions (battleRewardOptions, economySpoils, recruitRoomOffers, the
@@ -15,16 +15,16 @@
  *   takes a piece from each screen that offers one (the smart bot does, 119 of 124 drafts), the first relic of each relic
  *   choice, and the cheapest relic at the Antiquary when the purse allows. Events' own pieces, the trader's pieces and
  *   each expedition's own growth are not dealt.
- * --design models where pieces are offered, once ordinary wins deal a relic (the owner, 9 Dec 2026). Every design but
- *   today puts a relic card, drawn as the elite's are, on an ordinary win's screen beside its training card, and shows
- *   at most one piece card on a screen:
- *     today    the game now: two pieces and a training card on every win, no relic on an ordinary win;
+ * --design models where pieces are offered. alternate (the default) is the game since 9 Dec 2026, dealt by the run's own
+ *   Run.relicWin and Run.relicWinOptions. Every other design but before puts a relic card, drawn by the ordinary table,
+ *   on an ordinary win's screen beside its training card, and shows at most one piece card on a screen:
+ *     before   the game until 9 Dec 2026: two pieces and a training card on every win, no relic on an ordinary win;
  *     every    a piece on every win (idea A1; --a1 is the same);
  *     half     a piece on every other ordinary win, and on every elite and master;
  *     early    a piece on every win on Floor I, then only from elites, masters and recruit rooms;
- *     alternate the owner's (9 Dec 2026): ordinary wins alternate, a piece, then a relic, then a piece (the count runs
- *              through the descent; --reset starts each floor with a piece); an ordinary win gives one or the other,
- *              never both; elites and masters give both (their piece screen, then their relic choice, as now);
+ *     alternate the game (the owner, 9 Dec 2026): ordinary wins alternate, a piece, then a choice of three relics,
+ *              then a piece (the count runs through the descent; --reset starts each floor with a piece, a model only);
+ *              an ordinary win gives one or the other, never both; elites and masters give both;
  *     big      pieces only from elites, masters and recruit rooms (idea A2);
  *     masters  pieces only from masters and recruit rooms.
  *   Where an ordinary screen holds no piece, its third card is a second relic. The elite's and the master's relic
@@ -40,12 +40,12 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
 const SEEDS = Math.max(1, +arg('seeds', 30) | 0), PATH = arg('path', 'fights'), POLICY = arg('policy', 'piece');
 const FLOORS = Math.max(1, Math.min(C.ACTS.length, +arg('floors', 2) | 0));
-const DESIGN = argv.includes('--a1') ? 'every' : arg('design', 'today');
-if (!['today', 'every', 'half', 'early', 'alternate', 'big', 'masters'].includes(DESIGN)) throw new Error('--design: today, every, half, early, alternate, big or masters');
+const DESIGN = argv.includes('--a1') ? 'every' : arg('design', 'alternate') === 'today' ? 'before' : arg('design', 'alternate');
+if (!['before', 'every', 'half', 'early', 'alternate', 'big', 'masters'].includes(DESIGN)) throw new Error('--design: alternate, before, every, half, early, big or masters');
 const RESET = argv.includes('--reset');
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 // Whether a victory's screen holds a piece card under the design (n: the ordinary wins so far, this one counted).
-const offersPiece = (kind, n, act) => DESIGN === 'today' || DESIGN === 'every' || (DESIGN === 'half' && (kind !== 'fight' || n % 2 === 1))
+const offersPiece = (kind, n, act) => DESIGN === 'before' || DESIGN === 'every' || (DESIGN === 'half' && (kind !== 'fight' || n % 2 === 1))
   || (DESIGN === 'early' && (kind !== 'fight' || act === 1)) || (DESIGN === 'alternate' && (kind !== 'fight' || n % 2 === 1)) || (DESIGN === 'big' && kind !== 'fight') || (DESIGN === 'masters' && kind === 'boss');
 const PARTIES = Object.keys(C.STARTS).filter(id => id !== 'library');
 const FIGHTS = ['fight', 'elite', 'boss'];
@@ -59,7 +59,7 @@ function descent(start, seed) {
   const takesPiece = relicCard => !relicCard || POLICY === 'piece' || (POLICY === 'mixed' && run.army.length <= lastHost);
   for (let act = 1; act <= FLOORS; act++) {
     if (act > 1) { run.act = act; run.map = Run.generateMap(run); run.pos = null; }
-    if (RESET) ordinary = 0;
+    if (RESET) { ordinary = 0; run.stats.ordinaryWins = 0; }
     run.screen = 'map';
     for (let guard = 0; guard < 20; guard++) {
       const ids = Run.availableNodes(run);
@@ -75,16 +75,19 @@ function descent(start, seed) {
         fights.push({ act, kind, roster: run.army.length, field: Math.min(run.army.length, Run.fieldCap(run), 13), host: lastHost, relics: run.relics.length });
         run.fight = null; run.screen = 'map';
         if (kind === 'boss' && act >= C.ACTS.length) break;   // the Floor VI master ends the descent: no screen
-        if (kind === 'fight') ordinary++;
+        if (kind === 'fight') { ordinary++; run.stats.ordinaryWins = ordinary; }
         Run.silver(run, kind === 'boss' ? C.SILVER.boss : kind === 'elite' ? 31 : 18);
         const opts = Run.battleRewardOptions(run, kind);
-        const piece = offersPiece(kind, ordinary, act);
-        // Under alternate a piece win holds no relic card; a relic win holds the relic (and a second one beside it).
-        const relicCard = DESIGN !== 'today' && kind === 'fight' && !(DESIGN === 'alternate' && piece) ? Run.relicDraw(run, 'elite', { affinity: true }) : null;
-        const second = relicCard && !piece ? Run.relicDraw(run, 'elite', { not: [relicCard] }) : null;
+        // The game's alternation deals a relic win by its own functions; the other designs are models.
+        const game = DESIGN === 'alternate' && !RESET;
+        const piece = game ? !(kind === 'fight' && Run.relicWin(run)) : offersPiece(kind, ordinary, act);
+        const choice = game && !piece ? Run.relicWinOptions(run) : null;
+        const relicCard = choice ? (choice[0] && choice[0].id) || null
+          : DESIGN !== 'before' && kind === 'fight' && !(DESIGN === 'alternate' && piece) ? Run.relicDraw(run, 'lane', { table: 'ordinary', affinity: true }) : null;
+        const more = choice ? choice.length - 1 : relicCard && !piece ? 1 : 0;
         const units = piece ? opts.filter(o => o.kind === 'unit') : [];
-        shown.screens++; shown.pieces += DESIGN === 'today' ? units.length : Math.min(1, units.length);
-        if (relicCard) { shown.relics += second ? 2 : 1; shown.relicScreens++; }
+        shown.screens++; shown.pieces += DESIGN === 'before' || game ? units.length : Math.min(1, units.length);
+        if (relicCard) { shown.relics += 1 + more; shown.relicScreens++; }
         const unit = units.find(o => !o.sanity), drill = opts.find(o => o.kind !== 'unit' && o.kind !== 'relic');
         if (unit && takesPiece(relicCard)) { if (Run.takeOffer(run, unit)) got[kind]++; }
         else if (relicCard) { Run.giveRelic(run, relicCard); relics.fight++; }

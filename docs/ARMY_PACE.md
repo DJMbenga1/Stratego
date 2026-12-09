@@ -3,7 +3,9 @@
 The owner, 9 Dec 2026: "players are getting soldiers way too fast and not enough relics, so in the Floor I and II fights
 a lot of soldiers just stand around and you're inundated with more and more soldiers."
 
-This page measures that, names the causes in the code, and proposes ideas. Nothing here is built yet.
+This page measures that, names the causes in the code, and proposes ideas. **Built the same day** (see "Built" at the
+end): ordinary wins alternate a piece and a choice of three relics, and elites draw by a richer table. Until that
+section, "today" means the game before it, which `node tools/army-pace.js --design before` reproduces.
 
 ## What the numbers say
 
@@ -151,7 +153,7 @@ piece, its third card is a second relic.
 
 | Design | Roster at the masters of Floors II, III, VI | You field at the Floor II master (horrors 8.5) | The field fills | Bench at the Floor VI master | Relics, end of Floor VI |
 | --- | --- | ---: | --- | ---: | ---: |
-| **today**: two pieces on every win | 12.0, 15.7, 29.1 | 11.6 | Floor III | 16.8 | 12.6 |
+| **before** (today): two pieces on every win | 12.0, 15.7, 29.1 | 11.6 | Floor III | 16.8 | 12.6 |
 | **every** (A1): a piece on every win | 12.0, 15.7, 28.9 | 11.6 | Floor III | 16.6 | 12.7 |
 | **every**, a player who takes the piece only while outnumbered | 10.1, 12.1, 18.3 | 10.1 | Floor IV | 6.0 | 23.5 |
 | **half**: a piece on every other ordinary win, every elite and master | 10.6, 13.4, 23.2 | 10.5 | Floor III | 10.9 | 18.5 |
@@ -213,9 +215,10 @@ three kept above it, or three), and whether a fight's room shows which it will g
 
 ## How this was measured
 
-`node tools/army-pace.js` (the tables above; `--design every --policy piece|mixed|relic` for A1's rows, `--path
-random` for a path that takes any room, `--floors 6 --design today|every|half|early|alternate|big|masters` for the whole descent, `--reset` to start each
-floor's alternation with a piece). It walks the real maps with `Run.newRun`, `Run.generateMap`, `Run.enterNode`,
+`node tools/army-pace.js` (the first tables with `--design before`; `--design every --policy piece|mixed|relic` for
+A1's rows, `--path random` for a path that takes any room, `--floors 6 --design alternate|before|every|half|early|big|masters`
+for the whole descent, `--reset` to start each floor's alternation with a piece). With no `--design` it plays the game
+as it is, the alternation dealt by `Run.relicWin` and `Run.relicWinOptions`. It walks the real maps with `Run.newRun`, `Run.generateMap`, `Run.enterNode`,
 `Run.battleRewardOptions`, `Run.economySpoils`, `Run.takeOffer` and `Run.relicDraw`: seeds 1 to 30 of each
 expedition, Terror 0, every accession open. The horrors are the host each room deals (`Run.hostFor`), less the Volume;
 your field and theirs count traps. A1 is modelled by drawing the relic card with `Run.relicDraw(run, 'elite', {
@@ -225,3 +228,23 @@ stopped), each stopped at Floor III, the expedition by seed.
 
 What it does not show: whether any of this is fun. The walk wins every fight; the bot loses often on Floor I, so its
 deeper numbers rest on a few descents.
+
+## Built (9 Dec 2026)
+
+The owner settled the alternation's details: a relic win offers **three relics, take one**; it shows **relics only**;
+**elites and masters lean to higher rarities**; and the map does not say which kind the next ordinary win gives.
+
+- **The alternation** (js/run.js): `endFight` counts each ordinary win in `run.stats.ordinaryWins`; `Run.relicWin` reads
+  an even count as a relic win, whose screen is `relicWinOptions`: three different relics by the ordinary table, the
+  first with affinity and the second complementing (the Patron’s Engraved Card adds its rares, as on any victory's
+  screen), taken by one card or passed for half the silver (`pending.relicWin`, `victorySpoils`). An odd count is the
+  army's development, as before. Elites and masters never count: they give their development and then their relics.
+  It is part of the revised reward economy (`rewardEconomy`), so the classic rules' rewards are what they were.
+- **The elite's table** (`C.ECONOMY_ODDS.elite`, js/content.js): between the ordinary and the master's, opening only
+  the rarities the ordinary table opens on each floor (Floor I 60 / 40 / 0 / 0 against the ordinary 80 / 20; Floor III
+  32 / 45 / 20 / 3 against 50 / 37 / 12 / 1). The master's table, already the richest, is unchanged.
+- **What it does** (`node tools/army-pace.js --floors 6`, the game's own functions): at the Floor II master you field
+  10.6 against 8.5 horrors with 5.3 relics; by the end of Floor VI the roster is 23.4 (29.1 before) and you hold 18.6
+  relics (12.6 before).
+- **Where it is written**: How to play (Your army, Relics), the README's rewards, docs/REWARD_ECONOMY.md (rules 1 and 2,
+  the tables), docs/REWARD_SIM.md (`node tools/reward-sim.js`), test/reward-economy.test.js.
