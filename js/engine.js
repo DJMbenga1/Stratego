@@ -3535,7 +3535,7 @@
   }
   /* Apply a move. Mutates state; returns an event describing what happened. */
   function applyMove(s, move, playerEyeSights = Infinity) {
-    if (s.phase !== 'battle') throw new Error('Not in battle');
+    if (s.phase !== 'battle') throw new Error('Not in a fight');
     ensureRuleState(s);
     // A pinned side may pass. Two passes in a row end the fight, scored by surviving strength.
     if (move && move.pass) {

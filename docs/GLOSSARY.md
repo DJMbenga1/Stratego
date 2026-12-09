@@ -21,9 +21,14 @@ these things.
 | **runner** | a 2 that runs any distance in a straight line | scout |
 | **rank** | 1 to 7; the higher rank wins. A bonus is "fights one rank higher" | strength, level |
 | **attack** | moving onto a piece of the other side | strike (except the Strike action), charge |
+| **clash** | an attack, seen from either piece in it: attacking or attacked | |
+| **striking 1** | a 1 attacking a 7, which it destroys; attacked, a 1 falls to anything. A 3 is "a 3" or "your 3" | assassin, sapper, miner |
+| **beside** | on one of the four squares next to a piece, never diagonal; "within two squares" counts steps | adjacent, nearby, neighbouring |
+| **of yours** / **your** | a piece on your side | friendly, ally, allied |
+| **friend** | a piece of the same side as the one named, in a rule either side may hold ("a friend beside it") | ally, comrade |
 | **destroy** / **fall** | what a winner does / what happens to the loser | defeat, kill, slay, beat, take |
 | **kills** | the count of horrors one of your pieces has destroyed | |
-| **revealed** / **hidden** | face up, both sides see its rank / face down | shown, exposed, identified, uncovered |
+| **revealed** / **hidden** | face up, both sides see its rank / face down | shown, exposed, identified, uncovered, face up (in rules) |
 | **learn** | one side finds out something of a hidden piece; the other side is not told, the piece stays hidden | see, spot, discover |
 | **draw back** | a losing attacker goes back to its square instead of falling; both pieces are revealed | withdraw, retreat |
 | **turn** | one side's two actions | move (for the whole turn) |

@@ -34,8 +34,8 @@ Lullaby on the screen. The code is in section 19.
 - **Every rule is public.** Each is a side mod of its own id, set on both sides alike (forward ranks and intentions on
   the horrors only). Both views print them, the horrors' sampled worlds carry them, and a save keeps them. Their
   state lives in the game's memo, which both sides see, so nothing hidden is ever kept there.
-- **Where a player reads them:** How to play (H), its Rules page and its Tips page; Fight rules (T), under "The turn
-  and the field" (the condition first, then the objective, then the rules); and the fight's plaques before it starts.
+- **Where a player reads them:** How to play (H), its Rules page (the basics) and its Glossary; Fight rules (T), under "This
+  fight" (the condition first, then the objective, then the usual rules named in one row); and the fight's plaques before it starts.
 
 ## 2. The turn: two actions
 

@@ -158,7 +158,7 @@
         return { ids: [b.by], data: { kind: 'draw', src: b.src, type: b.type }, seen: 'owner' };
       },
     });
-    defineGrant('bank', { type: 'act', origin: 'rule', what: 'a soldier holding a banked action', banked: true });
+    defineGrant('bank', { type: 'act', origin: 'rule', what: 'a piece holding a banked action', banked: true });
 
     const REVISIONS = {};
     function revision(id, f) {
@@ -172,8 +172,8 @@
      * move, March (an action) primes it: if that move is not an attack, the same soldier moves again at once, no
      * attack (js/engine.js applyMove reads primed.same). */
     revision('forcedMarch', { relic: 'forced_march', name: 'The Hobnailed Boots: march on',
-      text: 'One more Forward! a fight. Twice a fight, before your turn’s first move, you may call a march: if that move is not an attack, the same soldier moves again at once, no attack. Each copy adds two marches.' });
-    defineGrant('forcedMarch', { type: 'move', origin: 'relic', what: 'the soldier that moved first' });
+      text: 'One more Forward! a fight. Twice a fight, before your turn’s first move, you may call a march: if that move is not an attack, the same piece moves again at once, no attack. Each copy adds two marches.' });
+    defineGrant('forcedMarch', { type: 'move', origin: 'relic', what: 'the piece that moved first' });
     defineAction({
       id: 'forcedMarch', key: 'Q', kind: 'free', held: m => !!(m && m.forcedMarch && m.xf_forcedMarch),
       canUse: (v, side) => !!v.mods[side].xf_forcedMarch && !!v.mods[side].forcedMarch && myTurn(v, side) && !slotTaken(v, side) && !(v.movedThisTurn[side] || []).length && Engine.grantOpen(v, side, 'forcedMarch', true) &&
@@ -191,14 +191,14 @@
      * another soldier, revealed or not, must attack a revealed horror (never the Volume). js/rules.js chainExtra reads
      * the flag. */
     revision('chainCommand', { relic: 'chain_of_command', name: 'The Signaller’s Flags: a strike',
-      text: 'Three times a fight, when one of your soldiers destroys a horror by attacking, another soldier that has not moved this turn may attack a revealed horror at once (never the Volume). Each copy adds three.' });
+      text: 'Three times a fight, when one of your pieces destroys a horror by attacking, another piece that has not moved this turn may attack a revealed horror at once (never a book). Each copy adds three.' });
 
     /* ---------- 3. The Black Powder ----------
      * Was: after an assassination, assassins beside the assassin fight higher on their next attack. Now: one of them
      * may strike at once; copies times the Silver Dagger's copies a fight. */
     revision('blackPowder', { relic: 'black_powder', name: 'The Black Powder: a second blade',
-      text: 'When your assassin destroys a horror above rank 1, another assassin beside it may attack at once. Once a fight for each copy (times the Silver Dagger’s copies).' });
-    defineGrant('blackPowder', { type: 'strike', origin: 'relic', what: 'an assassin beside the assassin' });
+      text: 'When your striking 1 destroys a horror above rank 1, another 1 of yours beside it may attack at once. Once a fight for each copy (times the Silver Dagger’s copies).' });
+    defineGrant('blackPowder', { type: 'strike', origin: 'relic', what: 'a 1 beside the striking 1' });
     defineRule({
       id: 'xBlackPowder', mod: 'xf_blackPowder',
       on: { afterMove(s, ctx, side, fx) {
@@ -218,8 +218,8 @@
      * attack wiped it). Now the bonus is the soldier's own (fixed for everyone, js/rules.js) and, once a turn a copy,
      * the winner may strike again at once if a horror stands beside it. */
     revision('bayonet', { relic: 'blood_on_bayonet', name: 'The Uncleaned Bayonet: strike again',
-      text: 'A soldier that wins an attack fights one rank higher on its next attack this turn, and may attack again at once if a horror stands beside it. Once a turn for each copy; each copy adds one rank.' });
-    defineGrant('bayonet', { type: 'strike', origin: 'relic', what: 'the soldier that won' });
+      text: 'A piece that wins an attack fights one rank higher on its next attack this turn, and may attack again at once if a horror stands beside it. Once a turn for each copy; each copy adds one rank.' });
+    defineGrant('bayonet', { type: 'strike', origin: 'relic', what: 'the piece that won' });
     defineRule({
       id: 'xBayonet', mod: 'xf_bayonet',
       on: { afterMove(s, ctx, side, fx) {
@@ -238,7 +238,7 @@
      * third attack won gives one soldier that has not moved this turn an action at once (a move or an attack). It still
      * gives back a spent Forward! when there is one. */
     revision('generalsWhistle', { relic: 'generals_whistle', name: 'General Ashby’s Whistle: a sounded order',
-      text: 'Every third attack you win, a soldier that has not moved this turn may move or attack at once, and a spent Forward! comes back. Each copy gives one more.' });
+      text: 'Every third attack you win, a piece that has not moved this turn may move or attack at once, and a spent Forward! comes back. Each copy gives one more.' });
     defineRule({
       id: 'xWhistle', mod: 'xf_generalsWhistle',
       on: { afterMove(s, ctx, side, fx) {
@@ -258,14 +258,14 @@
      * Was: a trap cleared arms a move by a soldier beside the one that cleared it. Now an Advance: that soldier moves,
      * then may attack. */
     revision('theOpening', { relic: 'the_opening', name: 'The Pathfinder’s Tape: through the breach',
-      text: 'When one of your soldiers clears a trap, a soldier beside it may move and then attack. Once a fight for each copy.' });
+      text: 'When one of your pieces clears a trap, a piece beside it may move and then attack. Once a fight for each copy.' });
 
     /* ---------- 7. The Curator’s Red Catalogue ----------
      * Was: every fourth horror revealed in combat banked a Forward!-like second move (taken before the turn's first).
      * Now: every third different horror identified (revealed by any means, or narrowed to one kind by what you know)
      * gives an action: Consult (X) at any point of your turn arms one move or attack by a soldier that has not moved. */
     revision('redCatalogue', { relic: 'red_catalogue', name: 'The Curator’s Red Catalogue: entries taken',
-      text: 'Every third different horror you identify (seen, or narrowed to one kind by what you know) is an entry: at any point of your turn, spend one so a soldier that has not moved this turn moves or attacks. Each copy adds one action an entry.' });
+      text: 'Every third different horror you identify (seen, or narrowed to one kind by what you know) is an entry: at any point of your turn, spend one so a piece that has not moved this turn moves or attacks. Each copy adds one action an entry.' });
     const identified = (s, side, q) => (q.revealed && q.seen !== 'start') || (!q.revealed && (() => {
       const out = (s.facts && s.facts[side] && s.facts[side][q.id]) || [];
       return Engine.TYPES.filter(t => out.indexOf(t) < 0).length === 1;
@@ -289,8 +289,8 @@
      * Was: an attacker fought one rank higher against a horror with three or more of your pieces around it. Now: when
      * such a horror is destroyed, another of the soldiers around it may attack at once. Once a turn a copy. */
     revision('killingField', { relic: 'killing_field', name: 'The Beaters’ Rattle: closing in',
-      text: 'When you destroy a horror with three or more of your pieces around it (the attacker counts), another of those soldiers may attack at once. Once a turn for each copy.' });
-    defineGrant('killingField', { type: 'strike', origin: 'relic', what: 'a soldier around the fallen horror' });
+      text: 'When you destroy a horror with three or more of your pieces around it (the attacker counts), another of those pieces may attack at once. Once a turn for each copy.' });
+    defineGrant('killingField', { type: 'strike', origin: 'relic', what: 'a piece around the fallen horror' });
     defineRule({
       id: 'xKillingField', mod: 'xf_killingField',
       on: { afterMove(s, ctx, side, fx) {
@@ -309,8 +309,8 @@
      * Was: an attacker with a friend directly behind it fought one rank higher. Now: when such an attack wins, the
      * friend behind may follow: one move, no attack. Once a turn a copy. */
     revision('spearhead', { relic: 'spearhead', name: 'The Column Drill-Book: the column follows',
-      text: 'When one of your soldiers wins an attack with a friendly soldier directly behind it, that soldier may follow: one move, no attack. Once a turn for each copy.' });
-    defineGrant('spearhead', { type: 'move', origin: 'relic', what: 'the soldier behind the attacker' });
+      text: 'When one of your pieces wins an attack with a piece of yours directly behind it, that piece may follow: one move, no attack. Once a turn for each copy.' });
+    defineGrant('spearhead', { type: 'move', origin: 'relic', what: 'the piece behind the attacker' });
     defineRule({
       id: 'xSpearhead', mod: 'xf_spearhead',
       on: { afterMove(s, ctx, side, fx) {
@@ -331,7 +331,7 @@
      * Was: ranks 1-3 beside a friendly 6 or 7 revealed in combat fought one rank higher. Now: a rank 1-3 that moves
      * away from such an officer without attacking may take one more step. Once a turn a copy. */
     revision('officersGuard', { relic: 'officers_guard', name: 'The Orderly’s Armband: sent forward',
-      text: 'When one of your ranks 1–3 moves without attacking from beside a friendly 6 or 7 revealed in combat, it may step one square more. Once a turn for each copy.' });
+      text: 'When one of your ranks 1–3 moves without attacking from beside a 6 or 7 of yours revealed by an attack, it may step one square more. Once a turn for each copy.' });
     defineGrant('officersGuard', { type: 'step', origin: 'relic', what: 'the rank 1–3 that moved' });
     defineRule({
       id: 'xOfficersGuard', mod: 'xf_officersGuard',
@@ -371,8 +371,8 @@
      * Was: when your mover fell, the nearest friendly mover fought higher on its next attack. Now: it banks a Strike
      * (taken with Draw on your turn). A soldier holds at most one banked Will a copy. */
     revision('lastWill', { relic: 'last_will', name: 'The Half-Signed Will: an errand for the fallen',
-      text: 'When one of your soldiers falls, the nearest friendly soldier keeps an attack for later: on any of your turns this fight it may attack at once. It holds one for each copy.' });
-    defineGrant('lastWill', { type: 'strike', origin: 'relic', what: 'the soldier nearest the fallen', banked: true });
+      text: 'When one of your pieces falls, the nearest piece of yours keeps an attack for later: on any of your turns this fight it may attack at once. It holds one for each copy.' });
+    defineGrant('lastWill', { type: 'strike', origin: 'relic', what: 'the piece nearest the fallen', banked: true });
     defineRule({
       id: 'xLastWill', mod: 'xf_lastWill',
       on: { killed(s, ctx, side, fx) {
@@ -389,29 +389,29 @@
      * Was: the neighbour chosen when the first fresh reserve arrives fights higher on its next attack. Now it banks one
      * Strike a copy (taken with Draw). js/rules.js's secondMuster action reads the flag. */
     revision('secondMuster', { relic: 'second_muster', name: 'The Sergeant’s Roll-Call Board: the new arrivals fall in',
-      text: 'When your first fresh reserve arrives each fight, choose a friendly soldier beside it before another of yours falls. It keeps an attack for later: on any of your turns this fight it may attack at once. Each copy adds one.' });
-    defineGrant('secondMuster', { type: 'strike', origin: 'relic', what: 'the soldier chosen beside the reserve', banked: true });
+      text: 'When your first fresh reserve arrives each fight, choose a piece of yours beside it before another of yours falls. It keeps an attack for later: on any of your turns this fight it may attack at once. Each copy adds one.' });
+    defineGrant('secondMuster', { type: 'strike', origin: 'relic', what: 'the piece chosen beside the reserve', banked: true });
 
     /* ---------- 14. The Broken Spring ----------
      * Was: instead of an engine's full-steam roll-on, one steam went to another engine (the roll-on was lost). Now the
      * transfer leaves the roll-on armed; once a roll. js/rules.js's brokenSpring action reads the flag. */
     revision('brokenSpring', { relic: 'broken_spring', name: 'The Broken Spring: a shared boiler',
-      text: 'When an engine rolls on at full steam, it may also pass one steam to another friendly engine within two squares, and still roll on. Each copy adds a square of reach.' });
+      text: 'When an engine rolls on at full steam, it may also pass one steam to another engine of yours within two squares, and still roll on. Each copy adds a square of reach.' });
 
     /* ---------- 15. The Watchman's Chalk ----------
      * Was: the first friendly mover to enter a cleared trap's marked square fought higher on its next attack. Now it may
      * attack at once on entering (on your turn), or banks the attack (when it entered on the other side's). */
     revision('watchChalk', { relic: 'watchmans_chalk', name: 'The Watchman’s Chalk: the marked door',
-      text: 'When a horror clears one of your traps, its square is marked until another of your pieces falls. The first friendly soldier to enter it may attack at once (or later, if it entered on the horrors’ turn). Each copy adds one.' });
-    defineGrant('watchChalk', { type: 'strike', origin: 'relic', what: 'the soldier on the chalk mark' });
+      text: 'When a horror clears one of your traps, its square is marked until another of your pieces falls. The first piece of yours to enter it may attack at once (or later, if it entered on the horrors’ turn). Each copy adds one.' });
+    defineGrant('watchChalk', { type: 'strike', origin: 'relic', what: 'the piece on the chalk mark' });
 
     /* ---------- 16. A Leaf of Obadiah’s Grammar ----------
      * Was: while every surviving horror mover was revealed in combat, your pieces fought one rank higher. Now: while
      * every surviving horror mover is identified (seen, or narrowed to one kind by what you know), the first move of
      * each of your turns is followed by a move, no attack, by another soldier. Each copy adds one. */
     revision('perfectReading', { relic: 'perfect_reading', name: 'A Leaf of Obadiah’s Grammar: the board laid bare',
-      text: 'While every surviving horror that moves is identified (seen, or narrowed to one kind by what you know), the first move of each of your turns is followed by a move, no attack, by another soldier. Each copy adds one.' });
-    defineGrant('perfectReading', { type: 'move', origin: 'relic', what: 'a soldier that has not moved', duringExtra: 'never' });
+      text: 'While every surviving horror that moves is identified (seen, or narrowed to one kind by what you know), the first move of each of your turns is followed by a move, no attack, by another piece. Each copy adds one.' });
+    defineGrant('perfectReading', { type: 'move', origin: 'relic', what: 'a piece that has not moved', duringExtra: 'never' });
     const allRead = (s, side) => {
       const left = s.pieces.filter(q => q.owner === opponent(side) && q.alive && INFO[q.type] && INFO[q.type].mover);
       return left.length > 0 && left.every(q => identified(s, side, q));
@@ -430,7 +430,7 @@
 
     /* ---------- 17. The Cape Hunt’s Game Book and 18. The Unmarked Casualty Return (silver at the end of a fight, js/run.js) ---------- */
     revision('grandHunt', { relic: 'grand_hunt', name: 'The Cape Hunt’s Game Book: the quarry taken',
-      text: 'Win a fight by taking the Volume or meeting its objective and earn 18 silver (each copy adds 18). Wiping out every horror earns nothing more.' });
+      text: 'Win a fight by taking their book or meeting its objective and earn 18 silver (each copy adds 18). Wiping out every horror earns nothing more.' });
     revision('perfectExpedition', { relic: 'perfect_expedition', name: 'The Unmarked Casualty Return: few graves',
       text: 'Win a fight losing at most one piece and earn 12 silver; losing none, 18 (each copy adds as much again).' });
     const huntPays = reason => reason === 'banner' || reason === 'breach' || reason === 'rout';
@@ -446,8 +446,8 @@
       text: 'When Steel draws your attacker back from a loss, it may step one square at once, without attacking.' });
     defineGrant('steelStep', { type: 'step', origin: 'signature', what: 'the steeled attacker that drew back' });
     proto('pressAdvantage', { name: 'Press the Advantage', party: 'grandarmy',
-      text: 'When the second move of a Forward! wins an attack, the soldier that made the first move may attack at once.' });
-    defineGrant('pressAdvantage', { type: 'strike', origin: 'doctrine', what: 'the soldier that made the Forward!’s first move' });
+      text: 'When the second move of a Forward! wins an attack, the piece that made the first move may attack at once.' });
+    defineGrant('pressAdvantage', { type: 'strike', origin: 'doctrine', what: 'the piece that made the Forward!’s first move' });
     defineRule({
       id: 'xGrandArmy', always: true,
       on: { afterMove(s, ctx, side, fx) {
@@ -496,8 +496,8 @@
     // The Watch: Sound the Alarm: a horror destroyed by a trap or the wire gives the nearest soldier a kept attack (three
     // a fight); Recover the Line: every third such kill returns one salvage part (two a fight).
     proto('soundAlarm', { name: 'Sound the Alarm', party: 'watch',
-      text: 'When a trap or the wire destroys a horror, the soldier nearest it keeps an attack for later in the fight. Three a fight.' });
-    defineGrant('soundAlarm', { type: 'strike', origin: 'doctrine', what: 'the soldier nearest the trap’s kill', banked: true });
+      text: 'When a trap or the wire destroys a horror, the piece nearest it keeps an attack for later in the fight. Three a fight.' });
+    defineGrant('soundAlarm', { type: 'strike', origin: 'doctrine', what: 'the piece nearest the trap’s kill', banked: true });
     proto('recoverLine', { name: 'Recover the Line', party: 'watch',
       text: 'Every third horror your traps or wire destroy returns one salvage part for a portable trap. Two a fight.' });
     defineRule({
@@ -569,7 +569,7 @@
      * kept for later: when a friend beside it falls, it keeps an attack (one held a copy), instead of a rank. */
     defineFlag('battleRhythm', { group: 'ability', name: 'Battle Rhythm: the second wind', replaces: true,
       text: 'After it wins two attacks in a row, it may attack again at once. Once a turn for each copy.' });
-    defineGrant('battleRhythm', { type: 'strike', origin: 'ability', what: 'the soldier in rhythm' });
+    defineGrant('battleRhythm', { type: 'strike', origin: 'ability', what: 'the piece in rhythm' });
     defineFlag('brotherhood', { group: 'ability', name: 'Brotherhood: an oath kept', replaces: true,
       text: 'When a friend beside it falls, it keeps an attack for later in the fight. It holds one for each copy.' });
     defineGrant('brotherhood', { type: 'strike', origin: 'ability', what: 'the sworn brother', banked: true });

@@ -371,5 +371,5 @@ test('the words: Forward!, Stand down, Stay, Fleet and the Shaft say the turn as
   // The Dig's Shaft: one of the turn's actions, not the whole turn.
   const shaft = C.STARTS.dig.signature.text;
   assert.ok(!/Uses your turn/.test(shaft), shaft);
-  assert.match(shaft, /One of your turn’s actions, once per fight\./);
+  assert.match(shaft, /One of your turn’s actions, once a fight\./);
 });

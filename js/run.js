@@ -984,8 +984,8 @@
   function saintWhy(run, uid) {
     if (!(effects(run).run.laughingSaint > (run.saintUsed || 0))) return 'The Laughing Saint has taken its due.';
     const u = run.army.find(x => x.uid === uid);
-    if (!u || !INFO[u.type].mover) return 'Only a soldier that moves.';
-    if (run.army.filter(x => INFO[x.type].mover).length <= 1) return 'Your last soldier that moves stays.';
+    if (!u || !INFO[u.type].mover) return 'Only a piece that moves.';
+    if (run.army.filter(x => INFO[x.type].mover).length <= 1) return 'Your last piece that moves stays.';
     const g = run.fight && run.fight.game;
     if (g && g.phase !== 'over' && g.pieces.some(p => p.owner === 'player' && p.unit === uid && p.alive)) return 'It is fighting.';
     return null;
@@ -1053,7 +1053,7 @@
   const flagOn = (run, flag) => !!(run.flags && run.flags[flag]);
   // The Regimental History’s Last Page: no soldier joins the roster again (a recruit, the trader's, an event's, a litter, the Reading Room's).
   const recruitBlocked = run => !!(run.lastPage && flagOn(run, 'lastPage'));
-  const LAST_PAGE_WHY = 'The Regimental History’s Last Page: no soldier joins you again.';
+  const LAST_PAGE_WHY = 'The Regimental History’s Last Page: no piece joins you again.';
   /* A relic taken (the catalog's batch G2, docs/RELIC_CATALOG.md): one you chose or bought, from a reward, the trader, a
    * find or an event. A copy a relic makes (giveRelic alone) is never taken, so nothing here feeds on its own output.
    * Returns the lines to show. */
@@ -1883,12 +1883,12 @@
     if (run.screen !== 'reading' || !run.pending.shelves[i] || run.pending.sold[i]) return 'This shelf is empty.';
     const card = run.pending.shelves[i];
     if (card.kind === 'mutation' && card.draft) {
-      if (!card.draft.some(id => mutationRecipients(run, id).length)) return 'No soldier of yours can take these now.';
+      if (!card.draft.some(id => mutationRecipients(run, id).length)) return 'No piece of yours can take these now.';
       if (pick != null) {
         const id = pick.id || pick;
         if (!card.draft.includes(id)) return 'Not on this shelf.';
-        if (!mutationRecipients(run, id).length) return 'No soldier of yours can take it now.';
-        if (pick.uid != null && !mutationRecipients(run, id).some(u => u.uid === pick.uid)) return 'That soldier cannot take it.';
+        if (!mutationRecipients(run, id).length) return 'No piece of yours can take it now.';
+        if (pick.uid != null && !mutationRecipients(run, id).some(u => u.uid === pick.uid)) return 'That piece cannot take it.';
       }
     } else if (card.kind === 'mutation' && !run.army.some(u => u.uid === card.uid && C.MUTATIONS[card.id].fits(u.type) && !u.quirks.includes(card.id))) return 'This role can no longer take the mutation.';
     if (card.kind === 'rite' && run.startId === 'order' && run.ritebook.includes(card.id) && !(card.form > storedForm(run, card.id))) return 'Already in the Tide-Book.';
@@ -2536,9 +2536,9 @@
     const front = Math.min(cap, frontFiles(encounterBoard(run)).length);
     if (jointed.length !== Math.min(front, total)) return 'Many-jointed pieces must fill the front row before they can wait on the bench.';
     // The Long Arm never fields on the back row: with the Many-jointed, no more than the front row holds.
-    if (jointed.length + units.filter(u => u.quirks.includes('longArm') && !u.quirks.includes('manyJointed')).length > front) return `The front row holds ${front}: Many-jointed and Long Arm soldiers cannot all stand on it.`;
+    if (jointed.length + units.filter(u => u.quirks.includes('longArm') && !u.quirks.includes('manyJointed')).length > front) return `The front row holds ${front}: Many-jointed and Long Arm pieces cannot all stand on it.`;
     if (units.some(u => relapses(run, u))) return 'An admitted horror has relapsed to the host.';
-    if (units.some(u => sitsOut(run, u))) return 'A soldier who sits out this fight is in the lineup.';
+    if (units.some(u => sitsOut(run, u))) return 'A piece who sits out this fight is in the lineup.';
     if (units.length > cap) return `${units.length} of ${cap}: take one out first`;
     const w = waveOf(run);
     if (w && units.filter(u => !waveOk(u, w)).length > cap - w.places) return `The Lowell Mill Bell: the extra places take ranks 1 to ${w.rank}, never a trap`;
@@ -3116,7 +3116,7 @@
     const pacts = C.relicCounts(run.pacts || []);
     const upkeep = Object.entries(pacts).reduce((n, [id, k]) => n + (C.PACTS[id] ? C.PACTS[id].upkeep * k : 0), 0);
     const out = [
-      ['Soldiers with a mutation', army.filter(u => muts(u).length).length],
+      ['Pieces with a mutation', army.filter(u => muts(u).length).length],
       ['Mutations held', held ? `${held} (${kinds.size} different)` : 0],
       ['Mutations taken this descent', A ? A.taken.length : 0],
       ['The Changed recruited', st.changed || 0],
@@ -4194,7 +4194,7 @@
     if (!(Engine.usesLeft(g, 'player', 'collectiveDelusion') > 0)) return 'Spent in this fight.';
     if (!Engine.mindLow(g)) return 'Only under half your sanity.';
     if (run.mode === 'run' && run.sanity <= delusionPrice(run)) return `It takes more than ${delusionPrice(run)} sanity.`;
-    if (!Engine.canAction(g, 'player', 'collectiveDelusion')) return 'No shown horror has two of your soldiers beside it.';
+    if (!Engine.canAction(g, 'player', 'collectiveDelusion')) return 'No revealed horror has two of your pieces beside it.';
     return null;
   }
   function seizeWhy(run) {
@@ -6407,7 +6407,7 @@
     if (run.screen !== 'tithe' || !run.pending || !run.pending.tithe) return 'Not at the stair.';
     const o = titheOptions(run).find(x => x.kind === kind);
     if (!o) return 'The house will not take that.';
-    if (o.choices && o.choices.indexOf(sub) < 0) return kind === 'relic' ? 'Choose a relic you hold.' : 'Choose a soldier.';
+    if (o.choices && o.choices.indexOf(sub) < 0) return kind === 'relic' ? 'Choose a relic you hold.' : 'Choose a piece.';
     return null;
   }
   function payTithe(run, kind, sub) {

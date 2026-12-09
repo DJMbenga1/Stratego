@@ -126,6 +126,9 @@
       ['Trap', 'Never moves. Destroys any piece that attacks it, except a 3, which clears it.'],
       ['Runner', 'A 2 that runs any distance in a straight line.'],
       ['Attack', 'Move onto a piece of the other side. Both are revealed; the higher rank wins.'],
+      ['Clash', 'An attack, seen from either piece in it: attacking or attacked.'],
+      ['Striking 1', 'A 1 that attacks a 7 destroys it. Attacked, a 1 falls to anything.'],
+      ['Beside', 'On one of the four squares next to a piece, never diagonal. “Within two squares” counts steps.'],
       ['Destroy, fall', 'The winner of an attack destroys the loser; the loser falls. A piece of yours that falls is back for the next fight.'],
       ['Kills', 'How many horrors one of your pieces has destroyed.'],
       ['Revealed, hidden', 'A revealed piece is face up: both sides see its rank. A hidden one is face down.'],
@@ -154,7 +157,7 @@
       ['Ability', 'A rule one piece carries: common, uncommon or rare.'],
       ['Copy', 'Each one of a relic or ability you hold. Copies stack: each adds to the first.'],
       ['Reading Room', 'A room that sells rites, mutations and Changed recruits for sanity.'],
-      ['Rite', 'Kept in your book of rites; read in a fight (V) at its printed price.'],
+      ['Rite', 'Read in a fight (V) for the sanity it prints.'],
       ['Mutation', 'An ability of the flesh, bought with sanity.'],
       ['Pact', 'A gift you keep while you pay its price in sanity when it falls due.'],
       ['Sanity', 'The purse you keep. Spent on Steel, rites and mutations; lost when your pieces fall.'],
@@ -1247,7 +1250,7 @@
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
   // The actions used at once with no target, each with what it does (the action bar's line).
   const ARTEFACT_SAYS = {
-    smokedMirror: 'Learn which row the horrors’ Volume stands on.',
+    smokedMirror: 'Learn which row their book stands on.',
     shelfMark: 'Your hidden pieces that have not moved trade places at random; the horrors forget what they knew of them.',
     watchLamp: 'Show the square of nine on their side that hides the most horrors.',
     followersGlass: 'Show the horror that moved last.',
@@ -1256,15 +1259,15 @@
   const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine', 'minersLamp', 'curseTablet', 'bridle'];
   const SIG_HINT = {
     bridle: ['The Mare’s Bridle: choose a lit horror. Their next move must be its move.'],
-    minersLamp: ['Choose a soldier of yours to lift the lamp. It is shown.'],
+    minersLamp: ['Choose a piece of yours to lift the lamp. It is revealed.'],
     curseTablet: ['Choose a horror to curse.'],
-    emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
-    secondMuster: ['Choose a soldier beside the arriving reserve.'],
+    emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an empty square beside it.'],
+    secondMuster: ['Choose a piece beside the arriving reserve.'],
     brokenSpring: ['Choose a nearby engine to receive one steam instead of the bonus move.'],
     specialistStep: ['Choose a specialist who has banked a step.', 'Choose a lit square for a free step.'],
     flywheel: ['Choose an engine with steam.', 'Choose a lit square for a free step.'],
     ruthlessPursuit: ['Choose a mover beside the horror that retreated.', 'Choose a lit square for a free step.'],
-    peoplesArmy: ['Choose a friendly mover.', 'Choose a lit empty square for a free step.'],
+    peoplesArmy: ['Choose a mover of yours.', 'Choose a lit empty square for a free step.'],
     demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
     burrow: ['Burrow: choose the 3.', 'Burrow: choose the shelving, the water, or the stone around the board beside it. Your 3 is revealed, and the turn passes. The second mouth joins the two. Either side may step through.'],
     shaft: ['Choose a piece next to a wall or water.', 'Choose a highlighted square to surface. This ends your turn.'],
@@ -1274,15 +1277,15 @@
     restraint: ['The Restraint: choose a lit horror to strap down until the other side loses another piece.'],
     authorise: ['Authorise committal: choose the lit horror. It is yours for the rest of the fight, for its sanity.'],
     declineCommittal: ['Decline committal: choose the lit horror. It stays theirs, and nothing is paid.'],
-    drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be shown.'],
+    drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be revealed.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
     // The action economy (js/revisions.js): a kept action, and Overdrive.
-    drawBanked: ['Choose a soldier holding a kept action.', 'Choose its lit square, or the soldier again for a kept attack.'],
+    drawBanked: ['Choose a piece holding a kept action.', 'Choose its lit square, or the piece again for a kept attack.'],
     overdrive: ['Overdrive: choose an engine at full steam. After your next move it moves or attacks again.'],
     // The revised catalog (js/catalog-relics.js).
-    forgottenFace: ['The Painted-Over Portrait: choose one of your shown soldiers to hide again.'],
+    forgottenFace: ['The Painted-Over Portrait: choose one of your revealed pieces to hide again.'],
     // The Watch's catalog relics (batch I7).
-    invisibleLabyrinth: ['The Watch-House Map: choose the soldier that sets the trap.', 'Choose a lit empty square beside it for the Bell Snare. It costs a salvage; you still make your move.'],
+    invisibleLabyrinth: ['The Watch-House Map: choose the piece that sets the trap.', 'Choose a lit empty square beside it for the Bell Snare. It costs a salvage; you still make your move.'],
     guillotine: ['The Wrenhaven Guillotine: choose a trap holding the wire.', 'Choose the lit square it steps to. The other trap steps with it, the wire cuts down every horror it ran across, and the turn passes.'],
   };
   // The prompts a flag changes (the action economy's second pass): the action keeps the turn's move.
@@ -1301,7 +1304,7 @@
     if (!T) return '';
     const G = (Engine.GRANT_SOURCES || {})[ex.src] || {};
     const one = ex.lock && ex.lock.only ? byId(ex.lock.only) : null;
-    const who = one ? `your ${nm('player', one.type)}` : G.what || 'a soldier';
+    const who = one ? `your ${nm('player', one.type)}` : G.what || 'a piece';
     const can = id => Engine.canAction(g, 'player', id);
     const pass = can('decline') ? ` Decline (${keys.decline || Engine.ACTIONS.decline.key}) passes it up.` : can('standDown') ? ` Stand down (${keys.standDown || Engine.ACTIONS.standDown.key}) passes it up.` : '';
     return `${C.RULE_NAMES[ex.src] || 'An earned action'}: ${T.name}, ${who}: ${T.text}${ex.attackOnly && !/attack only/.test(T.text) ? ', an attack only' : ''}.${pass}`;
@@ -1448,10 +1451,10 @@
   function pairPrompt(id) {
     if (ui.pairMode !== id) return '';
     const by = ui.pairBy && byId(ui.pairBy);
-    if (id === 'probe') return !by ? 'Choose the soldier that probes, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that probes it.';
-    if (id === 'parleyFlag') return !by ? 'Choose the hidden soldier that parleys, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that parleys with it.';
+    if (id === 'probe') return !by ? 'Choose the piece that probes, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the piece that probes it.';
+    if (id === 'parleyFlag') return !by ? 'Choose the hidden piece that parleys, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the piece that parleys with it.';
     if (id === 'rentBook') return by ? 'Choose the lit piece of theirs beside it: the two swap squares.' : 'Choose one of two pieces of theirs side by side.';
-    return by ? 'Choose the soldier beside it to trade squares with.' : 'Choose one of two soldiers side by side.';
+    return by ? 'Choose the piece beside it to trade squares with.' : 'Choose one of two pieces side by side.';
   }
   /* Two actions a turn, from your own view (the turn's actions are public): what is left of your turn once its first
    * action is taken ({ not: ids that acted, attack: whether the second may attack }), or null. An armed extra move
@@ -1485,7 +1488,7 @@
     if (!P || (!P.quiet && !P.stage)) return '';
     const st = Math.max(0, Math.min(4, P.stage | 0)), q = P.quiet | 0, T = Engine.PRESSURE || { warn: 4, wide: 6, narrow: 9, show: 12 };
     const at = st >= 4 ? 0 : [T.warn, T.wide, T.narrow, T.show][st];
-    const next = st >= 4 ? '' : ` At ${at}: ${['a warning', 'every disguise falls, and each side learns a group of four that holds the other’s book', 'every disguise falls, and the groups narrow to two', 'both books are shown'][st]}.`;
+    const next = st >= 4 ? '' : ` At ${at}: ${['a warning', 'every disguise falls, and each side learns a group of four that holds the other’s book', 'every disguise falls, and the groups narrow to two', 'both books are revealed'][st]}.`;
     // Deduction help on: how many quiet rounds are left before the next stage.
     const left = st < 4 && deduceMode() !== 'off' ? Math.max(1, at - q) : 0;
     const say = `Pressure: ${q} quiet round${q === 1 ? '' : 's'}.${next}${left ? ` ${left} more quiet round${left === 1 ? '' : 's'} to the next stage.` : ''}`;
@@ -1526,7 +1529,7 @@
     return `<span class="brk-chip${near.player || near.enemy ? ' near' : ''}" role="img" aria-label="${esc(say)}" title="${esc(say)}">${spr(C.RULE_ICON.rout || 'r_army', '', '')}${part('player', 'You')}<span class="sep" aria-hidden="true">·</span>${part('enemy', 'Them')}</span>`;
   }
   const breachWords = bm => (bm.edge === 'goal' ? ', their back row' : bm.edge === 'guard' ? ', your back row' : '')
-    + (bm.threat ? ', a horror stands on your back row' : '') + (bm.hold ? ', your soldier stands on their back row' : '');
+    + (bm.threat ? ', a horror stands on your back row' : '') + (bm.hold ? ', your piece stands on their back row' : '');
 
   /* ---------- Deduction help (marks or odds, off by default): the hunt for their book (docs/ENDGAME_AUDIT.md 9) ----------
    * From your own view and your own pencil marks only (Deduce on Engine.viewFor(g, 'player')), drawn as board marks. */
@@ -1982,7 +1985,7 @@
     if (ev.eyeSeen && ev.eyeSeen.length) add(`The Eye in the Wall sees your ${ev.eyeSeen.map(name).join(' and ')}.`);
     const boss = (run && run.fight && run.fight.boss) || (ui.lastFight && ui.lastFight.boss);
     const know = Array.isArray(ev.called) && ev.called.length > 1 ? 'them' : 'it';
-    if (ev.called) add(ev.climbed ? 'The Climber exposes your Lullaby.'
+    if (ev.called) add(ev.climbed ? 'The Climber reveals your book.'
       : boss === 'sleeper' ? `The Sleeper dreams your ${name(ev.called)} true: the horrors know ${know} now.`
       : boss === 'unpicker' ? `The Unpicker pulls a thread, and your ${name(ev.called)} ${know === 'it' ? 'comes' : 'come'} undone before the horrors.`
       : boss === 'mourner' ? `The Mourner turns her face to you, and knows your ${name(ev.called)} now.`
@@ -1990,7 +1993,7 @@
     const lamp = boss === 'mothmother' ? 'The moths go round with their lamp' : boss === 'mare' ? 'The Mare opens its eyes in the dark' : 'The Watchman’s lamp goes round';
     if (ev.lamped && ev.lamped.length) add(`${lamp}, and it finds your ${ev.lamped.map(name).join(' and ')}.`);
     else if (ev.lamped) add(`${lamp}, and finds nothing of yours still hidden.`, 'other');
-    if (ev.pursued) add(`The master’s pursuit exposes your ${name(ev.pursued)}.`);
+    if (ev.pursued) add(`The master’s pursuit reveals your ${name(ev.pursued)}.`);
     if (ev.followed && ev.followed !== ev.pursued) add(`The Follower comes on a step behind, and the horrors know your ${name(ev.followed)} now.`);
     if (ev.moths) add(`Moths come to the light, and they settle on your ${name(ev.moths)}.`);
     if (ev.litCorner) { const q = byId(ev.litCorner); add(`A candle at the corner of your chalk shows it: ${q ? articleFor(nm('enemy', q.type)) + ' ' + pl('enemy', q.type) : 'a horror'}.`); }
@@ -3265,7 +3268,7 @@
     for (const n of ev.notes) {
       const p = byId(n.id);
       if (n.kind !== 'maskBroken' || n.why === 'fight' || !p || p.owner !== 'player') continue;
-      items.push(line(n.why === 'move' ? `Your ${nm('player', p.type)} moved in a way its disguise couldn’t, and the disguise is gone.` : 'The horrors have seen the real thing: your disguise is exposed.', 'reveal', 'bad'));
+      items.push(line(n.why === 'move' ? `Your ${nm('player', p.type)} moved in a way its disguise couldn’t, and the disguise is gone.` : 'The horrors have seen the real thing: your disguise is revealed.', 'reveal', 'bad'));
     }
     if (ev.ambush) items.push(line(`Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`, 'other', 'good'));
     if (ev.deathSilver) items.push(line(`+${ev.deathSilver} silver for the fallen.`, 'other'));
@@ -4803,13 +4806,13 @@
     if (/^(Awake,|Wakes)/.test(x)) return x.split(':')[0].replace(/^Awake,/, 'Wakes');
     if (/^Asleep:/.test(x)) return 'While asleep';
     if (/^Its waking costs/.test(x)) return 'Sanity cost of waking';
-    if (/^Take its Volume by turn/.test(x)) return 'Turn ' + (x.match(/turn (\d+)/)?.[1] || '') + ' deadline';
+    if (/^Take its (Volume|book) by turn/.test(x)) return 'Turn ' + (x.match(/turn (\d+)/)?.[1] || '') + ' deadline';
     const periodic = x.match(/^Every (\d+\w*) turn/);
     if (periodic) {
       const effect = /comes back/.test(x) ? 'Resurrection' : /swap places/.test(x) ? 'Shuffle' : /lamp/.test(x) ? 'Lamp reveal' : /moved last/.test(x) ? 'Last mover revealed' : 'Reveal';
       return effect + ' · ' + periodic[1] + ' turn';
     }
-    if (/^Its Volume starts/.test(x)) return 'Guarded Volume';
+    if (/^Its (Volume|book) starts/.test(x)) return 'Guarded book';
     if (/^Its host copies/.test(x)) return 'Mirror army';
     if (/^Each time you lose sanity/.test(x)) return 'Grief reveals';
     if (/teaches it one of your pieces/.test(x)) return 'Relics feed grief';
@@ -4820,7 +4823,7 @@
     if (/win tied fights when they attack beside/.test(x)) return 'Pack tactics';
     if (/^Its .*win tied fights\./.test(x)) return 'Elite ties';
     if (/tunnel under/.test(x)) return 'Tunneling';
-    if (/^Its .*destroy your .*when they attack first/.test(x)) return 'Assassin advantage';
+    if (/^Its .*destroy your .*when they attack first/.test(x)) return 'First strike';
     if (/^Its disguises past/.test(x)) return 'Disguise cost';
     if (/^It starts the fight knowing/.test(x)) return 'Two known faces';
     const named = x.match(/^([^:.]{1,48}): /);
@@ -4919,7 +4922,7 @@
       if (b.kind === 'relic') return head + 'a relic, free';
       if (b.kind === 'covenant') return head + 'a mutation for this floor';
       if (b.kind === 'plan') return head + 'change a room of this floor';
-      if (b.kind === 'lesson') { const u = run.army.find(x => x.uid === b.uid); return head + `${u ? esc(Run.roleName(u)) : 'a soldier'} may learn an ability`; }
+      if (b.kind === 'lesson') { const u = run.army.find(x => x.uid === b.uid); return head + `${u ? esc(Run.roleName(u)) : 'a piece'} may learn an ability`; }
       const u = run.army.find(x => x.uid === b.uid);
       return head + `${u ? esc(Run.roleName(u)) : 'a recruit'} may take a mutation`;
     };
@@ -5294,7 +5297,7 @@
   }
   /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
   const MIND_WORD = { lucid: 'Lucid', steady: 'Steady', shaken: 'Shaken', broken: 'Broken' };
-  const MIND_SAY = { lucid: 'Three quarters of your limit or more.', steady: 'Nothing special.', shaken: 'One of your pieces starts each fight face up.', broken: 'Pieces start face up and every loss in a fight shows one more; no Steel.' };
+  const MIND_SAY = { lucid: 'Three quarters of your limit or more.', steady: 'Nothing special.', shaken: 'One of your pieces starts each fight revealed.', broken: 'Pieces start revealed and every loss in a fight shows one more; no Steel.' };
   function mindLines(g, f) {
     if (!run || run.mode !== 'run') return [];
     const P = Run.startOf(run) || {}, R = (P.run && P.run.toll) || null, fx = Run.effects(run).run;
@@ -5429,7 +5432,7 @@
     const vault = g.phase === 'battle' || g.phase === 'over' ? (Engine.vaultOf && Engine.vaultOf(g)) : null;
     const sea = r => !!(vault && vault.flooded.indexOf(r) >= 0), rippled = r => !!(vault && g.phase === 'battle' && vault.warned.indexOf(r) >= 0);
     const habits = {};
-    if (g.phase === 'deploy' && g.mods.player.ord_oldHabits && ordealsOn(g).some(o => o.id === 'oldHabits')) for (const e of g.oldSetup || []) habits[e.r + ',' + e.c] = { k: e.k, title: e.k.charAt(0) === 'r' ? 'rank ' + e.k.slice(1) : e.k === 'mine' ? 'a trap' : 'your Lullaby' };
+    if (g.phase === 'deploy' && g.mods.player.ord_oldHabits && ordealsOn(g).some(o => o.id === 'oldHabits')) for (const e of g.oldSetup || []) habits[e.r + ',' + e.c] = { k: e.k, title: e.k.charAt(0) === 'r' ? 'rank ' + e.k.slice(1) : e.k === 'mine' ? 'a trap' : 'your book' };
     // An Eye is drawn shut under the Hand Mirror (while it is not turned), and once a turned Eye has seen.
     const turner = Engine.eyesTurner(g), open = Engine.openEyes(g);
     const eyeShut = (r, c) => turner ? !open.some(([er, ec]) => er === r && ec === c) : !!g.mods.player.mirror;
@@ -5521,7 +5524,7 @@
         if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${!Engine.mouthJoined(g, r, c) ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
         if (!lake && rippled(r)) inner += `<span class="ripple" title="The sea takes this row at ${vault.next} losses">${spr('mk_ripple', '', '')}</span>`;
         // Candles for the Dead: a candle stub where a horror fell (public).
-        if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
+        if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are revealed">${spr('mk_candle', '', '')}</span>`;
         // Combat rules: the Forbidden Manuscript's square, a passage of the Shifting Shelves (public).
         const fmk = marks[r + ',' + c];
         const bm = bmarks[r + ',' + c];
@@ -5855,7 +5858,7 @@
         const debt = g.mods.player.maskDebt, free = Math.max(0, masks - used), owed = Engine.masksOwed(g, 'player');
         const p = ui.maskFor && byId(ui.maskFor);
         disguisePrompt = p ? 'Choose the rank this piece will appear to be.' : 'Choose a piece to disguise.';
-        if (debt) disguisePrompt += free ? ` ${free} free before a disguise exposes another piece.` : owed ? ` ${owed} of your pieces will be shown.` : ' Another disguise exposes one of your other pieces.';
+        if (debt) disguisePrompt += free ? ` ${free} free before a disguise reveals another piece.` : owed ? ` ${owed} of your pieces will be revealed.` : ' Another disguise reveals one of your other pieces.';
         if (p) {
           // Never the book's face, but under the Wreckers’ False Light a trap may wear it (Engine.canMask has the last word).
           const types = TYPES.filter(t => g.armies.player[t] && t !== p.type && (t !== 'banner' || (p.type === 'mine' && g.mods.player.falseColors)));
@@ -5932,7 +5935,7 @@
         const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
         const one = !!(sel && sel.owner === 'player' && INFO[sel.type] && INFO[sel.type].mover && INFO[sel.type].rank === 1);
         const on = one && Engine.crowned(g, sel);
-        actions.push(fightAction('falseKing', on ? 'Uncrown' : 'Crown', { icon: 'r_false_king', key: 'T', pressed: !!on, disabled: !one, why: one ? '' : 'Select one of your rank 1 soldiers to crown it.' }));
+        actions.push(fightAction('falseKing', on ? 'Uncrown' : 'Crown', { icon: 'r_false_king', key: 'T', pressed: !!on, disabled: !one, why: one ? '' : 'Select one of your rank 1 pieces to crown it.' }));
       }
       // The Poacher's Glove (P, js/catalog-relics.js): choose the selected trap, or let it go.
       if (g.mods.player.poachersGlove) {
@@ -5949,7 +5952,7 @@
         const ok = !!(sel && sel.owner === 'player' && INFO[sel.type] && INFO[sel.type].mover);
         const ids = (g.memo && g.memo.player && g.memo.player[id] && g.memo.player[id].ids) || [];
         const on = ok && ids.indexOf(sel.id) >= 0;
-        actions.push(fightAction(id, on ? off1 : on1, { icon, key, pressed: !!on, disabled: !ok, why: ok ? '' : 'Select one of your soldiers to choose it.' }));
+        actions.push(fightAction(id, on ? off1 : on1, { icon, key, pressed: !!on, disabled: !ok, why: ok ? '' : 'Select one of your pieces to choose it.' }));
       }
       // The Spring-Latched Firebox (R, an evolution of the Broken Spring's): the selected engine is a furnace, or let go.
       if (g.mods.player.centralFurnace) {
@@ -5963,7 +5966,7 @@
         const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
         const ok = !!(sel && sel.owner === 'player' && INFO[sel.type] && INFO[sel.type].mover);
         const pair = ok && Engine.reliquaryOf(g, 'player').pairs.find(x => x.at === sel.id);
-        actions.push(fightAction('reliquary', pair ? C.RULE_NAMES[pair.key] || pair.key : 'Reliquary', { icon: 'r_reliquary_flesh', key: 'Z', pressed: !!pair, disabled: !ok, why: ok ? 'Lay a rank relic on this soldier: twice for it, nothing for the rest.' : 'Select one of your soldiers to lay a relic on it.' }));
+        actions.push(fightAction('reliquary', pair ? C.RULE_NAMES[pair.key] || pair.key : 'Reliquary', { icon: 'r_reliquary_flesh', key: 'Z', pressed: !!pair, disabled: !ok, why: ok ? 'Lay a rank relic on this piece: twice for it, nothing for the rest.' : 'Select one of your pieces to lay a relic on it.' }));
       }
       // The Speaker’s Gavel (L, js/catalog-relics.js): the motion cycles through its three offers.
       const motion = g.mods.player.parliamentFools && g.memo && g.memo.player && g.memo.player.parliament;
@@ -6012,7 +6015,7 @@
           const active = ui.pairMode === A.id, can = myTurn && Engine.canAction(g, 'player', A.id);
           acts.push(fightAction('pair', C.RULE_NAMES[A.id] || A.id, { id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: A.id === 'probe',
             active, pressed: active, disabled: !can && !active, uses: A.id === 'swap' ? null : uses[A.id] || 0, prompt: pairPrompt(A.id),
-            why: A.id === 'parleyFlag' ? 'Show one of your hidden soldiers; learn how a hidden horror beside it compares with it.'
+            why: A.id === 'parleyFlag' ? 'Show one of your hidden pieces; learn how a hidden horror beside it compares with it.'
               : A.id === 'rentBook' ? 'Swap two of their pieces that stand side by side. Earned for every 2 they lose.' : undefined }));
           continue;
         }
@@ -6139,12 +6142,12 @@
           const why = run.mode === 'run' ? Run.delusionWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
             uses: Engine.usesLeft(g, 'player', A.id), cost: run.mode === 'run' ? `${Run.delusionPrice(run)} sanity` : '',
-            why: why || 'Strap down every shown horror with two of your soldiers beside it, until its army loses another piece.' }));
+            why: why || 'Strap down every revealed horror with two of your pieces beside it, until its army loses another piece.' }));
         } else if (A.id === 'otherVoice') {
           // The Night-Ward Speaking Tube (the revised catalog): one more move or attack, for its sanity.
           const why = run.mode === 'run' ? Run.otherVoiceWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
-            cost: run.mode === 'run' ? `${Run.OTHER_VOICE} sanity` : '', why: why || 'One more move or attack by any soldier.' }));
+            cost: run.mode === 'run' ? `${Run.OTHER_VOICE} sanity` : '', why: why || 'One more move or attack by any piece.' }));
         } else if (A.id === 'movingEarth') {
           // The Pencilled Plan (the revised catalog, batch I2): each kept move of the earth, used on the board.
           const left = Engine.earthOf(g, 'player').banked, can = myTurn && Engine.canAction(g, 'player', A.id) && earthTargets().length > 0;
@@ -6161,9 +6164,9 @@
           const asking = !!(t && ui.exchangeAsk);
           acts.push(fightAction('exchange', asking ? `Give up ${nm('player', giveU ? giveU.type : 'runner')}?` : t ? `Exchange for ${nm('player', fallen.type)}` : 'Exchange', {
             icon: C.RULE_ICON[A.id], key, active: asking, pressed: asking, disabled: !t, uses: Engine.usesLeft(g, 'player', A.id),
-            why: t ? `Your reserve ${nm('player', giveU ? giveU.type : 'runner')} leaves your roster for good; your fallen ${nm('player', fallen.type)} rises.${asking ? ' Press again to confirm.' : ''}` : 'No fallen soldier a reserve soldier can pay for.',
+            why: t ? `Your reserve ${nm('player', giveU ? giveU.type : 'runner')} leaves your roster for good; your fallen ${nm('player', fallen.type)} rises.${asking ? ' Press again to confirm.' : ''}` : 'No fallen piece a reserve piece can pay for.',
           }));
-          if (ts.length > 1) acts.push(fightAction('exchange-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another fallen soldier, or another reserve soldier to give.' }));
+          if (ts.length > 1) acts.push(fightAction('exchange-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another fallen piece, or another reserve piece to give.' }));
         } else if (A.id === 'bostonCallingCard') {
           // The Boston Calling Card (the revised catalog): a disguise given back, put on a hidden soldier; Another cycles.
           const ts = myTurn && Engine.canAction(g, 'player', A.id) ? Engine.ACTIONS.bostonCallingCard.targets(Engine.viewFor(g, 'player'), 'player') : [];
@@ -6171,9 +6174,9 @@
           const who = t && byId(t.at), left = Engine.callingCardFaces(g, 'player');
           acts.push(fightAction('callingcard', t ? `Disguise as ${nm('player', t.face)}` : 'Disguise', {
             icon: C.RULE_ICON[A.id], key, disabled: !t, uses: left,
-            why: t ? `Your hidden ${nm('player', who.type)} shows the horrors a ${nm('player', t.face)}.` : left ? 'No hidden soldier can wear a face the army could show.' : 'No disguise to put on.',
+            why: t ? `Your hidden ${nm('player', who.type)} shows the horrors a ${nm('player', t.face)}.` : left ? 'No hidden piece can wear a face the army could show.' : 'No disguise to put on.',
           }));
-          if (ts.length > 1) acts.push(fightAction('callingcard-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another soldier, or another face.' }));
+          if (ts.length > 1) acts.push(fightAction('callingcard-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another piece, or another face.' }));
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;
@@ -6185,7 +6188,7 @@
           }));
           // The chosen dead (a flag): the Raise takes the strongest by default; Another names the next fallen soldier.
           if (t && myTurn && g.mods.player.xf_raiseChoice && Run.raiseChoices(run).length > 1) {
-            acts.push(fightAction('raise-pick', 'Another', { icon: C.RULE_ICON.raise, why: 'Choose another fallen soldier to raise.' }));
+            acts.push(fightAction('raise-pick', 'Another', { icon: C.RULE_ICON.raise, why: 'Choose another fallen piece to raise.' }));
           }
         } else if (A.id !== 'raise') {
           // An action with no screen of its own yet: one target or none, used at once.
@@ -6201,7 +6204,7 @@
       const ex = g.extra && g.extra.player;
       if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `The Fallen Officer’s Sword: your ${nm('player', a.type)} moves again.`; }
       else if (ex && ex.armed && ex.src === 'breakthrough') { const z = actKeys.stay || Engine.ACTIONS.stay.key; hint = ex.thenChain ? `The Storming Ladder: step one square, or stay (${z}). The Signaller’s Flags still comes after.` : `The Storming Ladder: step one square onto an empty square, or stay (${z}).`; }
-      else if (ex && ex.armed && ex.src === 'chain') hint = 'The Signaller’s Flags: move a piece that has not moved. It may attack only a revealed horror, never the Volume.';
+      else if (ex && ex.armed && ex.src === 'chain') hint = 'The Signaller’s Flags: move a piece that has not moved. It may attack only a revealed horror, never a book.';
       // Combat rules: the follow-ups of Exploitation and the Forbidden Manuscript.
       else if (ex && ex.armed && ex.src === 'exploit') hint = `Exploitation: another piece may step one square, without attacking, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (ex && ex.armed && ex.src === 'manuscript') hint = `The Forbidden Manuscript: another piece may move at once, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
@@ -6597,7 +6600,7 @@
     }
     const waiting = Math.max(0, (g.mods[side].kennel?.length || 0) - (g.memo[side].kennel?.out || 0));
     const roster = you ? groups : compactEnemyRoster(groups, ranks);
-    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}${!over && waiting ? ' · ' + waiting + ' reinforcing' : ''}${rout}</small></div>${roster}</section>`;
+    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all revealed' : up.filter(p => p.revealed).length + ' ' + R.seen}${!over && waiting ? ' · ' + waiting + ' reinforcing' : ''}${rout}</small></div>${roster}</section>`;
   }
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
   // A piece's sprite with what is done to it (the slate of Teach, the coats of Retrain) in the corner.
@@ -6659,8 +6662,8 @@
       if (alt.length) choices = [{ i: 0, label: 'Take it', why: null }].concat(alt.map((id, k) => ({ i: k + 1, label: `Another ${C.RELICS[id].name}`, why: null })));
     }
     else if (o.kind === 'teach' && o.targeted) {
-      art = spr('i_teach', '', '+'); title = o.mutation ? 'Choose a soldier to mutate' : o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.lesson ? 'An inherited lesson' : o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
-      if (o.fieldPromotion) text = 'Teach a soldier one ability at their current rank.';
+      art = spr('i_teach', '', '+'); title = o.mutation ? 'Choose a piece to mutate' : o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.lesson ? 'An inherited lesson' : o.advanced ? 'Advanced training' : 'Choose a piece to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
+      if (o.fieldPromotion) text = 'Teach a piece one ability at their current rank.';
       if (o.veteran) text = 'Promote, or keep the rank and learn an ability.';
       choices = o.choices.map((c, i) => {
         const soldier = run.army.find(x => x.uid === c.uid);
@@ -6755,8 +6758,8 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.passOnly ? 'Take it, or pass.' : p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
-      p.options.some(o => o.lane === 'drill') ? 'Recruit one soldier or train a member of your expedition.' : 'Recruit one soldier.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
+    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.passOnly ? 'Take it, or pass.' : p.draft ? 'Recruit one piece or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+      p.options.some(o => o.lane === 'drill') ? 'Recruit one piece or train a member of your expedition.' : 'Recruit one piece.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
       ${p.draft || p.mixedReward ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}
       ${p.victorySpoils && ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section><div class="spoils">
@@ -6826,7 +6829,7 @@
         o.choices.map(id => btn('relic:' + id, C.RELICS[id].name, 'relic:' + id)).join(''));
       if (o.kind === 'sanity') return card('Sanity', spr('i_sanity', '', ''), `${o.n} sanity`, `You hold ${run.sanity} of ${run.maxSanity}.`, btn('sanity:', `Pay ${o.n} sanity`));
       if (o.kind === 'silver') return card('Silver', spr('i_silver', '', ''), `${o.n} silver`, `You hold ${run.silver}.`, btn('silver:', `Pay ${o.n} silver`));
-      return card('A soldier', spr('i_stair', '', ''), 'A soldier sits out', 'It stays with you, but cannot be fielded on this floor.',
+      return card('A piece', spr('i_stair', '', ''), 'A piece sits out', 'It stays with you, but cannot be fielded on this floor.',
         o.choices.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean).map(u => btn('soldier:' + u.uid, Run.roleName(u), 'unit:' + u.uid)).join(''));
     }).join('');
     return `<section class="screen-head"><h1>The Tithe</h1><p>The house takes its tithe at the stair: one of these, your choice (Terror 2).</p></section>
@@ -6863,7 +6866,7 @@
           <div class="card-head rb-ash"><span>${muts ? 'mutation' : 'the Changed'}</span></div>
           <span class="art draft-art">${icons}</span>
           <h3>${esc(muts ? `${names.length === 1 ? 'A mutation' : `One of ${names.length} mutations`}` : `One of ${names.length} recruits`)}</h3>
-          <p>${esc(names.join(', '))}. ${esc(muts ? 'You choose the soldier.' : C.CHANGED.text)}</p>
+          <p>${esc(names.join(', '))}. ${esc(muts ? 'You choose the piece.' : C.CHANGED.text)}</p>
           <div class="reading-controls"><button type="button" class="btn eld" data-act="read-draft" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>Choose · from ${price} sanity</button></div>
         </article>`;
       }
@@ -6894,7 +6897,7 @@
   function riteTargetTitle(t) {
     const where = p => p.alive ? Engine.squareName(game(), p.r, p.c) : 'fallen';
     const who = p => p ? `${p.owner === 'player' ? nm('player', p.type) + ' · ' : ''}${where(p)}` : '';
-    if (t.unit != null) { const u = run.army.find(x => x.uid === t.unit); return u ? `${nm('player', u.type)} · from the roster` : 'A soldier of the roster'; }
+    if (t.unit != null) { const u = run.army.find(x => x.uid === t.unit); return u ? `${nm('player', u.type)} · from the roster` : 'A piece of the roster'; }
     if (t.a && t.b && t.id === 'severedThread') return `${who(byId(t.a))} and ${who(byId(t.b))}`;
     if (t.piece && t.b) return `Give ${who(byId(t.piece))} · lift ${who(byId(t.b))}`;
     const p = byId(t.piece || t.b);
@@ -6958,8 +6961,8 @@
         ${Run.effects(run).run.trapworks ? `<article class="box card paper"><span class="art">${spr(C.RULE_ICON.layLine, '', '*')}</span><span class="kind">${run.trapParts || 0} salvage · the night stays yours</span><h3>The Trapworks</h3><p>Refit a trap: ${Object.values(Run.trapFittingsFor(run)).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} salvage.</p><button type="button" class="btn" data-act="trap-fit-pick" ${run.army.some(u => u.type === 'mine' && Object.keys(Run.trapFittingsFor(run)).some(w => !Run.trapFitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose which trap</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
-        ${Run.effects(run).run.laughingSaint > (run.saintUsed || 0) ? (() => { const u = run.saintOffering && run.army.find(x => x.uid === run.saintOffering); return `<article class="box card paper"><span class="art">${spr('r_laughing_saint', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Laughing Saint</h3><p>${u ? `Offered: your ${esc(C.label('player', u.type))}. If a loss would leave you no sanity, it takes this soldier instead and leaves you 5.` : 'Nothing offered. Offer a soldier: if a loss would leave you no sanity, it takes that soldier instead and leaves you 5.'}</p><button type="button" class="btn" data-act="saint-next">${u ? 'Offer another' : 'Offer a soldier'}</button>${u ? '<button type="button" class="btn ghost" data-act="saint-none">Take it back</button>' : ''}</article>`; })() : ''}
-        ${Run.effects(run).run.relicEater ? (() => { const full = Run.eatWhy(run, null, null); return `<article class="box card paper"><span class="art">${spr('r_relic_eater', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Tooth-Lidded Box</h3><p>Feed it a relic you hold: it is gone, and a soldier you choose learns three abilities.</p>${full ? `<p class="full-line">${esc(full)}</p>` : ''}<button type="button" class="btn" data-act="eat-pick" ${full || !Run.eatable(run).length ? 'disabled' : ''}>Choose a relic</button></article>`; })() : ''}
+        ${Run.effects(run).run.laughingSaint > (run.saintUsed || 0) ? (() => { const u = run.saintOffering && run.army.find(x => x.uid === run.saintOffering); return `<article class="box card paper"><span class="art">${spr('r_laughing_saint', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Laughing Saint</h3><p>${u ? `Offered: your ${esc(C.label('player', u.type))}. If a loss would leave you no sanity, it takes this piece instead and leaves you 5.` : 'Nothing offered. Offer a piece: if a loss would leave you no sanity, it takes that piece instead and leaves you 5.'}</p><button type="button" class="btn" data-act="saint-next">${u ? 'Offer another' : 'Offer a piece'}</button>${u ? '<button type="button" class="btn ghost" data-act="saint-none">Take it back</button>' : ''}</article>`; })() : ''}
+        ${Run.effects(run).run.relicEater ? (() => { const full = Run.eatWhy(run, null, null); return `<article class="box card paper"><span class="art">${spr('r_relic_eater', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Tooth-Lidded Box</h3><p>Feed it a relic you hold: it is gone, and a piece you choose learns three abilities.</p>${full ? `<p class="full-line">${esc(full)}</p>` : ''}<button type="button" class="btn" data-act="eat-pick" ${full || !Run.eatable(run).length ? 'disabled' : ''}>Choose a relic</button></article>`; })() : ''}
         <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
       </div>`;
   }
@@ -6991,7 +6994,7 @@
   function renderOver() {
     const o = run.over, s = run.stats;
     const text = o.won ? 'You came back. Not everyone did, and you will never talk about what you saw. But you came back.'
-      : o.reason === 'defeat' ? 'You lost a fight, and with it the descent. The horrors keep the Lullaby until next year.'
+      : o.reason === 'defeat' ? 'You lost a fight, and with it the descent. The horrors keep your book until next year.'
       : o.reason === 'madness' ? 'Your mind gave way under the library. The party never came back up the stair.'
         : o.reason === 'army' ? 'No one is left who can fight. The fog closes over your camp.'
           : 'You turned back. The fog keeps what it took.';
@@ -7144,20 +7147,20 @@
       }).join('')}</div>`;
     } else if (modal.kind === 'read-mutation-who') {
       const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
-      body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="read-mut-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
+      body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which piece?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="read-mut-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
     } else if (modal.kind === 'boon-notes' || modal.kind === 'boon-covenant') {
       const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { kind: 'notes' }), lent = modal.kind === 'boon-covenant';
       body = `<h2>${esc(G.name)}: choose a mutation</h2><p>${esc(G.text)}</p><div class="roster">${(ch ? ch.draft : []).map(id => {
         const m = C.MUTATIONS[id];
         return `<button type="button" class="unit-chip" data-act="boon-mut" data-id="${id}">${spr(m.icon, '', '')}<span><b>${esc(m.name)}</b> · ${lent ? 'this floor' : 'free'}<br>${esc(m.text)}</span></button>`;
-      }).join('') || '<p class="muted">No soldier of yours can take these now.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+      }).join('') || '<p class="muted">No piece of yours can take these now.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-recruit' || modal.kind === 'boon-relic') {
       const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { kind: 'rite' });
       const offers = !ch ? [] : ch.kind === 'recruit' ? ch.offers : ch.draft.map(id => ({ kind: 'relic', id }));
       body = `<h2>${esc(G.name)}: choose ${ch && ch.kind === 'relic' ? 'a relic' : 'a recruit'}</h2><div class="cards">${offers.map((o, k) => offerCard(o, 'boon-pick', k)).join('') || '<p class="muted">Nothing is left to take.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-notes-who') {
       const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
-      body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="boon-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
+      body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which piece?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="boon-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
     } else if (modal.kind === 'boon-rite') {
       const ch = Run.boonChoices(run, modal.boon), L = boonGiver(Run.boonsOf(run)[modal.boon] || { kind: 'rite' });
       body = `<h2>${esc(L.name)}: choose a rite</h2><div class="roster">${(ch ? ch.draft : []).map(id => {
@@ -7167,7 +7170,7 @@
     } else if (modal.kind === 'boon-lesson') {
       // The Garrison Diary's lesson: one of two abilities for its soldier.
       const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { src: 'garrison_diary' }), u = ch && run.army.find(x => x.uid === ch.uid);
-      body = `<h2>${esc(G.name)}: ${u ? esc(Run.roleName(u)) : 'a soldier'} may learn</h2><div class="roster">${(ch ? ch.draft : []).map(q => {
+      body = `<h2>${esc(G.name)}: ${u ? esc(Run.roleName(u)) : 'a piece'} may learn</h2><div class="roster">${(ch ? ch.draft : []).map(q => {
         const Q = C.QUIRKS[q];
         return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${q}">${spr(Q.icon, '', '')}<span><b>${esc(Q.name)}</b><br>${esc(Q.text || '')}</span></button>`;
       }).join('') || '<p class="muted">It has nothing left to learn of these.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
@@ -7180,10 +7183,10 @@
       }).join('') || '<p class="muted">No room of the first two rows is left to change.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-inherit') {
       const ch = Run.boonChoices(run, modal.boon), u = ch && run.army.find(x => x.uid === ch.uid);
-      body = `<h2>The Flesh Remembers</h2><p>${u ? `Your ${esc(Run.roleName(u))} may take a mutation one of your soldiers holds. That soldier keeps it.` : 'The recruit is gone.'}</p><div class="roster">${(ch && u ? ch.ids : []).map(id => {
+      body = `<h2>The Flesh Remembers</h2><p>${u ? `Your ${esc(Run.roleName(u))} may take a mutation one of your pieces holds. That piece keeps it.` : 'The recruit is gone.'}</p><div class="roster">${(ch && u ? ch.ids : []).map(id => {
         const m = C.MUTATIONS[id];
         return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${id}">${spr(m.icon, '', '')}<span><b>${esc(m.name)}</b><br>${esc(m.text)}</span></button>`;
-      }).join('') || '<p class="muted">No mutation of your soldiers fits it.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+      }).join('') || '<p class="muted">No mutation of your pieces fits it.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'read-changed') {
       const card = run.pending.shelves[modal.shelf];
       body = `<h2>The Changed: choose a recruit</h2><div class="cards">${card.draft.map((r, k) => {
@@ -7259,7 +7262,7 @@
       body = `<h2>Sanity and silver</h2>
         <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go (once a fight for each horror: hidden and seen again, it costs nothing more). On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${Run.startOf(run).run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` The Missing Courier’s Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
-        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
+        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight revealed. At zero you are Broken: ${C.SANITY.brokenShown} start revealed, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
     } else if (modal.kind === 'register') {
       body = renderRegister();
@@ -7432,7 +7435,7 @@
         body = `<h2>Feed it which relic?</h2><div class="roster">${paged(Run.eatable(run).map(id => { const R = C.RELICS[id]; return `<button type="button" class="unit-chip" data-act="eat-relic" data-id="${id}">${spr(R.icon, '', '')}<span><b>${esc(R.name)}</b><br><span class="muted">${esc(R.text)}</span></span></button>`; }))}</div>`;
       } else {
         const list = run.army.filter(u => !Run.eatWhy(run, modal.relic, u.uid));
-        body = `<h2>Who learns?</h2><p class="muted">${esc(C.RELICS[modal.relic].name)} is eaten; the soldier learns three abilities.</p><div class="roster">${paged(list.map(u => `<button type="button" class="unit-chip" data-act="eat" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`))}</div>`;
+        body = `<h2>Who learns?</h2><p class="muted">${esc(C.RELICS[modal.relic].name)} is eaten; the piece learns three abilities.</p><div class="roster">${paged(list.map(u => `<button type="button" class="unit-chip" data-act="eat" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`))}</div>`;
       }
     } else if (modal.kind === 'pick-cleanse') {
       const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);
