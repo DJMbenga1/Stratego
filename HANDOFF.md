@@ -58,7 +58,13 @@ doubted", "The 1's worth", "The Volume's defence"; js/ai.js `faceDoubt`, `ONE_WO
   (one of two squares answered counting): Floor II 42 against 41, Floor IV 26 and 26. Their 1 still falls to your
   runners' early probes (18 of the 25 times it fell on Floor II); the forward pickets stood it on the neutral row in 9 of
   41 setups, but keeping it home changed nothing (Floor II 43 against 41, Floor IV 27 against 26; it fell to runners 15
-  times), so the pickets keep it.
+  times), so the pickets keep it. A step back along a runner's line read the line through the mover's own square, so
+  it looked like an escape (their 1 at +2.8 for stepping back down the column your runner held); read right, their 1
+  fell to your runners 6 times instead of 18, yet the bot won more (Floor II 41 → 49 of 80, Floor IV 26 and 26), the
+  bot taking their Volume 37 times against 32: the false escape kept threatened pieces home beside it. Left as it is
+  until something else keeps them home.
+- **All told** (the old AI against the one now in the game): Floor II the bot's wins 55 → 41 of 80 (26 fights flipped
+  to the horrors, 12 back; your Volume taken 20 → 34), Floor IV 24 → 26 of 40 (8 and 10: no change the bot can tell).
 - **Seen, not yet answered:** a raider your bot leaves beside their Volume for turns while the one piece that beats it
   is walled in by their own (the walk counts their own pieces as passable, so clearing the way earns nothing); their
   martyr following your 7 instead of standing in its path; a 7 walking in hidden.
