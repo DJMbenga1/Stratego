@@ -137,7 +137,7 @@ test('the Breach: both back rows marked at their edge, a horror on yours and a s
     assert.equal(await cell(page, 6, 4).locator('.brc-mark.threat').count(), 1, 'a horror on your back row');
     assert.equal(await page.locator('.cell .brc-mark').count(), 2);
     assert.match(await cell(page, 6, 4).getAttribute('aria-label'), /a horror stands on your back row/);
-    assert.match(await cell(page, 0, 2).getAttribute('aria-label'), /your soldier stands on their back row/);
+    assert.match(await cell(page, 0, 2).getAttribute('aria-label'), /your piece stands on their back row/);
     assert.equal((await page.locator('.cell .brc-edge, .cell .brc-mark').allTextContents()).join('').trim(), '', 'no words on the board');
     assert.equal(await page.locator('.obj-chip').count(), 0, 'the plaque is for before the fight');
     // Fight rules (T): the objective with the battlefield conditions.
@@ -226,7 +226,7 @@ test('the Breach won: a soldier that holds their back row through their turn win
     // The arrival is said to both sides; the turn passes (nothing else of yours can act), they play theirs, and then win.
     await page.locator('.endcard').waitFor({ timeout: 30000 });
     const lines = (await page.locator('.fight-info .sr').textContent()) || '';
-    assert.match(lines, /The Breach: your soldier held their back row through their turn\./);
+    assert.match(lines, /The Breach: your piece held their back row through their turn\./);
     assert.equal((await page.locator('.endcard h2').textContent()).trim(), 'Victory');
     assert.equal((await page.locator('.endcard .af-head p').textContent()).trim(), C.endReason('breach', 'player'));
     assert.deepEqual(errors, []);
