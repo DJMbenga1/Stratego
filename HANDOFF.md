@@ -54,7 +54,8 @@ doubted", "The 1's worth", "The Volume's defence"; js/ai.js `faceDoubt`, `ONE_WO
   1's worth and the first keeper: Floor II 55 → 46 of 80 (your Volume taken 20 → 29; 21 fights flipped to the horrors,
   12 back), Floor IV 24 → 25 of 40 (9 and 10). The first keeper alone: neutral (Floor II 45 without it, 46 with; Floor
   IV 25 and 25). The keeper reading each way and chasing: Floor II 46 → 41 (the bot took their Volume 40 → 32; 13
-  flips to the horrors, 8 back), Floor IV 25 → 26 (4 and 5).
+  flips to the horrors, 8 back), Floor IV 25 → 26 (4 and 5). Tried and dropped: partial credit in the approach count
+  (one of two squares answered counting): Floor II 42 against 41, Floor IV 26 and 26.
 - **Seen, not yet answered:** a raider your bot leaves beside their Volume for turns while the one piece that beats it
   is walled in by their own (the walk counts their own pieces as passable, so clearing the way earns nothing); their
   martyr following your 7 instead of standing in its path; a 7 walking in hidden.
