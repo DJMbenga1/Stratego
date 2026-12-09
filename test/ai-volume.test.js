@@ -166,3 +166,27 @@ test('the keeper chases a known raider already beside the Volume: their 1 walks 
   assert.ok(on.near - off.near > on.away - off.away + 0.05, JSON.stringify([on, off]));
   assert.ok(on.near2 - off.near2 > on.away - off.away + 0.05, JSON.stringify([on, off]));
 });
+
+// Their Volume in the corner (0,5), their trap at (1,4), water at (2,4) and (3,4): your 1, shown, stands beside it at
+// (0,4). Their major at (1,5), beside the Volume too, is walled off from your 1 by its own Volume and trap (a long walk
+// round the water); their 1 at (2,2) is three turns from it. Neither the Volume nor a trap is a square a defender can
+// stand on, so their 1 is the answer that must come.
+const LP = [['banner', 5, 0], ['assassin', 0, 4, SHOWN], ['runner', 5, 5], ['sapper', 5, 2]];
+const LE = [['banner', 0, 5], ['mine', 1, 4], ['major', 1, 5], ['assassin', 2, 2]];
+test('the keeper never counts a defender standing on its own Volume or trap: their 1 comes for your 1 behind the wall', () => {
+  const was = AI.VGUARD.keep;
+  const at = keep => {
+    AI.VGUARD.keep = keep;
+    try {
+      const s = setup(LP, LE, { coord: 1 });
+      s.turn = 'enemy';
+      const v = Engine.viewFor(s, 'enemy');
+      const sc = AI.scoreMoves(v, { profile: C.aiProfileOf(1, 'fight'), noise: false });
+      const y = (r, c) => { const x = sc.find(z => z.m.pieceId === 'e3' && z.m.r === r && z.m.c === c && !z.m.attack); return x && x.s; };
+      return { up: y(1, 2), right: y(2, 3), away: y(3, 2) };
+    } finally { AI.VGUARD.keep = was; }
+  };
+  const on = at(was), off = at(0);
+  assert.ok(on.up - off.up > on.away - off.away + 0.05, JSON.stringify([on, off]));
+  assert.ok(on.right - off.right > on.away - off.away + 0.05, JSON.stringify([on, off]));
+});

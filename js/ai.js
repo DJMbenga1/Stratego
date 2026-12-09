@@ -1726,7 +1726,7 @@
      * that beats or trades it can stand beside that square, or on it, before it strikes. Its walk: steps, or the runs of
      * a kind that runs, round water and through its own side's pieces, ending on a piece of mine (the square beside the
      * Volume it takes by beating what stands there); a turn less with two moves of one piece (VG.twice). Mine: round
-     * water and through my own pieces, ending on one of theirs. Each raider's danger is, for each of its two kinds of
+     * water and through my own pieces that step aside (never my Volume or a trap), ending on one of theirs. Each raider's danger is, for each of its two kinds of
      * walk (stepping, running), the mass of those kinds times the worst square: the chance it beats what stands there,
      * times the chance no mover of mine in time beats or trades it, VGUARD.decay a turn further off; the raiders join as
      * independent. A move changes only its mover's own walk (or takes a raider off, or the mover). */
@@ -1741,7 +1741,8 @@
         sq[i] = lakeV(r, c) ? 1 : !o ? 0 : o.owner === me ? (INFO[o.type] && INFO[o.type].mover ? 2 : 3) : 4;
       }
       // A walk from square s of up to `limit` turns: mine (side 0) through my pieces that step aside, onto theirs; theirs
-      // (side 1) through their own, onto mine; runs of up to `reach` over empty squares.
+      // (side 1) through their own, onto mine; runs of up to `reach` over empty squares. My Volume and my traps that
+      // cannot walk are walls to mine: no square a defender of mine can stand on, so none it answers from.
       function walk(s, side, reach, limit) {
         const d = new Int8Array(N).fill(INF), q = [s];
         d[s] = 0;
@@ -1756,7 +1757,7 @@
               r2 += dr; c2 += dc;
               if (r2 < 0 || c2 < 0 || r2 >= rows || c2 >= cols) break;
               const i2 = r2 * cols + c2, t = sq[i2];
-              if (t === 1) break;
+              if (t === 1 || (side === 0 && t === 3)) break;
               if (d[i2] > nd) { d[i2] = nd; if (t === 0 || (side === 0 ? t === 2 : t === 4)) q.push(i2); }
               if (t) break;
             }
