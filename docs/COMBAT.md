@@ -451,9 +451,13 @@ report line and its list carry the same icon, so a glance says which of their tw
 - The squares a rule acted on light for 900 ms (a brass ring).
 - A rare moment lights for 1.5 s in violet and brass: a master's fall (the whole board is ringed), your supported
   attack over a higher rank, or a probe of yours on the horror whose fall won the fight.
-- **The chain:** two or more of your rules in one turn (Significance, below) count on a plaque at the board's top-left
-  corner, "Chain n", each link as it acts. At 3 the plaque grows a step and the squares ring amber and brass, a little
-  longer (1.2 s); at 4 it grows again, on an amber plaque; at 5 and more on a violet one, with a few sparks.
+- **The chain:** each action you take in a turn is a link (docs/ENGINE_REWORK.md section 6.1): every move, and every
+  action that is the turn's own, a kept action's, a Recon or a trade, or that moves a piece of yours. A plain turn is
+  a chain of 2. From 3 it shows on a plaque at the board's top-left corner, "Chain n", on the event that makes it, and
+  the squares ring amber and brass, a little longer (1.2 s); at 4 it grows again, on an amber plaque; at 5 and more on
+  a violet one, with a few sparks. Only your turns count. It is for show: nothing in the rules reads it.
+- **Go again** (docs/ENGINE_REWORK.md section 6.1): another turn's two actions in the same turn, by any pieces. The
+  turn plate shows it as a slot of its own (a double chevron, "Go again", "x2" for two) and its plate as it is given.
 
 ### Significance: what an event did, in beats
 
@@ -528,7 +532,7 @@ Purely presentational, quick and skippable, read from what you saw, never taking
   combo (rising with its count), a master's fall, a flawless win and the fight's end. At most three for one event,
   and never more than three ringing at once.
 - **Accolades** on the end card (the Reckoning, docs/ART_DIRECTION.md): at most four lines of what happened worth remembering, the rarest first (a master
-  felled, a won objective, flawless, your upsets, the longest chain, first blood). Words only: no rating, no advice,
+  felled, a won objective, flawless, your upsets, the longest chain from 3, first blood). Words only: no rating, no advice,
   no reward. The fight's record is kept beside the save, so a reload tells the same.
 
 **Settings.** Particles and words follow **Presentation speed** (fewer and shorter at Fast, none at Instant or with

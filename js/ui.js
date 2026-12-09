@@ -140,6 +140,8 @@
       ['Tactical action', 'The turn’s other action: a move, an attack, or an action such as Survey. An extra tactical action is the same.'],
       ['Extra action', 'Another maneuver or another tactical action a relic, an ability, a rite or a rule gives on top of the turn’s two. It has no limit a turn; you may decline it (Z).'],
       ['Kept action', 'An extra action kept for later in the fight: a maneuver, a tactical action or a Recon, taken on your turn (J).'],
+      ['Go again', 'Another turn’s two actions, a maneuver and a tactical action, in this turn, by any pieces, those that acted too. It is still the same turn: “once a turn” does not start over.'],
+      ['Chain', 'How many actions you took this turn. A plain turn is a chain of 2; from 3 its plaque shows. It is only a count: nothing reads it.'],
       ['Once a fight, once a turn', 'How often something can be used. Each copy you hold adds a use.'],
       ['Arrange, lineup, bench', 'Arrange is the setup before a fight. The lineup is who takes the field; the bench is the rest of your pieces.'],
       ['Objective', 'A second way to win a fight, besides taking the book, named before the fight starts.'],
@@ -1853,11 +1855,14 @@
   /* ---------- The turn on the screen (owner, 7 Dec 2026) ----------
    * Whose turn it is and which of its two actions each side has taken, read from what both sides saw (the turn's
    * actions are public: js/combat.js coordActs). Under the classic rules (one move a turn) there are no slots. */
-  // The turn's actions so far: { n, first: whether the first was the tactical action, armed: an extra move waits }.
+  // The pair of actions now (the turn's own, or a go again's: js/combat.js): { n: its actions taken, first: whether its
+  // first was the tactical action, armed: an extra move waits, again: the go agains still to come after it }.
   function coordNow(g, side) {
     if (!g || g.phase !== 'battle' || g.turn !== side || !(g.mods[side] && g.mods[side].coord) || !Engine.coordActs) return null;
     const acts = Engine.coordActs(g, side), ex = g.extra && g.extra[side];
-    return { n: acts.length, first: acts.length ? !!acts[0].tactical : null, armed: !!(ex && ex.armed) };
+    const all = Engine.coordAllowance ? Engine.coordAllowance(g, side) : 2;
+    const at = acts.length >= all ? all - 2 : acts.length - (acts.length % 2), pair = acts.slice(at);
+    return { n: pair.length, first: pair.length ? !!pair[0].tactical : null, armed: !!(ex && ex.armed), again: Math.max(0, (all - at) / 2 - 1) };
   }
   // Which action the next one is: a first attack or turn action is the tactical action, a first quiet move (or a swap)
   // the maneuver, and the second takes whichever is left. A move an armed extra move gives is neither ('extra').
@@ -1874,9 +1879,10 @@
   function slotsFrom(c) {
     if (!c) return null;
     const both = c.n >= 2;
-    return { maneuver: both || (c.n === 1 && !c.first) ? 'done' : 'open', tactical: both || (c.n === 1 && c.first) ? 'done' : 'open', extra: c.armed ? 'open' : null };
+    return { maneuver: both || (c.n === 1 && !c.first) ? 'done' : 'open', tactical: both || (c.n === 1 && c.first) ? 'done' : 'open', extra: c.armed ? 'open' : null,
+      again: c.again > 0 ? 'open' : null, againN: c.again || 0 };
   }
-  const SLOT_WORDS = { maneuver: 'maneuver', tactical: 'tactical action', extra: 'extra action' };
+  const SLOT_WORDS = { maneuver: 'maneuver', tactical: 'tactical action', extra: 'extra action', again: 'go again' };
   const slotWords = (slot, side) => slot ? `${side === 'enemy' ? 'Their' : 'Your'} ${SLOT_WORDS[slot]}` : side === 'enemy' ? 'Their move' : 'Your move';
   // The horrors' staged turn, while it plays and until the board is yours again.
   const foeStage = g => (ui.foeTurn && g && ui.foeTurn.game === g ? ui.foeTurn : null);
@@ -2079,7 +2085,9 @@
     const a = ev.attack, won = !!(a && ev.side === 'player' && (a.result === 'attacker' || a.result === 'capture'));
     const rare = fell ? 'master' : won && (a.by || []).indexOf('support') >= 0 && paceRank(ev.type) < paceRank(a.defType) ? 'support'
       : won && g.phase === 'over' && g.winner === 'player' && probed.indexOf(a.defenderId) >= 0 ? 'probe' : null;
-    const pres = { tier, ms: tier === 'quiet' ? slide || PACE.quiet : PACE[tier], slide, k: presK(), acts, mine: T.mine, rare, at: performance.now() };
+    // The chain (docs/ENGINE_REWORK.md section 6): your actions this turn, counted by the engine (ev.chain).
+    const chain = ev.side === 'player' ? ev.chain || 0 : 0;
+    const pres = { tier, ms: tier === 'quiet' ? slide || PACE.quiet : PACE[tier], slide, k: presK(), acts, mine: T.mine, chain, rare, at: performance.now() };
     pres.grat = gratNote(ev, before, pres);   // Gratification: what the event gives to see and hear, and the fight's record
     pres.sig = sigOf(ev, before, pres);       // Significance: its rank steps, the rules that acted, an extra move, a feat
     if (pres.sig && ev.attack) pres.ms += pres.sig.clash;
@@ -2118,11 +2126,12 @@
       board.append(el);
       setTimeout(() => el.remove(), life * pres.k);
     };
-    // Gratification: a combo of three or more of your rules rings its squares more strongly (hl-combo), a little longer.
-    const mine3 = pres.mine >= 3 && pres.acts.some(e => e.side === 'player');
+    // Gratification: in a chain of three or more of your actions, the squares your rules acted on ring more strongly
+    // (hl-combo), a little longer.
+    const mine3 = pres.chain >= 3 && pres.acts.some(e => e.side === 'player');
     for (const [key, x] of spots) put('hl' + (x.rare ? ' rare' : mine3 ? ' combo' : ''), key, `--r:${x.r};--c:${x.c}`, x.rare ? PACE.rareLight : mine3 ? PACE.comboLight : PACE.light);
     if (pres.rare === 'master') put('hl rare all', 'all', '', PACE.rareLight);
-    // The turn's chain of your rules is counted rule by rule with their names (Significance, sigChain).
+    // The turn's chain of your actions is counted on its plaque (Significance, sigChain).
   }
 
   /* Skipping. While the board is not yours (the horrors' turn, a clash), a click or a key skips the rest of the turn's
@@ -2325,7 +2334,7 @@
     }
     const upset = upsetSide(ev);
     if (upset === 'player') R.upsets.push(upsetWords(ev));
-    const combo = pres.mine >= 2 && pres.acts.some(e => e.side === 'player') ? pres.mine : 0;
+    const combo = pres.chain >= 3 ? pres.chain : 0;
     if (combo > R.best) R.best = combo;
     // Shown by a rule: newly face up, not the two a clash shows.
     const inClash = a ? [ev.pieceId, a.defenderId] : [];
@@ -2681,7 +2690,7 @@
   function accoladesOf(g, f) {
     const R = gratRec(g), won = g.winner === 'player';
     return C.accoladeLines ? C.accoladeLines({ won, master: won && !!(f && f.boss), objective: won && (g.reason === 'breach' || g.reason === 'rout') ? g.reason : null,
-      flawless: won && !fellAny(g), rounds: g.turnCount || 0, upsets: R.upsets, best: R.best, first: R.first }) : [];
+      flawless: won && !fellAny(g), rounds: g.turnCount || 0, upsets: R.upsets, best: Math.max(R.best, Engine.chainBest ? Engine.chainBest(g, 'player') : 0), first: R.first }) : [];
   }
 
   /* ---------- Significance (owner, 7 Dec 2026) ----------
@@ -2820,11 +2829,11 @@
       // A shared rule (the catalogue's, the reserve's) is named by the relic that acted through it.
       const own = SIG_SHARED.indexOf(e.rule) >= 0 && relics.length ? C.RELICS[relics[0]] : null;
       return { rule: e.rule, side: e.side, at: inClash ? null : sigAnchor(e), name: own ? own.name : sigName(e.rule, e.side), icon: own ? own.icon : sigIcon(e.rule, e.side), inClash,
-        weight: sigWeight(e, before, relics), relics, chain: e.side === 'player' };
+        weight: sigWeight(e, before, relics), relics };
     });
     // A trap of yours that walks walks by a relic (the Quarrymen’s Dynamite’s chalk): it lights, with no card (a walk is a move).
     const walked = ev.side === 'player' && !ev.attack && !ev.action && ev.type === 'mine' && !pres.acts.length ? sigRelics('wardsMove') : [];
-    if (walked.length) out.push({ rule: 'wardsMove', side: 'player', at: null, name: null, icon: null, inClash: false, weight: 'minor', relics: walked, chain: false });
+    if (walked.length) out.push({ rule: 'wardsMove', side: 'player', at: null, name: null, icon: null, inClash: false, weight: 'minor', relics: walked });
     return out.filter(x => x.inClash).concat(out.filter(x => !x.inClash));
   }
   // Rules that many relics act through, each entry naming its relic's engine mod (data.kind), or the grant it drew
@@ -2867,6 +2876,9 @@
   // An extra move armed by this event: whose, and its name when you may know it (yours, or one a rule you saw gave).
   function sigExtra(ev, before, g) {
     const side = g.turn;
+    // Go again given (js/combat.js): the rule that gave it says so (data.kind 'again', or data.again).
+    const ga = Engine.firedFor(ev, 'player').find(e => e.side === 'player' && e.data && (e.data.kind === 'again' || e.data.again));
+    if (ga && g.phase === 'battle') { const src = (ga.data && ga.data.src) || ga.rule; return { side: 'player', again: true, name: sigName(src, 'player') || sigName(ga.rule, 'player'), src }; }
     const ex = g.extra && g.extra[side], was = before.extra && before.extra[side];
     if (g.phase !== 'battle' || !ex || !ex.armed || ex === was) return null;
     const src = ex.src && typeof ex.src === 'string' ? ex.src : null;
@@ -2910,22 +2922,12 @@
     if (ranks) for (const x of [ranks.you, ranks.foe]) if (x) for (const st of x.steps) clash += sigStep(i++, st);
     clash += verdict.length * SIG.verdict;
     const acts = sigActs(ev, before, pres, ranks);
-    // The chain: your rules this turn before this event, and after it. Each step of your rank in the clash is a link
-    // (a relic's or a doctrine's as much as a rule's), counted in the order the clash names them, as it names them.
-    const chainFrom = Math.max(0, pres.mine - acts.filter(x => x.chain).length);
-    const links = [];
-    if (ranks && ranks.you) for (const st of ranks.you.steps) {
-      const named = st.by && acts.find(x => x.rule === st.by && x.side === 'player');
-      if (named) { links.push(named); continue; }
-      for (let i = 0; i < (st.by ? 1 : st.more || 1); i++) links.push({ rule: st.by, side: 'player', at: null, inClash: true, chain: true, relics: [], weight: 'minor', name: st.name });
-    }
-    const added = links.filter(x => acts.indexOf(x) < 0).length;
-    if (added && ui.paceTurn && ui.paceTurn.turn === before.turn) ui.paceTurn.mine += added;
-    const S = { ranks, verdict, clash, acts: links.concat(acts.filter(x => links.indexOf(x) < 0)), extra: sigExtra(ev, before, g), feats: sigFeats(ev, before, g), omens: sigOmens(ev), chainFrom };
+    // The chain: your actions this turn, this one included (the engine counts them: ev.chain). Its plaque shows from 3.
+    const S = { ranks, verdict, clash, acts, extra: sigExtra(ev, before, g), feats: sigFeats(ev, before, g), omens: sigOmens(ev), chain: pres.chain || 0 };
     S.turn = before.turn;
-    // The fight's record (the end card's "Longest chain") counts the links as the chain does.
-    const total = chainFrom + S.acts.filter(x => x.chain).length, R = ui.grat;
-    if (R && R.game === g && total >= 2 && total > R.best) R.best = total;
+    // The fight's record (the end card's "Longest chain").
+    const R = ui.grat;
+    if (R && R.game === g && S.chain >= 3 && S.chain > R.best) R.best = S.chain;
     return S;
   }
 
@@ -2977,7 +2979,8 @@
     sigLater(life, () => el.remove());
     if (x.weight === 'rare' && x.at) burst(x.side === 'enemy' ? 'mote' : 'brass', x.at[0], x.at[1], Math.round(5 * Math.min(1, k)), { life: 1, up: true });
   }
-  // The chain's count at the board's corner: it appears at 2 and steps up with each rule, its bell climbing.
+  // The chain's count at the board's corner: it appears at 3 (a plain turn is 2) and steps up with each action of
+  // yours, its bell climbing; amber at 4, violet at 5 and more.
   function sigChain(n, turn, k) {
     const housing = $('.housing');
     if (!housing) return;
@@ -3008,7 +3011,7 @@
     const el = document.createElement('div');
     el.className = `extra-notice ${x.side === 'enemy' ? 'foe' : 'you'}`;
     el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `<i class="ic x"></i><b>${x.side === 'enemy' ? 'Their extra action' : 'Extra action'}</b>${x.name ? `<small>${esc(x.name)}</small>` : ''}`;
+    el.innerHTML = `<i class="ic ${x.again ? 'g' : 'x'}"></i><b>${x.again ? 'Go again' : x.side === 'enemy' ? 'Their extra action' : 'Extra action'}</b>${x.name ? `<small>${esc(x.name)}</small>` : ''}`;
     el.style.setProperty('--life', Math.round(SIG.extra * k) + 'ms');
     housing.append(el);
     sigLater(SIG.extra * k, () => el.remove());
@@ -3080,14 +3083,15 @@
     document.querySelectorAll('#fx .fx-word').forEach(w => { if (boxesMeet(w.getBoundingClientRect(), box)) w.remove(); });
   }
   // A beat's time before the next: its card's weight; a name sharing a card, or a link counted with no card, less.
-  const sigGap = x => x.inClash ? 0 : !x.at || !x.name ? (x.chain ? SIG.gap.minor * .6 : 0) : x.card && x.card.first !== x ? SIG.gap.minor * .7 : SIG.gap[x.weight];
-  // Whether any rule that acted has something to show: a card, a link of a chain of two or more, a relic lit.
+  const sigGap = x => x.inClash ? 0 : !x.at || !x.name ? 0 : x.card && x.card.first !== x ? SIG.gap.minor * .7 : SIG.gap[x.weight];
+  // The chain's beat: the plaque, from a chain of 3 (a plain turn is 2), unless the clash already showed it.
+  const sigChainDue = S => S.chain >= 3 && !S.chainShown;
+  // Whether any rule that acted has something to show: a card, a relic lit, or the chain's plaque.
   function sigActsTold(S) {
-    let n = S.chainFrom;
+    if (sigChainDue(S)) return true;
     for (const x of S.acts) {
-      if (x.chain) n++;
       if (x.inClash && S.scene) continue;
-      if ((x.at && x.name) || (x.chain && n >= 2) || x.relics.length) return true;
+      if ((x.at && x.name) || x.relics.length) return true;
     }
     return false;
   }
@@ -3097,7 +3101,7 @@
     const R = ui.sigFeatSeen && ui.sigFeatSeen.game === game() ? ui.sigFeatSeen.seen : new Set();
     const feat = S.feats.some(f => !R.has(f.kind + f.side)), omens = (S.omens || []).length;
     if (!feat && !omens && !S.extra && !sigActsTold(S)) return { words: 0, end: 0 };
-    let t = (slide || 0) + SIG.lead;
+    let t = (slide || 0) + SIG.lead + (sigChainDue(S) ? SIG.gap.minor * .6 : 0);
     for (const x of S.acts) t += sigGap(x);
     if (S.extra) t += 420;
     const words = t;
@@ -3118,8 +3122,7 @@
     S.repeats = S.feats.filter(f => feats.indexOf(f) < 0);
     if (!k) {
       // Instant: the report says it all; the sounds still say it, once.
-      const n = S.chainFrom + S.acts.filter(x => x.chain).length;
-      if (n >= 2) cheer('cond-combo', { n });
+      if (S.chain >= 3) cheer('cond-combo', { n: S.chain });
       if (S.extra) cheer(extraSound(S.extra));
       if (feats[0]) cheer(FEAT_SOUND[feats[0].kind], { lead: true });
       S.omens.forEach((o, i) => setTimeout(() => cheer(o.sound, { again: true }), i * 160));
@@ -3138,9 +3141,15 @@
       if (x.at && last && last.weight === 'minor' && x.weight === 'minor' && last.side === x.side && last.at && last.at[0] === x.at[0] && last.at[1] === x.at[1]) { last.names.push(x.name); x.card = last; continue; }
       if (x.at && x.name && cards.length < SIG.cards) { x.card = { at: x.at, side: x.side, weight: x.weight, names: [x.name], icon: x.icon, first: x }; cards.push(x.card); }
     }
-    let n = S.chainFrom;
+    // The chain's plaque first: the action is what the chain counts, and its rules follow it.
+    if (sigChainDue(S)) {
+      const n = S.chain;
+      sigLater(t, () => { sigChain(n, S.turn, k); cheer('cond-combo', { n, again: true }); });
+      S.chainShown = true;
+      t += SIG.gap.minor * .6 * k;
+    }
     for (const x of S.acts) {
-      const at = t, card = x.card && x.card.first === x ? x.card : null, step = x.chain ? ++n : 0;
+      const at = t, card = x.card && x.card.first === x ? x.card : null;
       if (x.inClash && S.scene) continue;   // counted in the clash, as it was named
       sigLater(at, () => {
         if (card) {
@@ -3150,7 +3159,6 @@
         }
         sigGlint(x.relics, k);
         fxRelics(x.relics, x.at, k);
-        if (step >= 2) { sigChain(step, S.turn, k); cheer('cond-combo', { n: step, again: true }); }
       });
       t += sigGap(x) * k;
     }
@@ -3238,6 +3246,7 @@
     if (slot === 'extra') S.extra = 'done'; else if (slot) S[slot] = 'done';
     for (const k of ['maneuver', 'tactical']) if (S[k] !== 'done') S[k] = 'skip';
     if (S.extra === 'open') S.extra = 'skip';
+    if (S.again === 'open') S.again = 'skip';
     ui.youSlots = { game: g, slots: S };
   }
 
@@ -4005,7 +4014,9 @@
       // then what decided it beyond rank. Each relic of yours behind a step lights on the bar above as it is named.
       const bs = vs.querySelectorAll(':scope > b');
       if (S && S.ranks) {
-        let i = 0, link = S.chainFrom;
+        let i = 0;
+        // The chain's plaque as the clash begins: the attack is the action it counts.
+        if (sigChainDue(S)) { sigChain(S.chain, S.turn, SCENE.k); cheer('cond-combo', { n: S.chain, again: true }); S.chainShown = true; }
         for (const who of S.ranks.first === 'you' ? ['you', 'foe'] : ['foe', 'you']) {
           const x = S.ranks[who];
           if (!x) continue;
@@ -4018,8 +4029,6 @@
             const named = st.n > 0 && (st.by === 'support' ? 'clash-support' : st.by === 'backstab' ? (run && run.startId === 'burglars' && who === 'you' ? 'exp-burg-backstab' : 'clash-backstab') : null);
             cheer(named || (st.n > 0 ? 'clash-rank-up' : 'clash-rank-down'), named ? { again: true } : { n: i + 1, again: true });
             sigGlint(st.relics, SCENE.k);
-            // Your chain climbs with it (its bell is the step's own tick here).
-            if (who === 'you') { link += st.by ? 1 : st.more || 1; if (link >= 2) sigChain(link, S.turn, SCENE.k); }
             await sWait(sigStep(i++, st) / scale);
             if (SCENE.skip) { vs.remove(); return skipped(); }
           }
@@ -5078,19 +5087,20 @@
     if (Y && Y.game === g && g.turn === 'enemy' && presK()) return { side: 'player', slots: Y.slots };
     return { side: g.turn, slots: slotsFrom(coordNow(g, g.turn)) };
   }
-  const SLOT_LABEL = { maneuver: 'Maneuver', tactical: 'Tactical', extra: 'Extra' };
-  const SLOT_SAY = { maneuver: 'Maneuver: a move that does not attack.', tactical: 'Tactical action: a move, an attack, or an action such as a prod.', extra: 'Extra action: another maneuver or tactical action a relic, ability or rule gave.' };
+  const SLOT_LABEL = { maneuver: 'Maneuver', tactical: 'Tactical', extra: 'Extra', again: 'Go again' };
+  const SLOT_SAY = { maneuver: 'Maneuver: a move that does not attack.', tactical: 'Tactical action: a move, an attack, or an action such as a prod.', extra: 'Extra action: another maneuver or tactical action a relic, ability or rule gave.',
+    again: 'Go again: another turn’s two actions, this turn, by any pieces, once these are taken.' };
   // The extra action armed for you, by its kind (the two actions, js/grants.js): Maneuver or Tactical on its plate.
   const extraKind = g => { const x = g && g.extra && g.extra.player; return x && x.armed && (x.type === 'maneuver' || x.type === 'tactical') ? x.type : null; };
   const SLOT_STATE = { open: 'still to take', done: 'taken', now: 'being taken', skip: 'not taken' };
-  const SLOT_IC = { maneuver: 'm', tactical: 't', extra: 'x' };
+  const SLOT_IC = { maneuver: 'm', tactical: 't', extra: 'x', again: 'g' };
   function turnPlate(g, status, ready) {
     const T = inLineup() || g.phase !== 'battle' || ui.lastFight ? null : turnSlots(g);
     const who = T ? (T.side === 'enemy' ? 'foe' : 'you') : 'none';
     const think = ui.thinking && who === 'foe' ? '<span class="think" aria-hidden="true"></span>' : '';
-    const slots = T && T.slots ? ['maneuver', 'tactical', 'extra'].filter(k => T.slots[k]).map(k => {
+    const slots = T && T.slots ? ['maneuver', 'tactical', 'again', 'extra'].filter(k => T.slots[k]).map(k => {
       const st = T.slots[k], say = `${SLOT_SAY[k]} ${who === 'foe' ? 'Theirs' : 'Yours'}: ${SLOT_STATE[st]}.`;
-      const label = k === 'extra' && who === 'you' && extraKind(g) ? SLOT_LABEL[extraKind(g)] : SLOT_LABEL[k];
+      const label = k === 'extra' && who === 'you' && extraKind(g) ? SLOT_LABEL[extraKind(g)] : k === 'again' && T.slots.againN > 1 ? `${SLOT_LABEL.again} x${T.slots.againN}` : SLOT_LABEL[k];
       return `<span class="tp-slot ${k} ${st}" role="img" aria-label="${esc(say)}" title="${esc(say)}"><i class="ic ${SLOT_IC[k]}" aria-hidden="true"></i>${label}</span>`;
     }).join('') : '';
     return `<span class="turn-plate ${who}"><span class="st" data-ready="${ready}">${think}${esc(status)}</span>${slots ? `<span class="tp-slots">${slots}</span>` : ''}</span>`;
@@ -5108,7 +5118,7 @@
     const now = T && T.slots ? { g, side: T.side, s: Object.assign({}, T.slots) } : null, was = slotSeen;
     slotSeen = now;
     if (!now || !was || was.g !== g || was.side !== now.side || !k) return;
-    for (const key of ['maneuver', 'tactical', 'extra']) {
+    for (const key of ['maneuver', 'tactical', 'again', 'extra']) {
       const a = was.s[key], b = now.s[key], el = a !== b && b && document.querySelector(`.fight-id .turn-plate .tp-slot.${key}`);
       if (!el) continue;
       if (!a) el.animate([{ transform: 'translateY(-24px)' }, { transform: 'translateY(-14px)' }, { transform: 'translateY(-6px)' }, { transform: 'none', filter: 'brightness(1.8)' }, { transform: 'translateY(-2px)', filter: 'brightness(1.8)' }, { transform: 'none' }],
@@ -7325,7 +7335,8 @@
         <ul><li><b>Two actions, with two different pieces</b>, in either order: a <b>maneuver</b> (a move that does not attack) and a <b>tactical action</b> (a move, an attack, or an action such as Survey). <b>End turn</b> (F) gives up the second.</li>
           <li>A piece moves one square: up, down, left or right, never diagonally. Runners run any distance in a straight line. Traps and books never move.</li>
           <li>The buttons under a chosen piece are what it can do now.</li>
-          <li><b>Extra actions</b>: relics, abilities and rites give another <b>maneuver</b> or another <b>tactical action</b>, as often as they fire; a runner’s maneuver runs. A kept one waits for later (J). <b>Decline</b> (Z) passes one up.</li></ul>
+          <li><b>Extra actions</b>: relics, abilities and rites give another <b>maneuver</b> or another <b>tactical action</b>, as often as they fire; a runner’s maneuver runs. A kept one waits for later (J). <b>Decline</b> (Z) passes one up.</li>
+          <li><b>Go again</b>: another turn’s two actions in this turn, by any pieces. It is still the same turn: what works once a turn does not start over. The <b>chain</b> counts your actions this turn.</li></ul>
         <h3>Attacking</h3>
         <ul><li>Move onto a horror to attack it. Both pieces are revealed. The higher rank wins and the loser falls; equal ranks both fall.</li>
           <li><b>Supported attack</b>: if another of your movers already stands beside the horror, you fight one rank higher (never against a trap or a book).</li>

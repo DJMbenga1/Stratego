@@ -313,18 +313,23 @@ test('the Unholy Muster stands up the three highest fallen soldiers with a mutat
   assert.deepEqual(riteTs(none, 'unholyMuster'), [], 'no fallen with a mutation, no muster');
 });
 
-test('the Hour Without End: this turn, a move without attacking and a move that may attack, each for any soldier', () => {
-  const s = hand([['major', 4, 2], ['runner', 4, 4]], [['seer', 0, 2]]);
+test('the Hour Without End: go again, another turn’s two actions this turn, by any pieces', () => {
+  const s = hand([['major', 4, 2], ['runner', 4, 4]], [['seer', 0, 2]], { coord: 1 });
   read(s, { id: 'hourWithoutEnd' });
-  const kept = bank(s).filter(b => b.src === 'hourWithoutEnd');
-  assert.equal(kept.length, 4);
-  assert.ok(kept.every(b => b.until === 0));
-  draw(s, t => t.src === 'hourWithoutEnd' && t.by === 'p1' && bank(s)[t.i] && bank(s)[t.i].type === 'move');
-  const rest = bank(s).filter(b => b.src === 'hourWithoutEnd');
-  assert.equal(rest.length, 2, 'the move is taken for all; the attack waits');
-  assert.ok(rest.every(b => b.type === 'act'));
-  s.moves.player = 1;
-  assert.ok(!draws(s).some(t => t.src === 'hourWithoutEnd'), 'gone with the turn');
+  assert.equal(Engine.coordAllowance(s, 'player'), 4);
+  assert.deepEqual(riteTs(s, 'hourWithoutEnd'), [], 'once a turn');
+  go(s, 'p0', 3, 2);
+  go(s, 'p1', 4, 3);
+  assert.equal(s.turn, 'player', 'the go again waits');
+  const ev = go(s, 'p0', 3, 3);
+  assert.equal(ev.againTaken, 'hourWithoutEnd', 'a piece that acted acts again');
+  go(s, 'p1', 5, 3);
+  assert.equal(s.turn, 'enemy');
+  assert.ok(!bank(s).some(b => b.src === 'hourWithoutEnd'), 'nothing is kept: the turn held it');
+  // The classic rules: one more move, by any piece.
+  const k = hand([['major', 4, 2], ['runner', 4, 4]], [['seer', 0, 2]]);
+  read(k, { id: 'hourWithoutEnd' });
+  assert.equal(armed(k) && armed(k).src, 'hourWithoutEnd');
 });
 
 test('the Nameless Pursuit shows the soldier and keeps a move and then an attack', () => {

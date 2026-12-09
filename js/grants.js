@@ -83,6 +83,9 @@
       swap: { name: 'Swap', text: 'two pieces side by side trade squares' },
       command: { name: 'Command', text: 'another piece moves or attacks' },
       advance: { name: 'Advance', text: 'a move, then an attack by the same piece' },
+      // Go again (js/combat.js goAgain; docs/ENGINE_REWORK.md): another turn's two actions, the same turn, by any pieces.
+      // No extra action is armed: the turn's baseline holds another pair.
+      again: { name: 'Go again', text: 'another turn’s two actions, this turn, by any pieces' },
     };
 
     /* ---------- Grant sources ----------

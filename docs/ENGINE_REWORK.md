@@ -60,8 +60,9 @@ Go again, agreed earlier the same day:
    ask its own sanity price, as the occult does.)
 3. **The horrors never go again.** Their turn keeps its cap.
 
-This page is the plan. Nothing here is built yet. Section 15 lists what is decided and what is still open, each open
-point with Claude's default.
+This page is the plan. **Phase 1 is built** (9 Dec 2026, section 14): go again, the chain that counts actions, and the
+bots' baseline (section 6.1). The rest is not built yet. Section 15 lists what is decided and what is still open, each
+open point with Claude's default.
 
 ---
 
@@ -240,8 +241,31 @@ an action.
   march, where each piece steps in turn by your choice, counts each step.
 - **It is for show.** The plaque appears at 3, steps up, turns amber at 4 and violet at 5 and more, and its bell
   climbs. The end card keeps the fight's longest chain. Nothing in the rules reads it: no reward, no tactic, no relic.
-- **It counts actions, not rules.** Today the plaque counts rules that fired (a Supported attack +1 is a link). It will
-  count the actions you take, from the fight's events. The bots record it to measure how long turns get.
+- **It counts actions, not rules.** The plaque used to count rules that fired (a Supported attack +1 was a link). It
+  counts the actions you take, from the fight's events (built in phase 1).
+
+### 6.1 Built (phase 1)
+
+**Go again** (`js/combat.js`, `Engine.goAgain`, `test/go-again.test.js`). Your turn's allowance of actions is its pair
+(a maneuver and a tactical action, by two pieces) and one more pair for each go again (`memo.again`, public). Each pair
+is a turn of its own for who may act (any piece, those of the pair before included) and for which half is still to
+take; the limits of the turn (once a turn, a piece that "has not moved this turn") read the whole turn. Go again comes
+the moment it is given, while the pair before is still open: the pair is finished first. **A pair that cannot be
+finished** (no other piece can move) skips its other half, and the go again still comes. The event that begins a go
+again's pair names it (`ev.againTaken`), so a price is paid when it is used, never when it is given. Under the classic
+rules, with no pairs, go again is one tactical action. The horrors never go again (`Engine.uncapped`). The turn plate
+shows it as a slot of its own (the double chevron, "Go again", "x2" for two), and its plate when it is given.
+
+**The chain** (`Engine.chainNow`, `Engine.chainBest`, `ev.chain`; `memo.links`, `memo.chainBest`). A link is every
+move of yours, and every action of yours that is the turn's own, a kept action's, a Recon or a trade, or that moves
+a piece of yours. Declining, ending the turn and setup never link. The horrors' turns are not counted. The plaque
+shows from 3 on the event that makes it 3, and the end card's "Longest chain" from 3.
+
+**The two conversions, brought forward from phase 6:** the Hour Without End is "Go again." and the Second Arm "Once
+a fight, after it wins an attack, go again, for 2 sanity." Both were go again in all but name; they test the rule.
+
+**The baseline** (the playbot: `tools/playbot/sim.js` records each of your turns' chain and the fight's longest,
+`analyze.js` prints them by floor, kind of fight, expedition and build). It is below, in section 6.2.
 
 ## 7. Rewards
 
@@ -459,8 +483,8 @@ actions by their own printed limits and prices, as built.
 - **Some rites are a tactic for a turn.** The Procession and the Unfinished Gesture already are. New rites change your
   tactics for a turn, as a relic changes them for good. First draft, *The Echoed Order* (developed): "Name a tactic:
   for the rest of this turn, each action it gives is given twice."
-- **The Hour Without End** becomes "Go again." (Today it keeps a maneuver and a tactical action for any pieces: go
-  again in all but name.)
+- **The Hour Without End** is "Go again." (built in phase 1; it kept a maneuver and a tactical action for any pieces:
+  go again in all but name).
 - **The duplicate rites** become two different rites. The Hastened Step and the Borrowed Step print the same rule, and
   so do the Drawn Blade and the Stolen Second. The Hastened Step and the Drawn Blade keep that rule; the others grow:
   - *The Borrowed Step:* "Name a rank: each piece of that rank on the board keeps a maneuver for later in the fight."
@@ -476,7 +500,7 @@ actions by their own printed limits and prices, as built.
   your 6 destroys a horror" without standing in reach; a Many-jointed 3 takes a maneuver where no 3 could. Tactics
   give the actions; mutations give the angles.
 - **The action mutations keep their actions and limits:** Predatory Limbs, Borrowed Limbs, Empty Flesh, the Deathless,
-  the Unblinking. The Second Arm becomes "Once a fight, after it wins an attack, go again, for 2 sanity."
+  the Unblinking. The Second Arm is "Once a fight, after it wins an attack, go again, for 2 sanity." (built in phase 1)
 - **The champion is grown here.** Tactics that read a rank, plus mutations on the piece of that rank: the champion
   build is tactics and the occult together, and neither needs the chain.
 - **A new prerequisite: a piece of yours with a mutation,** in place of a rank (section 5). It reads the board, never
@@ -567,12 +591,12 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | Phase | What | Done when |
 | --- | --- | --- |
 | **0. Decide** | the owner answers section 15 | this page updated with the answers |
-| **1. Go again and the chain** | go again as a rule; the plaque counts actions; the playbot records chain length | a baseline of chain lengths per floor, expedition and build |
+| **1. Go again and the chain** (built) | go again as a rule; the plaque counts actions; the playbot records chain length; the Hour Without End and the Second Arm go again | a baseline of chain lengths per floor, expedition and build (section 6.2) |
 | **2. Tactics** | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
 | **3. Rewards and shops** | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
-| **6. Drill and the occult** | Drill at rest sites; section 10: the go-again rite and mutation, the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
+| **6. Drill and the occult** | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
 
 Phases 1 to 3 are the core and come first. Between phases 2 and 4, some actions are tactics and some still relics.

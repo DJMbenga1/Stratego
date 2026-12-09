@@ -1589,12 +1589,14 @@
     I['pip-' + k] = (() => { const g = grid(8, 7); shade(g, ['.GGGG.', 'GGGGGG', 'GGGGGG', 'GGGGGG', '.GGGG.'], { G: m }, 1, 1); return g; })();
   }
   /* The turn's two actions (owner, 7 Dec 2026), on the turn plate, the horrors' trail and the report: the maneuver a
-   * stride (an arrow), the tactical action a blade; an extra move a small plus. Lit in the side's colour on a dark slot
+   * stride (an arrow), the tactical action a blade; an extra move a small plus; go again a double chevron (another
+   * turn's two actions, docs/ENGINE_REWORK.md). Lit in the side's colour on a dark slot
    * (-you brass, -foe violet), in ink on a brass tag (-ink) and in bone on a violet one (-lit). */
   const SLOT_ART = {
     m: ['....B...', '....BB..', 'BBBBBBB.', 'BBBBBBBB', 'BBBBBBB.', '....BB..', '....B...'],
     t: ['......BB', '.....BBB', '....BBB.', '.B.BBB..', '..BBB...', '..BB....', '.B..B...', 'B.......'],
     x: ['..BB..', '..BB..', 'BBBBBB', 'BBBBBB', '..BB..', '..BB..'],
+    g: ['B...B...', 'BB..BB..', '.BB..BB.', '..BB..BB', '.BB..BB.', 'BB..BB..', 'B...B...'],
   };
   const SLOT_INK = { o: '#07060b', d: '#1a1008', m: '#2a1a0c', l: '#3a2614', h: '#4a3218' };
   for (const [k, rows] of Object.entries(SLOT_ART)) {

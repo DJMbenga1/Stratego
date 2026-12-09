@@ -3885,7 +3885,8 @@
   function purse(run) { if (run.fight && run.fight.game) PURSES.set(run.fight.game, run); }
   function occultPrices(run, ev) {
     if (run.mode !== 'run' || !ev || ev.side !== 'player') return 0;
-    const srcs = (ev.extraMove === 'secondArm' ? ['secondArm'] : [])
+    // Go again (js/combat.js): the Second Arm's price is paid as its pair's first action is taken (ev.againTaken).
+    const srcs = (ev.againTaken === 'secondArm' || ev.extraMove === 'secondArm' ? ['secondArm'] : [])
       .concat((ev.fired || []).filter(e => e.side === 'player' && e.data && e.data.kind === 'recon' && e.data.src === 'unblinking').map(() => 'unblinking'))
       .concat((ev.fired || []).filter(e => e.side === 'player' && e.data && e.data.kind === 'draw' && e.data.src === 'theDeathless').map(() => 'theDeathless'));
     let paid = 0;

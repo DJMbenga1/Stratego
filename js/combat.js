@@ -56,13 +56,62 @@
     }
     // Whether the side has acted this turn: a baseline action, or any move (one under an extra move included).
     const acted = (s, side) => coordActs(s, side).length > 0 || ((s.movedThisTurn && s.movedThisTurn[side]) || []).length > 0;
-    // The pieces a second baseline action may not use, and whether it may attack; null when the baseline does not
-    // constrain this turn (off, not the side's turn, no action taken, or both taken).
+
+    /* ---------- Go again (docs/ENGINE_REWORK.md; the owner, 9 Dec 2026) ----------
+     * Go again gives the side another turn's two actions (a maneuver and a tactical action, by two different pieces),
+     * by any pieces, those that acted included, and it stays the same turn: what is once a turn is not given again, and
+     * nothing that opens a turn (turnBegun) fires again. The baseline's actions come in pairs: the turn's own (acts 0
+     * and 1), then one pair for each go again (2 and 3, 4 and 5...), each pair bound as the first is. The source of each
+     * go again pays for it as its own rule says (once a fight, a horror destroyed, a price in sanity: the run reads
+     * ev.againTaken, the source whose pair the action began). Your side alone goes again (Engine.uncapped): the horrors'
+     * turn keeps its cap. memo.again: { key, n, srcs } (public: both views hold it), gone with the turn. Under the
+     * classic rules (no coord: one move a turn) go again is one more move, a tactical action, by any piece. */
+    function againOf(s, side) {
+      const a = s.memo && s.memo[side] && s.memo[side].again;
+      return a && a.key === turnKey(s, side) ? a : null;
+    }
+    // How many times the side has gone again this turn, and the baseline's actions the turn holds.
+    const againCount = (s, side) => (againOf(s, side) || { n: 0 }).n;
+    const coordAllowance = (s, side) => 2 * (1 + againCount(s, side));
+    // Whether the side may go again now (the rule giving it asks; a source's own limits are its own).
+    const againOpen = (s, side) => !!(s && s.phase === 'battle' && s.turn === side && Engine.uncapped(side) && s.memo && s.memo[side]);
+    // The side's go-again record after one more from src: for a rule's fx.memo(side, 'again', ...).
+    function againNext(s, side, src) {
+      const a = againOf(s, side) || { key: turnKey(s, side), n: 0, srcs: [] };
+      return { key: turnKey(s, side), n: a.n + 1, srcs: a.srcs.concat([src || 'again']) };
+    }
+    /* Go again, from a rule's effects (fx): the record under coord, or one more move in the classic rules. Returns the
+     * entry the rule reports ({ data: { kind: 'again', src } }), or null when the side may not go again now. */
+    function goAgain(s, side, src, fx) {
+      if (!againOpen(s, side)) return null;
+      if (on(s, side, 'coord')) fx.memo(side, 'again', againNext(s, side, src));
+      else fx.arm(side, { src, type: 'tactical', optional: true, standDown: true, again: true });
+      return { data: { kind: 'again', src } };
+    }
+    /* The round of the turn: the turn's own pair of actions (0), or the pair of a go again (1, 2...), from the moment
+     * the pair before it was taken. { n, acts: the round's baseline actions, moved: the pieces that moved in the round
+     * (under an extra move too) }. A turn with no go again is one round, as a turn always was. */
+    function coordRound(s, side) {
+      const acts = coordActs(s, side), n = Math.min(Math.floor(acts.length / 2), againCount(s, side));
+      const all = (s.movedThisTurn && s.movedThisTurn[side]) || [];
+      const from = n > 0 ? (acts[2 * n - 1].m || 0) : 0;
+      return { n, acts: acts.slice(2 * n), moved: all.slice(from) };
+    }
+    // The source whose go-again pair the side's last baseline action began (null when it began none).
+    function againBegun(s, side) {
+      const n = coordActs(s, side).length, a = againOf(s, side);
+      if (!a || n < 3 || n % 2 !== 1) return null;
+      return a.srcs[(n - 3) / 2] || null;
+    }
+
+    // The pieces a pair's second baseline action may not use, and whether it may attack; null when the baseline does not
+    // constrain this turn (off, not the side's turn, no action of the pair taken, or the turn's actions all taken).
     function coordLimit(s, side) {
       if (!on(s, side, 'coord') || s.phase !== 'battle' || s.turn !== side) return null;
       const acts = coordActs(s, side);
-      if (acts.length !== 1) return null;
-      return { not: acts[0].ids.slice(), attack: !acts[0].tactical, cls: acts[0].tactical ? 'maneuver' : 'tactical' };
+      if (acts.length % 2 !== 1 || acts.length >= coordAllowance(s, side)) return null;
+      const a = acts[acts.length - 1];
+      return { not: a.ids.slice(), attack: !a.tactical, cls: a.tactical ? 'maneuver' : 'tactical' };
     }
     // Filter one piece's moves by the baseline (the engine calls this from movesFor and legalMoves). An armed extra
     // move is the extra's own business: the baseline does not touch it.
@@ -75,16 +124,29 @@
       if (L.not.indexOf(p.id) >= 0) return [];
       return L.attack ? moves : moves.filter(m => !m.attack && !m.pass);
     }
+    // m: how many moves of the turn had been made as the action was taken (where a go-again pair's moves begin).
     function coordRecord(s, side, ids, tactical) {
       if (!on(s, side, 'coord')) return;
-      const acts = coordActs(s, side).concat([{ ids: ids.slice(), tactical: !!tactical }]);
+      const m = ((s.movedThisTurn && s.movedThisTurn[side]) || []).length;
+      const acts = coordActs(s, side).concat([{ ids: ids.slice(), tactical: !!tactical, m }]);
       s.memo[side].coord = { key: turnKey(s, side), acts };
     }
     // After an action, a move or a refused extra move: whether the turn goes on for the baseline (an action of the two is
     // left, and some legal move for it). An extra move spent before the first baseline action leaves both.
+    // Go again: a pair whose second action has no move left (no other piece can take it) is passed, and the next pair
+    // begins (a record with no pieces, skip), so a go again is never lost to the pair before it.
     function coordContinues(s, side) {
       if (!on(s, side, 'coord') || s.phase !== 'battle' || s.turn !== side) return false;
-      return coordActs(s, side).length < 2 && Engine.legalMoves(s, side).some(m => !m.pass);
+      for (;;) {
+        const acts = coordActs(s, side);
+        if (acts.length >= coordAllowance(s, side)) return false;
+        if (Engine.legalMoves(s, side).some(m => !m.pass)) return true;
+        // A pair that cannot be finished skips its other half only when a go again's pair is still to come; the last
+        // pair's open half is passed up, and the turn is said to end (coordPassSaid).
+        if (acts.length % 2 !== 1 || acts.length + 1 >= coordAllowance(s, side)) return false;
+        const m = ((s.movedThisTurn && s.movedThisTurn[side]) || []).length;
+        s.memo[side].coord = { key: turnKey(s, side), acts: acts.concat([{ ids: [], tactical: !acts[acts.length - 1].tactical, m, skip: true }]) };
+      }
     }
     // Whether a turn-using action may be the baseline action now, and with which pieces. An action that refuses the
     // armed extra move (Stand down) is no baseline action: it is always the side's to take.
@@ -93,7 +155,7 @@
       const ex = s.extra && s.extra[side];
       if (ex && ex.armed) return false;   // an armed extra move comes first
       const L = coordLimit(s, side);
-      if (!L) return coordActs(s, side).length < 2;
+      if (!L) return coordActs(s, side).length < coordAllowance(s, side);
       const cls = A.coordAs || 'tactical';
       if (L.cls === 'maneuver' && cls !== 'maneuver') return false;
       const ids = actionIds(target);
@@ -801,12 +863,13 @@
 
     // The engine's hooks (js/engine.js, Combat rules blocks) call these only for a side holding coord, popQueue only
     // once a rule the side holds has queued an extra move.
-    Object.assign(Engine.COMBAT_HOOKS, { coordActs, coordFilter, coordRecord, coordContinues, coordAllowsAction, popQueue });
+    Object.assign(Engine.COMBAT_HOOKS, { coordActs, coordFilter, coordRecord, coordContinues, coordAllowsAction, popQueue, coordAllowance, againBegun });
     Object.assign(Engine, {
       COMBAT_RULES: ['coord', 'exploit', 'probe', 'support', 'swap', 'forwardDeploy', 'pressure', 'manuscript', 'shelves', 'intent', 'breach', 'rout'],
       // The objectives (the victory conditions a fight may be dealt), and what the screen and the horrors read of them.
       OBJECTIVES: ['breach', 'rout'],
       coordActs, coordLimit, coordFilter, coordRecord, coordContinues, coordAllowsAction, queueExtra, popQueue,
+      coordAllowance, againOf, againCount, againOpen, againNext, goAgain, againBegun, coordRound,
       PRESSURE, manuscriptSquare,
       breachRow, breachers, breachStanding, routCount, routLine, kennelWaiting,
     });

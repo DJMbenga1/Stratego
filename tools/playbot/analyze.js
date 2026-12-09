@@ -360,7 +360,39 @@ function draws(ok) {
   console.log(`  provisions (share of ${ok.length} descents buying each; shown on shelves): ${Object.keys(shown).sort().map(id => `${id} ${pct(bought[id] || 0, ok.length)} (shown ${shown[id]})${(bought[id] || 0) / ok.length > 0.6 ? ' PROVISIONS>60%' : ''}`).join(', ')}`);
 }
 
+/* The chain (docs/ENGINE_REWORK.md, phase 1): each of your turns' count of actions (sim.js t.chain, a histogram, and
+ * t.chainBest), by floor, kind of fight, expedition and build (the lineup's style): turns counted, the mean chain, the
+ * share of turns at 3 and more (the plaque's threshold) and at 5 and more, the fights' mean longest and the longest. */
+function chainRow(x) {
+  const H = {};
+  for (const f of x) for (const [k, n] of Object.entries(f.chain || {})) add(H, +k, n);
+  const turns = Object.values(H).reduce((a, b) => a + b, 0);
+  if (!turns) return null;
+  const sum = Object.entries(H).reduce((a, [k, n]) => a + k * n, 0), at = m => Object.entries(H).filter(([k]) => +k >= m).reduce((a, [, n]) => a + n, 0);
+  return { fights: x.length, turns, mean: sum / turns, p3: at(3) / turns, p5: at(5) / turns, best: avg(x.map(f => f.chainBest || 0)), max: Math.max(0, ...x.map(f => f.chainBest || 0)), H };
+}
+const chainLine = (k, r) => `${k} (${r.fights} fights, ${r.turns} turns): mean ${f1(r.mean)} | 3+ ${pct(r.p3, 1)} | 5+ ${pct(r.p5, 1)} | fight's longest ${f1(r.best)}, max ${r.max}`;
+function chains(label, F) {
+  const T = F.filter(f => f.chain);
+  const all = chainRow(T);
+  if (!all) return;
+  console.log(`  chain (your turns' count of actions): ${chainLine('all', all)}`);
+  console.log(`   lengths: ${Object.keys(all.H).sort((a, b) => a - b).map(k => `${k}:${pct(all.H[k], all.turns)}`).join(' ')}`);
+  const group = (name, keyOf, order) => {
+    const by = {};
+    for (const f of T) (by[keyOf(f)] = by[keyOf(f)] || []).push(f);
+    const keys = order ? order.filter(k => by[k]) : Object.keys(by).sort((a, b) => by[b].length - by[a].length);
+    console.log(`   by ${name}:`);
+    for (const k of keys) { const r = chainRow(by[k]); if (r) console.log(`    ${chainLine(k, r)}`); }
+  };
+  group('floor', f => 'F' + f.floor, ['F1', 'F2', 'F3', 'F4', 'F5', 'F6']);
+  group('kind', f => f.kind, ['fight', 'elite', 'boss']);
+  group('expedition', f => f.party || '?');
+  group('build', f => f.style || '?');
+}
+
 function telemetry(label, ok, F) {
+  chains(label, F);
   if (!F.some(f => f.fired)) return;
   console.log(`\n--- ${label}: telemetry ---`);
   if (ok) partySummary(ok);
@@ -376,7 +408,7 @@ function telemetry(label, ok, F) {
   if (ok) draws(ok);
 }
 
-module.exports = { ruleFires, fielding, draws, kindRates };
+module.exports = { ruleFires, fielding, draws, kindRates, chains, chainRow };
 if (require.main === module) {
   const sets = process.argv.slice(2).map(a => { const [label, file] = a.split('='); return { label, R: JSON.parse(fs.readFileSync(file, 'utf8')) }; });
   for (const { label, R } of sets) {

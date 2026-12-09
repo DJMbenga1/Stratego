@@ -35,17 +35,21 @@
     // The pieces of `side` that have acted this turn: a baseline action's pieces (a swap's two, a whistle's dogs), and any
     // piece that moved, under an extra move too. A turn-using action is made instead of a move, so a piece that has moved
     // this turn, by any rule, has had its move.
+    // Go again (js/combat.js): a go-again pair is a round of its own, by any pieces, those that acted before included, so
+    // the pieces held are those of the round (Engine.coordRound; a turn with no go again is one round).
     function actedThisTurn(v, side) {
-      const out = ((v.movedThisTurn && v.movedThisTurn[side]) || []).slice();
-      for (const a of Engine.coordActs(v, side)) for (const id of a.ids) if (out.indexOf(id) < 0) out.push(id);
+      const R = Engine.coordRound ? Engine.coordRound(v, side) : { acts: Engine.coordActs(v, side), moved: (v.movedThisTurn && v.movedThisTurn[side]) || [] };
+      const out = R.moved.slice();
+      for (const a of R.acts) for (const id of a.ids) if (out.indexOf(id) < 0) out.push(id);
       return out;
     }
     // Whether the turn has room for a turn-using action (its piece is checked by the targets): classic, no move made this
-    // turn; under coord, the tactical action unused (nothing done yet, or only the maneuver).
+    // turn; under coord, the pair's tactical action unused (nothing of the pair done yet, or only its maneuver).
     function turnActionOpen(v, side) {
       if (!coordOn(v, side)) return !v.movedThisTurn[side].length;
-      const acts = Engine.coordActs(v, side);
-      return acts.length === 0 || (acts.length === 1 && !acts[0].tactical);
+      const acts = Engine.coordActs(v, side), all = Engine.coordAllowance ? Engine.coordAllowance(v, side) : 2;
+      if (acts.length >= all) return false;
+      return acts.length % 2 === 0 || !acts[acts.length - 1].tactical;
     }
     // Whether piece `id` may make a turn-using action: any in the classic rules (turnActionOpen asked that nothing moved);
     // under coord, only one that has not acted this turn.
@@ -2245,7 +2249,7 @@
       }
       // Combat rules (coord): between a turn's two baseline actions, the pieces of the first (a Prod's or a Survey's,
       // which move nothing) are held too: the baseline's "another piece" is kept by piece, as the locks are.
-      if (coordOn(view, side) && Engine.coordActs(view, side).some(a => a.ids.indexOf(t.a) >= 0 || a.ids.indexOf(t.b) >= 0)) return false;
+      if (coordOn(view, side) && (Engine.coordRound ? Engine.coordRound(view, side).acts : Engine.coordActs(view, side)).some(a => a.ids.indexOf(t.a) >= 0 || a.ids.indexOf(t.b) >= 0)) return false;
       return t.swap === false || swapKeepsMove(view, side, t.a, t.b);
     };
     defineAction({

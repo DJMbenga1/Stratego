@@ -2410,6 +2410,7 @@ body.stacks .card, body.stacks #screen .box.paper { position: relative; }
   animation: banner-in calc(200ms * var(--motion)) steps(4) both, banner-out var(--life, 1250ms) steps(12) forwards;
 }
 .housing .extra-notice .ic { flex: none; width: 20px; height: 20px; background: var(--sk-slot-x-you) 50% 50% / var(--sk-slot-x-you-size) no-repeat; image-rendering: pixelated; }
+.housing .extra-notice .ic.g { background-image: var(--sk-slot-g-you); background-size: var(--sk-slot-g-you-size); }
 .housing .extra-notice small { font-size: 12px; letter-spacing: .04em; text-transform: none; opacity: .85; }
 .housing .extra-notice small::before { content: '·'; margin-right: 6px; }
 .housing .extra-notice.foe { color: #fbeee6; border-width: var(--sk-extra-foe-bw); border-image: var(--sk-extra-foe); }
@@ -2500,12 +2501,14 @@ body.anim-cinema.infight { --motion: 1.5; }
 .tp-slot .ic.m { background-image: var(--sk-slot-m-you); background-size: var(--sk-slot-m-you-size); }
 .tp-slot .ic.t { background-image: var(--sk-slot-t-you); background-size: var(--sk-slot-t-you-size); }
 .tp-slot .ic.x { background-image: var(--sk-slot-x-you); background-size: var(--sk-slot-x-you-size); }
+.tp-slot .ic.g { background-image: var(--sk-slot-g-you); background-size: var(--sk-slot-g-you-size); }
 .turn-plate.foe .tp-slot .ic.m { background-image: var(--sk-slot-m-foe); }
 .turn-plate.foe .tp-slot .ic.t { background-image: var(--sk-slot-t-foe); }
 .turn-plate.foe .tp-slot .ic.x { background-image: var(--sk-slot-x-foe); }
 .turn-plate .tp-slot:is(.done, .now) .ic.m { background-image: var(--sk-slot-m-ink); }
 .turn-plate .tp-slot:is(.done, .now) .ic.t { background-image: var(--sk-slot-t-ink); }
 .turn-plate .tp-slot:is(.done, .now) .ic.x { background-image: var(--sk-slot-x-ink); }
+.turn-plate .tp-slot:is(.done, .now) .ic.g { background-image: var(--sk-slot-g-ink); }
 .turn-plate.foe .tp-slot:is(.done, .now) .ic.m { background-image: var(--sk-slot-m-lit); }
 .turn-plate.foe .tp-slot:is(.done, .now) .ic.t { background-image: var(--sk-slot-t-lit); }
 .turn-plate.foe .tp-slot:is(.done, .now) .ic.x { background-image: var(--sk-slot-x-lit); }

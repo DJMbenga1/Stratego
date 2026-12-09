@@ -32,7 +32,7 @@
     /* The grants the mutations earn: who may act, the action, and a price in sanity where the mutation names one (paid
      * when the action is taken, never for one declined; the run checks it can be paid before it is offered). */
     defineGrant('predatoryLimbs', { type: 'step', origin: 'mutation', what: 'the piece with Predatory Limbs' });
-    defineGrant('secondArm', { type: 'strike', origin: 'mutation', what: 'the piece with the Second Arm', price: 2 });
+    defineGrant('secondArm', { type: 'again', origin: 'mutation', what: 'any pieces (go again)', price: 2 });
     defineGrant('unblinking', { type: 'recon', origin: 'mutation', what: 'the Unblinking piece', banked: true, price: 1 });
 
     defineRule({
@@ -50,13 +50,15 @@
             counted(s, side, pid('predatoryLimbs', p), fx);
             return { ids: [p.id], data: { kind: 'predatoryLimbs' } };
           }
-          // The Second Arm: once a fight, after it wins an attack, an attack on a horror beside it, for its price (never
-          // from an attack the Second Arm itself made). The run offers it only while the price can be paid.
-          if (held(s, p, 'secondArm') && !(ctx.extra && ctx.extra.src === 'secondArm') && count(s, side, pid('secondArm', p)).fight < 1 &&
-              foesBeside(s, p, side).length && !(Engine.occultPurse && !Engine.occultPurse(s, side, 'secondArm')) && !blocked(s, side, 'secondArm', ctx)) {
-            fx.arm(side, { lock: { only: p.id }, oneStep: true, attackOnly: true, src: 'secondArm', type: 'strike', standDown: true, optional: true, price: 2 });
+          // The Second Arm: once a fight, after it wins an attack, go again (js/combat.js goAgain), for its price, paid
+          // as the go again's first action is taken (js/run.js: ev.againTaken). The run offers it only while the price
+          // can be paid. Your side alone goes again.
+          if (held(s, p, 'secondArm') && count(s, side, pid('secondArm', p)).fight < 1 && Engine.againOpen(s, side) &&
+              !(Engine.occultPurse && !Engine.occultPurse(s, side, 'secondArm'))) {
+            const out = Engine.goAgain(s, side, 'secondArm', fx);
+            if (!out) return;
             counted(s, side, pid('secondArm', p), fx);
-            return { ids: [p.id], data: { kind: 'secondArm' } };
+            return { ids: [p.id], data: { kind: 'secondArm', again: true } };
           }
         },
       },

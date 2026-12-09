@@ -108,7 +108,7 @@ function spearFight() {
   return { run, P };
 }
 
-test('a clash ticks your rank a step at a time, each named, its relic lit; then the rules over their soldiers, the chain, the extra move: in that order', async t => {
+test('a clash ticks your rank a step at a time, each named, its relic lit; then the rules over their soldiers, the extra move: in that order', async t => {
   const browser = await launch(t);
   if (!browser) return;
   try {
@@ -135,25 +135,23 @@ test('a clash ticks your rank a step at a time, each named, its relic lit; then 
     const glints = await page.evaluate(() => window.__glints.slice()), spear = B.filter(b => /fx-step/.test(b.cls))[1];
     assert.ok(glints.length >= 1 && glints.every(g => g.id === 'hunting_ledger'), 'only the relic that acted lights');
     assert.ok(Math.abs(glints[0].t - spear.t) < 50, 'as its step is named');
-    // Your chain counts each step as the clash names it: 2 at the Hunting Ledger (the support was the first link). Then
-    // Exploitation over the striker, where it now stands, the third link; then the extra move's plate, naming what
-    // gave it.
-    const ex = first(/ab-float/), chain = first(/combo-chip/), plate = first(/extra-notice/);
-    assert.equal(chain.text, 'Chain2');
-    assert.ok(Math.abs(chain.t - spear.t) < 50, 'the chain climbs as the step is named');
+    // Then Exploitation over the striker, where it now stands; then the extra move's plate, naming what gave it. The
+    // chain counts actions (docs/ENGINE_REWORK.md section 6), not rules: the attack is the turn's first, so no plaque.
+    const ex = first(/ab-float/), plate = first(/extra-notice/);
+    assert.ok(!first(/combo-chip/), 'a first action shows no chain');
     assert.equal(ex.cls, 'ab-float you major');
     assert.match(ex.text, /^Exploitation$/);
     assert.equal(ex.at, '4,4');
-    assert.equal(await page.evaluate(() => document.querySelector('.combo-chip .cc-n')?.textContent), '3');
     assert.equal(plate.cls, 'extra-notice you');
     assert.equal(plate.text, 'Extra actionExploitation');
     assert.ok(spear.t < ex.t && ex.t < plate.t, 'the clash, then its consequences, in order');
     // Nothing is said twice: no word repeats the support the clash named.
     assert.ok(!B.some(b => /ab-float/.test(b.cls) && /Supported/.test(b.text)), 'the support is not named again over the soldier');
-    // Its sounds (the library's ids): the support's own, then the next step's tick; the ability's; the chain's bell;
-    // Exploitation's extra step.
+    // Its sounds (the library's ids): the support's own, then the next step's tick; the ability's; Exploitation's extra
+    // step; no chain's bell.
     const snd = await page.evaluate(() => window.__snd.slice());
-    for (const n of ['clash-support', 'clash-rank-up:2', 'brd-rule-major', 'cond-combo:3', 'brd-exploit']) assert.ok(snd.includes(n), 'sound: ' + n);
+    for (const n of ['clash-support', 'clash-rank-up:2', 'brd-rule-major', 'brd-exploit']) assert.ok(snd.includes(n), 'sound: ' + n);
+    assert.ok(!snd.some(n => /^cond-combo/.test(n)), 'no chain: no bell');
     assert.ok(snd.indexOf('clash-support') < snd.indexOf('clash-rank-up:2') && snd.indexOf('clash-rank-up:2') < snd.indexOf('brd-rule-major'));
     assert.equal(snd.filter(n => n === 'clash-support').length, 1, 'the support sounded once, in the clash');
     // The board is open again once it has all been told, the extra move waiting.
@@ -190,7 +188,7 @@ test('Instant shows no beat and sounds it once; a skip clears every beat; neithe
         assert.deepEqual(await beats(page), [], 'Instant: no beat on the screen');
         assert.deepEqual(await page.evaluate(() => window.__glints), [], 'no relic lit');
         const snd = await page.evaluate(() => window.__snd.filter(n => /^(cond-combo|brd-extra|brd-exploit|hor-extra|feat-|clash-assassin|clash-stroke|ability|clash-rank-)/.test(n)));
-        assert.deepEqual(snd, ['cond-combo:3', 'brd-exploit'], 'the chain and the extra move sounded once');
+        assert.deepEqual(snd, ['brd-exploit'], 'the extra move sounded once (a first action: no chain)');
       }
       await ready(page);
       const f = await saved(page);

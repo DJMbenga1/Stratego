@@ -445,7 +445,7 @@
     stoneBones: { name: 'Stone Bones', icon: 'i_stone', price: 10, flesh: true, excludes: ['phaseFlesh'],
       text: 'Defends one rank higher. After a turn it attacks, it rests through your next turn; an extra move never stirs it.' },
     secondArm: { name: 'The Second Arm', icon: 'i_second_arm', price: 12, flesh: true, cost: 2,
-      text: 'Once a fight, after it wins an attack, it gets another tactical action, for 2 sanity.' },
+      text: 'Once a fight, after it wins an attack, go again, for 2 sanity.' },
     unblinking: { name: 'The Unblinking', icon: 'i_unblinking', price: 10, flesh: true, cost: 1,
       text: 'Once a turn, when its Recon teaches you the first thing of a hidden horror, it keeps a Recon for another, which costs 1 sanity to draw.' },
     broodWithin: { name: 'The Brood Within', icon: 'i_brood', price: 10, flesh: true, grief: 2,
@@ -3084,7 +3084,7 @@
     procession: { name: 'The Procession of the Dead', buy: 4, read: 4, kind: 'free', icon: 'i_rite_grave', grade: 'developed', text: 'For the rest of this turn, each piece of yours that stands up again keeps a maneuver for this turn.' },
     circleOfAsh: { name: 'The Circle of Ash', buy: 4, read: 5, kind: 'free', icon: 'i_rite_ash', grade: 'developed', text: 'Name a piece on the board: it and your pieces beside it are warded until your next turn ends. No 1 striking first destroys a warded piece, and no martyr takes one with it.' },
     unholyMuster: { name: 'The Unholy Muster', buy: 8, read: 10, kind: 'free', icon: 'i_rite_muster', grade: 'forbidden', text: 'Up to three fallen pieces of yours with a mutation stand up again, face down, on your rows: the highest ranks first.' },
-    hourWithoutEnd: { name: 'The Hour Without End', buy: 7, read: 8, kind: 'free', icon: 'i_rite_hour', grade: 'forbidden', text: 'This turn, you keep a maneuver and a tactical action, each for any piece of yours.' },
+    hourWithoutEnd: { name: 'The Hour Without End', buy: 7, read: 8, kind: 'free', icon: 'i_rite_hour', grade: 'forbidden', text: 'Go again: another turn’s two actions, this turn, by any pieces.' },
     namelessPursuit: { name: 'The Nameless Pursuit', buy: 6, read: 6, kind: 'free', icon: 'i_rite_pursuit', grade: 'forbidden', text: 'Name a piece on the board: it is revealed, and keeps a maneuver followed by a tactical action, for later in the fight.' },
     unnaturalHost: { name: 'The Unnatural Host', buy: 6, read: 6, kind: 'free', icon: 'i_rite_host', grade: 'forbidden', text: 'Two revealed 1s of the host stand up on your rows for this fight only. They are never pieces of your roster.' },
     // The accessions (docs/ACCESSIONS.md; js/rites.js): each sealed until its deed is done.
@@ -3138,7 +3138,7 @@
     procession: ['battle', false, 'Step', 'the dead walk', 'nothing', 'this turn'],
     circleOfAsh: ['battle', false, null, 'a ward', 'a piece on the board and those beside it', 'to the end of your next turn'],
     unholyMuster: ['battle', false, null, null, 'nothing (the three highest fallen with a mutation)', 'at once'],
-    hourWithoutEnd: ['battle', false, 'Move and Act', null, 'nothing (any piece)', 'this turn'],
+    hourWithoutEnd: ['battle', false, 'Go again', null, 'nothing (any pieces)', 'this turn'],
     namelessPursuit: ['battle', false, 'Advance', null, 'a piece on the board', 'the fight'],
     unnaturalHost: ['battle', false, null, 'two fresh 1s', 'nothing', 'the fight'],
     thinnedVeil: ['deploy', false, null, null, 'nothing (your front row nearest its centre)', 'at once'],
@@ -4996,7 +4996,7 @@
       processionWalks: () => 'The Procession: a piece that stood up keeps a maneuver.',
       circleOfAsh: e => `The Circle of Ash wards ${e.ids.length === 1 ? 'a piece' : e.ids.length + ' pieces'}.`,
       unholyMuster: e => `The Unholy Muster: ${e.ids.length === 1 ? 'a fallen piece stands' : e.ids.length + ' fallen pieces stand'} up again.`,
-      hourWithoutEnd: () => 'The Hour Without End: this turn, a move and an act more.',
+      hourWithoutEnd: () => 'The Hour Without End: go again.',
       namelessPursuit: () => 'The Nameless Pursuit: a revealed piece keeps a maneuver, then a tactical action.',
       unnaturalHost: () => 'The Unnatural Host: two 1s stand up for this fight.',
       riteResolved: () => 'A rite resolves.',
@@ -5114,7 +5114,7 @@
     chainScout: y => `Chain Scout: ${y} scout keeps another Recon.`,
     // The occult overhaul's mutations (js/occult.js).
     predatoryLimbs: y => `Predatory Limbs: ${y} piece ${xk(y, 'gets a maneuver', 'may step once more')}.`,
-    secondArm: y => `The Second Arm: ${y} piece ${xk(y, 'gets a tactical action', 'may attack beside it')}, for ${MUTATIONS.secondArm.cost} sanity.`,
+    secondArm: y => `The Second Arm: ${y === 'your' ? 'you go' : 'they go'} again, for ${MUTATIONS.secondArm.cost} sanity.`,
     unblinking: y => `The Unblinking: ${y} piece keeps a Recon for another horror, for ${MUTATIONS.unblinking.cost} sanity.`,
     opportunist: y => `Opportunist: ${y} piece gets a tactical action.`,
     deathless: y => `Deathless Advance: ${y} risen piece keeps a maneuver.`,
@@ -6096,7 +6096,8 @@
     const ups = rec.upsets || [];
     if (ups.length === 1) out.push(ups[0].mine === 'trap' ? `Your trap held their ${ups[0].theirs}` : `An upset: your ${ups[0].mine} over their ${ups[0].theirs}`);
     else if (ups.length > 1) out.push(`${ups.length} upsets won`);
-    if (rec.best >= 2) out.push(`Longest chain: ${rec.best}`);
+    // The chain counts your actions in a turn (docs/ENGINE_REWORK.md section 6): a plain turn is 2, so 3 is the first worth a line.
+    if (rec.best >= 3) out.push(`Longest chain: ${rec.best}`);
     if (rec.first && rec.first.by) out.push(`First blood: ${rec.first.by === 'yours' ? 'yours' : 'theirs'}${rec.first.round ? `, round ${rec.first.round}` : ''}`);
     return out.slice(0, 4);
   }

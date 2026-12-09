@@ -86,6 +86,8 @@ const weak = mover(q => Engine.INFO[q.type].rank < 7 && q.type !== 'martyr' && q
 // Exploitation is an ability a piece holds.
 const cane = run => { const g = run.fight.game; g.mods.player.soundingCane = 1; g.uses.player.probe = 1; };
 const exploits = p => { p.quirks = (p.quirks || []).concat(['exploitation']); return p; };
+// Go again (js/combat.js), as a rite read before the turn's first action would give it: the turn holds four actions.
+const goAgain = run => { const g = run.fight.game; g.memo.player.again = Engine.againNext(g, 'player', 'hourWithoutEnd'); };
 
 /* Opens the saved fight. The page records what it shows, as it shows it: the most particles alive at once
  * (window.__live, from the layer's data-live), every word put beside a square (window.__calls), and every sound asked of
@@ -279,8 +281,10 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
   const browser = await launch(t);
   if (!browser) return;
   try {
-    // Probe a hidden horror, swap two soldiers, then your 4 strikes their shown 4 with a soldier of yours beside it: the
-    // support turns a trade into a win (and Exploitation follows), four of your rules in one turn.
+    // The chain counts your actions in a turn (docs/ENGINE_REWORK.md section 6), and a go again makes the turn four:
+    // probe a hidden horror (free: no link), swap two soldiers (1), step a third (2), then your 4 strikes their shown 4
+    // with a soldier of yours beside it (3): the support turns a trade into a win, and Exploitation follows (declined);
+    // a last maneuver (4).
     const run = descentFight(5, [], { major: 2, captain: 1, banner: 1 });
     const B1 = board(run, [
       ['book', 'player', q => q.type === 'banner', 6, 0],
@@ -290,30 +294,31 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
       ['four', 'player', q => q.type === 'major', 5, 4],
       // A soldier that has moved: both sides know it as a mover, so it supports (Engine.knownMover).
       ['beside', 'player', mover(q => q.type !== 'major'), 4, 5, { moved: true }],
+      ['spare', 'player', mover(q => q.type !== 'major'), 6, 3],
       ['theirFour', 'enemy', q => q.type === 'major', 4, 4, { revealed: true }],
       ['hidden', 'enemy', mover(), 3, 1],
       ['other', 'enemy', mover(), 1, 3],
     ]);
-    cane(run); exploits(B1.four);
+    cane(run); exploits(B1.four); goAgain(run);
     const { page, errors } = await open(browser, run);
     await ready(page);
     const chipNow = () => page.evaluate(() => { const c = document.querySelector('.combo-chip'); return c ? { n: c.querySelector('.cc-n').textContent, cls: c.className } : null; });
-    // The probe: its knock; one rule, no count.
+    // The probe: its knock; a free action, no link.
     await page.keyboard.press('O');
     await cell(page, 3, 1).click();
     await heard(page, ['know-probe']);
     assert.equal(await chipNow(), null);
-    // The swap: its slide, and the second rule of the turn: the chain at 2 (Significance, at the board's corner), its
-    // bell, the plaque as it was.
+    // The swap (1) and a step (2): a plain turn's chain, no plaque.
     await page.keyboard.press('C');
     await cell(page, 4, 1).click();
     await cell(page, 4, 2).click();
-    await page.waitForFunction(() => document.querySelector('.combo-chip .cc-n')?.textContent === '2', null, { timeout: 5000, polling: 10 });
-    assert.deepEqual(await chipNow(), { n: '2', cls: 'combo-chip' });
-    assert.equal(await page.locator('.combo-chip .cc-l').textContent(), 'Chain');
-    await heard(page, ['brd-swap', 'cond-combo:2']);
-    // The supported attack: its +1 told in the clash under your rank, then Exploitation over the striker; the chain
-    // counts each in turn, 3 and then 4 on the amber plaque, its squares ringed more strongly.
+    await heard(page, ['brd-swap']);
+    await cell(page, 6, 3).click();
+    await cell(page, 6, 2).click();
+    await page.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 10000 });
+    assert.equal(await chipNow(), null, 'a chain of 2 shows nothing');
+    // The supported attack (3): the plaque as the clash begins, its +1 told in the clash under your rank, its squares
+    // ringed more strongly; Exploitation declined; the last maneuver (4) on the amber plaque.
     await page.evaluate(() => {
       window.__chips = []; window.__steps = [];
       const look = () => {
@@ -325,24 +330,29 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     });
     await cell(page, 5, 4).click();
     await cell(page, 4, 4).click();
-    await page.waitForFunction(() => window.__chips.some(c => c.n === '4'), null, { timeout: 10000 });
-    const chips = await page.evaluate(() => window.__chips), at = n => chips.find(c => c.n === n);
-    assert.ok(at('3'), 'the chain counts the support (3)');
-    assert.equal(at('3').cls, 'combo-chip c3');
-    assert.equal(at('4').cls, 'combo-chip c4', 'and Exploitation: 4, on the amber plaque');
-    assert.ok(chips.some(c => c.ring >= 1), 'a combo of 3 or more rings its squares amber and brass');
+    await page.waitForFunction(() => window.__chips.some(c => c.n === '3'), null, { timeout: 10000 });
+    assert.equal((await page.evaluate(() => window.__chips)).find(c => c.n === '3').cls, 'combo-chip c3');
+    assert.equal(await page.locator('.combo-chip .cc-l').textContent(), 'Chain');
     assert.deepEqual(await page.evaluate(() => window.__steps), ['+1Supported attack'], 'the clash names the support under your rank');
-    await heard(page, ['cond-combo:4', 'clash-support', 'clash-first-yours']);
+    await heard(page, ['cond-combo:3', 'clash-support', 'clash-first-yours']);
     assert.ok(!(await page.evaluate(() => window.__calls)).includes(C.GRAT_WORDS.supported), 'the clash said it: no word repeats it');
-    // Decline: its step down.
+    // Decline: its step down; no action, no link.
     await page.locator('[data-act="action"][data-id="decline"]').click();
     await heard(page, ['brd-decline']);
-    // The bell rises with the count; the link the clash counted (the support) rang as its own sound, once.
-    assert.deepEqual((await snd(page)).filter(n => /^(cond-combo|clash-rank-up|clash-support)/.test(n)), ['cond-combo:2', 'clash-support', 'cond-combo:4']);
+    await page.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 10000 });
+    await cell(page, 6, 2).click();
+    await cell(page, 6, 3).click();
+    await page.waitForFunction(() => window.__chips.some(c => c.n === '4'), null, { timeout: 10000 });
+    const chips = await page.evaluate(() => window.__chips);
+    assert.equal(chips.find(c => c.n === '4').cls, 'combo-chip c4', 'the fourth action: 4, on the amber plaque');
+    assert.ok(chips.some(c => c.ring >= 1), 'in a chain of 3 or more your rules ring their squares amber and brass');
+    // The bell rises with the count; the support rang as its own sound, once.
+    assert.deepEqual((await snd(page)).filter(n => /^(cond-combo|clash-rank-up|clash-support)/.test(n)), ['cond-combo:3', 'clash-support', 'cond-combo:4']);
     assert.deepEqual(errors, []);
     await page.close();
 
-    // Three rules (Probe, the swap, Exploitation): the chain at 3, a step larger; the count is the chain's alone (no word).
+    // Three actions (the swap, the attack, Exploitation's maneuver; the probe is free): the chain at 3, a step larger;
+    // the count is the chain's alone (no word).
     const run3 = descentFight(5);
     const B3 = board(run3, [
       ['book', 'player', q => q.type === 'banner', 6, 0],
@@ -365,6 +375,10 @@ test('sounds for a probe, a swap, a combo rising with its count, a supported att
     await cell(p3, 4, 2).click();
     await cell(p3, 5, 4).click();
     await cell(p3, 4, 4).click();
+    await heard(p3, ['clash-first-yours']);
+    await p3.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 10000 });
+    await cell(p3, 4, 1).click();
+    await cell(p3, 5, 1).click();
     await p3.waitForFunction(() => document.querySelector('.combo-chip .cc-n')?.textContent === '3', null, { timeout: 10000, polling: 10 });
     assert.deepEqual(await p3.evaluate(() => { const c = document.querySelector('.combo-chip'); return { cls: c.className, size: parseFloat(getComputedStyle(c).fontSize) }; }),
       { cls: 'combo-chip c3', size: 16 });
@@ -422,7 +436,8 @@ test('accolades: the end card says what happened worth remembering, the same whe
   if (!browser) return;
   try {
     // The horrors keep one hidden soldier, walled into a corner (a 4 in one fight, a 6 in the other); it never moves.
-    // You swap two soldiers, your 1 strikes their shown 7, and you decline Exploitation: they have no move left.
+    // You swap two soldiers, your 1 strikes their shown 7, and you take Exploitation's maneuver (a chain of 3): they have
+    // no move left.
     const play = async hiddenKind => {
       const run = descentFight(5, ['assassin'], { warlord: 1, major: 1, captain: 1, banner: 1 });
       const A = board(run, [
@@ -442,7 +457,7 @@ test('accolades: the end card says what happened worth remembering, the same whe
       await cell(page, 5, 6).click();
       await cell(page, 4, 3).click();
       await cell(page, 3, 3).click();
-      await page.locator('[data-act="action"][data-id="decline"]').click();
+      await takeStep(page);
       await page.locator('.endcard').waitFor({ timeout: 30000 });
       const out = {
         title: (await page.locator('.endcard h2').textContent()).trim(),
@@ -460,8 +475,9 @@ test('accolades: the end card says what happened worth remembering, the same whe
     assert.deepEqual(a.errors, []);
     assert.deepEqual(b.errors, []);
     assert.equal(a.title, 'Victory');
-    const want = C.accoladeLines({ won: true, flawless: true, rounds: 1, upsets: [{ mine: '1', theirs: '7' }], best: 2, first: { by: 'yours', round: 1 } });
-    assert.deepEqual(want, ['Flawless: none of yours fell', 'An upset: your 1 over their 7', 'Longest chain: 2', 'First blood: yours, round 1']);
+    const want = C.accoladeLines({ won: true, flawless: true, rounds: 1, upsets: [{ mine: '1', theirs: '7' }], best: 3, first: { by: 'yours', round: 1 } });
+    assert.deepEqual(want, ['Flawless: none of yours fell', 'An upset: your 1 over their 7', 'Longest chain: 3', 'First blood: yours, round 1']);
+    assert.ok(!C.accoladeLines({ won: true, best: 2 }).some(l => /chain/.test(l)), 'a plain turn is a chain of 2: no line');
     assert.deepEqual(a.lines, want, 'at most four lines, the rarest first');
     // The same lines, words and sounds whatever the hidden soldier was.
     assert.deepEqual(b.lines, a.lines);
@@ -806,8 +822,14 @@ function accoladesFight() {
     ['x', 'enemy', q => q.type === 'major', 0, 0],
     ['theirBook', 'enemy', q => q.type === 'banner', 0, 6],
   ], { lakes: [[0, 1], [1, 0]] });
-  exploits(B.one);   // the step to decline: Exploitation is an ability now
+  exploits(B.one);   // the step to take: Exploitation is an ability now
   return run;
+}
+// Exploitation's maneuver after the strike: the soldier the swap put on (5,5) steps up, the turn's third action.
+async function takeStep(page) {
+  await page.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 20000 });
+  await cell(page, 5, 5).click();
+  await cell(page, 4, 5).click();
 }
 
 test('the end card keeps the purse in sight: the accolades under the result, the reckoning\'s lines, then Silver and Sanity above the buttons; a short card shows the rarest two and does not scroll at 1280x800', async t => {
@@ -824,7 +846,7 @@ test('the end card keeps the purse in sight: the accolades under the result, the
       await cell(page, 5, 6).click();
       await cell(page, 4, 3).click();
       await cell(page, 3, 3).click();
-      await page.locator('[data-act="action"][data-id="decline"]').click();
+      await takeStep(page);
       await page.locator('.endcard [data-act="continue-fight"]').waitFor({ state: 'visible', timeout: 30000 });
       const m = await page.evaluate(() => {
         const box = document.querySelector('.endcard .endbox'), foot = box.querySelector('.af-footer'), list = box.querySelector('.af-accolades');
@@ -865,7 +887,7 @@ test('a scrolling end card shows nothing under its buttons: their ground reaches
       await cell(page, 5, 6).click();
       await cell(page, 4, 3).click();
       await cell(page, 3, 3).click();
-      await page.locator('[data-act="action"][data-id="decline"]').click();
+      await takeStep(page);
       await page.locator('.endcard [data-act="continue-fight"]').waitFor({ state: 'visible', timeout: 30000 });
       for (const at of [0, 0.5, 1]) {
         const m = await page.evaluate(f => {

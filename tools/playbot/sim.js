@@ -241,6 +241,9 @@ function playFight(run, player, rng) {
   delete t.wakeIdx;
   t.minLead = Math.min(0, ...t.leads); t.maxLead = Math.max(0, ...t.leads);
   delete t.leads;
+  chainClose(t);
+  t.chain = t.chain || {}; t.chainBest = Engine.chainBest ? Engine.chainBest(g, 'player') : 0;
+  delete t.chainCur; delete t.chainKey;
   return t;
 }
 
@@ -418,8 +421,23 @@ function tally(t, ev) {
  *   deduced: a rule whose firing names the piece, else 'move' when its own move narrowed it, else the cause of the
  *   event's first reveal of a horror (a count closing after a fight elsewhere credits 'fight'), else 'fight' after
  *   an attack, a firing rule, the event's own label ('start'), and 'move' (another piece's movement) last. */
+/* The chain (docs/ENGINE_REWORK.md, phase 1): every one of your turns' count of actions (ev.chain, memo.links), kept as
+ * a histogram, length -> turns (t.chain), as each turn closes; t.chainBest is the fight's longest. Read only. */
+function chainClose(t) {
+  if (t.chainCur) { t.chain = t.chain || {}; t.chain[t.chainCur] = (t.chain[t.chainCur] || 0) + 1; }
+  t.chainCur = 0;
+}
+function chainNote(t, g, ev) {
+  const L = g.memo && g.memo.player && g.memo.player.links;
+  if (ev.chain == null && !L) return;
+  const key = L ? L.key : t.chainKey;
+  if (key !== t.chainKey || ev.chain === 1) { chainClose(t); t.chainKey = key; }
+  t.chainCur = ev.chain != null ? ev.chain : L.n;
+}
+
 function record(t, g, ev, known, label) {
   if (!ev) return;
+  chainNote(t, g, ev);
   for (const e of ev.fired || []) {
     const k = e.rule + '|' + e.side;
     t.fired[k] = (t.fired[k] || 0) + 1;

@@ -1581,6 +1581,36 @@
     if (lock.not) return lock.not.indexOf(id) < 0;
     return true;
   }
+  /* ---------- The chain (docs/ENGINE_REWORK.md section 6) ----------
+   * A link is every action your side takes in its turn: each move (a baseline action's, an extra action's, a march's
+   * step), each turn-using action, your signature, and a free action that moves a piece of yours or takes a kept Recon
+   * or Swap. One action that moves many pieces is one link. A plain turn is a chain of 2; go again and every extra action
+   * add to it. It is for show alone (the plaque, its bell, the end card's record, the bots' measure): no rule reads it.
+   * memo.links { key, n } is the turn's count, memo.chainBest the fight's longest (public: both sides saw every action).
+   * Your side's alone: the horrors' turns are not counted. ev.chain is the count after the event. */
+  function noteLink(s, side, ev) {
+    if (!uncapped(side) || !s.memo || !s.memo[side] || s.turn !== side) return;
+    const key = (s.moves && s.moves[side]) || 0, L = s.memo[side].links;
+    const n = (L && L.key === key ? L.n : 0) + 1;
+    s.memo[side].links = { key, n };
+    if (n > (s.memo[side].chainBest || 0)) s.memo[side].chainBest = n;
+    if (ev) ev.chain = n;
+  }
+  // The side's chain this turn so far, and the fight's longest.
+  const chainNow = (s, side) => { const L = s && s.memo && s.memo[side] && s.memo[side].links; return L && L.key === ((s.moves && s.moves[side]) || 0) ? L.n : 0; };
+  const chainBest = (s, side) => (s && s.memo && s.memo[side] && s.memo[side].chainBest) || 0;
+  // The squares of a side's pieces on the board, before a free action (whether it moved one: actionLinks).
+  const linkProbe = (s, side) => { const m = new Map(); for (const p of s.pieces) if (p.owner === side && p.alive && p.r >= 0) m.set(p.id, p.r * 64 + p.c); return m; };
+  function actionLinks(A, s, side, before, outs) {
+    if (A.refusesExtra || A.endsTurn || A.endsGrants || A.kind === 'deploy') return false;
+    if (A.kind === 'turn' || A.link) return true;
+    if (outs.some(e => e && e.data && (e.data.kind === 'recon' || e.data.kind === 'swap'))) return true;
+    for (const p of s.pieces) if (p.owner === side && p.alive && p.r >= 0 && before.has(p.id) && before.get(p.id) !== p.r * 64 + p.c) return true;
+    return false;
+  }
+  // Go again (js/combat.js): the source whose pair a baseline action just began, for the price its rule asks.
+  const noteAgain = (s, side, ev) => { const a = COMBAT_HOOKS.againBegun && COMBAT_HOOKS.againBegun(s, side); if (a) ev.againTaken = a; };
+
   function armRefusal(s, side, extra) {
     if (s.phase !== 'battle') return 'the fight is over';
     if (s.turn !== side) return 'not its turn';
@@ -1648,6 +1678,7 @@
     // A turn-using action that keeps the turn (the flagged maneuvers, js/expansions.js: a Mason's barricade, the Dig's
     // demolition and burrows, the Whistle): read before it is applied, as it may change what it reads.
     const keeps = A.kind === 'turn' && typeof A.keepsTurn === 'function' && !!A.keepsTurn(s, side, target);
+    const probe = uncapped(side) && s.turn === side ? linkProbe(s, side) : null;
     return withEvent(s, ev, () => {
       const g = { rule: RULES[id] || { id, seen: 'all' }, side, effects: [], entries: [] };
       const out = A.apply(s, side, target, makeFx(s, g));
@@ -1656,6 +1687,8 @@
       g.entries = outs.map(e => entryOf(g.rule, side, e));
       applyGroup(s, g, 0);
       if (ev.fired.some(e => e.data.refused)) return null;
+      // The chain: a link where the action is one (actionLinks).
+      if (probe && actionLinks(A, s, side, probe, outs)) noteLink(s, side, ev);
       // An action taken (the action economy's second pass: the Asylum's Clinical Insight and Compulsion read it).
       if (s.phase === 'battle') fire(s, 'acted', { side, action: id, target, entries: outs }, 0);
       if (!endChecks(s, ev, side)) resolveArmyLoss(s, ev);
@@ -1685,6 +1718,7 @@
           if (A.maneuverNames) for (const e of (Array.isArray(out) ? out : [out])) for (const x of (e && e.ids) || []) { const q = byId(s, x); if (q && q.owner === side && named.indexOf(x) < 0) named.push(x); }
           COMBAT_HOOKS.coordRecord(s, side, named, false);
           ev.coordAct = true;
+          noteAgain(s, side, ev);
           if (COMBAT_HOOKS.coordContinues(s, side)) { ev.free = true; ev.coordNext = true; return ev; }
           checkEnd(s, ev);
           return ev;
@@ -1703,6 +1737,7 @@
         const ids = named.filter(x => { const q = byId(s, x); return q && q.owner === side; });
         COMBAT_HOOKS.coordRecord(s, side, ids, (A.coordAs || 'tactical') === 'tactical');
         ev.coordAct = true;
+        noteAgain(s, side, ev);
         if (!endChecks(s, ev, side) && COMBAT_HOOKS.coordContinues(s, side)) { ev.free = true; ev.coordNext = true; return ev; }
       }
       // The grants flag (js/grants.js reconInGrant): a reconnaissance taken in place of an armed grant spends that grant,
@@ -3623,6 +3658,7 @@
       let spent = null;
       if (s.extra[me] && s.extra[me].armed) { spent = s.extra[me]; ev.extraMove = s.extra[me].src || true; s.extra[me] = null; }
       s.movedThisTurn[me].push(p.id);
+      noteLink(s, me, ev);
       // A pack dog's two squares are its doctrine, open to the other side: they don't mark it as a runner.
       // Where a side's pack walks two squares, any two-square step of that side reads the same way, runners'
       // included, or a runner going exactly two would give itself away against the dogs.
@@ -3798,7 +3834,7 @@
       // The action economy: an Advance (a move, then an attack by the same soldier) arms its attack once the move is made.
       if (spent && spent.then && !ev.attack && p.alive && !endChecks(s, ev, me)) armExtra(s, me, Object.assign({ src: spent.src }, spent.then, { lock: { only: p.id } }));
       // Combat rules (coord): a move that spent no armed extra move is one of the turn's two baseline actions.
-      if (!spent && !s.seizeHold && COMBAT_HOOKS.coordRecord && combatOn(s, me, 'coord')) { COMBAT_HOOKS.coordRecord(s, me, [p.id], !!ev.attack); ev.coordAct = true; }
+      if (!spent && !s.seizeHold && COMBAT_HOOKS.coordRecord && combatOn(s, me, 'coord')) { COMBAT_HOOKS.coordRecord(s, me, [p.id], !!ev.attack); ev.coordAct = true; noteAgain(s, me, ev); }
       // End checks run after every move, free or not.
       if (endChecks(s, ev, me)) return ev;
       resolveArmyLoss(s, ev);
@@ -4118,7 +4154,8 @@
     s.extra[me] = null;
     s.movedThisTurn = { player: [], enemy: [] };
     // Combat rules: a turn's baseline record and queue live only during that turn (both views hold s.memo).
-    if (s.memo && s.memo[me]) { delete s.memo[me].coord; delete s.memo[me].xQueue; }
+    // Go again and the chain's count (memo.again, memo.links) go with it.
+    if (s.memo && s.memo[me]) { delete s.memo[me].coord; delete s.memo[me].xQueue; delete s.memo[me].again; delete s.memo[me].links; }
     if (me === 'enemy') s.turnCount++;
     // The wins read once the turn has passed: the side to move has no legal move ('stuck'), and those of the conditions.
     victoryAt(s, ev, me, 'turnEnd', 'begun');
@@ -4132,7 +4169,7 @@
   function coordPassSaid(s, ev, me) {
     if (!ev || ev.endTurn || s.turn !== me || !COMBAT_HOOKS.coordActs || !combatOn(s, me, 'coord')) return;
     const acts = COMBAT_HOOKS.coordActs(s, me) || [];
-    if (acts.length >= 2 || !(acts.length || ((s.movedThisTurn && s.movedThisTurn[me]) || []).length)) return;
+    if (acts.length >= (COMBAT_HOOKS.coordAllowance ? COMBAT_HOOKS.coordAllowance(s, me) : 2) || !(acts.length || ((s.movedThisTurn && s.movedThisTurn[me]) || []).length)) return;
     if ((ev.fired || []).some(e => e.rule === 'endTurn' && e.side === me)) return;
     ev.fired.push({ rule: 'endTurn', side: me, ids: [], data: { kind: 'endTurn' }, seen: 'all' });
   }
@@ -4453,7 +4490,7 @@
     const blindTo = sd => sd !== side && !!(s.mods && s.mods[sd] && s.mods[sd].unreadable);
     const blindLock = x => (x && x.lock && typeof x.lock === 'object' ? Object.assign({}, x, { lock: {} }) : x);
     const blindMemo = m => {
-      if (m.coord && Array.isArray(m.coord.acts)) m.coord.acts = m.coord.acts.map(a => ({ ids: [], tactical: !!a.tactical }));
+      if (m.coord && Array.isArray(m.coord.acts)) m.coord.acts = m.coord.acts.map(a => ({ ids: [], tactical: !!a.tactical, m: a.m || 0 }));
       if (m.xQueue && Array.isArray(m.xQueue.list)) m.xQueue.list = m.xQueue.list.map(x => { const y = blindLock(Object.assign({}, x)); delete y.by; return y; });
       if (m.exploitReady) delete m.exploitReady.by;
       return m;
@@ -4580,7 +4617,7 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
-    MANY, copies, quirkCount, quirkN, uncapped, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
+    MANY, copies, quirkCount, quirkN, uncapped, chainNow, chainBest, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, PIECE_MODS, barAction, actionBarred, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     PRIVATE_MEMO, PUBLIC_MARKS, GRANT_HOOKS, IDENTITY_FIELDS, grantMode, EMERGENCY_MOVES, SIM_GUARD, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,

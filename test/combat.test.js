@@ -504,7 +504,7 @@ test('rules-4: a turn action whose target is a piece id (Survey) records that pi
   Engine.fillUses(s);
   const ev = Engine.useAction(s, 'player', 'survey', 'p0');
   assert.ok(ev && ev.coordNext);
-  assert.deepEqual(s.memo.player.coord.acts, [{ ids: ['p0'], tactical: true }]);
+  assert.deepEqual(s.memo.player.coord.acts, [{ ids: ['p0'], tactical: true, m: 0 }]);
   assert.equal(Engine.movesFor(s, Engine.byId(s, 'p0')).length, 0, 'the surveying sapper takes no second action');
   assert.ok(Engine.movesFor(s, Engine.byId(s, 'p1')).length > 0, 'another piece may');
 });
@@ -772,10 +772,10 @@ test('honesty-2: an unreadable side (the Asylum) names none of its acting pieces
   s.mods.player.unreadable = true;
   Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 0 });
   const theirs = Engine.viewFor(s, 'enemy'), own = Engine.viewFor(s, 'player');
-  assert.deepEqual(theirs.memo.player.coord.acts, [{ ids: [], tactical: false }], 'the count and the kind of action, no id');
+  assert.deepEqual(theirs.memo.player.coord.acts, [{ ids: [], tactical: false, m: 1 }], 'the count and the kind of action, no id');
   assert.ok(!JSON.stringify(theirs.movedThisTurn.player).includes('p0'));
   assert.equal(theirs.movedThisTurn.player.length, 1);
-  assert.deepEqual(own.memo.player.coord.acts, [{ ids: ['p0'], tactical: false }]);
+  assert.deepEqual(own.memo.player.coord.acts, [{ ids: ['p0'], tactical: false, m: 1 }]);
   assert.ok(Engine.legalMoves(own, 'player').every(m => m.pieceId !== 'p0'), 'the own view still keeps the acting piece out');
   Engine.applyMove(s, { pieceId: 'p1', r: 4, c: 2 });
   assert.equal(s.turn, 'enemy');
@@ -784,7 +784,7 @@ test('honesty-2: an unreadable side (the Asylum) names none of its acting pieces
   // A readable side shows its record to the other side, as before.
   const r = setup([['captain', 5, 0], ['sapper', 5, 2], ['banner', 5, 5]], [['major', 0, 0], ['banner', 0, 5]], { coord: true });
   Engine.applyMove(r, { pieceId: 'p0', r: 4, c: 0 });
-  assert.deepEqual(Engine.viewFor(r, 'enemy').memo.player.coord.acts, [{ ids: ['p0'], tactical: false }]);
+  assert.deepEqual(Engine.viewFor(r, 'enemy').memo.player.coord.acts, [{ ids: ['p0'], tactical: false, m: 1 }]);
 });
 
 test('rules-2: the Manuscript lies as near one side\'s front as the other\'s, on every board, off the forward rows, reachable by both', () => {

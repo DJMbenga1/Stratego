@@ -310,7 +310,7 @@ test('Off in the animation setting plays nothing: no slide, no scene, no highlig
   } finally { await browser.close(); }
 });
 
-test('the squares a rule acted on light and go, two of your rules show a count, a key skips them; a master\'s fall rings the board', async t => {
+test('the squares a rule acted on light and go, two of your rules play as a combo, a key skips them; a master\'s fall rings the board', async t => {
   const browser = await launch(t);
   if (!browser) return;
   try {
@@ -339,12 +339,14 @@ test('the squares a rule acted on light and go, two of your rules show a count, 
     assert.deepEqual(now.lit, ['3,1', '4,1'], 'the soldier that probed and the horror it probed light');
     assert.equal(now.chip, null, 'one rule: no count');
     await page.waitForFunction(() => !document.querySelector('.board .hl'), null, { timeout: 5000 });
-    // The swap: the second of your rules this turn. Both soldiers light at once, and a beat later the chain counts 2.
+    // The swap: the second of your rules this turn. Both soldiers light at once. It is your first action (the probe is
+    // free), so the chain shows nothing: its plaque counts actions, from 3 (docs/ENGINE_REWORK.md section 6).
     await page.keyboard.press('C');
     await cell(page, 4, 1).click();
     now = await pressNow(4, 2);
     assert.deepEqual(now.lit, ['4,1', '4,2']);
-    await page.waitForFunction(() => document.querySelector('.combo-chip .cc-n')?.textContent === '2', null, { timeout: 5000, polling: 10 });
+    assert.equal(now.chip, null, 'one action: no chain');
+    await page.waitForFunction(() => (window.__pace || []).filter(e => e.name === 'event').length >= 2, null, { timeout: 5000, polling: 10 });
     const log = await pace(page);
     assert.equal(log.filter(e => e.name === 'event').pop().tier, 'combo', 'two rules in one turn play as a combo');
     await page.waitForFunction(() => !document.querySelector('.board .hl, .combo-chip'), null, { timeout: 5000 });

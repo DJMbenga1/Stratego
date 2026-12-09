@@ -25,7 +25,7 @@
     for (const [src, type, what] of [
       ['borrowedStep', 'move', 'the piece the rite named'], ['stolenSecond', 'act', 'the piece the rite named'],
       ['borrowedEye', 'recon', 'the piece the rite named'], ['teethBeneath', 'step', 'the trap the rite named'],
-      ['namelessPursuit', 'advance', 'the piece the rite showed'], ['hourWithoutEnd', 'act', 'any piece'],
+      ['namelessPursuit', 'advance', 'the piece the rite showed'], ['hourWithoutEnd', 'again', 'any pieces'],
       ['procession', 'step', 'a piece that stood up again'], ['unfinishedGesture', 'strike', 'the piece whose attack won'],
       ['trueName', 'move', 'the surviving attacker'], ['clearedAisle', 'step', 'a 3'], ['misplacedBook', 'step', 'the piece beside your book'],
       ['exchangedFaces', 'recon', 'any piece'], ['lateHour', 'step', 'any piece'],
@@ -249,18 +249,15 @@
           return { ids: list.map(p => p.id), data: { kind: 'risen' }, enter: list.map(p => p.id) };
         },
       },
-      // The Hour Without End: this turn, a move without attacking and a move that may attack, each for any soldier
-      // (one group of kept moves each: drawing one for a soldier takes the group).
+      // The Hour Without End: go again (js/combat.js goAgain): another turn's two actions, this turn, by any pieces.
       hourWithoutEnd: {
-        targets: (v, side) => (memoOf(v, side).hour === movesOf(v, side) || !onBoard(v, side).length ? [] : [{ id: 'hourWithoutEnd' }]),
+        targets: (v, side) => (memoOf(v, side).hour === movesOf(v, side) || !onBoard(v, side).length || !Engine.againOpen(v, side) ? [] : [{ id: 'hourWithoutEnd' }]),
         apply(s, side, t, fx) {
-          const m = movesOf(s, side), list = onBoard(s, side);
-          if (!list.length) return null;
-          const k = 'hour' + m + ':' + rawBank(s, side).length;
-          keep(s, side, fx, list.map(p => ({ src: 'hourWithoutEnd', type: 'move', noAttack: true, by: p.id, group: k + 'm', until: m }))
-            .concat(list.map(p => ({ src: 'hourWithoutEnd', type: 'act', by: p.id, group: k + 'a', until: m }))));
-          fx.memo(side, 'hour', m);
-          return { ids: [], data: {} };
+          if (!onBoard(s, side).length) return null;
+          const out = Engine.goAgain(s, side, 'hourWithoutEnd', fx);
+          if (!out) return null;
+          fx.memo(side, 'hour', movesOf(s, side));
+          return { ids: [], data: { kind: 'again', src: 'hourWithoutEnd' } };
         },
       },
       // The Nameless Pursuit: the soldier is shown as it is named, and keeps a move and then an attack.

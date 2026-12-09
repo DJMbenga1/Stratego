@@ -36,6 +36,8 @@ these things.
 | **maneuver** | a move that does not attack (a runner's runs): one of the turn's two actions, and the one kind of extra move | step, free step, move one square, Step, Move |
 | **tactical action** | the turn's other action: a move, an attack, or an action button (a survey and the like); the other kind of extra action | turn action, Strike, Act, Command, "may attack at once" |
 | **extra action** | another maneuver or another tactical action a relic, ability, rite or rule gives on top of the two; it **gets** one ("a piece of yours gets a tactical action"). An Advance is a maneuver, then a tactical action | extra move, bonus move |
+| **go again** | another turn's two actions (a maneuver and a tactical action) in the same turn, by any pieces; "once a turn" does not start over | extra turn, another turn, take another turn |
+| **chain** / **link** | how many actions you took this turn / each one of them; a plain turn is a chain of 2. For show: nothing reads it | combo (for the count) |
 | **keeps** ... **for later (J)** | an extra action kept in the fight, taken on your turn with J: a kept maneuver, a kept tactical action, a kept Recon | banked step, free step |
 | **fight** | one battle on one board | battle, combat, skirmish (except "Quick skirmish", the menu's single fight) |
 | **once a fight** / **once a turn** / **a copy** | how often | once per fight, per turn, per copy |

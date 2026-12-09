@@ -130,15 +130,42 @@ test('Stone Bones defends a rank higher, and rests the turn after it attacks', (
   assert.ok(movesOf(r, 'p0').length > 0, 'and moves the turn after');
 });
 
-test('the Second Arm: once a fight, after it wins, an attack on a horror beside it', () => {
-  const s = hand([['major', 4, 2, Q('secondArm')]], [['runner', 3, 2], ['sapper', 2, 2], ['seer', 0, 2]]);
+test('the Second Arm: once a fight, after it wins an attack, go again (another turn’s two actions, by any pieces)', () => {
+  const s = hand([['major', 4, 2, Q('secondArm')], ['captain', 5, 0]], [['runner', 3, 2], ['sapper', 2, 2], ['seer', 0, 2]], { coord: 1 });
   go(s, 'p0', 3, 2);
-  const x = armed(s);
-  assert.equal(x && x.src, 'secondArm');
-  assert.ok(x.attackOnly);
-  const none = hand([['major', 4, 2, Q('secondArm')]], [['runner', 3, 2], ['seer', 0, 2]]);
-  go(none, 'p0', 3, 2);
-  assert.ok(!armed(none), 'no horror beside it, no attack');
+  assert.ok(!Engine.byId(s, 'e0').alive, 'its attack won');
+  assert.equal(Engine.coordAllowance(s, 'player'), 4, 'the turn holds another pair');
+  assert.ok(!armed(s), 'no extra action is armed: the baseline holds it');
+  go(s, 'p1', 4, 0);
+  assert.equal(s.turn, 'player', 'the go again is still to come');
+  const ev = go(s, 'p0', 2, 2);
+  assert.equal(ev.againTaken, 'secondArm', 'the piece that acted acts again, and the go again is taken');
+  assert.ok(!Engine.byId(s, 'e1').alive);
+  assert.equal(Engine.coordAllowance(s, 'player'), 4, 'once a fight: a second win gives no more');
+  go(s, 'p1', 4, 1);
+  assert.equal(s.turn, 'enemy', 'the pair is spent, and the turn passes');
+  // Under the classic rules (one move a turn) go again is one more move, a tactical action, by any piece.
+  const k = hand([['major', 4, 2, Q('secondArm')]], [['runner', 3, 2], ['seer', 0, 2]]);
+  go(k, 'p0', 3, 2);
+  assert.equal(armed(k) && armed(k).src, 'secondArm');
+  assert.equal(armed(k).type, 'tactical');
+  assert.ok(!armed(k).lock, 'any piece');
+});
+
+test('go again after a pair that cannot be finished: the pair is passed and the go again begins', () => {
+  const s = hand([['major', 4, 2, Q('secondArm')]], [['runner', 3, 2], ['sapper', 2, 2], ['seer', 0, 2]], { coord: 1 });
+  go(s, 'p0', 3, 2);
+  assert.equal(s.turn, 'player', 'no other piece can take the maneuver: it is passed, and the go again waits');
+  const ev = go(s, 'p0', 2, 2);
+  assert.equal(ev.againTaken, 'secondArm');
+  assert.equal(s.turn, 'enemy', 'no other piece for the pair’s second: the turn passes');
+});
+
+test('the horrors never go again', () => {
+  const s = hand([['major', 4, 2]], [['runner', 3, 2], ['seer', 0, 2]], { coord: 1 });
+  s.turn = 'enemy';
+  assert.ok(!Engine.againOpen(s, 'enemy'));
+  assert.ok(Engine.againOpen(Object.assign({}, s, { turn: 'player' }), 'player'));
 });
 
 test('the Unblinking keeps a Recon for another horror when its look is the first of one, once a turn', () => {
@@ -190,17 +217,20 @@ function runWith(quirks, sanity) {
   return run;
 }
 
-test('the Second Arm is paid when it is taken, and offered only while the purse holds the price and more', () => {
+test('the Second Arm is paid when its go again is taken, and offered only while the purse holds the price and more', () => {
   const run = runWith(['secondArm'], 20);
-  Run.playerMove(run, { pieceId: 'p0', r: 3, c: 2 });
   const g = run.fight.game;
-  assert.equal(armed(g) && armed(g).src, 'secondArm');
+  g.mods.player.coord = 1;
   const before = run.sanity;
+  Run.playerMove(run, { pieceId: 'p0', r: 3, c: 2 });
+  assert.equal(Engine.coordAllowance(g, 'player'), 4, 'go again is given');
+  assert.equal(run.sanity, before, 'nothing is paid until the go again is taken');
   Run.playerMove(run, { pieceId: 'p0', r: 2, c: 2 });
-  assert.equal(before - run.sanity, C.MUTATIONS.secondArm.cost, 'the price is paid as the attack is taken');
+  assert.equal(before - run.sanity, C.MUTATIONS.secondArm.cost, 'the price is paid as the go again’s first action is taken');
   const poor = runWith(['secondArm'], C.MUTATIONS.secondArm.cost);
+  poor.fight.game.mods.player.coord = 1;
   Run.playerMove(poor, { pieceId: 'p0', r: 3, c: 2 });
-  assert.ok(!armed(poor.fight.game), 'never offered when it would spend the last of the purse');
+  assert.equal(Engine.coordAllowance(poor.fight.game, 'player'), 2, 'never given when it would spend the last of the purse');
 });
 
 test('a mutation’s grief: Second Heart’s on its first fall only, the Brood Within’s on every fall', () => {
