@@ -69,6 +69,7 @@ The design below was written against an older commit; this section is the record
 | row 1 (Watchful) | temp / noise / probe margin / 7's loss | 0.40 / 0.30 / 0.45 / 1.6 | design (margin between rows 0 and 2); adds guard, hunt |
 | row 2 (Shrewd) | temp / noise / probe margin / 7's loss | 0.35 / 0.25 / 0.3 / 2.0 | design; adds `seven`, `clock`, `twists` (`twists` acts only where the view has a master's twists or wake) |
 | row 3 (Cunning) | temp / noise | 0.30 / 0.20 | design; adds `bluff`, `memory` |
+| rows 1-3, combat rules (`combat`) | the layer added / the search: when / playouts / min worlds / plies / width / halving / playTemp / guardMs | `endgame` / volume, endgame (row 3: attacks, volume, endgame) / 8 / 2 / 3 / 3 / no / 0.3 / 400 | **measured** 9 Dec 2026 (HANDOFF.md, "The horrors look ahead from Floor II"): without the Probe and Exploitation the smart bot won 56 of 80 Floor II fights at skill 1; with these 40, at skill 4 45; Floor IV 24 to 22 of 40. Only where the fight plays the combat rules (`AI.profileFor`); classic play keeps the rows as they were |
 | row 4 (Seasoned) | temp / noise | 0.25 / 0.15 | design; adds `endgame` |
 | rows 5-9 (Keen, Cold, Relentless, Merciless, Dreadful) | temp / noise | 0.20, 0.15, 0.10, 0.08, 0.05 / 0.10, 0.05, 0, 0, 0 | design; every layer (probe margin 0.3 and the 7's loss 2.0 from row 2 on) |
 | search (P7) | rows 3 / 4 / 5 / 6 / 7 / 8 / 9: when / playouts / min worlds / plies / width / halving / playTemp / guardMs | attacks / 8 / 2 / 3 / 3 / no / 0.3 / 400; attacks, volume, endgame / 12 / 2 / 3 / 4 / no / 0.25 / 400; all / 16 / 2 / 3 / 4 / no / 0.25 / 1600; all / 20 / 3 / 3 / 5 / yes / 0.25 / 1600; all / 24 / 3 / 3 / 6 / yes / 0.2 / 1600; all / 28 / 3 / 3 / 6 / yes / 0.2 / 1600; all / 32 / 4 / 3 / 6 / yes / 0.2 / 1600 | **measured**: the design's counts (12-96 playouts, 4-6 plies, width up to 10) cost 0.5-0.8 s median and 1.7-2.7 s p95 a move in Node at skills 7-9; cut about four times (section 3.12's "lower the counts first") |
@@ -267,23 +268,24 @@ Each row also carries `name` and `say`, the words the player is shown (section 4
 | Skill | Plays at Terror 0 | temp | noise | Layers added | Search: when / playouts / min worlds / plies / width | Desktop ms (est.) |
 |---|---|---|---|---|---|---|
 | 0 | Floor I fights | 0.45 | 0.35 | base, moth, setup(3), guard(flat), temper(hungry, patient) | none | <1 |
-| 1 | Floor I elites, Floor II fights | 0.40 | 0.30 | guard(full), hunt, setup(6), sentinels, temper(all but cunning) | none | <1 |
-| 2 | Floor I master, Floor II elites, Floor III fights | 0.35 | 0.25 | seven, clock, answers, twists (masters), temper(all) | none | <1 |
-| 3 | Floor II master, Floor IV fights | 0.30 | 0.20 | bluff, memory | attacks / 12 / 2 / 4 / 4 | ~30 when it runs |
-| 4 | Floor III master, Floor V fights | 0.25 | 0.15 | endgame | attacks, volume, endgame / 24 / 3 / 4 / 5 | ~60 |
-| 5 | Floor IV master, Floor VI fights | 0.20 | 0.10 | (all) | all / 32 / 4 / 6 / 6 | ~120 |
-| 6 | Floor V master | 0.15 | 0.05 | | all / 48 / 4 / 6 / 8, halving | ~180 |
-| 7 | Floor VI master | 0.10 | 0 | | all / 64 / 5 / 6 / 8, halving | ~250 |
-| 8 | Terror headroom | 0.08 | 0 | | all / 80 / 6 / 6 / 8, halving | ~320 |
-| 9 | Terror 5, Floor VI master | 0.05 | 0 | | all / 96 / 8 / 6 / 10, halving | ~380 |
+| 1 | Floor I elites, Floor II fights | 0.40 | 0.30 | guard(full), hunt, setup(6), sentinels, temper(all but cunning); under the combat rules endgame too | none; under the combat rules volume, endgame / 8 / 2 / 3 / 3 | <1; under the combat rules ~64 median, ~306 p95 a decision (Node, Floor II) |
+| 2 | Floor I master, Floor II elites, Floor III fights | 0.35 | 0.25 | seven, clock, answers, twists (masters), temper(all); under the combat rules endgame too | none; under the combat rules volume, endgame / 8 / 2 / 3 / 3 | <1; as row 1 |
+| 3 | Floor II master, Floor IV fights | 0.30 | 0.20 | bluff, memory; under the combat rules endgame too | attacks / 8 / 2 / 3 / 3; under the combat rules attacks, volume, endgame | ~30 when it runs |
+| 4 | Floor III master, Floor V fights | 0.25 | 0.15 | endgame | attacks, volume, endgame / 12 / 2 / 3 / 4 | ~60; ~202 median, ~469 p95 a decision (Node, Floor II) |
+| 5 | Floor IV master, Floor VI fights | 0.20 | 0.10 | (all) | all / 16 / 2 / 3 / 4 | ~120 |
+| 6 | Floor V master | 0.15 | 0.05 | | all / 20 / 3 / 3 / 5, halving | ~180 |
+| 7 | Floor VI master | 0.10 | 0 | | all / 24 / 3 / 3 / 6, halving | ~250 |
+| 8 | Terror headroom | 0.08 | 0 | | all / 28 / 3 / 3 / 6, halving | ~320 |
+| 9 | Terror 5, Floor VI master | 0.05 | 0 | | all / 32 / 4 / 3 / 6, halving | ~380 |
 
 - Elites play their skill with temp −0.05 and one more minimum world.
 - `when: attacks` means the search runs when any of the one-ply top 3 is an attack.
 - `volume` means a player mover stands within 3 squares of the horrors' Volume, or the guard term fired this move.
+- Rows 1-3 carry `combat` additions (9 Dec 2026): where the fight plays the combat rules (every descent), `AI.profileFor` joins their layer (`endgame`) and puts their search in place of the row's own, at the scorer's and the search's way in. The Probe and Exploitation left the base rules that day, and the horrors had leaned on both: on the same seeds the smart bot's Floor II wins went from 45% to 70%. Skill 4 brought them to 56%; the endgame layer and a small search behind the volume and endgame gates alone, at skills 1-3, to 50%. Classic play keeps the rows as they were (the classic control's recorded fights).
 - `endgame` means T < 15, or 10 or fewer movers alive in all.
 - Otherwise the one-ply choice is played.
-- `guardMs` is a wall-clock safety guard: 400 ms at skills 3-4 and 1600 ms at 5-9 (section 3.12). Tests and the bot pass `guardMs: Infinity`, so the count alone decides there.
-- Desktop costs use the fast scorer's 2.7-4.8 ms per 6-ply playout measured in Chromium. A phone is about 4× slower.
+- `guardMs` is a wall-clock safety guard: 400 ms at skills 1-4 and 1600 ms at 5-9 (section 3.12). Tests and the bot pass `guardMs: Infinity`, so the count alone decides there.
+- Desktop costs use the fast scorer's 2.7-4.8 ms per 6-ply playout measured in Chromium, with the budgets of their day (the budgets above are the code's, `C.AI_SKILL`, 9 Dec 2026). A phone is about 4× slower.
 
 `ai.js` loads before `content.js` (index.html:22-23), so it never reads `C`. `run.js` builds the profile and passes it in `opts.profile`. With no profile, `AI.chooseMove(view)` plays a fixed reference profile (skill 4 without search), which tests and the naive bot use.
 
@@ -461,11 +463,18 @@ own setup: your default setup, drawn by the same planner, is left as it was.
 
 **The Volume's defence** (combat rules, `VGUARD`, the `guard` layer, skill 1 up; js/ai.js `lethal`, `approach`, `race`):
 three counts of the chance a piece of yours reaches the horrors' Volume, each from the board, the marks and your
-public rules (a Forward! left, the Hobnailed Boots), each weighed at the Volume's worth times the player model's chance
-you know it (never under 0.35), a move by how far it raises or lowers them:
+public rules, each weighed at the Volume's worth times the player model's chance you know it (never under 0.35), a move
+by how far it raises or lowers them. Two moves of one piece of yours count where your public rules give them: the
+Hobnailed Boots with a Forward! left, the Fallen Officer’s Sword's avengers, and under two actions a turn any extra move
+that goes to a different piece, which may then take the turn's second action too (`extraTwice`: a Forward! left, the
+Parade Mace, the Relay Baton, the Regimental Fife, the Rearguard’s Flask while you field six pieces that may move or
+fewer):
 - lethal: a piece that can strike it this turn (beside it, down a clear line, or with two moves of one piece);
 - the approach: one that can arrive next turn on a square it strikes from (beside it, or a line it can run), where no
-  mover of theirs beside that square beats or trades it and none beside the line can block it;
+  mover of theirs beside that square beats or trades it and none beside the line can block it; with two moves, a step
+  to an empty square first, then onto that square, empty or held by a piece of theirs it beats (before 9 Dec 2026 a
+  guard on that square counted only as one move away: your 4 two squares off made Forward!'s extra move, beat their 3
+  on the way in, and took the Volume the turn after, their 4 never stepping beside it);
 - the race: one two or three turns from such a square, where no mover of theirs that beats or trades it can stand
   beside it in time (walks round water, through their own pieces that can step aside; never onto their own Volume or a
   trap, which no piece of theirs can stand on, so none answers from there); ×0.5 a turn further off;

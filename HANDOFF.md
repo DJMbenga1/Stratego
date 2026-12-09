@@ -30,6 +30,40 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Controls:** full mouse and keyboard (every button shows its key; Fight rules is T; the expedition wheel turns on the arrow keys or A/D, Enter sets out; party action is Q; Steel is E; Trade is I, with Feint on V; Survey is Y; Fortify (Engineer’s Kit) is J; the Missing Courier’s Dispatch is U; Stand down (an extra move a stacked count gave) is X; Stay (the Storming Ladder’s step) is Z; Pass (a side that can only make pinned attacks) is B; Seize (the Asylum, under half sanity) is H; Buy (the Burglars) is S; at placement the Runner’s Field Notes’ picks are U and the Masonry Lens’ switch E; Burrow (the Dig) is L and Couple (the Works) is C; coach Got it is O).
 - **Layout and pieces (owner, 30 Nov 2026):** the map and the board are the biggest thing on screen (`body.fit`: the board is the largest square the window leaves; in a fight the board sits between your army column (left) and the horrors' (right), as tall as the board; on phones the armies become strips above and below the board). **(1 Dec 2026)** The owner had the fight screen's right-hand column removed (Inspect, the Ranks box, Field notes): above the board there is only one bar (the fight's name and turn, the latest event with the hint under it, the action buttons, and a master's twists and doctrine as its last row), then the coach and the deployment trays when they apply. Everything Inspect used to say is on the details cards, including what an attack by the selected piece would do (`attackTip`); on a touch screen a tap on a piece shows its card. Pieces are never shown by a personal name, only role and rank (`C.label`); `u.name` still exists in saves but no screen or message uses it. The party is its own **Army tab** (key P, Esc back). Pointing at or focusing a piece, a piece in an army column, a party piece or an offer shows a details card (`tipHtml` in `ui.js`); a hidden horror's card shows only what you have learned of it (facts and pencil marks), and a grey (not found) chip in their column stands for its kind only, never a square (`hiddenKindTip`). The UI iterates `Engine.TYPES`/`INFO` for ranks, never a fixed list.
 
+## The horrors look ahead from Floor II (9 Dec 2026, last)
+The owner: "The rules of AI changed while you were working, continue to improve the AI. It should be challenging to
+beat the AI, requiring player strategy." Probe and Exploitation left the base rules that day (the horrors keep them
+from Terror 1 and 3 only), and the low-skill horrors had leaned on both. (docs/AI.md, the skill ladder; js/ai.js
+`profileFor`, `extraTwice`; C.AI_SKILL rows 1-3 `combat`.)
+- **The new baseline** (the smart bot, fights, matched seeds): Floor II 56 of 80 (70%; it was 45% with the Probe and
+  Exploitation), Floor IV 24 of 40. On Floor II the horrors play skill 1 (Floor I's elites too), with no look-ahead
+  and no endgame layer. Forcing the higher rows on the same seeds: skill 3, 52; skill 4, 45.
+- **How the bot won** (the scratch tools, Floor II seeds 1-24): it took their Volume in 16 of its 17 wins, with its 7
+  (9), its 4 (6) or a 2. Every time the horrors had read the striker right, a mean 4.4 turns ahead, and in 6 of the 16
+  nothing of theirs could answer it from where it stood: they saw it coming and had no plan for the turns between. In
+  12 the bot was sure of their Volume before it struck (a mean 7 turns), as their pieces beside it moved or fell.
+- **The change:** under the combat rules (every descent) rows 1-3 add the endgame layer and a small search (8
+  playouts, 2 worlds at the least, 3 plies, width 3) that runs when a piece of yours comes within 3 of what might be
+  their Volume or the endgame begins (row 3 keeps its attacks gate). `AI.profileFor` resolves a row at the scorer's
+  and the search's way in; classic play keeps the rows as they were, so the classic control's recorded fights hold.
+  Floor II 56 → 40 of 80 (26 fights flipped to the horrors, 10 back; they took your Volume 19 → 34 times), Floor IV
+  24 → 22 of 40 (8 and 6), Floor III (skill 2) 45 → 45 of 60 (6 and 6). CPU per horror decision in Node: median 22 → 64 ms, p95 66 → 306 ms (skill 4 itself:
+  202 and 469); the browser's guard of 400 ms holds the rest.
+- **Two moves of one piece:** your extra move to another piece (Forward!, the Parade Mace, the Relay Baton, the
+  Regimental Fife, the Rearguard's Flask in a small army) lets the piece you moved first take the turn's second action
+  too. The keeper's count of your pieces that reach their Volume now counts a step then a strike, and a step then
+  beating the guard (`extraTwice`; test/ai-volume.test.js, "a Forward! left"). Measured alone: Floor II 56 → 60, Floor
+  IV 24 → 22, within the noise (±5 at 80); kept because it is right and it is the row the bot's relics make.
+- **Tried and dropped:** a cover term (a piece of theirs standing between your striker and their Volume worth a
+  little; two weights): Floor II 54 and 55, but Floor IV 27 and 29 of 40. The horrors grew passive on the big floors.
+- **Floor III is the bot's easiest floor** (75% of fights, against 50% on Floor II and 55% on Floor IV): its horror
+  armies often field nothing above a 5 (the Hymn Board's core is a 4, a 3, two 1s and a martyr), so your 6 (14 of its
+  34 Volume captures) and your 7 have no answer there but traps. That is the armies' make-up (C.DETACHMENTS, the act 3
+  cores), not their play, and is left for the owner.
+- **Seen, not yet answered:** early runner raids under the Grand Army's formations (Floor II seeds 27 and 39): the
+  setup's shield counts lone raiders, not two that move together; the threat count beside a square (`threatAt`) does
+  not yet count two moves of one piece.
+
 ## The horrors' walls, and what they misread (9 Dec 2026, later still)
 The owner: "Continue to find ways to improve the AI." (docs/AI.md "The Volume's defence"; js/ai.js `RACE.walk`.)
 - **The walls:** the walk that tells the race and the keeper how soon a piece of theirs can stand beside a square gave a
@@ -38,8 +72,9 @@ The owner: "Continue to find ways to improve the AI." (docs/AI.md "The Volume's 
   18: your shown 1 stood beside their Volume three turns, their 4 beyond it read as answering it, their own 1 was never
   called back, and your 1 took the Volume). The walk now stops at them (test/ai-volume.test.js, "behind the wall").
 - **Measured** (the smart bot, fights, matched seeds, before Probe and Exploitation left the base rules; main's relics
-  of 9 Dec changed the baseline: Floor II 46 of 80, Floor III 44 of 60, Floor IV 25 of 40): Floor II 46 → 36 (18 fights flipped to the horrors, 8 back; the bot took
-  their Volume 40 → 26 times, they took yours 29 → 37), Floor III 44 → 42 (6 and 4), Floor IV 25 → 26 (5 and 6): 115 → 104 of 180 fights.
+  of 9 Dec changed the baseline: Floor II 46 of 80, Floor III 44 of 60, Floor IV 25 of 40): Floor II 46 → 36 (12 fights flipped to the horrors, 2 back; the bot took
+  their Volume 40 → 26 times, they took yours 29 → 37), Floor III 44 → 42 (2 and 0), Floor IV 25 → 26 (2 and 3): 115 → 104 of 180 fights. (The flips matched by seed;
+  first written from the batches' finishing order, 9 Dec 2026, and corrected.)
 - **What their marks misread** (not yet answered): every attack they scored on a hidden piece of yours, its chance to
   stand on the square after, against the truth (calwin, the scratch tools): where your piece has moved and stands beside
   theirs, Floor II 0.32 predicted and 0.19 true (their officers 0.64 and 0.47), Floor IV 0.17 and 0.01 (their officers

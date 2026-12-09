@@ -58,10 +58,11 @@ test('18b: at a count of 0, with no search budget, or when its gate is shut, the
       const s0 = Search.searchMove(view, P, { rng: Engine.makeRng(i + 3), scale: 0 });
       assert.deepEqual(s0.move, one, `skill ${skill}, count 0`);
       assert.equal(s0.searched, false);
-      if (!P.search) assert.deepEqual(Search.searchMove(view, P, { rng: Engine.makeRng(i + 3) }).move, one, `skill ${skill}: no budget`);
+      if (!AI.profileFor(view, P).search) assert.deepEqual(Search.searchMove(view, P, { rng: Engine.makeRng(i + 3) }).move, one, `skill ${skill}: no budget`);
     }
-    // A gate that does not open: 'attacks' on a view where none of the top three is an attack.
-    const P = C.aiProfileOf(3, 'fight');
+    // A gate that does not open: 'attacks' on a view where none of the top three is an attack (skill 3's own row,
+    // without its combat additions, which open on the Volume and the endgame too).
+    const P = Object.assign(C.aiProfileOf(3, 'fight'), { combat: null });
     const top = AI.scoreMoves(view, { profile: P, noise: false }).sort((a, b) => b.s - a.s).slice(0, 3);
     if (!top.some(x => x.m.attack)) {
       const R = Search.searchMove(view, P, { rng: Engine.makeRng(9) });
@@ -351,8 +352,23 @@ test('ladder (search): budgets never fall as the skill rises, the gates only wid
     }
     prev = S;
   }
-  assert.equal(C.AI_SKILL[3].search != null, true, 'the search begins at skill 3');
+  assert.equal(C.AI_SKILL[3].search != null, true, 'under the classic rules the search begins at skill 3');
   assert.equal(C.AI_SKILL[2].search, null);
+  // The combat additions (rows 1-3, 9 Dec 2026): under the combat rules the search begins at skill 1, its gates widen
+  // and its budget never falls up the ladder into skill 4's row; every row from 4 holds what they add.
+  assert.equal(C.AI_SKILL[0].combat || null, null, 'skill 0 plays as it did');
+  let cPrev = null;
+  for (const k of [1, 2, 3, 4]) {
+    const row = C.AI_SKILL[k], S = (row.combat && row.combat.search) || row.search;
+    assert.ok(S, `skill ${k}: a search under the combat rules`);
+    for (const l of (row.combat && row.combat.layers) || []) assert.ok(C.AI_SKILL[4].layers.includes(l), `skill ${k}: ${l} is skill 4's`);
+    if (cPrev) {
+      for (const x of ['playouts', 'minWorlds', 'plies', 'width']) assert.ok(S[x] >= cPrev[x], `skill ${k}: ${x} never falls`);
+      assert.ok(rank(S.when) >= rank(cPrev.when), `skill ${k}: the gate widens`);
+    }
+    cPrev = S;
+  }
+  for (const row of C.AI_SKILL.slice(4)) assert.equal(row.combat || null, null, `skill ${row.skill}: no additions`);
 });
 
 test('a confirmed capture takes priority over optional actions and look-ahead', () => {
