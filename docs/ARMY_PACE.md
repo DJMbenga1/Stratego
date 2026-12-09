@@ -21,7 +21,7 @@ play. The script is described at the end.
 | Floor I, elite | 7.4 | 7.4 | 7.8 | 1.1 |
 | Floor I, master | 8.3 | 8.3 | 7.4 | 1.9 |
 | Floor II, ordinary | 10.1 | 10.1 | 8.0 | 3.1 |
-| Floor II, elite | 10.5 | 10.4 | 9.7 | 2.9 |
+| Floor II, elite | 10.5 | 10.4 | 9.8 | 2.9 |
 | Floor II, master | 12.0 | 11.6 | 8.5 | 3.9 |
 
 By the end of Floor II the roster is 13.0 pieces (the Kennel 15.7, the Works and the Burglars 11.7) and you hold 4.9
