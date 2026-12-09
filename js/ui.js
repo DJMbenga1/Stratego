@@ -2505,8 +2505,9 @@
     mote: { f: 5, n: 4, spin: 110, grav: -.00005, drag: .003, sway: .015, life: [560, 820], speed: [.01, .03], up: .015 },
     page: { f: 11, n: 4, spin: 120, grav: .00012, drag: .0035, sway: .03, life: [760, 1050], speed: [.08, .16], up: .08 },
   };
-  const FXP = { list: [], raf: 0, last: 0, cv: null, ctx: null };
-  function partCanvas() {
+  const FXP = { list: [], pend: [], raf: 0, last: 0, cv: null, ctx: null };
+  // The particles' layer over the housing (made once), and sized to it: a canvas pixel is a skin pixel.
+  function partLayer() {
     const housing = $('.housing');
     if (!housing) return null;
     let cv = housing.querySelector(':scope > canvas.fx-parts');
@@ -2515,17 +2516,31 @@
       cv.className = 'fx-parts'; cv.setAttribute('aria-hidden', 'true'); cv.dataset.live = '0';
       housing.append(cv);
     }
-    if (FXP.cv !== cv) { if (FXP.raf) cancelAnimationFrame(FXP.raf); Object.assign(FXP, { cv, ctx: null, list: [], raf: 0 }); }
-    const w = Math.max(1, Math.round(housing.clientWidth / 2)), h = Math.max(1, Math.round(housing.clientHeight / 2));
+    if (FXP.cv !== cv) {
+      if (FXP.raf) cancelAnimationFrame(FXP.raf);
+      Object.assign(FXP, { cv, ctx: null, list: [], raf: 0 });
+      if (FXP.pend.length) { FXP.last = performance.now(); FXP.raf = requestAnimationFrame(partTick); }   // bursts still to leave
+    }
+    return cv;
+  }
+  function partCanvas() {
+    const cv = partLayer();
+    if (!cv) return null;
+    const housing = cv.parentNode, w = Math.max(1, Math.round(housing.clientWidth / 2)), h = Math.max(1, Math.round(housing.clientHeight / 2));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w * 2 + 'px'; cv.style.height = h * 2 + 'px'; FXP.ctx = null; }
     return cv;
   }
   // n sprites of a kind from the square (r, c): radial, or a fountain (opt.up); opt.life scales their lives, opt.delay
-  // and opt.stagger hold them back, opt.spread scatters where they start.
+  // and opt.stagger hold them back, opt.spread scatters where they start. They leave at the next frame, measured from
+  // the squares then: a redraw is laid out once, never again in the middle of telling what happened.
   function burst(kind, r, c, n, opt) {
-    opt = opt || {};
+    if (!PT[kind] || !(n > 0)) return;
+    FXP.pend.push([kind, r, c, n, opt || {}]);
+    if (!FXP.raf) { FXP.last = performance.now(); FXP.raf = requestAnimationFrame(partTick); }
+  }
+  function launch(kind, r, c, n, opt) {
     const P = PT[kind], sheet = FD.Skin && FD.Skin.canvasOf && FD.Skin.canvasOf('pt-' + kind);
-    const cell = $(`.board .cell[data-r="${r}"][data-c="${c}"]`), cv = P && sheet && cell && n > 0 ? partCanvas() : null;
+    const cell = $(`.board .cell[data-r="${r}"][data-c="${c}"]`), cv = sheet && cell ? partCanvas() : null;
     if (!cv) return;
     const cr = cv.getBoundingClientRect(), er = cell.getBoundingClientRect();
     const x0 = (er.left + er.width / 2 - cr.left) / 2, y0 = (er.top + er.height * (P.low ? .82 : .5) - cr.top) / 2, jit = er.width / 4 * (opt.spread || .6);
@@ -2538,11 +2553,11 @@
     }
     cv.dataset.live = String(FXP.list.length);
     cv.classList.add('live');
-    if (!FXP.raf) { FXP.last = performance.now(); FXP.raf = requestAnimationFrame(partTick); }
   }
   function partTick(now) {
-    const cv = FXP.cv, L = FXP.list;
     FXP.raf = 0;
+    if (FXP.pend.length) { const q = FXP.pend; FXP.pend = []; for (const b of q) launch(...b); }
+    const cv = FXP.cv, L = FXP.list;
     if (!cv || !cv.isConnected) { L.length = 0; return; }
     const ctx = FXP.ctx || (FXP.ctx = cv.getContext('2d'));
     ctx.imageSmoothingEnabled = false;
@@ -2569,7 +2584,7 @@
   }
   function clearParticles() {
     if (FXP.raf) cancelAnimationFrame(FXP.raf);
-    FXP.raf = 0; FXP.list.length = 0;
+    FXP.raf = 0; FXP.list.length = 0; FXP.pend.length = 0;
     const cv = FXP.cv;
     if (cv) { (FXP.ctx || cv.getContext('2d')).clearRect(0, 0, cv.width, cv.height); cv.dataset.live = '0'; cv.classList.remove('live', 'over'); }
   }
@@ -2590,7 +2605,7 @@
     if (G.master && g) {
       // A master's fall: torn pages over the whole board in two waves, and brass at its square; they fall over the end
       // card as it comes (never taking a click).
-      partCanvas()?.classList.add('over');
+      partLayer()?.classList.add('over');
       for (let i = 0, m = n(12); i < m; i++) burst('page', Math.floor(Math.random() * g.rows), Math.floor(Math.random() * g.cols), 1, { life, up: true, delay: (i % 2) * 220, stagger: 120, spread: 1.4 });
       if (ev.to) burst('brass', ev.to[0], ev.to[1], n(12), { life });
     }
@@ -3830,6 +3845,14 @@
         { duration: 1200 * k, delay: (400 + i * 90) * k, fill: 'forwards' }));
     }
   }
+  // The effects a redraw sets off (the meters, a master waking, a lost fight, the marks between fights) measure where
+  // they play: they start at the next frame, once the redraw is done, so the page is laid out once, not again in the
+  // middle of the redraw. Two redraws before that frame start them once, from what changed in both.
+  let fxAfterFrame = 0;
+  function fxAfterDraw() {
+    if (fxAfterFrame) return;
+    fxAfterFrame = requestAnimationFrame(() => { fxAfterFrame = 0; fxMeters(); fxBoardTurns(); fxRunMarks(); });
+  }
   /* Between fights (js/fx.js): a floor gone down (the old floor's matter falls over the window, the new floor's name,
    * the matter falls away below), a promotion (chevrons rise over what the screen says), a mutation (veins), a rite
    * read (its sigil drawn) and a pact sealed (a wax seal pressed). Only changes seen in the same descent. */
@@ -4218,7 +4241,8 @@
     return next.className === sprite.className && next.style.cssText === sprite.style.cssText && next.innerHTML === sprite.innerHTML;
   }
   // Selecting a piece changes its highlights and the turn caption. The armies, actions and save stay in place.
-  function renderBattleSelection() {
+  function renderBattleSelection() { return Engine.viewsHeld(renderSelectionNow); }
+  function renderSelectionNow() {
     if (ui.scene) return;
     const board = $('.board'), old = mountedFight;
     if (!board || old?.game !== game()) return render(false);
@@ -4242,7 +4266,9 @@
     refreshTip();
     gratDodge();   // Gratification: no word stays over the chosen soldier's plates
   }
-  function render(persist = true) {
+  // A redraw reads the fight's views from one shared copy for each side (Engine.viewsHeld): it never changes the fight.
+  function render(persist = true) { return Engine.viewsHeld(() => renderNow(persist)); }
+  function renderNow(persist) {
     checkIdle();   // the idle loops held for a thought that is no longer theirs to think
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
     if (page === 'run' && run && run.fight && !ui.lastFight) settleSel();   // Interaction: the kept soldier, or nothing lit
@@ -4306,9 +4332,7 @@
     if (changed) fxDeal();
     if (changed) screenSound(wasKey);
     floorSound(); boonSound();
-    fxMeters();
-    fxBoardTurns();
-    fxRunMarks();
+    fxAfterDraw();
     document.body.classList.toggle('anim-quick', settings.anim === 'quick');
     document.body.classList.toggle('anim-off', settings.anim === 'off');
     document.body.classList.toggle('anim-cinema', settings.anim === 'cinema');
