@@ -27,18 +27,42 @@
   function raster(cv) {
     const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, im = ctx.createImageData(W, H), b = new Uint32Array(im.data.buffer);
     let dirty = false;
+    // The box drawn since the last clear (bx0..bx1, by0..by1) and the box the canvas holds from the last flush (f*): a flush
+    // sends the two together, so an effect in a corner never sends the whole window (and the screen redraws only that).
+    let bx0 = W, by0 = H, bx1 = 0, by1 = 0, fx0 = W, fy0 = H, fx1 = 0, fy1 = 0;
     const R = {
       W, H, cv,
-      clear() { if (dirty) b.fill(0); dirty = false; },
-      fill(c) { b.fill(c); dirty = true; },
-      flush() { ctx.putImageData(im, 0, 0); },
+      clear() { if (dirty) b.fill(0); dirty = false; bx0 = W; by0 = H; bx1 = 0; by1 = 0; },
+      fill(c) { b.fill(c); dirty = true; bx0 = 0; by0 = 0; bx1 = W; by1 = H; },
+      flush() {
+        const ux0 = Math.min(bx0, fx0), uy0 = Math.min(by0, fy0), ux1 = Math.max(bx1, fx1), uy1 = Math.max(by1, fy1);
+        if (ux1 > ux0 && uy1 > uy0) ctx.putImageData(im, 0, 0, ux0, uy0, ux1 - ux0, uy1 - uy0);
+        fx0 = bx0; fy0 = by0; fx1 = bx1; fy1 = by1;
+      },
+      // What is drawn, kept (keep) and put back (restore): the stains that have settled, under the ones still landing.
+      keep() { return { b: b.slice(), dirty, bx0, by0, bx1, by1 }; },
+      restore(k) { b.set(k.b); dirty = k.dirty; bx0 = k.bx0; by0 = k.by0; bx1 = k.bx1; by1 = k.by1; },
       px(x, y, c, a = 1) {
         x = Math.floor(x); y = Math.floor(y);
-        if (x >= 0 && y >= 0 && x < W && y < H && on(x, y, a)) { b[y * W + x] = c; dirty = true; }
+        if (x >= 0 && y >= 0 && x < W && y < H && on(x, y, a)) {
+          b[y * W + x] = c; dirty = true;
+          if (x < bx0) bx0 = x;
+          if (x >= bx1) bx1 = x + 1;
+          if (y < by0) by0 = y;
+          if (y >= by1) by1 = y + 1;
+        }
       },
       rect(x, y, w, h, c, a = 1) {
-        const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y)), x1 = Math.min(W, Math.floor(x + w)), y1 = Math.min(H, Math.floor(y + h));
-        for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) if (on(i, j, a)) { b[j * W + i] = c; dirty = true; }
+        const rx0 = Math.max(0, Math.floor(x)), ry0 = Math.max(0, Math.floor(y)), rx1 = Math.min(W, Math.floor(x + w)), ry1 = Math.min(H, Math.floor(y + h));
+        let drew = false;
+        for (let j = ry0; j < ry1; j++) for (let i = rx0; i < rx1; i++) if (on(i, j, a)) { b[j * W + i] = c; drew = true; }
+        if (drew) {
+          dirty = true;
+          if (rx0 < bx0) bx0 = rx0;
+          if (rx1 > bx1) bx1 = rx1;
+          if (ry0 < by0) by0 = ry0;
+          if (ry1 > by1) by1 = ry1;
+        }
       },
       line(x0, y0, x1, y1, c, a = 1) {
         x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
@@ -290,7 +314,7 @@
   }
 
   /* ---------- the overlay and its clock ---------- */
-  const OV = { cv: null, R: null, jobs: [], raf: 0, last: -1 };
+  const OV = { cv: null, R: null, jobs: [], raf: 0, last: -1, shown: null };
   function overlay() {
     let cv = OV.cv && OV.cv.isConnected ? OV.cv : document.getElementById('fxo');
     if (!cv) {
@@ -322,17 +346,25 @@
     OV.raf = 0;
     const now = performance.now();   // the clock the jobs started on (a frame's own stamp can be earlier)
     const O = overlay(), L = OV.jobs;
-    let stainy = false;
-    O.clear();
+    // The effects move in whole frames (24 a second) and the screen refreshes faster: a refresh that brings no job a
+    // new frame (none came, none went, the canvas is the same) would draw the same picture, so it draws nothing.
+    let stainy = false, fresh = O !== OV.shown;
     for (let i = 0; i < L.length; i++) {
       const j = L[i], t = Math.floor((now - j.t0) / 1000 / j.k * FPS + 1e-6) / FPS;
-      if (t >= j.dur) { endJob(j); L.splice(i--, 1); continue; }
-      j.t = t;
-      try { j.frame && j.frame(t, O); } catch (e) { endJob(j); L.splice(i--, 1); continue; }
-      if (j.stain) stainy = true;
+      if (t >= j.dur) { endJob(j); L.splice(i--, 1); fresh = true; continue; }
+      if (j.t !== t) { j.t = t; fresh = true; }
     }
-    O.flush();
-    if (stainy || ST.dirty) drawStains();
+    if (fresh) {
+      O.clear();
+      for (let i = 0; i < L.length; i++) {
+        const j = L[i];
+        try { j.frame && j.frame(j.t, O); } catch (e) { endJob(j); L.splice(i--, 1); continue; }
+        if (j.stain) stainy = true;
+      }
+      O.flush();
+      OV.shown = O;
+    }
+    if (stainy || ST.dirty) drawStains(true);
     if (L.length) OV.raf = requestAnimationFrame(tick);
     else { O.clear(); O.flush(); OV.cv.classList.remove('live'); }
     if (L.length) OV.cv.classList.add('live');
@@ -351,18 +383,21 @@
   /* ---------- the stains: what a fight leaves on the stone, kept for the fight ---------- */
   // Each is a recipe in squares (so a board drawn at another size draws it again the same): blood { kind, r, c, ang,
   // tier, seed, turn } or matter { kind, r, c, seed, n, cols, turn }. Blood two turns old has dried.
-  const ST = { key: null, list: [], turn: 0, cv: null, R: null, c2: 0, dirty: false, geo: new Map() };
+  // base: the settled stains as drawn (a raster kept), so a frame with blood still landing draws only that over them.
+  const ST = { key: null, list: [], turn: 0, cv: null, R: null, c2: 0, dirty: false, geo: new Map(), base: null };
+  // The board's columns: from its own style (patchBoard writes it there), else as computed (which waits for the style).
+  const colsOf = board => +board.style.getPropertyValue('--cols') || +getComputedStyle(board).getPropertyValue('--cols') || 7;
   function stainBoard() {
     const board = document.querySelector('.board');
     if (!board) return null;
     let cv = board.querySelector(':scope > canvas.fx-stains');
     if (!cv) { cv = document.createElement('canvas'); cv.className = 'fx-stains'; cv.setAttribute('aria-hidden', 'true'); }
     if (board.firstElementChild !== cv) board.prepend(cv);   // under the lantern's dark, which is drawn after it
-    const cols = +getComputedStyle(board).getPropertyValue('--cols') || 7;
+    const cols = colsOf(board);
     const w = Math.max(1, Math.round(board.clientWidth / 2)), h = Math.max(1, Math.round(board.clientHeight / 2));
     if (cv !== ST.cv || cv.width !== w || cv.height !== h) {
       cv.width = w; cv.height = h;
-      ST.cv = cv; ST.R = raster(cv); ST.c2 = w / cols; ST.geo.clear();
+      ST.cv = cv; ST.R = raster(cv); ST.c2 = w / cols; ST.geo.clear(); ST.base = null;
     }
     return ST.R;
   }
@@ -373,16 +408,21 @@
     return g;
   }
   let stainId = 0;
-  function drawStains() {
+  // live: a frame of the effects' clock (tick), while blood is landing: the canvas in hand, if it is still the board's.
+  function drawStains(live) {
+    const wasDirty = ST.dirty;
     ST.dirty = false;
-    const B = stainBoard();
+    const B = live && !wasDirty && ST.base && ST.cv && ST.cv.isConnected && ST.cv.parentElement === document.querySelector('.board') ? ST.R : stainBoard();
     if (!B) return;
-    B.clear();
-    for (const s of ST.list) {
-      const g = geoOf(s);
-      if (s.kind === 'blood') drawBlood(B, g, Infinity, ST.turn - s.turn >= 2 ? DRY : FRESH);
-      else drawGrains(B, g, Infinity);
-    }
+    if (wasDirty || !ST.base) {
+      B.clear();
+      for (const s of ST.list) {
+        const g = geoOf(s);
+        if (s.kind === 'blood') drawBlood(B, g, Infinity, ST.turn - s.turn >= 2 ? DRY : FRESH);
+        else drawGrains(B, g, Infinity);
+      }
+      ST.base = B.keep();
+    } else B.restore(ST.base);
     for (const j of OV.jobs) if (j.stain && j.t != null) { try { j.stain(B, j.t); } catch (e) { /* drawn next frame */ } }
     B.flush();
   }
@@ -400,7 +440,7 @@
   function boardPlace() {
     const board = document.querySelector('.board');
     if (!board) return null;
-    const b = board.getBoundingClientRect(), cols = +getComputedStyle(board).getPropertyValue('--cols') || 7;
+    const b = board.getBoundingClientRect(), cols = colsOf(board);
     return { ox: b.left / 2, oy: b.top / 2, c2: b.width / 2 / cols };
   }
   const logical = rc => ({ x: rc.left / 2, y: rc.top / 2, w: rc.width / 2, h: rc.height / 2 });
