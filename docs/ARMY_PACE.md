@@ -121,7 +121,7 @@ Each idea names what it changes, what it should do, and the cost. Several fit to
 - **D3. New pieces wait on the bench.** A recruit goes to the bench, not into the lineup; you put it in. Cost: very
   small. Alone it changes little (a bigger field is still free), but it makes fielding a decision you see.
 
-## Recommended
+## Recommended (before the owner's decisions below)
 
 1. **A1** (one piece, one training card, one relic on every ordinary win): the most direct fix, it keeps the
    choice with the player, and a swarm is still possible.
@@ -134,17 +134,61 @@ Then play Floors I and II and measure again (the walk, and the smart bot once it
 piece). If the field still feels crowded, try **D2** or **D1** next. A2 and A3 are the stronger versions of A1, if A1
 is not enough.
 
-## What you would decide
+## Decided (the owner, 9 Dec 2026)
 
-1. A1, or the stronger A2 (pieces only from elites, masters and recruit rooms).
-2. Whether to reverse rule 1 of the revised reward economy (ordinary wins deal no relic).
-3. Whether the field on Floors I and II may change (D1 or D2), or stays each expedition's own number on every floor.
-4. What silver a mustered-out piece pays (C2), and whether passing a piece pays (C1).
+1. **Relics come from ordinary fights, elites and masters.** Rule 1 of the revised reward economy ("an ordinary
+   victory develops the army", no relic card) is reversed.
+2. **The field size does not change** (D1 and D2 are out): each expedition keeps its own number on every floor.
+3. **Dismissing a piece stays as it is** (C2 is out): it should not be a reward.
+4. **Open:** whether a piece should be guaranteed after every fight ("it feels like it's too many at times").
+
+## Should a piece come after every fight?
+
+The whole descent, Floors I to VI (`node tools/army-pace.js --floors 6 --design <design>`). The player takes every
+piece offered, so each row is what the design supplies. Every design but today's puts a relic card on an ordinary
+win's screen beside the training card, and at most one piece card on any screen; where an ordinary screen holds no
+piece, its third card is a second relic.
+
+| Design | Roster at the masters of Floors II, III, VI | You field at the Floor II master (horrors 8.5) | The field fills | Bench at the Floor VI master | Relics, end of Floor VI |
+| --- | --- | ---: | --- | ---: | ---: |
+| **today**: two pieces on every win | 12.0, 15.7, 29.1 | 11.6 | Floor III | 16.8 | 12.6 |
+| **every** (A1): a piece on every win | 12.0, 15.7, 28.9 | 11.6 | Floor III | 16.6 | 12.7 |
+| **every**, a player who takes the piece only while outnumbered | 10.1, 12.1, 18.3 | 10.1 | Floor IV | 6.0 | 23.5 |
+| **half**: a piece on every other ordinary win, every elite and master | 10.6, 13.4, 23.2 | 10.5 | Floor III | 10.9 | 18.5 |
+| **early**: a piece on every win on Floor I, then from elites, masters and recruit rooms | 10.1, 12.0, 18.1 | 10.1 | Floor IV | 5.8 | 23.7 |
+| **big** (A2): pieces from elites, masters and recruit rooms | 8.8, 10.7, 16.7 | 8.8 | Floor V | 4.4 | 24.9 |
+| **masters**: pieces from masters and recruit rooms | 7.7, 8.9, 12.9 | 7.7 | never quite | 0.9 | 24.9 |
+
+The field is the board's 13 places (fewer for the Burglars, the Asylum and the Works). The horrors' masters field 7.4,
+8.5, then 13 from Floor III; their ordinary hosts grow by about one a floor (6, 8, 9, 10, 11, 12).
+
+What it shows:
+
+- **A piece after every fight overshoots the board.** Today you gain about 23 pieces in a descent; the board needs about
+  6 more than you set out with. The field is full from Floor III, and every piece after that sits on the bench: 17 of
+  29 by the Floor VI master.
+- **A choice alone halves the growth, but only for a player who chooses.** Under A1 a player who stops taking pieces
+  once they outnumber the horrors ends with 18; one who always takes the piece still ends with 29, and every screen
+  still shows a piece.
+- **Floor I is where a piece matters most.** The armies set out with 5 to 9 pieces, and the opening army won 8 of 16
+  fights against the first master where an army with seven recruits won 14 (docs/ARMY_FOUNDATION.md). The *big* and
+  *masters* designs meet the Floor I master with 7.0 and 6.4 pieces (and 3.2 relics against today's 1.9).
+- **Relics rise steeply.** A relic on every ordinary win deals about 12 more relics in a descent: 24 against 12.6 today
+  (the classic rules' upper bound was 20.9). That is more power than the horrors have been tuned against; it needs the
+  bot's measure, and a choice of relic or training on every win will take fewer.
+
+**Recommended: early.** A piece on every win on Floor I, while the army forms; from Floor II, pieces come from elites,
+masters and recruit rooms, and an ordinary win offers a relic, a second relic or training. It ends Floor II with 10 pieces
+instead of 12, fills the field on Floor IV instead of III, and leaves about 6 on the bench by Floor VI: enough to choose
+a lineup, not a crowd. The pieces that still come are the better ones (an elite's and a master's drafts are already
+richer), recruit rooms become a reason to take a path, and each expedition's own growth (the Kennel's litters, the
+Asylum's admissions, the Grand Army's promotions, the Works' refits, the swarm relics) does more of its growing. If it
+still feels like too many, **big** is the leaner step; if Floor II feels thin, **half**.
 
 ## How this was measured
 
-`node tools/army-pace.js` (the tables above; `--a1 --policy piece|mixed|relic` for A1's rows, `--path random` for a
-path that takes any room). It walks the real maps with `Run.newRun`, `Run.generateMap`, `Run.enterNode`,
+`node tools/army-pace.js` (the tables above; `--design every --policy piece|mixed|relic` for A1's rows, `--path
+random` for a path that takes any room, `--floors 6 --design today|every|half|early|big|masters` for the whole descent). It walks the real maps with `Run.newRun`, `Run.generateMap`, `Run.enterNode`,
 `Run.battleRewardOptions`, `Run.economySpoils`, `Run.takeOffer` and `Run.relicDraw`: seeds 1 to 30 of each
 expedition, Terror 0, every accession open. The horrors are the host each room deals (`Run.hostFor`), less the Volume;
 your field and theirs count traps. A1 is modelled by drawing the relic card with `Run.relicDraw(run, 'elite', {
