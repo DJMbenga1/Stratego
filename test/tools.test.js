@@ -266,7 +266,7 @@ test('The Netmender’s Pincers: your attacker wins a tie with another of your p
   assert.equal(ev.attack.result, 'attacker');
   assert.deepEqual(ev.attack.by, ['pincer']);
   assert.deepEqual(C.clashBy(ev.attack.by, { attSide: 'player', result: 'attacker', observer: 'player', relics: ['pincer'] }),
-    ['The Netmender’s Pincers: your piece won the tie, with a friend just beyond its foe.']);
+    ['The Netmender’s Pincers: your piece won the tie, with a friend just beyond the piece it fought.']);
   // A friend beside the horror, not beyond it, is no anvil.
   s = hand([['major', 5, 3], ['runner', 4, 4], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true } });
   assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 }).attack.result, 'both');
@@ -297,7 +297,7 @@ test('The Netmender’s Pincers runs mirrored, and the odds on any view count it
   const ev = Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 3 });
   assert.equal(ev.attack.result, 'attacker');
   assert.deepEqual(C.clashBy(ev.attack.by, { attSide: 'enemy', result: 'attacker', observer: 'player', relics: [] }),
-    ['The Netmender’s Pincers: their piece won the tie, with a friend just beyond its foe.']);
+    ['The Netmender’s Pincers: their piece won the tie, with a friend just beyond the piece it fought.']);
   assert.ok(Engine.pincerAnvil);
 });
 
