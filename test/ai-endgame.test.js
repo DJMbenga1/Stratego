@@ -131,7 +131,8 @@ test('the walk passes a guard at a cost (more for one the walker may lose to), a
     const att = sc.find(x => x.m.pieceId === hunter && x.m.attack === sc.hunt.guard);
     assert.ok(att && att.info.hunter, 'the hunter may strike the guard');
     // The bonus is the walk's: the same attack by the same piece, with the hunt off (the profile without the hunt layer).
-    const noHunt = Object.assign({}, prof(2), { layers: prof(2).layers.filter(l => l !== 'hunt') });
+    // (Its combat additions off too: they bring the endgame layer, whose hunter is the same walk.)
+    const noHunt = Object.assign({}, prof(2), { layers: prof(2).layers.filter(l => l !== 'hunt'), combat: null });
     const sc0 = AI.scoreMoves(v, { profile: noHunt, noise: false });
     const att0 = sc0.find(x => x.m.pieceId === hunter && x.m.attack === sc.hunt.guard);
     assert.ok(att.s > att0.s + 0.5, `drawn to the guard: ${att.s.toFixed(2)} against ${att0.s.toFixed(2)}`);

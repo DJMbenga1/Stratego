@@ -5765,15 +5765,22 @@
   // the clock's guard in ms (a safety net only; Node and the bots run without it). Measured 2 Dec 2026: at 4x CPU
   // throttle in Chromium a Floor VI master's think has a p95 of about 0.45 s at skill 7 and 0.8 s at skill 9.
   const SEARCH = (when, playouts, minWorlds, plies, width, halving, playTemp, guardMs) => ({ when, playouts, minWorlds, plies, width, halving, playTemp, guardMs });
+  // combat: what a row adds where the fight plays the combat rules (every descent; js/ai.js profileFor), classic play
+  // keeping the row as it was. Rows 1-3 (9 Dec 2026): the endgame and a small search when your pieces come near their
+  // book or the endgame begins. Without the Probe and Exploitation the smart bot won 70% of Floor II fights at skill 1
+  // (45% with them); with these, 50% (HANDOFF.md, "The horrors look ahead from Floor II").
+  const LOW_SEARCH = when => SEARCH(when, 8, 2, 3, 3, false, 0.3, 400);
   const AI_SKILL = [
     { skill: 0, name: 'Wary', temp: 0.45, noise: 0.35, layers: L0, probeMargin: 0.6, reserveN: 1, sevenLoss: 1.6, search: null,
       say: 'They scout with care before they strike.' },
     { skill: 1, name: 'Watchful', temp: 0.40, noise: 0.30, layers: L1, probeMargin: 0.45, reserveN: 1, sevenLoss: 1.6, search: null,
+      combat: { layers: ['endgame'], search: LOW_SEARCH(['volume', 'endgame']) },
       say: 'They guard their book and take what they know.' },
     { skill: 2, name: 'Shrewd', temp: 0.35, noise: 0.25, layers: L2, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0, search: null,
+      combat: { layers: ['endgame'], search: LOW_SEARCH(['volume', 'endgame']) },
       say: 'They count the turns and fear your 1.' },
     { skill: 3, name: 'Cunning', temp: 0.30, noise: 0.20, layers: L3, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
-      search: SEARCH(['attacks'], 8, 2, 3, 3, false, 0.3, 400),
+      search: SEARCH(['attacks'], 8, 2, 3, 3, false, 0.3, 400), combat: { layers: ['endgame'], search: LOW_SEARCH(['attacks', 'volume', 'endgame']) },
       say: 'They bluff, remember where your book stood, and look ahead before they strike.' },
     { skill: 4, name: 'Seasoned', temp: 0.25, noise: 0.15, layers: L4, probeMargin: 0.3, reserveN: 1, sevenLoss: 2.0,
       search: SEARCH(['attacks', 'volume', 'endgame'], 12, 2, 3, 4, false, 0.25, 400),
@@ -5894,10 +5901,11 @@
    * elite a little sharper (temp less 0.05, and one more world at the least in its search). */
   function aiProfileOf(skill, kind) {
     const row = AI_SKILL[Math.max(0, Math.min(AI_SKILL.length - 1, skill | 0))];
+    // An elite's search also keeps one more world at the least (docs/AI.md 2.2).
+    const searchOf = S => (S ? Object.assign({}, S, kind === 'elite' ? { minWorlds: S.minWorlds + 1 } : {}) : null);
     return Object.assign({}, row, { skill: skill | 0, row: row.skill, kind: kind || 'fight', layers: row.layers.slice(),
-      temp: Math.max(0.02, row.temp - (kind === 'elite' ? 0.05 : 0)),
-      // An elite's search also keeps one more world at the least (docs/AI.md 2.2).
-      search: row.search ? Object.assign({}, row.search, kind === 'elite' ? { minWorlds: row.search.minWorlds + 1 } : {}) : null });
+      temp: Math.max(0.02, row.temp - (kind === 'elite' ? 0.05 : 0)), search: searchOf(row.search),
+      combat: row.combat ? { layers: row.combat.layers.slice(), search: searchOf(row.combat.search) } : null });
   }
   /* Combat rules (docs/COMBAT.md): the rules every fight plays (js/combat.js). Their tips join RULE_TIPS, so the Tips
    * page explains them with the rest; How to play's Rules page explains the turn itself. */

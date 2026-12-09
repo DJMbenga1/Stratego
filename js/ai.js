@@ -1041,6 +1041,16 @@
   /* Whether a fight plays any of the combat rules (js/combat.js; a public mod on either side). The pursuit's fixes and
    * the objectives' terms are read only then, so classic play is decision for decision what it was. */
   const combatHeld = view => !!(view && view.mods && (Engine.COMBAT_RULES || []).some(id => xon(view, 'enemy', id) || xon(view, 'player', id)));
+  /* A profile as this fight plays it: where the fight plays the combat rules, the row's combat additions (its layers
+   * joined, its search in place of the row's own; C.AI_SKILL rows 1-3); classic play keeps the row as it was. Resolved
+   * once at each way in (scoreMoves, the search's job); a resolved profile carries no additions. */
+  function profileFor(view, P) {
+    if (!P || !P.combat) return P;
+    if (!combatHeld(view)) return Object.assign({}, P, { combat: null });
+    const layers = P.layers.slice();
+    for (const l of P.combat.layers || []) if (layers.indexOf(l) < 0) layers.push(l);
+    return Object.assign({}, P, { layers, search: P.combat.search || P.search, combat: null });
+  }
   function situation(view, belief, P) {
     const me = view.side, opp = Engine.opponent(me);
     const L = new Set((P && P.layers) || []);
@@ -1090,7 +1100,7 @@
 
     // A profile (docs/AI.md 2: the horrors' skill, from Run.aiProfile) turns on the layers; with none, the reference
     // scorer plays exactly as it did before the AI pass (the tests and the bots' yardstick, tools/playbot/ref-ai.js).
-    const P = opts.profile || null;
+    const P = profileFor(view, opts.profile || null);
     const L = P ? new Set(P.layers) : null;
     const on = k => !!(L && L.has(k));
     const belief0 = beliefs(view);
@@ -1533,7 +1543,7 @@
      * chance, at the Volume's worth times the chance the player strikes it (the player model, never under VGUARD.kMin);
      * a quiet step that sets a piece beside such a raider, able to beat it, earns VGUARD.prep of the danger it may end. */
     const VG = P && CR && myBanner && on('guard') ? (() => {
-      const fwdLeft = !!(coordOpp && (Engine.usesLeft(view, opp, 'forward') || 0) > 0 && Engine.ACTIONS && Engine.ACTIONS.forward);
+      const fwdLeft = extraTwice(view, opp, oppAlive);
       const twice = q => dbl.all || fwdLeft || dbl.ids.indexOf(q.id) >= 0;
       const V = myBanner, cols = view.cols, vi = V.r * cols + V.c;
       // Combat rules (the Shifting Shelves): the shelving that opens as my turn ends is open when they move.
@@ -1677,6 +1687,17 @@
         const d = Math.abs(r1 - r2) + Math.abs(c1 - c2);
         return d === 1 || ((r1 === r2 || c1 === c2) && d <= reach && lineClear(r1, c1, r2, c2, skip));
       };
+      // A step or a run to an empty square, then one move to s (the first move's square left behind).
+      const viaOne = (q, qi, s, reach) => {
+        for (const [dr, dc] of Engine.DIRS) {
+          for (let k = 1; k <= reach; k++) {
+            const r1 = q.r + dr * k, c1 = q.c + dc * k;
+            if (!open(r1, c1) || at(r1 * cols + c1)) break;
+            if (oneTo(r1, c1, s.r, s.c, reach, qi)) return true;
+          }
+        }
+        return false;
+      };
       let keep = 1;
       for (const q of oppAlive) {
         if (q.id === gone || q.r < 0) continue;
@@ -1693,22 +1714,14 @@
             const o = at(s.i);
             let taken = null;
             if (o) {
-              // Onto a piece of mine it beats there (one move, from beside it or down a clear line).
-              if (o.owner !== me || o.type === 'banner' || !oneTo(q.r, q.c, s.r, s.c, reach, -1)) continue;
+              // Onto a piece of mine it beats there: one move, from beside it or down a clear line, or, where it may make
+              // two, a step or a run to an empty square first.
+              if (o.owner !== me || o.type === 'banner') continue;
+              if (!oneTo(q.r, q.c, s.r, s.c, reach, -1) && !(two && viaOne(q, qi, s, reach))) continue;
               if (vgCode(q, o, ty, o.type) !== 0) continue;
               taken = o;
             } else {
-              let arrive = oneTo(q.r, q.c, s.r, s.c, reach, -1);
-              if (!arrive && two) {
-                for (const [dr, dc] of Engine.DIRS) {
-                  for (let k = 1; k <= reach && !arrive; k++) {
-                    const r1 = q.r + dr * k, c1 = q.c + dc * k;
-                    if (!open(r1, c1) || at(r1 * cols + c1)) break;
-                    if (oneTo(r1, c1, s.r, s.c, reach, qi)) arrive = true;
-                  }
-                  if (arrive) break;
-                }
-              }
+              const arrive = oneTo(q.r, q.c, s.r, s.c, reach, -1) || (two && viaOne(q, qi, s, reach));
               if (!arrive) continue;
             }
             if (answered(q, ty, s.r, s.c, taken)) continue;
@@ -4083,6 +4096,25 @@
     }
     return { n, entries: [...entries] };
   }
+  /* Combat rules (coord): one piece of a side may move twice in its turn when an extra move goes to a different piece,
+   * which may then take the turn's second action as well (two actions by two different pieces count only the turn's own).
+   * The public sources: Forward! left, and the relics that pass a move to another piece after a move (the Parade Mace;
+   * the Relay Baton, after a 2, 3 or 4; the Regimental Fife, to a piece beside the mover), or begin the turn with one
+   * (the Rearguard’s Flask, while the side fields six movers or fewer: counted only when its pieces that may move are
+   * six or fewer). `alive`: the side's pieces on the board, as the caller has them. */
+  function extraTwice(view, side, alive) {
+    const m = (view.mods && view.mods[side]) || {};
+    if (!m.coord) return false;
+    if (Engine.ACTIONS && Engine.ACTIONS.forward && (Engine.usesLeft(view, side, 'forward') || 0) > 0) return true;
+    const held = id => Engine.copies(m, id) > 0;
+    if (held('paradeMace') || held('relayBaton') || held('regimentalFife')) return true;
+    if (held('rearguardFlask') && alive) {
+      let n = 0;
+      for (const q of alive) if (q.r >= 0 && !(q.revealed && !(INFO[q.type] && INFO[q.type].mover))) n++;
+      if (n <= 6) return true;
+    }
+    return false;
+  }
   function shieldMoves(s, side) {
     const om = (s.mods && s.mods[Engine.opponent(side)]) || {};
     // The Hobnailed Boots with a Forward!: one piece may make the march's two moves and the turn's own.
@@ -4319,7 +4351,7 @@
   return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, DISGUISE, faceDoubt, ONE_WORTH, resetCaches, growthHeld, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
-    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, volumeRaids, HABIT, habitsOf,
+    intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, profileFor, volumeRaids, HABIT, habitsOf,
     // Combat rules: the pursuit, the objectives, the intention's clue
     OBJ, walkCost, walkInt, walkWalls, firstOnWalk, combatHeld, intentClue, publicClue, pressTarget, clueDue, clueKept, intentRefill, intentPool, turnTargets, chooseProd };
 });

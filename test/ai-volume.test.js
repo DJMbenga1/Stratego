@@ -190,3 +190,26 @@ test('the keeper never counts a defender standing on its own Volume or trap: the
   assert.ok(on.up - off.up > on.away - off.away + 0.05, JSON.stringify([on, off]));
   assert.ok(on.right - off.right > on.away - off.away + 0.05, JSON.stringify([on, off]));
 });
+
+/* ---------- Two moves of one piece under two actions a turn ---------- */
+// Their Volume in the corner (0,0), their trap at (0,1): the one way in is (1,0), where their 3 stands. Your 4, shown,
+// stands two squares below at (3,0) (the lakes at (2,1) and (3,1) wall the column). With a Forward! left, a piece of
+// yours steps first, your 4 makes the extra move to (2,0), then the turn's second action beats their 3 on (1,0), and
+// the Volume falls next turn: their 6 at (1,2) must stand beside (1,0) now, at (1,1), to answer it there. With no
+// Forward! left your 4 needs two turns, and their 6 is in time from where it stands.
+const FP = [['banner', 5, 5], ['mine', 5, 4], ['major', 3, 0, SHOWN], ['captain', 4, 3], ['runner', 5, 0], ['sapper', 5, 2], ['assassin', 4, 5]];
+const FE = [['banner', 0, 0], ['mine', 0, 1], ['sapper', 1, 0], ['captain', 1, 2], ['runner', 1, 5], ['warlord', 0, 5]];
+function fwdScores(forward) {
+  const s = setup(FP, FE, { coord: 1 });
+  if (forward) { s.mods.player.forward = 1; s.uses.player.forward = 1; }
+  s.turn = 'enemy';
+  const v = Engine.viewFor(s, 'enemy');
+  const sc = AI.scoreMoves(v, { profile: C.aiProfileOf(1, 'fight'), noise: false });
+  const at = (r, c) => { const y = sc.find(x => x.m.pieceId === 'e3' && x.m.r === r && x.m.c === c && !x.m.attack); return y && y.s; };
+  return { guard: at(1, 1), away: at(1, 3) };
+}
+test('a Forward! left lets one piece move twice under two actions a turn: their 6 stands beside the way in before your 4 strikes', () => {
+  const fw = fwdScores(true), no = fwdScores(false);
+  assert.ok(fw.guard - fw.away > no.guard - no.away + 0.5, JSON.stringify({ fw, no }));
+  assert.ok(fw.guard > fw.away, JSON.stringify(fw));
+});

@@ -203,6 +203,8 @@
    * for is the same move it always was. Returns { step(ms) -> done, done, best(), result() }. */
   function job(view, profile, opts) {
     opts = opts || {};
+    // The profile as this fight plays it (its combat additions where the fight plays the combat rules: C.AI_SKILL 1-3).
+    profile = AI.profileFor ? AI.profileFor(view, profile) : profile;
     const rng = opts.rng || Math.random, now = opts.now || clockNow;
     const me = view.side;
     const why = {};
