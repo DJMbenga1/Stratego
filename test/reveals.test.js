@@ -175,7 +175,7 @@ test('The Missing Courier’s Dispatch: a runner that falls readies, for its sid
   assert.equal(ev.attack.result, 'attacker');
   const f = fired(ev, 'lastDispatch')[0];
   assert.equal(f.data.kind, 'ready');
-  assert.match(C.firedText(f, 'player', s), /your Terrier falls; this turn its word may show a horror near where it fell \(U, 2 sanity\)/);
+  assert.match(C.firedText(f, 'player', s), /your Terrier falls; this turn its word may reveal a horror near where it fell \(U, 2 sanity\)/);
   assert.equal(C.firedKind(f), 'other');
   assert.deepEqual(A.targets(view(s, 'player'), 'player'), [{ k: 0, at: 'e1' }, { k: 0, at: 'e2' }], 'the 5 and the seer: not the killer, not the back row');
   const ev2 = Engine.useAction(s, 'player', 'dispatch', { k: 0, at: 'e1' });

@@ -432,7 +432,7 @@
   const MUTATIONS = {
     gills: { name: 'Gills', icon: 'i_gills', price: 10, text: 'Steps onto water. It never draws back.' },
     manyJointed: { name: 'Many-jointed', icon: 'i_joints', price: 10, text: 'Moves and attacks one square diagonally. It must field on the front row.' },
-    lidless: { name: 'Lidless', icon: 'i_lidless', price: 10, text: 'Forced sights pass it by. A clash or an action that spends its face still shows it. It costs 1 sanity at the start of each fight it fields.' },
+    lidless: { name: 'Lidless', icon: 'i_lidless', price: 10, text: 'Forced sights pass it by. A clash or an action that spends its face still reveals it. It costs 1 sanity at the start of each fight it fields.' },
     paleHunger: { name: 'Pale Hunger', icon: 'i_hunger', price: 10, text: 'Recovers 1 sanity when its attack destroys a hidden horror. It starts revealed.' },
     phaseFlesh: { name: 'Phase Flesh', icon: 'i_phase', price: 10, flesh: true, excludes: ['stoneBones'],
       text: 'Steps through one of your movers beside it to the square beyond, as one step. No friend beside it ever lifts its rank.' },
@@ -461,9 +461,9 @@
     impossibleAnatomy: { name: 'Impossible Anatomy', icon: 'i_impossible', price: 12, flesh: true, grief: 3, minRank: 4,
       text: 'No 1 striking first, Giant-killer or Dynamite can destroy it: only a higher rank. Its fall costs 3 sanity more.' },
     borrowedLimbs: { name: 'Borrowed Limbs', icon: 'i_borrowed_limbs', price: 10, flesh: true, excludes: ['rootedFlesh'],
-      text: 'After its first move of a fight that is not an attack, it may step one square more, without attacking. Taking that step shows it.' },
+      text: 'After its first move of a fight that is not an attack, it may step one square more, without attacking. Taking that step reveals it.' },
     emptyFlesh: { name: 'Empty Flesh', icon: 'i_empty_flesh', price: 10, flesh: true, excludes: ['borrowedSkin'],
-      text: 'Once a fight, when the horrors or the house show it, it keeps a free step for this turn or your next. It never wears a disguise.' },
+      text: 'Once a fight, when the horrors or the house reveal it, it keeps a free step for this turn or your next. It never wears a disguise.' },
     theDeathless: { name: 'The Deathless', icon: 'i_deathless', price: 12, flesh: true, grief: 1, cost: 3,
       text: 'Once a fight, when something of yours stands it up again after it falls, it keeps a move that may attack, which costs 3 sanity to draw. It does not rise by itself. Its fall costs 1 sanity more.' },
     hollowCarapace: { name: 'The Hollow Carapace', icon: 'i_carapace', price: 10, flesh: true,
@@ -612,8 +612,8 @@
       text: 'When it destroys an attacker, learn which hidden horrors beside the attacker’s starting square are rank 4 or higher.',
       stack: { kind: 'add', max: 14, line: n => `Bell Snare x${n}: after it destroys an attacker, check for hidden rank 4 and higher horrors within ${countWord(n)} squares of where the attacker started.` } },
     dropGrate: { name: 'Drop Grate', only: 'watch', icon: 'pp_watch_grate', fits: t => t === 'mine', runs: t => t === 'mine',
-      text: 'Once a fight, move it one square to an empty space. Moving shows the trap.',
-      stack: { kind: 'add', line: n => `Drop Grate x${n}: ${timesCap(n)} a fight, move it one square to an empty space. Moving shows the trap.` } },
+      text: 'Once a fight, move it one square to an empty space. Moving reveals the trap.',
+      stack: { kind: 'add', line: n => `Drop Grate x${n}: ${timesCap(n)} a fight, move it one square to an empty space. Moving reveals the trap.` } },
     // The Watch's flagged refits (the third addendum, section 8; js/expansions.js): fitted at the Trapworks, never drawn.
     reinforcedSpring: { name: 'Reinforced Spring', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'fort'], flag: 'reinforcedSpring', fits: t => t === 'mine', runs: t => t === 'mine',
       text: 'The first time in each fight a 3 would clear it, it holds: both stand, revealed.',
@@ -622,8 +622,8 @@
       text: 'Each time it destroys an attacker, it keeps a free step for later in the fight.',
       stack: { kind: 'add', line: n => `Ratchet x${n}: each attacker it destroys keeps ${countWord(n)} free step${n === 1 ? '' : 's'}.` } },
     falseHousing: { name: 'False Housing', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'intel'], flag: 'falseHousing', fits: t => t === 'mine', runs: t => t === 'mine',
-      text: 'The first time a rule (not a fight) would show it, it stays hidden.',
-      stack: { kind: 'add', line: n => `False Housing x${n}: the first ${countWord(n)} time${n === 1 ? '' : 's'} a rule would show it, it stays hidden.` } },
+      text: 'The first time a rule (not a fight) would reveal it, it stays hidden.',
+      stack: { kind: 'add', line: n => `False Housing x${n}: the first ${countWord(n)} time${n === 1 ? '' : 's'} a rule would reveal it, it stays hidden.` } },
     signalBell: { name: 'Signal Bell', only: 'watch', track: 'trapworks', tier: 2, tags: ['trap', 'intel'], flag: 'signalBell', fits: t => t === 'mine', runs: t => t === 'mine',
       text: 'When it destroys an attacker, learn which hidden horrors beside where the attacker started are rank 4 or higher (with a Bell Snare, one square further).',
       stack: { kind: 'add', max: 14, line: n => `Signal Bell x${n}: after it destroys an attacker, check for hidden rank 4 and higher horrors ${countWord(n)} square${n === 1 ? '' : 's'} further around where it started.` } },
@@ -772,7 +772,7 @@
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Compulsion x${n}: ${timesCap(n)} a fight, a Restraint or Seize keeps it a Recon.` } },
     // The Burglars' abilities (js/expansions.js): only: 'burglars', each offered under its flag.
     catFooted: { name: 'Cat-footed', tier: 1, only: 'burglars', tags: ['deceive'], flag: 'catFooted',
-      text: 'Once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden.',
+      text: 'Once a fight, when anything but a fight would reveal it while it wears a disguise, the disguise falls instead and it stays hidden.',
       fits: t => I_(t).mover, stack: { kind: 'add', line: n => `Cat-footed x${n}: ${timesCap(n)} a fight, a disguise falls in its place.` } },
     secondStory: { name: 'Second Story', tier: 2, only: 'burglars', tags: ['flank', 'tempo'], flag: 'secondStory',
       text: 'Once a fight, after it wins a backstab, it may move at once, without attacking.',
@@ -1291,14 +1291,14 @@
      * party say who may be offered it, order makes it a Standing Order (one held at a time), nerve holds it back
      * until VARIETY's Nerve is built (C.NERVE, true since the Nerve stage). A provision (rarity 'provision') is sold on the trader's shelf only. */
     pallid_mask:    { name: 'The Plaster Mask', lore: 'A plaster mask found in a drawer marked with a surname that has been scratched out.', icon: 'r_mask', rarity: 'start', price: 80, tags: ['deceive'],
-      stack: { kind: 'custom', flags: ['maskDebt'], line: n => `The Plaster Mask x${n}: ${countWord(n)} free disguises a fight; each one more shows one of your other pieces.` },
+      stack: { kind: 'custom', flags: ['maskDebt'], line: n => `The Plaster Mask x${n}: ${countWord(n)} free disguises a fight; each one more reveals one of your other pieces.` },
       text: 'Before each fight, any of your pieces may show the horrors a false rank. One disguise is free; each one more costs a truth: as the fight starts, one of your other pieces is revealed to the horrors.', mods: { masks: 1, maskDebt: true },
       works: 'The Spare Plaster Mask; Two-faced pieces; a trap dressed as an officer, to be attacked.', against: 'A piece that moves unlike its false rank shows the lie (the Burglars’ disguises hold); every disguise past the free ones shows one of yours.',
       howto: 'The Plaster Mask (every expedition starts with it): disguise as many pieces as you like before a fight. The free ones cost nothing (one, more with the Spare Plaster Mask or the Burglars); each one more shows the horrors one of your other pieces as the fight starts, chosen at random, never your Volume.',
       links: { with: ['many_faces', 'q:twofaced', 'u:mine'], against: [] } },
     many_faces:     { name: 'The Spare Plaster Mask', lore: "The plaster is still warm on the inside.", icon: 'r_mask2', rarity: 'uncommon', price: 95, tags: ['deceive'],
       stack: { kind: 'add', line: n => `The Spare Plaster Mask x${n}: ${countWord(n)} more free disguises a fight.` },
-      text: 'One more free disguise a fight: a disguise it pays for shows none of your pieces.', mods: { masks: 1 },
+      text: 'One more free disguise a fight: a disguise it pays for reveals none of your pieces.', mods: { masks: 1 },
       works: 'The Plaster Mask; the Burglars’ crew, whose disguises survive moving; Two-faced pieces.', against: 'The count: you cannot show more of a rank than you field.',
       links: { with: ['pallid_mask', 'p:burglars', 'q:twofaced'], against: [] } },
     lantern:        { name: 'Bull’s-eye Lantern', lore: 'Its glass has been blackened by lamps burning on both sides of it. It shows more than you wished to see.', icon: 'r_lantern', rarity: 'uncommon', price: 100, tags: ['probe'],
@@ -1361,7 +1361,7 @@
       works: 'Seers sent to probe the officers; Bull’s-eye Lantern.', against: 'An army with few seers.',
       links: { with: ['lantern', 'u:seer'], against: [] } },
     psalm:          { name: 'Hand Mirror', lore: 'The back is silvered, with a little Eye scratched into it. Held up to the wall, it makes the Eye close.', icon: 'r_mirror', rarity: 'common', price: 65, tags: ['deceive', 'engineer'], floorMin: 3,
-      stack: { kind: 'custom', line: n => `Hand Mirror x${n}: Eyes cannot see your pieces or stare, and you may turn them: each Eye shows ${n === 2 ? 'one hidden horror' : `${countWord(n - 1)} hidden horrors`} beside it a fight, for 2 sanity a sight.` },
+      stack: { kind: 'custom', line: n => `Hand Mirror x${n}: Eyes cannot see your pieces or stare, and you may turn them: each Eye reveals ${n === 2 ? 'one hidden horror' : `${countWord(n - 1)} hidden horrors`} beside it a fight, for 2 sanity a sight.` },
       text: 'It shuts the Eye in the Wall: Eyes cannot see your pieces, and they do not stare. A revealed Cyclops does not stare either.', mods: { mirror: 1 },
       works: 'The floors with Eyes in the Wall, from Floor III; hidden officers that must cross an Eye’s sight.', against: 'A floor with no Eye, where it does nothing.',
       links: { with: [], against: [] } },
@@ -1401,7 +1401,7 @@
       mods: { capturedOrders: 1 } },
     prodding_rod:   { name: 'Prodding Rod', lore: 'A surveyor’s iron rod, for sounding a floor before a man trusts his weight to it.', icon: 'r_rod', rarity: 'common', price: 60, tags: ['engineer', 'probe', 'trap'],
       stack: { kind: 'custom', max: 7, line: n => `Prodding Rod x${n}: instead of moving, your 3 prods the first hidden horror up to ${countWord(n)} squares away in a straight line. A trap is revealed; anything else is marked "not a trap". Each prod is one of your turn’s actions and reveals your 3.` },
-      text: 'Instead of moving, your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked “not a trap”. Each prod is one of your turn’s actions and shows the horrors your prodding piece.',
+      text: 'Instead of moving, your 3 (or a piece with Forgery-sense) prods one hidden horror beside it: a trap is revealed, anything else is marked “not a trap”. Each prod is one of your turn’s actions and reveals your prodding piece to the horrors.',
       works: 'Masters walled in traps; Annotated Catalogue; the Dig’s tunnels.', against: 'A hurried fight: each prod is one of your turn’s actions and shows the horrors your 3.',
       howto: 'Prodding Rod: instead of moving, your 3 prods a hidden horror beside it, as often as you like. A trap is revealed; anything else is marked “not a trap”. Each prod is one of your turn’s actions (the first or the second, by a piece that has not acted) and reveals your 3.',
       links: { with: ['grimoire', 'p:dig', 'u:sapper', 'q:sense'], against: [] },
@@ -1544,7 +1544,7 @@
       links: { with: ['conscription', 'scout_report', 'u:runner'], against: [] },
       mods: { lastDispatch: 1 } },
     turned_eye:     { name: 'The Masonry Lens', lore: "A little lens made to fit a socket in the masonry.", icon: 'r_eye', rarity: 'rare', price: 110, tags: ['intel', 'engineer'], floorMin: 3, nerve: true,
-      stack: { kind: 'add', line: n => `The Masonry Lens x${n}: each Eye shows ${countWord(n)} hidden horrors beside it before it closes, 2 sanity each.` },
+      stack: { kind: 'add', line: n => `The Masonry Lens x${n}: each Eye reveals ${countWord(n)} hidden horrors beside it before it closes, 2 sanity each.` },
       text: 'The Eyes in the Wall watch the horrors instead of you. From your first move, each Eye reveals the first hidden horror that stands beside it, then closes for the fight. Each sight costs 2 sanity, and a turned Eye never stares at you. Switch it on or off before each fight, as you place your pieces.',
       works: 'Floors with Eyes, from Floor III; Engineer’s Kit, to wall off every lane but one past an Eye; the Hand Mirror, for fights you switch it off.', against: 'The Mourner and the Mare (each sight’s sanity teaches them a piece); Case files’ sanity; the Thimblerigger’s Cups, which the Eyes starve.',
       howto: 'The Masonry Lens (E at placement): switch the Eyes to watch the horrors. After every move, each open Eye shows the first hidden horror beside it, for 2 sanity, and then closes for the fight. It starts switched off against the Mourner and the Mare. The horrors know: none of their officers starts beside an Eye.',
@@ -1705,7 +1705,7 @@
       links: { with: ['cartographers_eye', 'u:runner'], against: [] } },
     pavlovs_bell: { name: 'The Miskatonic Handbell', lore: 'A brass handbell from the physiology room at Miskatonic. Every horror in the stacks flinches when it rings.', icon: 'r_pavlovs_bell', rarity: 'common', price: 55, flag: 'pavlovsBell', needs: 'traps',
       tags: ['trap', 'intel'], mods: { pavlovsBell: 1 },
-      text: 'The first horror each of your traps destroys shows the hidden horror mover nearest that trap. At most two such sightings in each fight; each costs its usual sanity.',
+      text: 'The first horror each of your traps destroys reveals the hidden horror mover nearest that trap. At most two such sightings in each fight; each costs its usual sanity.',
       stack: { kind: 'add', line: n => `The Miskatonic Handbell x${n}: up to ${2 * n} sightings in each fight.` },
       works: 'Traps where horrors attack them.', against: 'An army without traps.',
       links: { with: ['u:mine', 'travelling_snare'], against: [] } },
@@ -1729,7 +1729,7 @@
       links: { with: ['all_seeing_coin'], against: [] } },
     the_witness: { name: 'The Unsigned Statement', lore: 'A sworn statement, unsigned. The witness says he would know the thing anywhere.', icon: 'r_the_witness', rarity: 'uncommon', price: 85, flag: 'theWitness',
       tags: ['probe', 'elite'], mods: { theWitness: 1 },
-      text: 'When one of your pieces attacks a hidden horror and shows it, that piece fights two ranks higher against that horror for the rest of the fight.',
+      text: 'When one of your pieces attacks a hidden horror and reveals it, that piece fights two ranks higher against that horror for the rest of the fight.',
       stack: { kind: 'add', line: n => `The Unsigned Statement x${n}: ${2 * n} ranks higher against the horror it showed.` },
       works: 'A soldier that probes and then returns to finish the job.', against: 'Probes that die in the attempt.',
       links: { with: ['q:wary', 'lantern'], against: [] } },
@@ -1741,13 +1741,13 @@
       links: { with: ['cartographers_eye', 'the_witness'], against: [] } },
     book_reads_back: { name: 'The Self-Annotating Octavo', lore: 'Open it and the margins fill with notes on you. Turn the page and they are about something else.', icon: 'r_book_reads_back', rarity: 'rare', floorMin: 3, price: 120, flag: 'bookReadsBack',
       tags: ['intel'], mods: { bookReadsBack: 1 },
-      text: 'The first three of your pieces the horrors identify in each fight each show one of their hidden movers, chosen at random. Each sighting costs its usual sanity.',
+      text: 'The first three of your pieces the horrors identify in each fight each reveal one of their hidden movers, chosen at random. Each sighting costs its usual sanity.',
       stack: { kind: 'add', line: n => `The Self-Annotating Octavo x${n}: the first ${3 * n} of yours identified.` },
       works: 'An army that shows itself in attacking.', against: 'An army that stays hidden.',
       links: { with: [], against: ['counterintelligence'] } },
     omniscient_eye: { name: 'The Many-Pupilled Glass Eye', lore: 'A glass eye with a pupil in every direction. It weeps if you put it away.', icon: 'r_omniscient_eye', rarity: 'rare', floorMin: 3, price: 120, flag: 'omniscientEye',
       tags: ['intel'], mods: { omniscientEye: 1 },
-      text: 'In a fight, pay 10 sanity (key D) to show every hidden horror mover. Their sightings cost nothing more.',
+      text: 'In a fight, pay 10 sanity (key D) to reveal every hidden horror mover. Their sightings cost nothing more.',
       stack: { kind: 'custom', line: n => `The Many-Pupilled Glass Eye x${n}: one look costs ${Math.max(2, 12 - 2 * n)} sanity.` },
       works: 'A full purse of sanity, spent on one great look.', against: 'A thin purse of sanity.',
       links: { with: ['empty_catalogue'], against: [] } },
@@ -2446,8 +2446,8 @@
     // Batch I5: the Alienist's Asylum (docs/RELIC_CATALOG.md).
     unfinished_casebook: { name: 'The Unfinished Casebook', lore: 'Notes on a patient, broken off mid-sentence. The next page names two more.', icon: 'r_unfinished_casebook', rarity: 'common', price: 55, flag: 'unfinishedCasebook', party: 'asylum',
       tags: ['intel'], mods: { unfinishedCasebook: 1 },
-      text: 'The first horror you restrain in each fight shows the two hidden horrors that move nearest it.',
-      stack: { kind: 'add', line: n => `The Unfinished Casebook x${n}: the first ${n === 1 ? 'horror' : n + ' horrors'} you restrain in each fight show two more each.` },
+      text: 'The first horror you restrain in each fight reveals the two hidden horrors that move nearest it.',
+      stack: { kind: 'add', line: n => `The Unfinished Casebook x${n}: the first ${n === 1 ? 'horror' : n + ' horrors'} you restrain in each fight reveal two more each.` },
       works: 'Restraining a horror deep in their lines.', against: 'Horrors already shown.',
       links: { with: ['p:asylum'], against: [] } },
     admission_ledger: { name: 'The Admission Ledger', lore: 'Every patient entered twice: once as a danger, once as staff. The fees cancel out.', icon: 'r_admission_ledger', rarity: 'uncommon', price: 85, flag: 'admissionLedger', party: 'asylum',
@@ -2664,7 +2664,7 @@
     mothmothers_wick: { name: 'The Moth-Mother’s Wick', lore: 'A candle-end burnt down to the wire. Moths were found folded in the wax.', icon: 'r_mothmothers_wick', rarity: 'uncommon', price: 85,
       tags: ['intel', 'attrition'], mods: { mothWick: 1 },
       text: 'Where one of your pieces falls, a candle burns for the rest of the fight: a horror on its square or beside it is revealed, and so is one that later ends a move there.',
-      stack: { kind: 'add', line: n => `The Moth-Mother’s Wick x${n}: each candle shows horrors within ${n} step${n === 1 ? '' : 's'}.` },
+      stack: { kind: 'add', line: n => `The Moth-Mother’s Wick x${n}: each candle reveals horrors within ${n} step${n === 1 ? '' : 's'}.` },
       works: 'Holding ground where your pieces fell.', against: 'A fight with few falls.',
       links: { with: [], against: [] } },
     mourning_ring: { name: 'The Mourning Ring', lore: 'A jet ring with a lock of hair under glass. The hair is not the same colour twice.', icon: 'r_mourning_ring', rarity: 'rare', price: 120, floorMin: 2,
@@ -2733,7 +2733,7 @@
       links: { with: [], against: [] } },
     parley_flag: { name: 'The Parley Flag', lore: 'A white flag gone grey, folded small. Someone always answers it.', icon: 'r_parley_flag', rarity: 'rare', price: 120,
       tags: ['probe', 'intel'], mods: { parleyFlag: 1 },
-      text: 'Once a fight, for no move or action: show one of your hidden pieces, then learn how a hidden horror beside it compares with it (above, level or below), as a Probe does.',
+      text: 'Once a fight, for no move or action: reveal one of your hidden pieces, then learn how a hidden horror beside it compares with it (above, level or below), as a Probe does.',
       stack: { kind: 'add', line: n => `The Parley Flag x${n}: ${n} parleys a fight.` },
       works: 'A piece the horrors have nearly read already.', against: 'An army that must stay hidden.',
       links: { with: [], against: [] } },
@@ -3014,7 +3014,7 @@
   /* The developed forms of the six first rites (docs/OCCULT_OVERHAUL.md section 6): Inscribed (form 1) and Forbidden
    * (form 2, from Floor III). Each form keeps the rite's whole effect and its risk, and adds its line. */
   const RITE_FORMS = {
-    trueName: { 1: 'A right guess gives your surviving attacker a move at once, without attacking.', 2: 'A right guess also shows each hidden horror that moves beside your attacker.' },
+    trueName: { 1: 'A right guess gives your surviving attacker a move at once, without attacking.', 2: 'A right guess also reveals each hidden horror that moves beside your attacker.' },
     clearedAisle: { 1: 'A 3 of yours keeps a free step for your first turn.', 2: 'That 3 also keeps an attack for later in the fight.' },
     misplacedBook: { 1: 'The strongest piece of yours beside your book’s new square keeps a free step for this turn.' },
     quietMind: { 1: 'The rout and the Listeners charge 1 less, once this fight.', 2: 'One mutation’s grief is also forgiven this fight.' },
@@ -4129,7 +4129,7 @@
       text: 'The town watch and their sawyers descend to secure the passages before rival expeditions lay claim to the power beneath them.',
       names: { warlord: 'Watch Captain', captain: 'Sergeant', colonel: 'Inspector', major: 'Beadle', sapper: 'Sawyer', runner: 'Urchin', seer: 'Lamplighter', assassin: 'Spring-gun', martyr: 'Bollard', mine: 'Trap' },
       doctrine: { name: 'The line advances', text: 'Bell Snares mark nearby horrors when they kill. Drop Grates can move once a fight. Spend 1 salvage to lay a Bell Snare behind a step, or vault either trap to strike beyond. The strongroom: with two of your traps revealed beside your book, an attack on it fails and the attacker falls.' },
-      signature: { id: 'drawWire', name: 'Draw the Wire', key: 'G', text: 'Once a fight, free: show two aligned traps and link them across open ground. The wire stretches with the traps, even diagonally, until either is destroyed. Horrors crossing it fall; yours cross freely.' },
+      signature: { id: 'drawWire', name: 'Draw the Wire', key: 'G', text: 'Once a fight, free: reveal two aligned traps and link them across open ground. The wire stretches with the traps, even diagonally, until either is destroyed. Horrors crossing it fall; yours cross freely.' },
       track: { name: 'Salvage', text: 'Start with 2 salvage. Gain 1 per trap the horrors clear in a fight you win. Spend it on portable traps or refits at rest. The cache: for every 6 salvage you hold as a fight begins, a hidden Bell Snare joins your setup rows for that fight, and the salvage is kept.' },
       mods: { layLine: true, drawWire: true, strongroom: true },
       run: { salvage: true, trapworks: true, cache: 6 }, trapParts: 2,
@@ -4680,7 +4680,7 @@
         formation: () => `${named('Formation')}: ${w} piece with a friend beside it won the tie.`,
         rally: () => `Rallying: ${w} piece beside a Rallying piece won the tie.`,
         combatGrowth: () => 'Temporary rank bonuses decided the clash.',
-        pincer: () => `${named('The Netmender’s Pincers')}: ${w} piece won the tie, with a friend just beyond its foe.`,
+        pincer: () => `${named('The Netmender’s Pincers')}: ${w} piece won the tie, with a friend just beyond the piece it fought.`,
         pack: () => `${named('The pack')}: ${w} dog beside another dog won the tie.`,
         steady: () => `Steady: ${w} piece won the tie.`,
         tiesWin: () => `${named('Ties win')}: ${w} piece won the tie.`,
@@ -4700,7 +4700,7 @@
         underdogs: () => `Underdogs: ${w} small piece, flanked, fought a rank higher.`,
         backstab: () => `Backstab: ${w} piece struck from behind, two ranks higher.`,
         // Combat rules (docs/COMBAT.md): a supported attack.
-        support: () => `Supported attack: ${w} piece had a friend beside its foe, and fought a rank higher.`,
+        support: () => `Supported attack: ${w} piece had a friend beside the piece it attacked, and fought a rank higher.`,
         hold: () => `Hold the line: ${w} unmoved piece won the tie.`,
         barnacled: () => `Barnacled: ${w} piece won the tie.`,
         hollow: () => `Hollow: the piece that fell took its killer down with it.`,
@@ -4806,7 +4806,7 @@
     survey: 'The Pilot’s Sounding Lead (Y): once a fight, instead of moving, a 3 surveys the other side’s two rows: for each row, how many of the hidden pieces standing there are traps (“1 of these 6 is a trap”). It never names a piece; the count stays on each card. The 3 is revealed, and the survey is one of the turn’s actions (the first or the second, by a 3 that has not acted).',
     scoutReport: 'The Runner’s Field Notes: at placement (U), one hidden piece in the other side’s front row is picked for each runner fielded; as the fight starts, each is told to be rank 4 or higher, or not. It never names a piece, and it stays on the card with a badge (≥4, ≤3).',
     lastDispatch: 'The Missing Courier’s Dispatch (U): when a runner falls, on its side’s next turn one hidden piece within two squares of where it fell may be revealed (never its killer, never one in the back row, where the book stands), free of the turn. In a descent each costs you 2 sanity; the chance lapses when that turn ends.',
-    turnedEye: 'The Masonry Lens: switched on at placement (E), the Eyes in the Wall watch the horrors instead of you. After every move, each open Eye shows the first hidden horror beside it, for 2 sanity, and closes for the fight. The horrors know, and keep their hidden pieces off an open Eye.',
+    turnedEye: 'The Masonry Lens: switched on at placement (E), the Eyes in the Wall watch the horrors instead of you. After every move, each open Eye reveals the first hidden horror beside it, for 2 sanity, and closes for the fight. The horrors know, and keep their hidden pieces off an open Eye.',
     fortify: 'Engineer’s Kit (J): once a fight, instead of moving, a 3 raises a barricade on an empty square beside it (nothing can enter it but a tunnel, which passes under), or clears a square of shelving, water or barricade. Never an Eye, never in either side’s rows, and never one that cuts the board in two. The 3 is revealed, and the work is one of the turn’s actions (the first or the second, by a 3 that has not acted).',
     saltCircle: 'Salt Circle: once a fight, the first piece to attack the holder’s book is destroyed, unless it is a 3 (with St. Wren’s Candle Stubs, a 3 too). The attack reveals the book, and it stays revealed. Both sides know while the circle stands, and the odds on screen count it.',
     walkingWards: 'The Gull Row Wards: the holder’s traps move as runners do, one square or any distance in a clear straight line, never attacking. To the other side a trap’s run looks like any move, so its pencil marks keep “or a trap” on every piece that has moved, and a long run no longer proves a runner.',
@@ -4886,7 +4886,7 @@
       clearedAisle: e => 'The Cleared Aisle keeps traps off the horrors’ front row.' + (e.data.form && e.ids.length ? ' A 3 keeps a step.' : ''),
       quietMind: () => 'The Quiet Mind lifts the toll of falls.',
       trueName: e => e.data.kind === 'form' ? 'The True Name was true: your attacker moves again.' : e.data.kind === 'shown' ? 'The True Name, Forbidden: the horrors beside your attacker are revealed.' : `The True Name: ${e.data.rank === 'mine' ? 'trap' : 'rank ' + e.data.rank}.`,
-      exchangedFaces: e => e.ids.length === 2 ? 'Exchanged Faces shows one piece to each side.' : 'Exchanged Faces shows your piece. The other face stays hidden.',
+      exchangedFaces: e => e.ids.length === 2 ? 'Exchanged Faces reveals one piece to each side.' : 'Exchanged Faces reveals your piece. The other face stays hidden.',
       hastenedStep: () => 'The Hastened Step: a piece keeps a free step.',
       drawnBlade: () => 'The Drawn Blade: a piece keeps an attack.',
       openedEye: () => 'The Opened Eye: a piece keeps a Recon.',
@@ -5062,7 +5062,7 @@
   };
   const xFired = (e, o) => { const f = X_KINDS[e.data && e.data.kind]; return f ? f(e.side === o ? 'your' : 'their') : 'An earned action.'; };
   for (const id of ['xExpeditions', 'xGrandArmy', 'xAbilities', 'overdrive', 'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations', 'occultFlesh']) FIRED[id] = xFired;
-  FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with its foe, and draws back.`;
+  FIRED.seasoned = (e, o, g) => `Seasoned: ${e.side === o ? 'your' : 'their'} ${nm(g, e.ids[0])} would have fallen with the piece it fought, and draws back.`;
   Object.assign(RULE_NAMES, { xExpeditions: 'An expedition’s rule', xGrandArmy: 'The Grand Army', xAbilities: 'An ability', overdrive: 'Overdrive',
     xNewAbilities: 'An ability', xConversions: 'An ability', xGrandArmyVeterans: 'A veteran', xDig: 'The Dig', xBurglars: 'The Burglars', xOrder: 'The tide', xKennel: 'The pack', packLeader: 'Pack Leader', xAsylum: 'The Asylum', xWorks: 'The Works', emergencyValve: 'Emergency Valve', xWatch: 'The Watch', reinforcedSpring: 'Reinforced Spring', xMutations: 'A mutation', occultFlesh: 'A mutation', secondHeart: 'Second Heart', broodWithin: 'The Brood Within', hastenedStep: 'The Hastened Step', drawnBlade: 'The Drawn Blade', openedEye: 'The Opened Eye', seasoned: 'Seasoned' });
   // The occult overhaul's rites and their lore (js/rites.js): each rite's own name, and the rules that resolve them.
@@ -5136,7 +5136,7 @@
   FIRED.seenIsSpent = (e, o) => `Seen is spent: ${yt(e, o)} ${short(e.side, e.data.type)} falls.`;
   FIRED.oldHabits = (e, o, g) => `Old habits: ${yt(e, o)} ${nm(g, e.ids[0])} stands where its rank stood last fight, and starts revealed.`;
   FIRED.familyLikeness = (e, o) => `Family likeness: ${yt(e, o)} other ${e.data.rank}s are revealed with it (${e.ids.length - 1}).`;
-  FIRED.candles = (e, o, g) => e.data && e.data.kind === 'lit' ? `The candles show ${e.ids.length === 1 ? `${yt(e, o)} ${nm(g, e.ids[0])}` : `${e.ids.length} of ${ofSide(e, o)}`}.`
+  FIRED.candles = (e, o, g) => e.data && e.data.kind === 'lit' ? `The candles reveal ${e.ids.length === 1 ? `${yt(e, o)} ${nm(g, e.ids[0])}` : `${e.ids.length} of ${ofSide(e, o)}`}.`
     : 'A candle is set where the horror fell. It burns all fight.';
   FIRED.pinning = (e, o) => giveWayText('pinning', e.side === o);
   // The Drowning Vault: the rows marked (kind 'rising'), then the sea (kind 'flood': e.ids the drowned, then the floated).
@@ -5341,7 +5341,7 @@
     bostonCallingCard: e => e.data.kind === 'face' ? `The Boston Calling Card: your piece puts on the face of ${e.data.face && Engine.INFO[e.data.face] ? 'a ' + label('player', e.data.face) : 'another piece'}.` : 'The Boston Calling Card: a disguise comes back to you, to put on in this fight.',
     crookedPurse: e => `The Crooked Purse: half the bribe comes back (+${e.data.silver || 0} silver).`,
     stolenInheritance: () => 'The Stolen Signet: your 1 may take one of its abilities when the fight is won.',
-    unfinishedCasebook: (e, o) => `The Unfinished Casebook: ${e.side === o ? 'your' : 'their'} restraint shows ${e.data.n === 1 ? 'one more horror' : (e.data.n || 0) + ' more horrors'}.`,
+    unfinishedCasebook: (e, o) => `The Unfinished Casebook: ${e.side === o ? 'your' : 'their'} restraint reveals ${e.data.n === 1 ? 'one more horror' : (e.data.n || 0) + ' more horrors'}.`,
     doctorsThesis: e => e.data.kind === 'spent' ? `The Doctor’s Thesis: ${e.data.cut || 0} sanity off the price.` : `The Doctor’s Thesis: ${e.data.credit || 0} sanity off your next Seize, Committal or Night Nurse’s Report.`,
     reversalDiagnosis: e => `The Clawed Case File: your former horror’s first kill (+${e.data.sanity || 0} sanity).`,
     collectiveDelusion: (e, o) => `The Night Nurse’s Report: ${e.data.n === 1 ? 'a horror' : (e.data.n || 0) + ' horrors'} of ${e.side === o ? 'theirs' : 'yours'} strapped down until ${e.side === o ? 'their' : 'your'} army loses another piece.`,
@@ -5476,11 +5476,11 @@
   // The Missing Courier’s Dispatch: kind 'ready' (e.ids [the fallen runner]; e.data { at, now }) or 'dispatch' (e.ids [the piece shown]; { type, at }).
   FIRED.lastDispatch = (e, o, g) => {
     const d = e.data || {}, mine = e.side === o, foe = e.side === 'player' ? 'enemy' : 'player';
-    if (d.kind === 'ready') return mine ? `The Missing Courier’s Dispatch: your ${short(e.side, 'runner')} falls; ${d.now ? 'this turn' : 'on your next turn'} its word may show a horror near where it fell (U, ${SANITY.dispatch} sanity).`
+    if (d.kind === 'ready') return mine ? `The Missing Courier’s Dispatch: your ${short(e.side, 'runner')} falls; ${d.now ? 'this turn' : 'on your next turn'} its word may reveal a horror near where it fell (U, ${SANITY.dispatch} sanity).`
       : `The Missing Courier’s Dispatch: their ${short(e.side, 'runner')} falls; on their next turn its word may show them a piece of yours near it.`;
     if (d.kind === 'blocked') return 'The Missing Courier’s Dispatch: the fallen runner’s word finds no face.';
     const p = g && Engine.byId(g, e.ids[0]), sq = p && g ? ' on ' + Engine.squareName(g, p.r, p.c) : '';
-    return mine ? `The Missing Courier’s Dispatch: your fallen ${short(e.side, 'runner')}’s word shows the ${short(foe, d.type)}${sq}.`
+    return mine ? `The Missing Courier’s Dispatch: your fallen ${short(e.side, 'runner')}’s word reveals the ${short(foe, d.type)}${sq}.`
       : `The Missing Courier’s Dispatch: their fallen runner’s word shows them your ${short(foe, d.type)}${sq}.`;
   };
   // The Masonry Lens: e.ids [the piece seen]; e.data { at: the Eye's square, type }.
@@ -5894,7 +5894,7 @@
       restorersThread: (e, o, g) => `The Restorer’s Thread: ${yours(e, o)} ${nm(g, e.ids[0])} stands up again on the back row, hidden.`,
       followersGlass: (e, o, g) => `The Follower’s Glass: the ${nm(g, e.ids[0])} that moved last is revealed.`,
       mothWick: (e, o, g) => e.data.kind === 'candle'
-        ? (e.ids.length ? `The Moth-Mother’s Wick: a candle burns where ${yours(e, o)} piece fell, and shows ${e.ids.length === 1 ? 'the ' + nm(g, e.ids[0]) : countWord(e.ids.length) + ' pieces'} near it.` : `The Moth-Mother’s Wick: a candle burns where ${yours(e, o)} piece fell.`)
+        ? (e.ids.length ? `The Moth-Mother’s Wick: a candle burns where ${yours(e, o)} piece fell, and reveals ${e.ids.length === 1 ? 'the ' + nm(g, e.ids[0]) : countWord(e.ids.length) + ' pieces'} near it.` : `The Moth-Mother’s Wick: a candle burns where ${yours(e, o)} piece fell.`)
         : `The Moth-Mother’s Wick: the ${nm(g, e.ids[0])} comes into the candlelight, and is revealed.`,
       soundingCane: () => 'The Sounding Cane: one more Probe this fight.',
       gallantryMedal: (e, o, g) => e.side === o ? `The Medal for Gallantry: your ${nm(g, e.ids[0])} held, and keeps a free step.` : `The Medal for Gallantry: their ${nm(g, e.ids[0])} held.`,
@@ -5902,12 +5902,12 @@
       marshalBelow: (e, o) => e.side === o ? 'The Marshal Below: your first kill. Another piece may move or attack at once.' : 'The Marshal Below: they may move another piece at once.',
       parleyFlag: (e, o, g) => {
         const w = CMP[e.data && e.data.answer];
-        if (e.side !== o) return `The Parley Flag: their ${nm(g, e.ids[0])} shows itself to feel out one of yours.`;
+        if (e.side !== o) return `The Parley Flag: their ${nm(g, e.ids[0])} reveals itself to feel out one of yours.`;
         return w ? `The Parley Flag: your ${nm(g, e.ids[0])} is revealed; if the hidden horror moves at all, it ranks ${w} it.` : `The Parley Flag: your ${nm(g, e.ids[0])} is revealed.`;
       },
       stackKey: (e, o) => `The Stack Key: ${e.side === o ? 'you turn' : 'they turn'} the key, and the Shifting Shelves change.`,
       bookExchanges: (e, o, g) => `The Book of Exchanges: ${yours(e, o)} ${nm(g, e.ids[0])} is revealed, and keeps a Swap.`,
-      mourningRing: (e, o, g) => `The Mourning Ring: grief shows a hidden ${nm(g, e.ids[0])}.`,
+      mourningRing: (e, o, g) => `The Mourning Ring: grief reveals a hidden ${nm(g, e.ids[0])}.`,
       // Batch C (js/accessions.js).
       rentBook: (e, o, g) => e.side === o ? `The Lodger’s Rent-Book: you swap their ${seen(g, e.ids[0], o)} and ${seen(g, e.ids[1], o)}.` : `The Lodger’s Rent-Book: they swap your ${seen(g, e.ids[0], o)} and ${seen(g, e.ids[1], o)}.`,
       rentBookEarned: e => `The Lodger’s Rent-Book: ${e.data.n === 1 ? 'a swap' : e.data.n + ' swaps'} of their pieces kept.`,

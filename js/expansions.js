@@ -437,7 +437,7 @@
       { type: 'move', what: 'a piece Sleight traded', origin: 'signature', banked: true });
     party('bribeMove', 'burglars', { name: 'Bribery: the first errand', text: 'A horror you buy keeps a move for later in the fight, without attacking.' },
       { type: 'move', what: 'the horror you bought', origin: 'doctrine', banked: true });
-    party('catFooted', 'burglars', { group: 'ability', name: 'Cat-footed', text: 'A burglar’s ability: once a fight, when anything but a fight would show it while it wears a disguise, the disguise falls instead and it stays hidden.' });
+    party('catFooted', 'burglars', { group: 'ability', name: 'Cat-footed', text: 'A burglar’s ability: once a fight, when anything but a fight would reveal it while it wears a disguise, the disguise falls instead and it stays hidden.' });
     party('secondStory', 'burglars', { group: 'ability', name: 'Second Story', text: 'A burglar’s ability: once a fight, after it wins a backstab, it may move at once, without attacking.' },
       { type: 'move', what: 'the burglar that stabbed' });
     party('insideMan', 'burglars', { group: 'ability', name: 'Inside Man', text: 'A burglar’s ability: attacks one rank higher against a horror you have identified (seen, other than at the start, or narrowed to one kind).' });
@@ -723,14 +723,14 @@
     party('wireRedraw', 'watch', { name: 'Draw the Wire: again', text: 'Once Draw the Wire is spent, the wire may be drawn once more in the fight: to reconnect it after an anchor falls, or to move a standing wire to new anchors. One wire at a time. Each Extended Spool on a living trap adds one more.' });
     party('advanceLine', 'watch', { name: 'Advance the Line', text: 'Once a turn, after a vault attack wins, the vaulted trap keeps a free step for later in the fight.' },
       { type: 'step', what: 'the vaulted trap', banked: true });
-    party('grateSteps', 'watch', { name: 'Drop Grate: its own steps', text: 'A Drop Grate no longer moves as Creeping does: each copy keeps a free step for the fight instead, and a step shows the trap. Creeping is unchanged.' },
+    party('grateSteps', 'watch', { name: 'Drop Grate: its own steps', text: 'A Drop Grate no longer moves as Creeping does: each copy keeps a free step for the fight instead, and a step reveals the trap. Creeping is unchanged.' },
       { type: 'step', what: 'the Drop Grate', banked: true });
     party('volumeGuard', 'watch', { name: 'The Volume’s guard', text: 'A trap beside your book holds its post: it steps only to another square beside it.' });
     // The refits (fitted at the Trapworks, js/run.js trapFittingsFor), a trap's alone.
     party('reinforcedSpring', 'watch', { group: 'ability', name: 'Reinforced Spring', text: 'A refit: the first time in each fight a 3 would clear this trap, the trap holds: both stand, revealed. Each copy, once more.' });
     party('ratchet', 'watch', { group: 'ability', name: 'Ratchet', text: 'A refit: each time this trap destroys an attacker, it keeps a free step for later in the fight.' },
       { type: 'step', what: 'the trap with the ratchet', banked: true });
-    party('falseHousing', 'watch', { group: 'ability', name: 'False Housing', text: 'A refit: the first time a rule (not a fight) would show this hidden trap, it stays hidden. Each copy, once more a fight.' });
+    party('falseHousing', 'watch', { group: 'ability', name: 'False Housing', text: 'A refit: the first time a rule (not a fight) would reveal this hidden trap, it stays hidden. Each copy, once more a fight.' });
     party('signalBell', 'watch', { group: 'ability', name: 'Signal Bell', text: 'A refit: when this trap destroys an attacker, learn which hidden horrors near where the attacker started are rank 4 or higher, one square further for each copy (with a Bell Snare, its reach grows).' });
     party('trapCounterweight', 'watch', { group: 'ability', name: 'Counterweight (trap)', text: 'A refit: your movers beside this trap defend one rank higher.' });
     party('extendedSpool', 'watch', { group: 'ability', name: 'Extended Spool', text: 'A refit: while this trap stands, the wire may be drawn once more in the fight (to reconnect or move it).' });

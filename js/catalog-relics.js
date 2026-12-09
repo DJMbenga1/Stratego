@@ -54,15 +54,15 @@
     defineGrant('travellingSnare', { type: 'step', origin: 'relic', what: 'the walking trap that destroyed a horror', banked: true });
     // Batch D: identification and what it pays.
     catalog('ordersNeverDelivered', 'orders_never_delivered', 'The Unopened Dispatch Case', 'Drawing back from a horror already revealed pays 6 silver, the first two times in each fight.', 'D');
-    catalog('davidsStone', 'davids_stone', 'The Slinger’s Pebble', 'The first of yours beaten by three ranks or more in each fight shows two hidden horrors near it.', 'D');
-    catalog('pavlovsBell', 'pavlovs_bell', 'The Miskatonic Handbell', 'Each trap’s first kill shows the nearest hidden horror mover, the first two in each fight.', 'D');
+    catalog('davidsStone', 'davids_stone', 'The Slinger’s Pebble', 'The first of yours beaten by three ranks or more in each fight reveals two hidden horrors near it.', 'D');
+    catalog('pavlovsBell', 'pavlovs_bell', 'The Miskatonic Handbell', 'Each trap’s first kill reveals the nearest hidden horror mover, the first two in each fight.', 'D');
     catalog('allSeeingCoin', 'all_seeing_coin', 'The Eye-Struck Penny', 'Every third horror identified pays 6 silver, at most 18 a fight.', 'D');
     catalog('notesDissection', 'notes_dissection', 'The Dissection Notebook', 'Every third horror identified restores 3 sanity.', 'D');
     catalog('priceOfKnowledge', 'price_of_knowledge', 'The Overdue Notice', 'Each horror identified pays 5 silver and costs 1 sanity more.', 'D');
-    catalog('theWitness', 'the_witness', 'The Unsigned Statement', 'A piece whose attack shows a hidden horror fights two ranks higher against it for the rest of the fight.', 'D');
+    catalog('theWitness', 'the_witness', 'The Unsigned Statement', 'A piece whose attack reveals a hidden horror fights two ranks higher against it for the rest of the fight.', 'D');
     catalog('emptyCatalogue', 'empty_catalogue', 'The Blank Accession Book', 'Each horror identified fights one rank lower for the rest of the fight.', 'D');
-    catalog('bookReadsBack', 'book_reads_back', 'The Self-Annotating Octavo', 'The first three of yours the horrors identify in each fight each show a hidden horror mover.', 'D');
-    catalog('omniscientEye', 'omniscient_eye', 'The Many-Pupilled Glass Eye', 'Pay 10 sanity to show every hidden horror mover.', 'D');
+    catalog('bookReadsBack', 'book_reads_back', 'The Self-Annotating Octavo', 'The first three of yours the horrors identify in each fight each reveal a hidden horror mover.', 'D');
+    catalog('omniscientEye', 'omniscient_eye', 'The Many-Pupilled Glass Eye', 'Pay 10 sanity to reveal every hidden horror mover.', 'D');
     catalog('forbiddenIndex', 'forbidden_index', 'The Library’s Shelf-List', 'Three horror movers are revealed before you arrange; the horrors see three of your movers.', 'D');
     catalog('forgottenFace', 'forgotten_face', 'The Painted-Over Portrait', 'One of your revealed pieces may be hidden again in each fight, and the horrors forget what they knew of it.', 'D');
     catalog('anatomistsLens', 'anatomists_lens', 'The Anatomist’s Lens', 'A piece that destroys a horror it knew in three fights learns an ability.', 'D');
@@ -184,7 +184,7 @@
     catalog('stolenInheritance', 'stolen_inheritance', 'The Stolen Signet', 'The first time in each fight your striking 1 destroys a revealed horror, it learns one of that horror’s abilities.', 'I3');
     catalog('priceOfLoyalty', 'price_of_loyalty', 'The Turncoats’ Ledger', 'A horror you bribed that stands as a fight is won may join you for good, for silver.', 'I3');
     // Batch I5: the Alienist's Asylum (party asylum).
-    catalog('unfinishedCasebook', 'unfinished_casebook', 'The Unfinished Casebook', 'The first horror you restrain in each fight shows the two hidden horrors that move nearest it.', 'I5');
+    catalog('unfinishedCasebook', 'unfinished_casebook', 'The Unfinished Casebook', 'The first horror you restrain in each fight reveals the two hidden horrors that move nearest it.', 'I5');
     catalog('admissionLedger', 'admission_ledger', 'The Admission Ledger', 'A horror admitted for good gives back the sanity it cost, and 2 more.', 'I5');
     catalog('leatherRestraints', 'leather_restraints', 'The Leather Restraints', 'One more Restraint in each fight.', 'I5');
     catalog('lucidInterval', 'lucid_interval', 'The Day-Room Clock', 'Under half your sanity, one more Seize in each fight.', 'I5');
@@ -195,7 +195,7 @@
     // master's evolution card while the base is held (js/run.js evolutionCard, Content.EVOLUTIONS).
     catalog('bookOfPardons', 'book_of_pardons', 'The Book of Pardons', 'Each piece’s first draw-back in a fight restores a sanity; two fights of them teach it an ability.', 'E1');
     catalog('bookOfCowards', 'book_of_cowards', 'The Book of Cowards', 'Each piece’s first draw-back in a fight makes it fight two ranks higher for the rest of the fight.', 'E1');
-    catalog('listeningWire', 'listening_wire', 'The Listening Wire', 'A trap that destroys its attacker shows the two hidden horrors nearest.', 'E1');
+    catalog('listeningWire', 'listening_wire', 'The Listening Wire', 'A trap that destroys its attacker reveals the two hidden horrors nearest.', 'E1');
     catalog('wiremansPurse', 'wiremans_purse', 'The Wireman’s Purse', 'A trap that destroys its attacker pays 8 silver.', 'E1');
     catalog('peoplesMuster', 'peoples_muster', 'The Spare Slips', 'Each conscript stands up with the next lowest of your fallen 1s and 2s.', 'E1');
     catalog('chosenMuster', 'chosen_muster', 'The Picked Slips', 'Each conscript stands up with one more ability for the fight and a free step.', 'E1');

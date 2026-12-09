@@ -128,6 +128,7 @@
       ['Attack', 'Move onto a piece of the other side. Both are revealed; the higher rank wins.'],
       ['Clash', 'An attack, seen from either piece in it: attacking or attacked.'],
       ['Striking 1', 'A 1 that attacks a 7 destroys it. Attacked, a 1 falls to anything.'],
+      ['Friend', 'A piece of the same side, in a rule either side may hold: “a friend beside it”.'],
       ['Beside', 'On one of the four squares next to a piece, never diagonal. “Within two squares” counts steps.'],
       ['Destroy, fall', 'The winner of an attack destroys the loser; the loser falls. A piece of yours that falls is back for the next fight.'],
       ['Kills', 'How many horrors one of your pieces has destroyed.'],
@@ -1252,8 +1253,8 @@
   const ARTEFACT_SAYS = {
     smokedMirror: 'Learn which row their book stands on.',
     shelfMark: 'Your hidden pieces that have not moved trade places at random; the horrors forget what they knew of them.',
-    watchLamp: 'Show the square of nine on their side that hides the most horrors.',
-    followersGlass: 'Show the horror that moved last.',
+    watchLamp: 'Reveal the square of nine on their side that hides the most horrors.',
+    followersGlass: 'Reveal the horror that moved last.',
     stackKey: 'The Shifting Shelves change now.',
   };
   const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine', 'minersLamp', 'curseTablet', 'bridle'];
@@ -5297,7 +5298,7 @@
   }
   /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
   const MIND_WORD = { lucid: 'Lucid', steady: 'Steady', shaken: 'Shaken', broken: 'Broken' };
-  const MIND_SAY = { lucid: 'Three quarters of your limit or more.', steady: 'Nothing special.', shaken: 'One of your pieces starts each fight revealed.', broken: 'Pieces start revealed and every loss in a fight shows one more; no Steel.' };
+  const MIND_SAY = { lucid: 'Three quarters of your limit or more.', steady: 'Nothing special.', shaken: 'One of your pieces starts each fight revealed.', broken: 'Pieces start revealed and every loss in a fight reveals one more; no Steel.' };
   function mindLines(g, f) {
     if (!run || run.mode !== 'run') return [];
     const P = Run.startOf(run) || {}, R = (P.run && P.run.toll) || null, fx = Run.effects(run).run;
@@ -6015,7 +6016,7 @@
           const active = ui.pairMode === A.id, can = myTurn && Engine.canAction(g, 'player', A.id);
           acts.push(fightAction('pair', C.RULE_NAMES[A.id] || A.id, { id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: A.id === 'probe',
             active, pressed: active, disabled: !can && !active, uses: A.id === 'swap' ? null : uses[A.id] || 0, prompt: pairPrompt(A.id),
-            why: A.id === 'parleyFlag' ? 'Show one of your hidden pieces; learn how a hidden horror beside it compares with it.'
+            why: A.id === 'parleyFlag' ? 'Reveal one of your hidden pieces; learn how a hidden horror beside it compares with it.'
               : A.id === 'rentBook' ? 'Swap two of their pieces that stand side by side. Earned for every 2 they lose.' : undefined }));
           continue;
         }
@@ -6128,7 +6129,7 @@
           // The Many-Pupilled Glass Eye (the revised catalog): one look at every hidden horror mover, for its sanity.
           const why = run.mode === 'run' ? Run.omniscientWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
-            cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Show every hidden horror mover.' }));
+            cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Reveal every hidden horror mover.' }));
         } else if (ARTEFACT_SAYS[A.id]) {
           // The Smoked Mirror (a Dig artefact): the row of the horrors' Volume, for its sanity. The accessions' looks and
           // shuffles (the Shelf-Mark, the Lamp, the Follower's Glass, the Stack Key) are used the same way, at once.
@@ -7262,7 +7263,7 @@
       body = `<h2>Sanity and silver</h2>
         <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go (once a fight for each horror: hidden and seen again, it costs nothing more). On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${Run.startOf(run).run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` The Missing Courier’s Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
-        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight revealed. At zero you are Broken: ${C.SANITY.brokenShown} start revealed, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
+        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight revealed. At zero you are Broken: ${C.SANITY.brokenShown} start revealed, each loss reveals one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
     } else if (modal.kind === 'register') {
       body = renderRegister();
