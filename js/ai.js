@@ -800,7 +800,13 @@
   const AGGRESSION = { warlord: 0.10, captain: 0.12, colonel: 0.11, major: 0.10, sapper: 0.05, runner: 0.06, seer: 0.03, assassin: 0.02, martyr: 0.07 };
   const HIDE_COST = { warlord: 1.4, captain: 0.7, colonel: 0.55, major: 0.45, sapper: 0.4, runner: 0.15, seer: 0.3, assassin: 1.0, martyr: 0.5 };
 
-  function makeValuer(view) {
+  /* The 1's worth while the other side's 7 lives: 4 under the classic rules, ONE_WORTH under the combat rules (measured on
+   * matched seeds: their 1 kept back from your runners, HANDOFF.md). cr: the combat rules are held (and, in scoreMoves,
+   * a profile plays). */
+  const ONE_WORTH = 6;
+  function makeValuer(view, cr) {
+    if (cr === undefined) cr = combatHeld(view);
+    const one = cr ? ONE_WORTH : 4;
     const me = view.side, opp = Engine.opponent(me);
     const dead = (side, t) => view.pieces.filter(p => p.owner === side && !p.alive && p.type === t).length;
     const left = (side, t) => (view.armies[side][t] || 0) - dead(side, t);
@@ -817,7 +823,7 @@
           + (owner === me && view.mods[other] && view.mods[other].saltCircle && Engine.usesLeft(view, other, 'saltCircle') > 0 ? 0.4 : 0);
         case 'runner': return 1.6;
         case 'seer': return 2.2;
-        case 'assassin': return left(other, 'warlord') > 0 ? 6 : 1;
+        case 'assassin': return left(other, 'warlord') > 0 ? one : 1;
         case 'martyr': return 2;
         case 'mine': return 1.5;
         case 'banner': return 1000;
@@ -1093,7 +1099,7 @@
       reserve = mine > 0 && mine <= (P.reserveN || 1) && !sure && !hunting && laneColumns(view).length > 0;
       mothVal = MOTH.base + MOTH.perHidden * Math.min(1, hiddenOpp / 10) + (reserve ? MOTH.reserve : 0);
     }
-    const val0 = makeValuer(view), valMemo = {};
+    const val0 = makeValuer(view, !!P && combatHeld(view)), valMemo = {};
     const val = (t, o) => {
       const k = o + t; let x = valMemo[k];
       if (x === undefined) { x = mothVal != null && t === 'runner' && o === me ? mothVal : val0(t, o); valMemo[k] = x; }
@@ -2654,7 +2660,7 @@
       case 'major': return 4;
       case 'sapper': return alive('mine') ? 3.6 : 2.5;
       case 'seer': return 2.2;
-      case 'assassin': return alive('warlord') ? 6 : 1;
+      case 'assassin': return alive('warlord') ? (combatHeld(s) ? ONE_WORTH : 4) : 1;
       case 'martyr': return 2;
       case 'mine': return 1.5;
       default: return 0;
@@ -4260,7 +4266,7 @@
     return setup;
   }
 
-  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, DISGUISE, faceDoubt, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
+  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, DISGUISE, faceDoubt, ONE_WORTH, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
     intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, volumeRaids, HABIT, habitsOf,
