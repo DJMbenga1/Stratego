@@ -440,7 +440,7 @@ test('saves: version 7; a version 6 save is dealt its ordeals on its own stream,
   assert.deepEqual(copy, JSON.parse(JSON.stringify(g)));
 });
 
-test('the ordeals\' reserves: a second ordeal, sealed until the battle begins', () => {
+test('the ordeals\' reserves: a second ordeal, sealed until the fight begins', () => {
   assert.deepEqual(C.ORDEAL_TERRORS, { seal: 'sealed', second: 'two' });
   let run = null;
   for (let seed = 1; seed < 80 && !run; seed++) { const r = Run.newRun({ seed }); if (r.ordeals[3].id && r.ordeals[3].second) run = r; }
@@ -449,7 +449,7 @@ test('the ordeals\' reserves: a second ordeal, sealed until the battle begins', 
   const two = Run.ordealsFor(run, 3, { second: true, sealed: true });
   assert.equal(two.length, 2);
   assert.ok(two.every(o => o.sealed));
-  assert.match(C.ordealLines(two)[0], /^Ordeal: sealed until the battle begins/);
+  assert.match(C.ordealLines(two)[0], /^Ordeal: sealed until the fight begins/);
   // A run with the reserves on switches them on (no Terror does since 8 Dec 2026).
   run.reserves = ['two'];
   assert.equal(Run.ordealsFor(run, 3).length, 2);

@@ -175,7 +175,7 @@ test('The Missing Courier’s Dispatch: a runner that falls readies, for its sid
   assert.equal(ev.attack.result, 'attacker');
   const f = fired(ev, 'lastDispatch')[0];
   assert.equal(f.data.kind, 'ready');
-  assert.match(C.firedText(f, 'player', s), /your Terrier falls; this turn its word may show a horror near where it fell \(U, 2 sanity\)/);
+  assert.match(C.firedText(f, 'player', s), /your Terrier falls; this turn its word may reveal a horror near where it fell \(U, 2 sanity\)/);
   assert.equal(C.firedKind(f), 'other');
   assert.deepEqual(A.targets(view(s, 'player'), 'player'), [{ k: 0, at: 'e1' }, { k: 0, at: 'e2' }], 'the 5 and the seer: not the killer, not the back row');
   const ev2 = Engine.useAction(s, 'player', 'dispatch', { k: 0, at: 'e1' });
@@ -186,7 +186,7 @@ test('The Missing Courier’s Dispatch: a runner that falls readies, for its sid
   const g = fired(ev2, 'lastDispatch')[0];
   assert.equal(g.data.kind, 'dispatch');
   assert.equal(C.firedKind(g), 'reveal');
-  assert.equal(C.firedText(g, 'player', s), 'The Missing Courier’s Dispatch: your fallen Terrier’s word shows the Hive on e5.');
+  assert.equal(C.firedText(g, 'player', s), 'The Missing Courier’s Dispatch: your fallen Terrier’s word reveals the Hive on e5.');
   assert.equal(s.turn, 'player', 'free of the turn');
   assert.equal(s.memo.player.lastDispatch, undefined, 'spent');
   assert.equal(Engine.canAction(s, 'player', 'dispatch'), false);

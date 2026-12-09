@@ -106,7 +106,7 @@ test('the Breach: an arrival is said to both sides; it wins once it has stood th
   const a = firedOf(ev, 'breach', 'breach');
   assert.equal(a.length, 1);
   assert.deepEqual([a[0].side, a[0].ids, a[0].seen, a[0].data.r, a[0].data.c], ['player', ['p0'], 'all', 0, 2]);
-  assert.match(C.firedText(a[0], 'player'), /your soldier stands on their back row/);
+  assert.match(C.firedText(a[0], 'player'), /your piece stands on their back row/);
   assert.match(C.firedText(a[0], 'enemy'), /stands on your back row/);
   assert.equal(s.turn, 'enemy');
   assert.equal(s.phase, 'battle', 'arriving is not winning');

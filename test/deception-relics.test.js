@@ -312,8 +312,6 @@ test('the three relics: cards, rules lines, doctrine lines, FIRED within 100 cha
   assert.doesNotMatch(C.RELICS.shell_game.text, /(once|twice) a fight/i, 'no count (the owner’s no-caps rule)');
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');
   for (const n of ['r_pit', 'r_elastic', 'r_shell']) assert.ok(art.includes(`"${n}"`), n);
-  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  assert.match(ui, /Coal-Hole Cover, the False-Bottomed Valise and the Thimblerigger’s Cups on I/);
   // The piece's own rules lines.
   const MP = { player: { coveredPit: true, elasticDefense: true, shellGame: true }, enemy: {} };
   assert.ok(C.rules('player', 'mine', MP).some(l => l.startsWith('The Coal-Hole Cover:')));

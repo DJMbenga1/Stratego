@@ -10,15 +10,15 @@ section 3); "convertible" a rank that could become an action, not built.
 
 | Dimension | Relics | Abilities | Mutations | Rites |
 | --- | --- | --- | --- | --- |
-| printed rank | 9 | 0 | 0 | 0 |
-| effective strength | 5 | 47 | 0 | 2 |
+| printed rank | 59 | 0 | 0 | 0 |
+| effective strength | 9 | 55 | 9 | 16 |
 | horizontal development | 0 | 0 | 0 | 0 |
-| army size | 9 | 2 | 1 | 0 |
-| action generation | 16 | 25 | 0 | 3 |
-| information | 31 | 22 | 2 | 2 |
-| battlefield control | 19 | 6 | 0 | 2 |
-| mobility | 0 | 3 | 0 | 0 |
-| survivability | 10 | 3 | 1 | 0 |
+| army size | 26 | 2 | 1 | 0 |
+| action generation | 49 | 31 | 5 | 6 |
+| information | 69 | 30 | 8 | 7 |
+| battlefield control | 56 | 4 | 0 | 2 |
+| mobility | 0 | 4 | 1 | 1 |
+| survivability | 51 | 4 | 2 | 1 |
 | economy | 6 | 2 | 0 | 0 |
 
 Thin dimensions (no relic or no ability leads with them): printed rank, horizontal development, mobility.
@@ -27,109 +27,329 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 
 | Name | Primary | Secondary | Verdict | Flag | Note |
 | --- | --- | --- | --- | --- | --- |
-| The Plaster Mask | information | – | preserve | – |  |
-| The Water Street Plates | information | effective strength | preserve | – |  |
-| The Spare Plaster Mask | information | – | preserve | – |  |
+| A Capstone of the Sea-Wall | battlefield control | effective strength | preserve | – | Defensive rank: no action form fits a defender (the defender has no turn). |
+| A Leaf of Obadiah’s Grammar | information | action generation | migrate | `perfectReading` | Ignored identification by deduction (contradictory: the owner's "learn by attacking" counts deduction as knowing). Flagged: identified by any means, a Move a turn. |
 | Annotated Catalogue | battlefield control | information | preserve | – |  |
-| The Uncleaned Bayonet | action generation | effective strength | migrate | `bayonet` | Its one-slot ledger lost the bonus to another soldier's attack (bug, fixed for all). Flagged: the winner strikes again. |
-| The Storming Ladder | action generation | printed rank | preserve | – | A Step; the grants flag removes its pairing with the Signaller’s Flags. |
 | Bull’s-eye Lantern | information | survivability | preserve | – | Survivability; its overlap with Steel is the Grand Army's (docs/ACTION_ECONOMY.md section 6). |
 | Captured Orders | information | printed rank | preserve | – |  |
-| The Signaller’s Flags | action generation | effective strength | migrate | `chainCommand` | Moved only revealed soldiers (contradicted hidden play). Flagged: a Strike by any soldier. |
-| The Pedlar’s Barrow | battlefield control | information | preserve | – |  |
-| The Draft Wheel | survivability | army size | preserve | – |  |
-| The Informer’s Letters | information | mobility | preserve | – |  |
-| The Coal-Hole Cover | battlefield control | information | preserve | – |  |
+| Colonel Vane’s Field Baton | printed rank | action generation | preserve | – |  |
+| Colonel Whitlock’s Commission | printed rank | action generation | preserve | – |  |
+| Colours of the Old Regiment | effective strength | printed rank | preserve | – |  |
+| Crane’s Blank Coin | printed rank | information | preserve | – |  |
 | Crane’s Duelist’s Purse | effective strength | survivability | preserve | – |  |
-| The Pilot’s Sounding Lead | information | battlefield control | preserve | – |  |
+| Crane’s Gold-Stitched Purse | effective strength | survivability | preserve | – |  |
+| Dead Man’s Wire | battlefield control | survivability | preserve | – |  |
 | Dr. Fenwick’s Anatomical Studies | information | effective strength | preserve | – |  |
-| The Quarrymen’s Dynamite | army size | – | preserve | – |  |
-| The False-Bottomed Valise | information | battlefield control | preserve | – |  |
-| The Field Brevet | army size | survivability | preserve | – |  |
 | Engineer’s Kit | battlefield control | information | preserve | – |  |
-| The Wreckers’ False Light | information | battlefield control | preserve | – |  |
-| The Last Telegram | information | battlefield control | preserve | – |  |
-| The Cannon-Bronze Star | printed rank | – | preserve | – |  |
-| The Hobnailed Boots | action generation | – | migrate | `forcedMarch` | Rode on Forward!'s lock. Flagged: a march of its own, the same soldier, no attack. |
+| General Ashby’s Whistle | action generation | – | migrate | `generalsWhistle` | Gave back spent Forward! uses only: dead outside the Grand Army (weak). Flagged: an Act for any expedition. |
 | Hand Mirror | information | battlefield control | preserve | – |  |
-| The Lowell Mill Bell | army size | battlefield control | preserve | – | Army size: the field exception the owner likes. |
-| Inspector Hale’s Reward | information | economy | preserve | – |  |
-| The Missing Courier’s Dispatch | information | survivability | preserve | – |  |
 | Laudanum | economy | – | preserve | – |  |
 | Leaf of the Forty-first Volume | information | – | preserve | – |  |
-| Letters of Credit from the Harbor Bank | action generation | economy | preserve | – |  |
-| The Library’s Quarterly Draft | economy | – | preserve | – |  |
-| St. Wren’s Candle Stubs | battlefield control | – | preserve | – |  |
-| The Rally Drum | survivability | – | preserve | – |  |
-| The Skirmisher’s Greatcoat | action generation | – | preserve | – |  |
-| Colonel Whitlock’s Commission | printed rank | action generation | preserve | – |  |
-| The Netmender’s Pincers | effective strength | army size | preserve | – | Overlaps support (both reward a second attacker beside the target); kept: The Netmender’s Pincers is the flank build's core. |
-| The Gatling Crank | effective strength | army size | preserve | – |  |
 | Planchette | information | survivability | preserve | – |  |
 | Prodding Rod | battlefield control | information | preserve | – |  |
-| The Regulars’ Manual | printed rank | survivability | preserve | – |  |
-| The Ratcatcher’s Tally Stick | economy | – | preserve | – |  |
-| The Post’s Reserve Roll | army size | survivability | preserve | – |  |
-| The Post’s Standing Orders | action generation | – | preserve | – | A forced movement (automatic); kept as is. |
-| The Hue-and-Cry Rattle | action generation | survivability | preserve | – | A banked step after a draw-back. |
 | Salt Circle | battlefield control | information | preserve | – |  |
-| The Runner’s Field Notes | information | effective strength | preserve | – |  |
-| The Thimblerigger’s Cups | information | effective strength | preserve | – |  |
 | Sister Hester’s Mercy Ledger | information | survivability | preserve | – |  |
 | Smelling Salts | economy | – | preserve | – |  |
 | Soft Shoes | information | action generation | preserve | – |  |
+| Spool of Black Wire | battlefield control | – | preserve | – |  |
+| St. Wren’s Candle Stubs | battlefield control | – | preserve | – |  |
 | Surveyor’s Chain | information | battlefield control | preserve | – |  |
-| The Subscribers’ Book | action generation | economy | preserve | – |  |
+| Surveyor’s Compass | action generation | battlefield control | preserve | – |  |
+| The Admission Ledger | survivability | – | preserve | – |  |
+| The Almshouse Crown | army size | information | preserve | – |  |
+| The Alpha’s Studded Collar | army size | survivability | preserve | – |  |
+| The Anatomist’s Lens | information | printed rank | preserve | – |  |
+| The Anatomist’s Notes | printed rank | – | preserve | – |  |
+| The Annotated Floor-Plan | action generation | – | preserve | – |  |
+| The Archaeologist’s Monograph | battlefield control | survivability | preserve | – |  |
+| The Asylum Circlet | printed rank | effective strength | preserve | – |  |
+| The Bandmaster’s Metronome | action generation | – | preserve | – |  |
+| The Barracks Door | printed rank | army size | preserve | – |  |
+| The Beaters’ Rattle | battlefield control | action generation | migrate | `killingField` | A rank against surrounded horrors (convertible). Flagged: a Strike by a surrounding soldier. |
+| The Beetle Drawer | printed rank | – | preserve | – |  |
+| The Bell Tower’s Fee Box | survivability | economy | preserve | – |  |
+| The Bell-Rope | survivability | – | preserve | – |  |
+| The Bench by Twin Graves | survivability | – | preserve | – |  |
 | The Binder’s Fourth Clasp | battlefield control | information | preserve | – |  |
-| The Costumier’s Trunk | information | effective strength | preserve | – |  |
-| The Key to Tallow Court | information | – | preserve | – |  |
+| The Black Anatomy | printed rank | effective strength | preserve | – |  |
+| The Black Glass Chalice | action generation | – | preserve | – |  |
 | The Black Powder | army size | action generation | migrate | `blackPowder` | A rank on adjacent assassins (convertible). Flagged: a second blade strikes. |
+| The Blank Accession Book | information | survivability | preserve | – |  |
+| The Blank Commission | printed rank | information | preserve | – |  |
+| The Book of Aliases | information | – | preserve | – |  |
+| The Book of Cowards | information | printed rank | preserve | – |  |
+| The Book of Pardons | information | survivability | preserve | – |  |
+| The Borrowed Uniform | survivability | effective strength | preserve | – |  |
+| The Boston Calling Card | information | – | preserve | – |  |
+| The Boy’s Enlistment Card | survivability | effective strength | preserve | – |  |
+| The Breakwater Crown | battlefield control | – | preserve | – |  |
+| The Breeding Cage | army size | survivability | preserve | – |  |
+| The Bricked-Up Tin Trunk | battlefield control | economy | preserve | – |  |
+| The Broken Colour-Staff | printed rank | survivability | preserve | – |  |
+| The Broken Colours | survivability | – | preserve | – |  |
+| The Broken Press | printed rank | economy | preserve | – |  |
+| The Broken Seal | printed rank | effective strength | preserve | – |  |
 | The Broken Spring | battlefield control | action generation | migrate | `brokenSpring` | Cost the roll-on it paid for (contradictory). Flagged: transfer and still roll on. |
+| The Burial Club Card | survivability | economy | preserve | – |  |
+| The Butcher’s Bill | action generation | survivability | preserve | – |  |
+| The Cannon-Bronze Star | printed rank | – | preserve | – |  |
+| The Cape Hunt’s Game Book | survivability | action generation | migrate | `grandHunt` | Paid for extermination, the slowest win (contradictory). Flagged: pays for the Volume or an objective. |
+| The Cartographer’s Eye | information | battlefield control | preserve | – |  |
+| The Clawed Case File | printed rank | information | preserve | – |  |
 | The Clerk’s Carbon | information | effective strength | preserve | – |  |
+| The Coal-Hole Cover | battlefield control | information | preserve | – |  |
+| The Colonel’s Epaulettes | printed rank | information | preserve | – |  |
+| The Colonel’s Will | printed rank | information | preserve | – |  |
+| The Column Drill-Book | battlefield control | action generation | migrate | `spearhead` | A positional rank that overlapped the combat rules' support (convertible). Flagged: the column follows. |
 | The Copying Press | printed rank | horizontal development | preserve | – | Doubles every ability: tested against the grant ceilings (test/revisions.test.js). |
-| The Counterseal of St. Wren’s Parish | survivability | economy | preserve | – |  |
-| The Empty Cartridge Box | action generation | army size | preserve | – | A banked step; with the grants flag it may be taken at any point of the turn. |
-| The Engineers’ Union Token | battlefield control | – | preserve | – |  |
+| The Copyist’s Gloves | information | – | preserve | – |  |
+| The Coroner’s Lantern | information | survivability | preserve | – |  |
+| The Costumier’s Trunk | information | effective strength | preserve | – |  |
 | The County Hangman’s Contract | effective strength | army size | preserve | – |  |
-| Colonel Vane’s Field Baton | printed rank | action generation | preserve | – |  |
-| The Volunteers’ Roll | army size | survivability | preserve | – |  |
+| The Coupling Pin | battlefield control | action generation | preserve | – |  |
+| The Coward’s Medal | information | survivability | preserve | – |  |
+| The Cracked Alembic | printed rank | economy | preserve | – |  |
+| The Cracked Mirror | printed rank | – | preserve | – |  |
+| The Crooked Purse | information | economy | preserve | – |  |
+| The Curator’s Red Catalogue | information | action generation | migrate | `redCatalogue` | Its primed second move duplicated Forward! (redundant). Flagged: identification by any means buys an action at any point of the turn. |
+| The Curator’s Shelf-Mark | information | – | preserve | – |  |
+| The Cutler’s Whetstone | action generation | printed rank | preserve | – |  |
+| The Dark Assembly | army size | survivability | preserve | – |  |
+| The Day-Room Clock | action generation | – | preserve | – |  |
+| The Deserter’s Discharge Paper | information | effective strength | preserve | – |  |
+| The Doctor’s Thesis | information | – | preserve | – |  |
+| The Domino Box | action generation | printed rank | preserve | – |  |
+| The Dormitory Key | printed rank | effective strength | preserve | – |  |
+| The Double-Struck Medal | action generation | – | preserve | – |  |
+| The Draft Wheel | survivability | army size | preserve | – |  |
+| The Drill Sergeant’s Pace Stick | effective strength | action generation | preserve | – |  |
+| The Drowned Rosary | survivability | – | preserve | – |  |
+| The Drummer Boys’ Sticks | army size | effective strength | preserve | – |  |
+| The Duelling Pistol Case | printed rank | information | preserve | – |  |
+| The Duelling Second’s Card | action generation | information | preserve | – |  |
+| The Edge of Madness | survivability | economy | preserve | – |  |
+| The Empty Cartridge Box | action generation | army size | preserve | – | A banked step; with the grants flag it may be taken at any point of the turn. |
+| The Empty Sheath | information | – | preserve | – |  |
+| The Empty Uniform | survivability | information | preserve | – |  |
+| The Engineer’s Iron Mantlet | battlefield control | effective strength | preserve | – |  |
+| The Engineer’s Wheeled Gabion | battlefield control | action generation | preserve | – |  |
+| The Engineers’ Union Token | battlefield control | – | preserve | – |  |
+| The Fallen Officer’s Sword | action generation | printed rank | preserve | – | A counted chain; its exception for Fleet is replaced by the grant policy under the flag. |
+| The False-Bottomed Valise | information | battlefield control | preserve | – |  |
+| The Fencing Master’s Glove | action generation | battlefield control | preserve | – |  |
+| The Fever Ward Bell | battlefield control | army size | preserve | – |  |
+| The Field Brevet | army size | survivability | preserve | – |  |
+| The Flat-Noted Bugle | action generation | information | preserve | – |  |
+| The Flesh Catalogue | printed rank | – | preserve | – |  |
+| The Flesh Remembers | printed rank | army size | preserve | – |  |
+| The Flour-Sack Flag | army size | – | preserve | – |  |
+| The Follower’s Glass | information | – | preserve | – |  |
+| The Foolscap Pact | survivability | effective strength | preserve | – |  |
+| The Foundry Plan | battlefield control | army size | preserve | – |  |
 | The Fourth’s Tankards | printed rank | action generation | migrate | `fourthRegiment` | Needed three revealed 4s together (weak). Flagged: a 4's win calls another 4. |
 | The Funeral Bell | survivability | – | preserve | – |  |
-| General Ashby’s Whistle | action generation | – | migrate | `generalsWhistle` | Gave back spent Forward! uses only: dead outside the Grand Army (weak). Flagged: an Act for any expedition. |
-| The Gilt-Collared Sword-Cane | effective strength | economy | preserve | – |  |
-| The Old Post’s Standard | printed rank | survivability | preserve | – |  |
-| The Cape Hunt’s Game Book | survivability | action generation | migrate | `grandHunt` | Paid for extermination, the slowest win (contradictory). Flagged: pays for the Volume or an objective. |
-| The Ratcatcher’s Hunting Ledger | information | effective strength | preserve | – |  |
-| The Key-Shaped Casting Die | battlefield control | information | preserve | – |  |
-| The Beaters’ Rattle | battlefield control | action generation | migrate | `killingField` | A rank against surrounded horrors (convertible). Flagged: a Strike by a surrounding soldier. |
-| The Half-Signed Will | survivability | action generation | migrate | `lastWill` | A rank on the nearest mover (convertible). Flagged: a kept Strike. |
-| The Shipping Office Articles | action generation | army size | preserve | – |  |
-| The Mourner’s Duplicate Leaf | survivability | army size | preserve | – |  |
-| The Book of Aliases | information | – | preserve | – |  |
-| The Orderly’s Armband | battlefield control | action generation | migrate | `officersGuard` | A rank for low ranks beside officers (convertible). Flagged: a Step after leaving the officer. |
-| The Mess Wager Book | printed rank | horizontal development | preserve | – |  |
-| The Pathfinder’s Tape | action generation | battlefield control | migrate | `theOpening` | A plain move (convertible). Flagged: an Advance, move then attack. |
-| The Ropewalk Petition | army size | effective strength | preserve | – | Banked steps: already an action economy relic. |
-| The Unmarked Casualty Return | survivability | action generation | migrate | `perfectExpedition` | No casualty at all (near-impossible past Floor III: weak). Flagged: forgives one. |
-| A Leaf of Obadiah’s Grammar | information | action generation | migrate | `perfectReading` | Ignored identification by deduction (contradictory: the owner's "learn by attacking" counts deduction as knowing). Flagged: identified by any means, a Move a turn. |
-| The Quartermaster’s Requisitions | printed rank | economy | preserve | – |  |
-| The Curator’s Red Catalogue | information | action generation | migrate | `redCatalogue` | Its primed second move duplicated Forward! (redundant). Flagged: identification by any means buys an action at any point of the turn. |
-| The Red Fuse | action generation | effective strength | preserve | – |  |
-| The Harbor-Master’s Grant | battlefield control | – | preserve | – |  |
-| The Supernumeraries’ List | army size | survivability | preserve | – |  |
-| The Sergeant’s Roll-Call Board | army size | action generation | migrate | `secondMuster` | A rank once a fight (weak). Flagged: kept Strikes. |
-| A Capstone of the Sea-Wall | battlefield control | effective strength | preserve | – | Defensive rank: no action form fits a defender (the defender has no turn). |
-| The Lamplighter’s Spare Wick | survivability | – | preserve | – |  |
-| The Column Drill-Book | battlefield control | action generation | migrate | `spearhead` | A positional rank that overlapped the combat rules' support (convertible). Flagged: the column follows. |
-| The Twin Glass | economy | – | preserve | – | Doubles every relic: tested against the grant ceilings. |
-| The Unburnt Margin | action generation | – | preserve | – |  |
-| The Unposted Letter | information | survivability | preserve | – |  |
-| The Watchman’s Chalk | battlefield control | action generation | migrate | `watchChalk` | A rank on the chalk mark (convertible). Flagged: a Strike on entering. |
-| Tide-stained Psalter | survivability | army size | preserve | – |  |
+| The Funeral Bell’s Rope | survivability | action generation | preserve | – |  |
+| The Gambler’s Rosary | printed rank | – | preserve | – |  |
 | The Gamekeeper’s Tripwire | information | battlefield control | preserve | – |  |
-| The Masonry Lens | information | battlefield control | preserve | – |  |
-| The Fallen Officer’s Sword | action generation | printed rank | preserve | – | A counted chain; its exception for Fleet is replaced by the grant policy under the flag. |
+| The Garrison Collection Plate | survivability | – | preserve | – |  |
+| The Garrison Diary | printed rank | information | preserve | – |  |
+| The Gatling Crank | effective strength | army size | preserve | – |  |
+| The General’s Dark Spectacles | action generation | printed rank | preserve | – |  |
+| The General’s Sealed Envelope | printed rank | survivability | preserve | – |  |
+| The Giant’s Tooth | action generation | effective strength | preserve | – |  |
+| The Gibbering Idol | action generation | – | preserve | – |  |
+| The Gilded Finial | action generation | printed rank | preserve | – |  |
+| The Glass Coffin | printed rank | information | preserve | – |  |
+| The Gnawed Whistle | army size | effective strength | preserve | – |  |
 | The Gull Row Wards | battlefield control | mobility | preserve | – |  |
+| The Half-Drawn Mechanism | battlefield control | economy | preserve | – |  |
+| The Half-Signed Will | survivability | action generation | migrate | `lastWill` | A rank on the nearest mover (convertible). Flagged: a kept Strike. |
+| The Hand of Glory | information | – | preserve | – |  |
+| The Harbor-Master’s Grant | battlefield control | – | preserve | – |  |
+| The Hathorne Hill Well | printed rank | – | preserve | – |  |
+| The Hearth-Stone | survivability | – | preserve | – |  |
+| The Hobnailed Boots | action generation | – | migrate | `forcedMarch` | Rode on Forward!'s lock. Flagged: a march of its own, the same soldier, no attack. |
+| The Hue-and-Cry Rattle | action generation | survivability | preserve | – | A banked step after a draw-back. |
+| The Informer’s Letters | information | mobility | preserve | – |  |
+| The Inked Tide Chart | survivability | battlefield control | preserve | – |  |
+| The Inkless Contract | information | mobility | preserve | – |  |
+| The Interchangeable Gear | battlefield control | economy | preserve | – |  |
+| The Kennel’s Nesting Box | army size | action generation | preserve | – |  |
+| The Key to Tallow Court | information | – | preserve | – |  |
+| The Key-Shaped Casting Die | battlefield control | information | preserve | – |  |
+| The Last Telegram | information | battlefield control | preserve | – |  |
+| The Laughing Saint | survivability | – | preserve | – |  |
+| The Lead Curse Tablet | printed rank | effective strength | preserve | – |  |
+| The Leather Restraints | action generation | – | preserve | – |  |
+| The Library’s Quarterly Draft | economy | – | preserve | – |  |
+| The Library’s Shelf-List | information | – | preserve | – |  |
+| The Listening Wire | information | battlefield control | preserve | – |  |
+| The Locksmith’s Hand | battlefield control | action generation | preserve | – |  |
+| The Locomotive Builder’s Plate | action generation | battlefield control | preserve | – |  |
+| The Lodger’s Rent-Book | information | – | preserve | – |  |
+| The Lowell Mill Bell | army size | battlefield control | preserve | – | Army size: the field exception the owner likes. |
+| The Many-Named Anatomy Chart | printed rank | survivability | preserve | – |  |
+| The Many-Pupilled Glass Eye | information | – | preserve | – |  |
+| The Mare’s Bridle | action generation | information | preserve | – |  |
+| The Martyr’s Finger | survivability | information | preserve | – |  |
+| The Masonry Lens | information | battlefield control | preserve | – |  |
+| The Mass Grave Register | survivability | information | preserve | – |  |
+| The Medal for Gallantry | printed rank | action generation | preserve | – |  |
+| The Mess Wager Book | printed rank | horizontal development | preserve | – |  |
+| The Mindless Host | survivability | economy | preserve | – |  |
+| The Miner’s Lamp | information | – | preserve | – |  |
+| The Misfits’ Tintype | printed rank | army size | preserve | – |  |
+| The Miskatonic Handbell | battlefield control | information | preserve | – |  |
+| The Missing Courier’s Dispatch | information | survivability | preserve | – |  |
+| The Model Engine Under Glass | battlefield control | action generation | preserve | – |  |
+| The Moth-Mother’s Wick | information | survivability | preserve | – |  |
+| The Mourner’s Duplicate Leaf | survivability | army size | preserve | – |  |
+| The Mourning Band | survivability | effective strength | preserve | – |  |
+| The Mourning Ring | information | – | preserve | – |  |
+| The Mummer’s Crown | army size | effective strength | preserve | – |  |
+| The Museum’s Bell Jar | printed rank | – | preserve | – |  |
+| The Nailed General Order | survivability | effective strength | preserve | – |  |
+| The Navvy’s Pick | battlefield control | action generation | preserve | – |  |
+| The Netmender’s Pincers | effective strength | army size | preserve | – | Overlaps support (both reward a second attacker beside the target); kept: The Netmender’s Pincers is the flank build's core. |
+| The Night Nurse’s Report | action generation | army size | preserve | – |  |
+| The Night-Ward Speaking Tube | action generation | – | preserve | – |  |
+| The Officers’ Pier Glass | printed rank | information | preserve | – |  |
+| The Oilcloth Will | survivability | horizontal development | preserve | – |  |
+| The Old Collar | army size | information | preserve | – |  |
+| The Old Post’s Standard | printed rank | survivability | preserve | – |  |
+| The Ordered Mind | printed rank | action generation | preserve | – |  |
+| The Orderly’s Armband | battlefield control | action generation | migrate | `officersGuard` | A rank for low ranks beside officers (convertible). Flagged: a Step after leaving the officer. |
+| The Orphanage Banner | army size | action generation | preserve | – |  |
+| The Overdue Notice | information | economy | preserve | – |  |
+| The Painted-Over Portrait | information | – | preserve | – |  |
+| The Paper-Crowned Strongbox | printed rank | economy | preserve | – |  |
+| The Papier-Mache Mask | information | effective strength | preserve | – |  |
+| The Parade Mace | action generation | army size | preserve | – |  |
+| The Parley Flag | information | – | preserve | – |  |
+| The Paste Crown | printed rank | information | preserve | – |  |
+| The Patent Drawing of a Man | battlefield control | survivability | preserve | – |  |
+| The Pathfinder’s Tape | action generation | battlefield control | migrate | `theOpening` | A plain move (convertible). Flagged: an Advance, move then attack. |
+| The Patron’s Engraved Card | printed rank | – | preserve | – |  |
+| The Pawnbroker’s Ticket | survivability | information | preserve | – |  |
+| The Pedlar’s Barrow | battlefield control | information | preserve | – |  |
+| The Pencilled Plan | battlefield control | mobility | preserve | – |  |
+| The Perfect Specimen | printed rank | action generation | preserve | – |  |
+| The Physician’s Lantern | survivability | – | preserve | – |  |
+| The Picked Slips | survivability | action generation | preserve | – |  |
+| The Pilot’s Sounding Lead | information | battlefield control | preserve | – |  |
+| The Plaster Mask | information | – | preserve | – |  |
+| The Plumb-Line | survivability | – | preserve | – |  |
+| The Poacher’s Glove | battlefield control | action generation | preserve | – |  |
+| The Post’s Reserve Roll | army size | survivability | preserve | – |  |
+| The Post’s Standing Orders | action generation | – | preserve | – | A forced movement (automatic); kept as is. |
+| The Private’s Pay Book | survivability | army size | preserve | – |  |
+| The Probate Stamps | survivability | economy | preserve | – |  |
+| The Quarrymen’s Dynamite | army size | – | preserve | – |  |
+| The Quartermaster’s Chit | action generation | information | preserve | – |  |
+| The Quartermaster’s Requisitions | printed rank | economy | preserve | – |  |
+| The Rally Drum | survivability | – | preserve | – |  |
+| The Rat King’s Crown | army size | effective strength | preserve | – |  |
+| The Ratcatcher’s Hunting Ledger | information | effective strength | preserve | – |  |
+| The Ratcatcher’s Tally Stick | economy | – | preserve | – |  |
+| The Reaper’s Ledger | action generation | survivability | preserve | – |  |
+| The Rearguard’s Flask | action generation | survivability | preserve | – |  |
+| The Recruiting Sergeant’s Handbill | army size | – | preserve | – |  |
+| The Red Fuse | action generation | effective strength | preserve | – |  |
+| The Redrawn Order of Battle | effective strength | printed rank | preserve | – |  |
+| The Regimental Fife | action generation | battlefield control | preserve | – |  |
+| The Regimental History’s Last Page | printed rank | army size | preserve | – |  |
+| The Regulars’ Manual | printed rank | survivability | preserve | – |  |
+| The Relay Baton | action generation | army size | preserve | – |  |
+| The Reliquary of Flesh | printed rank | – | preserve | – |  |
+| The Restorer’s Thread | survivability | – | preserve | – |  |
+| The Reveille Bugle | action generation | – | preserve | – |  |
+| The Ropewalk Petition | army size | effective strength | preserve | – | Banked steps: already an action economy relic. |
+| The Runner’s Field Notes | information | effective strength | preserve | – |  |
+| The Sabre Knot | action generation | printed rank | preserve | – |  |
+| The Salt-Stained Altar | survivability | – | preserve | – |  |
+| The Salvager’s Hook | battlefield control | survivability | preserve | – |  |
+| The Salvager’s Patent | battlefield control | survivability | preserve | – |  |
+| The Schoolroom Slate | printed rank | horizontal development | preserve | – |  |
+| The Scratched Photograph | survivability | effective strength | preserve | – |  |
+| The Sealed Muster-Roll | information | economy | preserve | – |  |
+| The Seawater Gospel | survivability | printed rank | preserve | – |  |
+| The Self-Annotating Octavo | information | – | preserve | – |  |
+| The Sergeant’s Roll-Call Board | army size | action generation | migrate | `secondMuster` | A rank once a fight (weak). Flagged: kept Strikes. |
+| The Sexton’s Burial Book | survivability | – | preserve | – |  |
+| The Siege Wheel | battlefield control | action generation | preserve | – |  |
+| The Signaller’s Flags | action generation | effective strength | migrate | `chainCommand` | Moved only revealed soldiers (contradicted hidden play). Flagged: a Strike by any soldier. |
+| The Silver Pyx | printed rank | survivability | preserve | – |  |
+| The Sitter’s Sketch | printed rank | information | preserve | – |  |
+| The Skirmisher’s Greatcoat | action generation | – | preserve | – |  |
+| The Skirmishers’ Side Drum | action generation | army size | preserve | – |  |
+| The Slinger’s Pebble | information | effective strength | preserve | – |  |
+| The Smoked Mirror | information | – | preserve | – |  |
+| The Snare-Setter’s Flag | battlefield control | action generation | preserve | – |  |
+| The Sounding Cane | information | – | preserve | – |  |
+| The Spade at Twin Graves | survivability | information | preserve | – |  |
+| The Spare Plaster Mask | information | – | preserve | – |  |
+| The Spare Slips | survivability | army size | preserve | – |  |
+| The Spare Spool | battlefield control | – | preserve | – |  |
+| The Speaker’s Gavel | army size | horizontal development | preserve | – |  |
+| The Spiked Iron Crown | printed rank | survivability | preserve | – |  |
+| The Spliced Portrait | printed rank | horizontal development | preserve | – |  |
+| The Spring-Latched Firebox | battlefield control | action generation | preserve | – |  |
+| The Spring-Loaded Valve | battlefield control | action generation | preserve | – |  |
+| The Stack Key | action generation | – | preserve | – |  |
+| The Stairwell Pendulum | action generation | effective strength | preserve | – |  |
+| The Stolen Signet | printed rank | information | preserve | – |  |
+| The Storming Ladder | action generation | printed rank | preserve | – | A Step; the grants flag removes its pairing with the Signaller’s Flags. |
+| The Struck-Through Roll | printed rank | army size | preserve | – |  |
+| The Supernumeraries’ List | army size | survivability | preserve | – |  |
+| The Surveyor’s Journal | battlefield control | survivability | preserve | – |  |
+| The Thimblerigger’s Cups | information | effective strength | preserve | – |  |
+| The Thirteen-Hour Watch | information | survivability | preserve | – |  |
+| The Three-Hand Confession | printed rank | information | preserve | – |  |
+| The Tide-Line Gospel | survivability | effective strength | preserve | – |  |
+| The Tooth-Lidded Box | printed rank | information | preserve | – |  |
+| The Town Common Bell | survivability | effective strength | preserve | – |  |
+| The Travelling Snare | battlefield control | action generation | preserve | – |  |
+| The Treasurer’s Scales | printed rank | economy | preserve | – |  |
+| The Trespass Warrant | effective strength | – | preserve | – |  |
+| The Turncoats’ Ledger | information | printed rank | preserve | – |  |
+| The Twice-Signed Certificate | survivability | information | preserve | – |  |
+| The Twice-Told Tale | action generation | – | preserve | – |  |
+| The Twice-Written Muster Book | printed rank | army size | preserve | – |  |
+| The Twin Glass | economy | – | preserve | – | Doubles every relic: tested against the grant ceilings. |
+| The Two Extra Mess Tins | army size | – | preserve | – |  |
+| The Two-Handed Bill of Sale | information | economy | preserve | – |  |
+| The Unburnt Margin | action generation | – | preserve | – |  |
+| The Uncleaned Bayonet | action generation | effective strength | migrate | `bayonet` | Its one-slot ledger lost the bonus to another soldier's attack (bug, fixed for all). Flagged: the winner strikes again. |
+| The Undercroft Catalogue | battlefield control | action generation | preserve | – |  |
+| The Underlined Primer | survivability | printed rank | preserve | – |  |
+| The Unfinished Breviary | action generation | – | preserve | – |  |
+| The Unfinished Casebook | information | – | preserve | – |  |
+| The Unmarked Casualty Return | survivability | action generation | migrate | `perfectExpedition` | No casualty at all (near-impossible past Floor III: weak). Flagged: forgives one. |
+| The Unpicker’s Needle | battlefield control | – | preserve | – |  |
+| The Unposted Letter | information | survivability | preserve | – |  |
+| The Unpriced Auction Catalogue | information | – | preserve | – |  |
+| The Unquiet Champion | printed rank | battlefield control | preserve | – |  |
+| The Unranked Ration Card | army size | action generation | preserve | – |  |
+| The Unsigned Statement | information | printed rank | preserve | – |  |
+| The Victory Banquet Menu | printed rank | horizontal development | preserve | – |  |
+| The Volunteers’ Roll | army size | survivability | preserve | – |  |
+| The Warded Tome | battlefield control | – | preserve | – |  |
+| The Watch-House Map | battlefield control | information | preserve | – |  |
+| The Watch-House Roster | battlefield control | information | preserve | – |  |
+| The Watch’s Pole Lantern | battlefield control | action generation | preserve | – |  |
+| The Watchman’s Chalk | battlefield control | action generation | migrate | `watchChalk` | A rank on the chalk mark (convertible). Flagged: a Strike on entering. |
+| The Watchman’s Lamp | information | – | preserve | – |  |
+| The Watchman’s Reel | battlefield control | – | preserve | – |  |
+| The Whelping Basket | army size | – | preserve | – |  |
+| The Whispering Dark | action generation | – | preserve | – |  |
+| The Widow’s Pocket Pistol | action generation | survivability | preserve | – |  |
+| The Will on the Casualty List | survivability | information | preserve | – |  |
+| The Wireman’s Purse | battlefield control | survivability | preserve | – |  |
+| The Wreckers’ False Light | information | battlefield control | preserve | – |  |
+| The Wrenhaven Guillotine | battlefield control | survivability | preserve | – |  |
+| The Wrenhaven Spirit Level | survivability | army size | preserve | – |  |
+| Tide-stained Psalter | survivability | army size | preserve | – |  |
+| Twin Graves | survivability | economy | preserve | – |  |
 | Whitlock’s Surveyor’s Pegs | battlefield control | information | preserve | – |  |
 | Witch Bottle | economy | – | preserve | – |  |
 
@@ -147,6 +367,8 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Bodyguard | information | – | migrate | `bodyguard` | Flagged (Bodyguard: the counterblow): As well: when it steps in and wins, it keeps an attack for later. |
 | Boiler | effective strength | – | preserve | – |  |
 | Boiler Attachment | effective strength | – | preserve | – |  |
+| Borrowed Limbs | action generation | information | preserve | – |  |
+| Borrowed Skin | effective strength | – | preserve | – |  |
 | Breach Engineer | action generation | battlefield control | preserve | `breachEngineer` |  |
 | Brotherhood | effective strength | action generation | migrate | `brotherhood` | A rank for friends fallen beside it (convertible). Flagged: a kept Strike. |
 | Burrower | effective strength | – | preserve | `burrower` |  |
@@ -154,7 +376,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Cat-footed | information | – | preserve | `catFooted` |  |
 | Chain Scout | action generation | – | preserve | `chainScout` |  |
 | Clinical Detachment | effective strength | – | preserve | `clinicalDetachment` |  |
-| Colonel’s Face | effective strength | army size | migrate | `colonelsFace` | Deception rank. Flagged (Colonel’s Face: the unmasking): Start disguised as a rank 7 if your army fields one. When exposed, each assassin beside it keeps an attack for later (one for each copy). |
+| Colonel’s Face | information | effective strength | migrate | `colonelsFace` | Deception rank. Flagged (Colonel’s Face: the unmasking): Starts disguised as a 7 if your army fields one. When revealed, each striking 1 beside it keeps an attack for later (one for each copy). |
 | Commanding Presence | action generation | – | preserve | `commandingPresence` |  |
 | Commissioned | action generation | – | preserve | `commissioned` |  |
 | Compulsion | action generation | – | preserve | `compulsion` |  |
@@ -169,7 +391,9 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Den Mother | effective strength | – | preserve | `denMother` |  |
 | Drop Grate | information | battlefield control | preserve | – | A trap; its free steps keep Creeping's charge. |
 | Drowned | information | survivability | preserve | – |  |
+| Echo Flesh | information | – | preserve | – |  |
 | Emergency Valve | survivability | – | preserve | `emergencyValve` |  |
+| Empty Flesh | action generation | information | preserve | – |  |
 | Entrenched | effective strength | – | preserve | `entrenched` |  |
 | Excavator | effective strength | – | preserve | `excavator` |  |
 | Executioner | information | effective strength | preserve | – |  |
@@ -182,31 +406,34 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Folding Mechanism | action generation | – | preserve | `foldingMechanism` |  |
 | Forgery-sense | battlefield control | – | preserve | – | Information (Forgery-sense). |
 | Giant-killer | effective strength | – | preserve | – | A matchup rank: no action form. |
-| Gills | survivability | action generation | migrate | `gillsStep` | Mutation. Flagged (Gills: through the water): Once a fight, after a soldier with Gills moves onto water without attacking, it may step one square more at once, without attacking. |
-| Groundreader | battlefield control | – | migrate | `groundreader` | Information; it already says facts, no action needed. Flagged (Groundreader: sure footing): As well: when its reading finds no trap beside it on your turn, it may step one square more at once, without attacking. |
+| Gills | survivability | action generation | migrate | `gillsStep` | Mutation. Flagged (Gills: through the water): Once a fight, after a piece with Gills moves onto water without attacking, it may step one square more at once, without attacking. |
+| Groundreader | information | battlefield control | migrate | `groundreader` | Information; it already says facts, no action needed. Flagged (Groundreader: sure footing): As well: when its reading finds no trap beside it on your turn, it may step one square more at once, without attacking. |
 | Grudge | effective strength | – | preserve | – | A matchup rank. |
 | Hollow | effective strength | – | preserve | – |  |
 | Hollow Return | effective strength | – | migrate | `hollowReturn` | Survivability (a return); Death Is a Door gives its Raise a step. Flagged (Hollow Return: the return): As well: when it returns, it keeps an attack for later. |
+| Impossible Anatomy | effective strength | – | preserve | – |  |
 | Inside Man | information | effective strength | preserve | `insideMan` |  |
 | Ironclad | effective strength | – | preserve | – | Survivability. |
 | Joined in Prayer | effective strength | – | preserve | `joinedInPrayer` |  |
 | Last Stand | effective strength | – | preserve | – |  |
 | Lead from the Front | action generation | – | preserve | `leadFromFront` |  |
-| Lidless | information | action generation | migrate | `lidlessWatch` | Mutation. Flagged (Lidless: the unblinking eye): Once a fight, when a Lidless soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight. |
+| Lidless | information | action generation | migrate | `lidlessWatch` | Mutation. Flagged (Lidless: the unblinking eye): Once a fight, when a Lidless piece ends a move beside a hidden horror, it keeps a Recon for later in the fight. |
 | Light-footed | mobility | – | preserve | – | Mobility. |
-| Living Mine | battlefield control | – | preserve | – | A banked step; it no longer spends Creeping's charge (fixed). |
+| Living Mine | action generation | – | preserve | – | A banked step; it no longer spends Creeping's charge (fixed). |
 | Lockstep | action generation | battlefield control | preserve | – | A sapper's Act after a first-move trap clear. |
-| Many-jointed | army size | action generation | migrate | `manyJointedStrike` | Mutation. Flagged (Many-jointed: the diagonal Strike): Once a fight, after a Many-jointed soldier moves without attacking, it may attack one square diagonally at once. |
+| Many-jointed | army size | action generation | migrate | `manyJointedStrike` | Mutation. Flagged (Many-jointed: the diagonal Strike): Once a fight, after a Many-jointed piece moves without attacking, it may attack one square diagonally at once. |
 | Marked | information | – | preserve | – |  |
 | Marshal’s Order | effective strength | – | preserve | – | A Command; ifEmpty no longer refuses under the grants flag. |
-| Mason | information | survivability | migrate | `mason` | Battlefield control. Flagged (Mason: quick work): Its barricade work no longer takes the turn: after it, you still make your move (under coordinated turns it is the maneuver). |
+| Mason | information | survivability | migrate | `mason` | Battlefield control. Flagged (Mason: quick work): Its barricade work no longer takes the turn: after it, you still make your move (it is the turn’s maneuver). |
 | Observation | information | effective strength | preserve | `observation` |  |
 | Opportunist | action generation | survivability | preserve | `opportunist` |  |
 | Pack Guard | effective strength | – | preserve | `packGuard` |  |
 | Pack Leader | mobility | – | preserve | `packLeader` |  |
-| Pale Hunger | information | action generation | migrate | `paleHungerAdvance` | Mutation. Flagged (Pale Hunger: the hunt goes on): Once a fight, after the attack of a soldier with Pale Hunger destroys a hidden horror, it may step one square and then attack. |
+| Pale Hunger | information | action generation | migrate | `paleHungerAdvance` | Mutation. Flagged (Pale Hunger: the hunt goes on): Once a fight, after the attack of a piece with Pale Hunger destroys a hidden horror, it may step one square and then attack. |
 | Patient Hunter | effective strength | – | migrate | `patientHunter` | A rank that grows while the enemy loses pieces. Flagged (Patient Hunter: the ambush): While it stays still, every two pieces the horrors lose keep it an attack for later. It holds one for each copy. Moving or attacking resets the wait. |
 | Perfect Instinct | action generation | information | preserve | `perfectInstinct` |  |
+| Phase Flesh | effective strength | – | preserve | – |  |
+| Predatory Limbs | action generation | survivability | preserve | – |  |
 | Pressure Chamber | effective strength | – | preserve | `pressureChamber` |  |
 | Quickstep | action generation | – | preserve | `quickstep` |  |
 | Rallying | effective strength | – | preserve | – | Support. |
@@ -218,24 +445,39 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Reinforced Spring | information | – | preserve | `reinforcedSpring` |  |
 | Relapsing | army size | – | preserve | – |  |
 | Relentless | action generation | – | preserve | `relentless` |  |
+| Rooted Flesh | action generation | effective strength | preserve | – |  |
 | Runt | effective strength | – | preserve | `runt` |  |
 | Saltbound | effective strength | survivability | preserve | `saltbound` |  |
 | Salvage Arm | battlefield control | – | preserve | `salvageArm` |  |
 | Scavenger | economy | survivability | preserve | – |  |
 | Scent of Blood | information | effective strength | preserve | `scentOfBlood` |  |
 | Seasoned | information | survivability | preserve | `seasoned` |  |
+| Second Heart | survivability | – | preserve | – |  |
 | Second Story | action generation | – | preserve | `secondStory` |  |
 | Shade | effective strength | – | preserve | – | Information denial. |
 | Shoring | effective strength | battlefield control | preserve | `shoring` |  |
 | Signal Bell | information | – | preserve | `signalBell` |  |
-| Signaller | effective strength | – | migrate | `signaller` | Flagged (Signaller: the last signal): As well: when it is destroyed, the soldier nearest it keeps a Recon for later. |
+| Signaller | effective strength | – | migrate | `signaller` | Flagged (Signaller: the last signal): As well: when it is destroyed, the piece nearest it keeps a Recon for later. |
 | Specimen Notes | effective strength | – | preserve | `specimenNotes` |  |
-| Standard Bearer | information | horizontal development | migrate | `standardBearer` | A rank to attackers beside the revealed bearer. Flagged (Standard Bearer: the rally): While its abilities are revealed, once a turn, when a soldier beside it wins an attack, another soldier beside it may move or attack at once. Each copy adds one a turn. |
+| Standard Bearer | information | effective strength | migrate | `standardBearer` | A rank to attackers beside the revealed bearer. Flagged (Standard Bearer: the rally): While its abilities are revealed, once a turn, when a piece beside it wins an attack, another piece beside it may move or attack at once. Each copy adds one a turn. |
 | Steady | effective strength | – | preserve | – | Survivability. |
+| Stone Bones | action generation | effective strength | preserve | – |  |
 | Subterranean Hunter | effective strength | – | preserve | `subterraneanHunter` |  |
 | Surveyor | action generation | – | preserve | `surveyor` |  |
 | Synchronized Gears | effective strength | – | preserve | `synchronizedGears` |  |
+| The Brood Within | information | – | preserve | – |  |
+| The Deathless | effective strength | – | preserve | – |  |
+| The Glass Skin | information | – | preserve | – |  |
+| The Hollow Carapace | effective strength | survivability | preserve | – |  |
+| The Joined Flesh | effective strength | – | preserve | – |  |
+| The Long Arm | mobility | army size | preserve | – |  |
+| The Many Mouths | information | survivability | preserve | – |  |
+| The Mirrored Flesh | effective strength | – | preserve | – |  |
 | The Returned | action generation | survivability | preserve | `theReturned` |  |
+| The Second Arm | effective strength | – | preserve | – |  |
+| The Taken Mantle | information | – | preserve | – |  |
+| The Unblinking | effective strength | – | preserve | – |  |
+| The Unseen Mouth | information | – | preserve | – |  |
 | The Vessel | survivability | – | preserve | `theVessel` |  |
 | Transmission | effective strength | – | preserve | – |  |
 | Treatment Response | action generation | – | preserve | `treatmentResponse` |  |
@@ -244,7 +486,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Unshaken | effective strength | – | preserve | – |  |
 | Vanguard | action generation | – | preserve | `vanguard` |  |
 | Wake Step | action generation | – | preserve | – | A banked step. |
-| Warden | battlefield control | – | migrate | `warden` | Flagged (Warden: the gate holds): As well: when it destroys a horror that attacked it, a soldier beside it keeps an attack for later. |
+| Warden | battlefield control | – | migrate | `warden` | Flagged (Warden: the gate holds): As well: when it destroys a horror that attacked it, a piece beside it keeps an attack for later. |
 | Wary | information | survivability | preserve | – |  |
 | Wrenhaven Countermarch | effective strength | – | preserve | – |  |
 
@@ -252,21 +494,67 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 
 | Name | Primary | Secondary | Verdict | Flag | Note |
 | --- | --- | --- | --- | --- | --- |
-| Gills | survivability | action generation | migrate | `gillsStep` | Mutation. Flagged (Gills: through the water): Once a fight, after a soldier with Gills moves onto water without attacking, it may step one square more at once, without attacking. |
-| Lidless | information | action generation | migrate | `lidlessWatch` | Mutation. Flagged (Lidless: the unblinking eye): Once a fight, when a Lidless soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight. |
-| Many-jointed | army size | action generation | migrate | `manyJointedStrike` | Mutation. Flagged (Many-jointed: the diagonal Strike): Once a fight, after a Many-jointed soldier moves without attacking, it may attack one square diagonally at once. |
-| Pale Hunger | information | action generation | migrate | `paleHungerAdvance` | Mutation. Flagged (Pale Hunger: the hunt goes on): Once a fight, after the attack of a soldier with Pale Hunger destroys a hidden horror, it may step one square and then attack. |
+| Borrowed Limbs | action generation | information | preserve | – |  |
+| Borrowed Skin | effective strength | – | preserve | – |  |
+| Echo Flesh | information | – | preserve | – |  |
+| Empty Flesh | action generation | information | preserve | – |  |
+| Gills | survivability | action generation | migrate | `gillsStep` | Mutation. Flagged (Gills: through the water): Once a fight, after a piece with Gills moves onto water without attacking, it may step one square more at once, without attacking. |
+| Impossible Anatomy | effective strength | – | preserve | – |  |
+| Lidless | information | action generation | migrate | `lidlessWatch` | Mutation. Flagged (Lidless: the unblinking eye): Once a fight, when a Lidless piece ends a move beside a hidden horror, it keeps a Recon for later in the fight. |
+| Many-jointed | army size | action generation | migrate | `manyJointedStrike` | Mutation. Flagged (Many-jointed: the diagonal Strike): Once a fight, after a Many-jointed piece moves without attacking, it may attack one square diagonally at once. |
+| Pale Hunger | information | action generation | migrate | `paleHungerAdvance` | Mutation. Flagged (Pale Hunger: the hunt goes on): Once a fight, after the attack of a piece with Pale Hunger destroys a hidden horror, it may step one square and then attack. |
+| Phase Flesh | effective strength | – | preserve | – |  |
+| Predatory Limbs | action generation | survivability | preserve | – |  |
+| Rooted Flesh | action generation | effective strength | preserve | – |  |
+| Second Heart | survivability | – | preserve | – |  |
+| Stone Bones | action generation | effective strength | preserve | – |  |
+| The Brood Within | information | – | preserve | – |  |
+| The Deathless | effective strength | – | preserve | – |  |
+| The Glass Skin | information | – | preserve | – |  |
+| The Hollow Carapace | effective strength | survivability | preserve | – |  |
+| The Joined Flesh | effective strength | – | preserve | – |  |
+| The Long Arm | mobility | army size | preserve | – |  |
+| The Many Mouths | information | survivability | preserve | – |  |
+| The Mirrored Flesh | effective strength | – | preserve | – |  |
+| The Second Arm | effective strength | – | preserve | – |  |
+| The Taken Mantle | information | – | preserve | – |  |
+| The Unblinking | effective strength | – | preserve | – |  |
+| The Unseen Mouth | information | – | preserve | – |  |
 
 ## Rites
 
 | Name | Primary | Secondary | Verdict | Flag | Note |
 | --- | --- | --- | --- | --- | --- |
 | Exchanged Faces | information | – | preserve | – |  |
+| The Borrowed Eye | effective strength | – | preserve | – |  |
+| The Borrowed Face | information | – | preserve | – |  |
+| The Borrowed Step | effective strength | – | preserve | – |  |
+| The Circle of Ash | effective strength | – | preserve | – |  |
 | The Cleared Aisle | battlefield control | – | preserve | – |  |
+| The Climber’s Rope | information | – | preserve | – |  |
 | The Drawn Blade | action generation | – | preserve | `riteActions` |  |
+| The Empty Grave | survivability | – | preserve | – |  |
+| The Final Offering | effective strength | – | preserve | – |  |
 | The Hastened Step | action generation | – | preserve | `riteActions` |  |
+| The Headless Host | effective strength | – | preserve | – |  |
+| The Hour Without End | effective strength | – | preserve | – |  |
 | The Late Hour | information | – | preserve | – |  |
 | The Misplaced Book | effective strength | – | preserve | – |  |
+| The Nameless Pursuit | information | – | preserve | – |  |
 | The Opened Eye | action generation | – | preserve | `riteActions` |  |
+| The Procession of the Dead | action generation | survivability | preserve | – |  |
 | The Quiet Mind | effective strength | – | preserve | – |  |
+| The Severed Thread | effective strength | – | preserve | – |  |
+| The Spent Dream | information | – | preserve | – |  |
+| The Stolen Second | effective strength | – | preserve | – |  |
+| The Summoning | effective strength | – | preserve | – |  |
+| The Teeth Beneath | action generation | battlefield control | preserve | – |  |
+| The Thinned Veil | mobility | battlefield control | preserve | – |  |
 | The True Name | battlefield control | – | preserve | – |  |
+| The Unfinished Gesture | effective strength | – | preserve | – |  |
+| The Unholy Muster | effective strength | – | preserve | – |  |
+| The Unnatural Host | information | – | preserve | – |  |
+| The Unwritten Rank | effective strength | – | preserve | – |  |
+| The Vigil’s Frost | effective strength | – | preserve | – |  |
+| The Warped Aisle | action generation | battlefield control | preserve | – |  |
+| The Witness Below | effective strength | – | preserve | – |  |

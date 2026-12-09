@@ -281,11 +281,11 @@ test('the floor card and How to play keep the horrors\' line internal (9aa580d),
       assert.equal(await page.locator('.floor-ai').count(), 0, 'no "Enemy tactics" line on the floor card');
       const card = await page.locator('.map-wrap .side').textContent();
       for (const said of [C.aiFloorSay(3), C.aiSay(C.aiSkillOf(3, 'fight')), 'Enemy tactics', 'How they play here']) assert.ok(!card.includes(said), `the floor card does not say: ${said}`);
-      // How to play: "Hidden information" in its place, and no "How the horrors play".
+      // How to play: "Learning what they are" (the basic rules, 9 Dec 2026), and no "How the horrors play".
       await page.click('[data-act="howto"]');
       await page.waitForSelector('#modal .rules-page', { timeout: 5000 });
       const howto = await page.locator('#modal .rules-page').textContent();
-      assert.ok(howto.includes('Hidden information'), 'How to play keeps its Hidden information section');
+      assert.ok(/Learning what they are/i.test(howto), 'How to play keeps its section on learning what they are');
       for (const said of ['How the horrors play', C.aiFloorSay(3), C.aiSay(C.aiSkillOf(3, 'fight'))]) assert.ok(!howto.includes(said), `How to play does not say: ${said}`);
       await page.keyboard.press('Escape');
       await page.waitForSelector('#modal', { state: 'detached', timeout: 5000 });

@@ -107,98 +107,73 @@
     saveMeta();
   }
 
-  /* ---------- Tips: every rule explained, on its own page (How to play, Tips), never over the play ----------
-   * (owner, 1 Dec 2026: the coach that popped up in play is gone; whoever wants to learn more opens the page). */
-  const TIPS = {
-    visitReading: () => 'Buying a rite and reading it are two separate prices. Save enough to read it in the fight where it matters.',
-    terrorOpen: () => `You came back up. This expedition can now set out at Terror 1, ${C.TERRORS[0].name}: one more rule against you. Win at a Terror to open the next, up to 5. Each expedition keeps its own.`,
-    terrorRun: () => 'A Terror’s rules are under Rules in force (T), and on the floor’s card.',
-    haunted: () => 'Each Haunt drains sanity as soon as you enter a room. A night’s rest clears them all.',
-    tideBook: () => 'The Tide-Book keeps its pages. Raise a piece that can live through the fight and Evensong pays one sanity back.',
-    // The horrors (docs/AI.md 4): on How to play's Tips page only; nothing is shown in play.
-    map: () => 'Choose a room. Fights, elite fights (harder, and they pay a relic), rest sites, traders, recruits and events lie between you and the floor’s master at the bottom. A lost fight ends the descent.',
-    lineup: () => `Choose who takes the field: up to ${Run.fieldCap(run)} pieces, and your ${P('banner')}.${Run.waveOf(run) ? ` The Lowell Mill Bell: two of those places take ranks 1 to ${Run.waveOf(run).rank}, never a trap.` : ''} The horrors’ column shows the host you will face. Mirror masters and Turncoats can change with your lineup. Change your lineup beside the board, then press Start fight (F).`,
-    roster: () => `Your roster has no limit: every piece you take joins it, and those you do not field wait on the bench. You may dismiss one if you wish (D): at a rest site, at the trader, or on a screen that offers pieces. A piece that has fought goes with ${C.DISMISS_SILVER} silver.`,
-    deploy: () => `Set up face down: click two of your squares to swap them. Keep your ${P('banner')} at the back, with a trap or a strong piece beside it. Your setup is remembered for the next fight. Press Start fight (F) when ready.`,
-    battle: () => 'Your turn: two different pieces act, in either order. One action is a move that does not attack; the other may be a move, an attack or a turn action (a prod, a survey and the like). End turn (F) gives up the second after the first. A piece moves one square, never diagonally. Click a piece, then a square, or drag it there; a square only one of your pieces can reach takes one click (pointing at it shows which piece will go). Attack by moving onto a horror: both turn face up, the higher rank wins, equal ranks both fall. The army columns beside the board show every piece: yours on the left, theirs on the right, a horror grey until you find it, the fallen crossed out.',
-    runner: () => `${C.plural('player', 'runner')} run any distance in a straight line and can attack at the end. They are your cheapest way to find out what a horror is.`,
-    attack: () => 'Red rings are attacks; clicking one attacks at once. With Deduction help on (Settings), the letters on a hidden horror are what it could still be, a badge on each ring shows your odds, the ring’s colour and a small diamond in its corner say how the attack stands (green, amber, red) and whether you know the horror (a dot) or have narrowed it (half a dot), a short line beside a horror says when what it can be narrows, and pointing at one shows what your attack would do against each.',
-    route: () => 'The piece you choose stays chosen after it moves and through the horrors’ turn. With a piece chosen, an empty square it cannot reach in one move draws a route in brass dots. Follow route (R) takes one step along it, one square, each time you press it; it never attacks and never moves by itself, and it stops when anything changes round the piece. The buttons under a chosen piece are what it can do now.',
-    setups: () => 'Each expedition remembers its setup on each board. Last setup (Y) puts your pieces back where they stood the last time you fought there, by piece and then by kind, new pieces on the free squares; Quick start (Q) does that and starts the fight. Setups (B) saves the board as it stands under a name of your own, for this expedition and boards of this shape; choose one to set up as it was, or rename or delete it.',
-    reveal: () => 'Now you know that one. Attacking is the only sure way to learn what a horror is.',
-    notes: () => 'Keep your own notes: right-click a hidden horror (a long press on a touch screen, or K on the keyboard cursor) to tag a guess in its corner (a rank, T for a trap, B for the book, or ?) or strike pencil letters you have ruled out. Type a rank on the pad to tag it at once. The game never reads your notes. The horrors’ last move stays drawn in violet until you move: brackets where it started and ended, dots on the squares it crossed.',
-    moved: () => `A horror that moves can’t be a ${E('mine')} or the ${E('banner')}.`,
-    trap: () => `${articleFor(E('mine'))} ${E('mine')}: only your 3, the ${P('sapper')}, can clear one. Anything else that attacks it is destroyed.`,
-    fallen: () => 'Your piece fell. It will be back for the next fight; only losing the fight costs you anything.',
-    master: () => 'A floor’s master brings an ordeal, told in the strip above the board, and its horrors fight by a doctrine of their own. The fight is won the same way.',
-    ordeal: () => 'A master’s ordeal is on the floor’s map from its first room: the whole floor is yours to prepare for it, and the lineup is where you answer it. Point at its plaque for how it works.',
-    ability: () => 'Some new pieces come with an ability: a rule of their own, printed on the card (common, uncommon or rare). Building an army is half of a descent: fast pieces, heavy ones or a wall of traps. You choose who takes the field before each fight.',
-    doctrine: () => 'This master’s horrors fight by a rule of their own, as your expedition does: it is the first line of the strip above the board, and a ✦ in their army column marks the horrors it changes. Plan your setup around it before you start.',
-    mad: () => `Broken: your sanity is gone. ${C.SANITY.brokenShown} of your pieces start each fight face up, each further loss in a fight shows one more (one a turn at most), and Steel and your pencil marks are gone. Any sanity regained lifts it: a rest, the inn, a master, a careful win.`,
-    // The sanity pass (docs/SANITY.md 14): How to play's Tips, never shown in play.
-    toll: () => `Every piece of yours that falls costs sanity (${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3 to 5, ${C.SANITY.toll.warlord} for a 6 or 7), and more once a quarter of your field has fallen. Throwing pieces away wins fights and empties your mind.`,
-    rollcall: () => `Every won fight gives back ${C.SANITY.victory} sanity. Besides, a win with ${C.SANITY.rollFew} or fewer of your field fallen (or a quarter, if that is more) gives back ${C.SANITY.rollCall.few}; with none fallen, ${C.SANITY.rollCall.clean}. A floor with no rout raises your limit by ${C.SANITY.maxSteady}, not ${C.SANITY.maxPerFloor}.`,
-    stare: () => 'Keep your pieces off the squares beside an Eye in the Wall, and away from a Cyclops once it is shown: each turn one stares at you costs sanity. The Hand Mirror shuts them all.',
-    listener: () => `Each of their ${C.plural('enemy', 'seer')} still standing makes every fall of yours cost ${C.SANITY.listener} more (${C.SANITY.listenerCap} more at most, however many stand): hunt them first.`,
-    sleepkill: () => `A master destroyed before it wakes gives back ${C.SANITY.bossSleep} sanity, not ${C.SANITY.bossWin}, and its waking costs you some.`,
-    inn: () => `The inn costs half as much again for every night you have bought this descent (${[0, 1, 2, 3, 4].map(n => C.innPrice(n)).join(', ')}). Silver buys sanity back, but dearer each time.`,
-    lanes: () => 'A victory pays silver and offers three recruits. Choose one, train a soldier already with you, or pass. Any relic spoils come in a separate choice.',
-    teach: () => 'Teach: the named piece learns the ability you choose, for good. Teaching gives common and uncommon abilities. Recruits can arrive with rare abilities. A piece may hold any number of abilities.',
-    calling: () => `A promotion you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. Retraining moves a 2 or a 1 sideways (a ${C.name('player', 'runner')} to a ${C.name('player', 'seer')}, one 1 to the other) and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. The piece keeps every ability; one its new role cannot use becomes another of the same rarity, and the screen says so.`,
-    stair: () => 'After a master, more of the town comes down the stair. Take the pieces you want (they wait on the bench), or spend one pick on the lesson: teach a piece an ability instead of adding one. Go down (X) when you are done.',
-    camp: () => `A rest site gives one night: rest, train a piece (promote it), or study (teach it one of two abilities). Retraining one piece sideways costs ${C.SANITY.retrain} sanity and leaves the night free; so does dismissing.`,
-    rarity: () => `Relics come common, uncommon, rare or legendary; the deeper the floor, the rarer they run, and a floor deals only what its table holds (no rare on Floor I, no legendary before Floor III). After ${C.PITY_RARE} relic cards on elite and master screens with no rare among them, the next is rare, and a rare you have seen comes back only after the others.`,
-    provisions: () => `The trader is the Antiquary: a shelf of five relics (six from Floor IV) beside three or four choices from recruits, provisions and services. Specialists come with an ability. The Witch Bottle can appear from Floor III.`,
-    find: () => 'The Dig turned something up. Keep one of the two relics, or leave both; the reward screen comes next as usual.',
-    dawn: () => `Battles have no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw, and a draw ends the descent. The same holds when neither side can reach the other for ${Engine.APART_ROUNDS} rounds running.`,
-  };
+  /* ---------- The rules' own explanations (Content.RULE_TIPS), for an action's button card ----------
+   * (owner, 1 Dec 2026: no coach in play; 9 Dec 2026: How to play is the basic rules and a Glossary, no Tips page). */
+  const TIPS = {};
   // Each rule's one explanation, the first time it fires (Content.RULE_TIPS).
   for (const id of Object.keys(C.RULE_TIPS)) TIPS['rule_' + id] = () => C.RULE_TIPS[id];
   // The wake's tip names who sets this master off (C.wakeHow): a turn, your losses, or its falls, which you choose.
   TIPS.rule_wake = () => { const g = game(), how = g && g.wake ? C.wakeHow(g.wake) : ''; return C.RULE_TIPS.wake + (how ? ' ' + how : ''); };
-  TIPS.rule_withdraw = () => `Drawn back instead of lost. A seer (your ${P('seer')}, their ${E('seer')}) can do that once a fight, and some abilities and relics give more (the Planchette, every attack): both pieces are still revealed, so she can attack where nothing else dares.`;
-  TIPS.maskDebt = () => 'The Plaster Mask has no limit: disguise as many pieces as you like. The free ones cost nothing; each one more shows the horrors one of your other pieces, at random, as the fight starts (never your Volume).';
-  // The Tips page, by subject. Each entry is [TIPS id, title].
-  const TIP_GROUPS = [
-    ['The fight', [['battle', 'Your turn'], ['attack', 'Attacking'], ['route', 'Routes and your chosen piece'], ['reveal', 'Learning by attacking'], ['moved', 'Reading their moves'], ['notes', 'Your own notes'], ['runner', 'Runners'], ['trap', 'Traps'], ['fallen', 'When a piece falls'], ['dawn', 'Ending the fight'], ['deploy', 'Setting up'], ['setups', 'Remembered setups']]],
-    ['Masters', [['master', 'Masters'], ['ordeal', 'Ordeals'], ['doctrine', 'Their doctrine'], ['rule_wake', 'Masters that wake']]],
-    ['Your army', [['lineup', 'The lineup'], ['roster', 'The roster'], ['ability', 'Abilities'], ['teach', 'Teach'], ['calling', 'Promotions and callings']]],
-    ['The descent', [['map', 'The map'], ['lanes', 'Spoils'], ['rarity', 'Relic rarity'], ['find', 'Finds'], ['stair', 'The stair'], ['camp', 'Rest sites'], ['provisions', 'The trader'], ['inn', 'The inn'], ['terrorOpen', 'Terrors'], ['terrorRun', 'Rules in force']]],
-    ['Your mind', [['toll', 'The toll'], ['rollcall', 'The roll call'], ['stare', 'The stare'], ['listener', 'The Listeners'], ['sleepkill', 'Masters asleep'], ['mad', 'Broken'], ['visitReading', 'Reading Room'], ['haunted', 'Haunts'], ['tideBook', 'The Tide-Book']]],
+  TIPS.rule_withdraw = () => `Drawn back instead of lost. A seer (your ${P('seer')}, their ${E('seer')}) can do that once a fight, and some abilities and relics give more (the Planchette, every attack): both pieces are still revealed, so it can attack where nothing else dares.`;
+  /* How to play's Glossary (docs/GLOSSARY.md): the game's words, one line each. Every text uses these words. */
+  const GLOSSARY = () => [
+    ['The fight', [
+      ['Piece', 'Anything on the board, yours or theirs: a mover, a trap or a book.'],
+      ['Horror', 'A piece of theirs. The horrors are their side.'],
+      ['Mover', 'A piece that can move: anything but a trap or a book.'],
+      ['Rank', 'From 1 to 7. In an attack the higher rank wins. “Fights one rank higher” adds to it for that attack.'],
+      ['Book', `The piece each side must keep. Yours is the ${P('banner')}, theirs the ${E('banner')}. Take theirs to win.`],
+      ['Trap', 'Never moves. Destroys any piece that attacks it, except a 3, which clears it.'],
+      ['Runner', 'A 2 that runs any distance in a straight line.'],
+      ['Attack', 'Move onto a piece of the other side. Both are revealed; the higher rank wins.'],
+      ['Clash', 'An attack, seen from either piece in it: attacking or attacked.'],
+      ['Striking 1', 'A 1 that attacks a 7 destroys it. Attacked, a 1 falls to anything.'],
+      ['Friend', 'A piece of the same side, in a rule either side may hold: “a friend beside it”.'],
+      ['Beside', 'On one of the four squares next to a piece, never diagonal. “Within two squares” counts steps.'],
+      ['Destroy, fall', 'The winner of an attack destroys the loser; the loser falls. A piece of yours that falls is back for the next fight.'],
+      ['Kills', 'How many horrors one of your pieces has destroyed.'],
+      ['Revealed, hidden', 'A revealed piece is face up: both sides see its rank. A hidden one is face down.'],
+      ['Learn', 'One side finds out something of a hidden piece. The other side is not told, and the piece stays hidden.'],
+      ['Draw back', 'A losing attacker goes back to its square instead of falling. Both pieces are still revealed.'],
+      ['Turn, round', 'A turn is one side’s two actions. A round is your turn and theirs.'],
+      ['Maneuver', 'The turn’s move that does not attack.'],
+      ['Tactical action', 'The turn’s other action: a move, an attack, or an action such as Probe.'],
+      ['Extra move, extra action', 'One a relic, an ability or a rule gives on top of the turn’s two.'],
+      ['Once a fight, once a turn', 'How often something can be used. Each copy you hold adds a use.'],
+      ['Arrange, lineup, bench', 'Arrange is the setup before a fight. The lineup is who takes the field; the bench is the rest of your pieces.'],
+      ['Objective', 'A second way to win a fight, besides taking the book, named before the fight starts.'],
+      ['Pressure', 'Rounds where nothing happens close in on both books, until both are revealed.'],
+    ]],
+    ['The descent', [
+      ['Descent', 'One journey down, six floors. A lost fight ends it.'],
+      ['Expedition', 'The party you descend with. Each has its own pieces, rules and action (G).'],
+      ['Floor, room', 'Each floor is a map of rooms; choose your way down.'],
+      ['Master', 'The fight at the bottom of a floor. It brings an ordeal and its own doctrine, and most masters wake.'],
+      ['Ordeal', 'One rule that bends a master’s whole fight. Its plaque on the map says what it does.'],
+      ['Doctrine', 'A side’s own rules: your expedition’s, or a master’s.'],
+      ['Elite fight', 'A harder fight that pays a relic.'],
+      ['Rest site', 'A room to rest, train a piece or teach it an ability.'],
+      ['The trader', 'The Antiquary’s shop: relics, recruits, provisions and the inn.'],
+      ['Relic', 'An object your expedition carries. It works in every fight.'],
+      ['Ability', 'A rule one piece carries: common, uncommon or rare.'],
+      ['Copy', 'Each one of a relic or ability you hold. Copies stack: each adds to the first.'],
+      ['Reading Room', 'A room that sells rites, mutations and Changed recruits for sanity.'],
+      ['Rite', 'Read in a fight (V) for the sanity it prints.'],
+      ['Mutation', 'An ability of the flesh, bought with sanity.'],
+      ['Pact', 'A gift you keep while you pay its price in sanity when it falls due.'],
+      ['Sanity', 'The purse you keep. Spent on Steel, rites and mutations; lost when your pieces fall.'],
+      ['Steel', 'Once a fight (E): pay sanity before an attack; if it would lose, your piece draws back.'],
+      ['Lucid, Steady, Shaken, Broken', 'Your mind, from three quarters of your limit down to zero.'],
+      ['Haunt', 'Costs a sanity each time you enter a room, until you rest.'],
+      ['Marked', 'A curse on your strongest piece for a broken pact.'],
+      ['Silver', 'Money. Won fights pay it; the trader takes it.'],
+      ['Terror', 'A harder setting for an expedition, opened by winning a descent with it, up to 5.'],
+    ]],
   ];
-  /* How to play's ordeals, master by master (docs/ORDEALS.md 2.3): each built ordeal of each deck, by floor, its line
-   * at the params it is dealt with, and how it works. */
-  function ordealHowto() {
-    const by = {}, order = [];
-    for (const act of Object.keys(C.BOSS_POOL)) for (const id of C.BOSS_POOL[act]) {
-      for (const oid of C.BOSSES[id].deck || []) {
-        if (!C.ORDEALS[oid] || !C.ORDEALS[oid].built) continue;
-        if (!by[oid]) { by[oid] = []; order.push(oid); }
-        by[oid].push(`${C.BOSSES[id].name}, Floor ${ROMAN[act - 1]}`);
-      }
-    }
-    return order.map(oid => {
-      const O = C.ORDEALS[oid];
-      return `<li>${spr(O.icon, '', '◆')} <b>${esc(O.name)}</b> (${esc(by[oid].join('; '))}): ${esc(O.line(O.params || null))} ${esc(O.howto || '')}${O.groups.indexOf('gate') >= 0 ? ' ' + esc(C.GIVE_WAY) : ''}</li>`;
-    }).join('');
+  function glossaryPage() {
+    return GLOSSARY().map(([h, list]) => `<h3>${esc(h)}</h3><dl class="glossary">${list.map(([w, d]) => `<div><dt>${esc(w)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>`).join('');
   }
-  // Rules, relics and actions, A to Z, one entry a name (the three ways to draw back share one).
-  function ruleTipList() {
-    const seen = new Set(), out = [];
-    for (const id of Object.keys(C.RULE_TIPS)) {
-      if (id === 'wake') continue;
-      const name = C.RULE_NAMES[id] || id;
-      if (seen.has(name)) continue;
-      seen.add(name);
-      out.push([id === 'withdraw' || /Withdraw$/.test(id) ? 'rule_withdraw' : 'rule_' + id, name]);
-    }
-    return out.sort((a, b) => a[1].localeCompare(b[1]));
-  }
-  function tipsPage() {
-    const card = ([id, title]) => { let t = ''; try { t = TIPS[id](); } catch (e) { t = ''; } return t ? `<li><b>${esc(title)}.</b> ${esc(t)}</li>` : ''; };
-    return TIP_GROUPS.map(([h, list]) => `<h3>${esc(h)}</h3><ul class="tips">${list.map(card).join('')}</ul>`).join('')
-      + `<h3>Rules, relics and actions</h3><ul class="tips">${ruleTipList().map(card).join('')}</ul>`;
-  }
+
   function saveRun() {
     if (!run || run.mode !== 'run') return;
     if (run.screen === 'over') { store.del('facedown.run'); store.del('facedown.grat'); }
@@ -1276,24 +1251,24 @@
    * a square or a piece `at` (the Shaft, Pick and shovel, the Jemmy). Overhaul rebuilds your strongest fallen machine. */
   // The actions used at once with no target, each with what it does (the action bar's line).
   const ARTEFACT_SAYS = {
-    smokedMirror: 'Learn which row the horrors’ Volume stands on.',
+    smokedMirror: 'Learn which row their book stands on.',
     shelfMark: 'Your hidden pieces that have not moved trade places at random; the horrors forget what they knew of them.',
-    watchLamp: 'Show the square of nine on their side that hides the most horrors.',
-    followersGlass: 'Show the horror that moved last.',
+    watchLamp: 'Reveal the square of nine on their side that hides the most horrors.',
+    followersGlass: 'Reveal the horror that moved last.',
     stackKey: 'The Shifting Shelves change now.',
   };
   const SIGS = ['emptyCartridge', 'secondMuster', 'brokenSpring', 'peoplesArmy', 'ruthlessPursuit', 'flywheel', 'specialistStep', 'demolish', 'shaft', 'burrow', 'jemmy', 'hymn', 'whistle', 'restraint', 'overhaul', 'drawWire', 'seize', 'drawBanked', 'overdrive', 'authorise', 'declineCommittal', 'forgottenFace', 'invisibleLabyrinth', 'guillotine', 'minersLamp', 'curseTablet', 'bridle'];
   const SIG_HINT = {
     bridle: ['The Mare’s Bridle: choose a lit horror. Their next move must be its move.'],
-    minersLamp: ['Choose a soldier of yours to lift the lamp. It is shown.'],
+    minersLamp: ['Choose a piece of yours to lift the lamp. It is revealed.'],
     curseTablet: ['Choose a horror to curse.'],
-    emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an adjacent empty square.'],
-    secondMuster: ['Choose a soldier beside the arriving reserve.'],
+    emptyCartridge: ['Choose a rank 1 or 2 to take a free step.', 'Choose an empty square beside it.'],
+    secondMuster: ['Choose a piece beside the arriving reserve.'],
     brokenSpring: ['Choose a nearby engine to receive one steam instead of the bonus move.'],
     specialistStep: ['Choose a specialist who has banked a step.', 'Choose a lit square for a free step.'],
     flywheel: ['Choose an engine with steam.', 'Choose a lit square for a free step.'],
     ruthlessPursuit: ['Choose a mover beside the horror that retreated.', 'Choose a lit square for a free step.'],
-    peoplesArmy: ['Choose a friendly mover.', 'Choose a lit empty square for a free step.'],
+    peoplesArmy: ['Choose a mover of yours.', 'Choose a lit empty square for a free step.'],
     demolish: ['Pick and shovel: choose the 3 that digs.', 'Pick and shovel: choose the lit shelving or water to knock down. Your 3 is revealed, and the turn passes.'],
     burrow: ['Burrow: choose the 3.', 'Burrow: choose the shelving, the water, or the stone around the board beside it. Your 3 is revealed, and the turn passes. The second mouth joins the two. Either side may step through.'],
     shaft: ['Choose a piece next to a wall or water.', 'Choose a highlighted square to surface. This ends your turn.'],
@@ -1303,15 +1278,15 @@
     restraint: ['The Restraint: choose a lit horror to strap down until the other side loses another piece.'],
     authorise: ['Authorise committal: choose the lit horror. It is yours for the rest of the fight, for its sanity.'],
     declineCommittal: ['Decline committal: choose the lit horror. It stays theirs, and nothing is paid.'],
-    drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be shown.'],
+    drawWire: ['Draw the Wire: choose the first trap.', 'Choose the second trap. Both traps will be revealed.'],
     seize: ['Seize: choose the horror.', 'Seize: choose where it moves, even into its own side.'],
     // The action economy (js/revisions.js): a kept action, and Overdrive.
-    drawBanked: ['Choose a soldier holding a kept action.', 'Choose its lit square, or the soldier again for a kept attack.'],
+    drawBanked: ['Choose a piece holding a kept action.', 'Choose its lit square, or the piece again for a kept attack.'],
     overdrive: ['Overdrive: choose an engine at full steam. After your next move it moves or attacks again.'],
     // The revised catalog (js/catalog-relics.js).
-    forgottenFace: ['The Painted-Over Portrait: choose one of your shown soldiers to hide again.'],
+    forgottenFace: ['The Painted-Over Portrait: choose one of your revealed pieces to hide again.'],
     // The Watch's catalog relics (batch I7).
-    invisibleLabyrinth: ['The Watch-House Map: choose the soldier that sets the trap.', 'Choose a lit empty square beside it for the Bell Snare. It costs a salvage; you still make your move.'],
+    invisibleLabyrinth: ['The Watch-House Map: choose the piece that sets the trap.', 'Choose a lit empty square beside it for the Bell Snare. It costs a salvage; you still make your move.'],
     guillotine: ['The Wrenhaven Guillotine: choose a trap holding the wire.', 'Choose the lit square it steps to. The other trap steps with it, the wire cuts down every horror it ran across, and the turn passes.'],
   };
   // The prompts a flag changes (the action economy's second pass): the action keeps the turn's move.
@@ -1330,7 +1305,7 @@
     if (!T) return '';
     const G = (Engine.GRANT_SOURCES || {})[ex.src] || {};
     const one = ex.lock && ex.lock.only ? byId(ex.lock.only) : null;
-    const who = one ? `your ${nm('player', one.type)}` : G.what || 'a soldier';
+    const who = one ? `your ${nm('player', one.type)}` : G.what || 'a piece';
     const can = id => Engine.canAction(g, 'player', id);
     const pass = can('decline') ? ` Decline (${keys.decline || Engine.ACTIONS.decline.key}) passes it up.` : can('standDown') ? ` Stand down (${keys.standDown || Engine.ACTIONS.standDown.key}) passes it up.` : '';
     return `${C.RULE_NAMES[ex.src] || 'An earned action'}: ${T.name}, ${who}: ${T.text}${ex.attackOnly && !/attack only/.test(T.text) ? ', an attack only' : ''}.${pass}`;
@@ -1477,10 +1452,10 @@
   function pairPrompt(id) {
     if (ui.pairMode !== id) return '';
     const by = ui.pairBy && byId(ui.pairBy);
-    if (id === 'probe') return !by ? 'Choose the soldier that probes, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that probes it.';
-    if (id === 'parleyFlag') return !by ? 'Choose the hidden soldier that parleys, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the soldier that parleys with it.';
+    if (id === 'probe') return !by ? 'Choose the piece that probes, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the piece that probes it.';
+    if (id === 'parleyFlag') return !by ? 'Choose the hidden piece that parleys, or a lit horror beside one.' : by.owner === 'player' ? 'Choose a lit hidden horror beside it.' : 'Choose the piece that parleys with it.';
     if (id === 'rentBook') return by ? 'Choose the lit piece of theirs beside it: the two swap squares.' : 'Choose one of two pieces of theirs side by side.';
-    return by ? 'Choose the soldier beside it to trade squares with.' : 'Choose one of two soldiers side by side.';
+    return by ? 'Choose the piece beside it to trade squares with.' : 'Choose one of two pieces side by side.';
   }
   /* Two actions a turn, from your own view (the turn's actions are public): what is left of your turn once its first
    * action is taken ({ not: ids that acted, attack: whether the second may attack }), or null. An armed extra move
@@ -1514,7 +1489,7 @@
     if (!P || (!P.quiet && !P.stage)) return '';
     const st = Math.max(0, Math.min(4, P.stage | 0)), q = P.quiet | 0, T = Engine.PRESSURE || { warn: 4, wide: 6, narrow: 9, show: 12 };
     const at = st >= 4 ? 0 : [T.warn, T.wide, T.narrow, T.show][st];
-    const next = st >= 4 ? '' : ` At ${at}: ${['a warning', 'every disguise falls, and each side learns a group of four that holds the other’s book', 'every disguise falls, and the groups narrow to two', 'both books are shown'][st]}.`;
+    const next = st >= 4 ? '' : ` At ${at}: ${['a warning', 'every disguise falls, and each side learns a group of four that holds the other’s book', 'every disguise falls, and the groups narrow to two', 'both books are revealed'][st]}.`;
     // Deduction help on: how many quiet rounds are left before the next stage.
     const left = st < 4 && deduceMode() !== 'off' ? Math.max(1, at - q) : 0;
     const say = `Pressure: ${q} quiet round${q === 1 ? '' : 's'}.${next}${left ? ` ${left} more quiet round${left === 1 ? '' : 's'} to the next stage.` : ''}`;
@@ -1555,7 +1530,7 @@
     return `<span class="brk-chip${near.player || near.enemy ? ' near' : ''}" role="img" aria-label="${esc(say)}" title="${esc(say)}">${spr(C.RULE_ICON.rout || 'r_army', '', '')}${part('player', 'You')}<span class="sep" aria-hidden="true">·</span>${part('enemy', 'Them')}</span>`;
   }
   const breachWords = bm => (bm.edge === 'goal' ? ', their back row' : bm.edge === 'guard' ? ', your back row' : '')
-    + (bm.threat ? ', a horror stands on your back row' : '') + (bm.hold ? ', your soldier stands on their back row' : '');
+    + (bm.threat ? ', a horror stands on your back row' : '') + (bm.hold ? ', your piece stands on their back row' : '');
 
   /* ---------- Deduction help (marks or odds, off by default): the hunt for their book (docs/ENDGAME_AUDIT.md 9) ----------
    * From your own view and your own pencil marks only (Deduce on Engine.viewFor(g, 'player')), drawn as board marks. */
@@ -2011,7 +1986,7 @@
     if (ev.eyeSeen && ev.eyeSeen.length) add(`The Eye in the Wall sees your ${ev.eyeSeen.map(name).join(' and ')}.`);
     const boss = (run && run.fight && run.fight.boss) || (ui.lastFight && ui.lastFight.boss);
     const know = Array.isArray(ev.called) && ev.called.length > 1 ? 'them' : 'it';
-    if (ev.called) add(ev.climbed ? 'The Climber exposes your Lullaby.'
+    if (ev.called) add(ev.climbed ? 'The Climber reveals your book.'
       : boss === 'sleeper' ? `The Sleeper dreams your ${name(ev.called)} true: the horrors know ${know} now.`
       : boss === 'unpicker' ? `The Unpicker pulls a thread, and your ${name(ev.called)} ${know === 'it' ? 'comes' : 'come'} undone before the horrors.`
       : boss === 'mourner' ? `The Mourner turns her face to you, and knows your ${name(ev.called)} now.`
@@ -2019,7 +1994,7 @@
     const lamp = boss === 'mothmother' ? 'The moths go round with their lamp' : boss === 'mare' ? 'The Mare opens its eyes in the dark' : 'The Watchman’s lamp goes round';
     if (ev.lamped && ev.lamped.length) add(`${lamp}, and it finds your ${ev.lamped.map(name).join(' and ')}.`);
     else if (ev.lamped) add(`${lamp}, and finds nothing of yours still hidden.`, 'other');
-    if (ev.pursued) add(`The master’s pursuit exposes your ${name(ev.pursued)}.`);
+    if (ev.pursued) add(`The master’s pursuit reveals your ${name(ev.pursued)}.`);
     if (ev.followed && ev.followed !== ev.pursued) add(`The Follower comes on a step behind, and the horrors know your ${name(ev.followed)} now.`);
     if (ev.moths) add(`Moths come to the light, and they settle on your ${name(ev.moths)}.`);
     if (ev.litCorner) { const q = byId(ev.litCorner); add(`A candle at the corner of your chalk shows it: ${q ? articleFor(nm('enemy', q.type)) + ' ' + pl('enemy', q.type) : 'a horror'}.`); }
@@ -3294,7 +3269,7 @@
     for (const n of ev.notes) {
       const p = byId(n.id);
       if (n.kind !== 'maskBroken' || n.why === 'fight' || !p || p.owner !== 'player') continue;
-      items.push(line(n.why === 'move' ? `Your ${nm('player', p.type)} moved in a way its disguise couldn’t, and the disguise is gone.` : 'The horrors have seen the real thing: your disguise is exposed.', 'reveal', 'bad'));
+      items.push(line(n.why === 'move' ? `Your ${nm('player', p.type)} moved in a way its disguise couldn’t, and the disguise is gone.` : 'The horrors have seen the real thing: your disguise is revealed.', 'reveal', 'bad'));
     }
     if (ev.ambush) items.push(line(`Ambush! +${ev.ambush.silver} silver${ev.ambush.sanity ? `, +${ev.ambush.sanity} sanity` : ''}.`, 'other', 'good'));
     if (ev.deathSilver) items.push(line(`+${ev.deathSilver} silver for the fallen.`, 'other'));
@@ -4832,13 +4807,13 @@
     if (/^(Awake,|Wakes)/.test(x)) return x.split(':')[0].replace(/^Awake,/, 'Wakes');
     if (/^Asleep:/.test(x)) return 'While asleep';
     if (/^Its waking costs/.test(x)) return 'Sanity cost of waking';
-    if (/^Take its Volume by turn/.test(x)) return 'Turn ' + (x.match(/turn (\d+)/)?.[1] || '') + ' deadline';
+    if (/^Take its (Volume|book) by turn/.test(x)) return 'Turn ' + (x.match(/turn (\d+)/)?.[1] || '') + ' deadline';
     const periodic = x.match(/^Every (\d+\w*) turn/);
     if (periodic) {
       const effect = /comes back/.test(x) ? 'Resurrection' : /swap places/.test(x) ? 'Shuffle' : /lamp/.test(x) ? 'Lamp reveal' : /moved last/.test(x) ? 'Last mover revealed' : 'Reveal';
       return effect + ' · ' + periodic[1] + ' turn';
     }
-    if (/^Its Volume starts/.test(x)) return 'Guarded Volume';
+    if (/^Its (Volume|book) starts/.test(x)) return 'Guarded book';
     if (/^Its host copies/.test(x)) return 'Mirror army';
     if (/^Each time you lose sanity/.test(x)) return 'Grief reveals';
     if (/teaches it one of your pieces/.test(x)) return 'Relics feed grief';
@@ -4849,7 +4824,7 @@
     if (/win tied fights when they attack beside/.test(x)) return 'Pack tactics';
     if (/^Its .*win tied fights\./.test(x)) return 'Elite ties';
     if (/tunnel under/.test(x)) return 'Tunneling';
-    if (/^Its .*destroy your .*when they attack first/.test(x)) return 'Assassin advantage';
+    if (/^Its .*destroy your .*when they attack first/.test(x)) return 'First strike';
     if (/^Its disguises past/.test(x)) return 'Disguise cost';
     if (/^It starts the fight knowing/.test(x)) return 'Two known faces';
     const named = x.match(/^([^:.]{1,48}): /);
@@ -4916,8 +4891,6 @@
       <aside class="side">
         <section class="box">
           <div class="insp-head"><span class="tile foe">${spr(boss.sprite, '', '☠')}</span><div><h3>${esc(boss.name)}</h3></div></div>
-          <p class="unit-lore master-lore">${esc(boss.lore || '')}</p>
-          <details class="floor-history"><summary>About this floor</summary><p class="unit-lore floor-lore">${esc(A.intro)}</p></details>
           <details class="master-rules" open><summary>Master &amp; floor rules</summary>
             <div class="map-rule-heading">Master</div><ul class="map-rule-chips">${(() => { const ords = Run.masterPlan(run, run.act).ordeals; return Run.masterRules(run, run.act).map(x => {
               const o = /^Ordeal: /.test(x) && ords.find(k => !k.sealed && x.indexOf(C.ORDEALS[k.id].name + '.') === 8);
@@ -4926,6 +4899,8 @@
             <div class="map-rule-heading">Floor</div><ul class="map-rule-chips">${mapFloorRules(run.act)}</ul>
             ${Run.terrorsHeld(run).length ? '<div class="map-rule-heading">Terrors</div><ul class="map-rule-chips">' + Run.terrorsHeld(run).map(t => mapRuleChip(t.name, t.line)).join('') + '</ul>' : ''}
           </details>
+          <p class="unit-lore master-lore">${esc(boss.lore || '')}</p>
+          <details class="floor-history"><summary>About this floor</summary><p class="unit-lore floor-lore">${esc(A.intro)}</p></details>
         </section>
         ${boonBox()}
         ${came.length ? `<section class="box"><p class="amb" style="margin:0">Came down the stair: ${came.map(u => `<span data-tip="unit:${u.uid}" tabindex="0" class="tip-word">${esc(pl('player', u.type))}</span>`).join(', ')}.</p></section>` : ''}
@@ -4948,7 +4923,7 @@
       if (b.kind === 'relic') return head + 'a relic, free';
       if (b.kind === 'covenant') return head + 'a mutation for this floor';
       if (b.kind === 'plan') return head + 'change a room of this floor';
-      if (b.kind === 'lesson') { const u = run.army.find(x => x.uid === b.uid); return head + `${u ? esc(Run.roleName(u)) : 'a soldier'} may learn an ability`; }
+      if (b.kind === 'lesson') { const u = run.army.find(x => x.uid === b.uid); return head + `${u ? esc(Run.roleName(u)) : 'a piece'} may learn an ability`; }
       const u = run.army.find(x => x.uid === b.uid);
       return head + `${u ? esc(Run.roleName(u)) : 'a recruit'} may take a mutation`;
     };
@@ -4967,7 +4942,7 @@
   const armyView = () => ui.armyView ||= { filter: 'all', compare: false, units: [], scroll: 0 };
   function armyAbilities(u, details) {
     const learned = quirkChips(u.quirks);
-    return details ? loreLine(u.admitted ? 'enemy' : 'player', u.type, u) + rulesList(u.admitted ? 'enemy' : 'player', u.type, u.quirks) + learned : learned;
+    return details ? rulesList(u.admitted ? 'enemy' : 'player', u.type, u.quirks) + learned + loreLine(u.admitted ? 'enemy' : 'player', u.type, u) : learned;
   }
   function armyComparison(units, status) {
     const slot = u => `<section class="army-compare-unit"><h4>${esc(Run.roleName(u))} <span class="muted">${esc(rankOf(u.type))}</span></h4>
@@ -5014,7 +4989,7 @@
     }
     const groups = Array.from(sorted, ([t, us]) => {
       return `<section class="box army-type"><div class="insp-head"><span class="tile you">${unitSpr('player', t)}</span><div><h3>${esc(nm('player', t))} <span class="rank-tag">${esc(rankOf(t))}</span></h3><span class="muted">${us.length} in your party</span></div></div>
-        ${loreLine('player', t)}${rulesList('player', t)}
+        ${rulesList('player', t)}${loreLine('player', t)}
         <div class="army-units">${us.map(u => {
           const selected = view.units.includes(u.uid), tag = view.compare ? 'button' : 'div';
           const attrs = view.compare ? `type="button" data-act="army-compare-unit" data-id="${u.uid}" aria-pressed="${selected}"` : 'tabindex="0"';
@@ -5024,7 +4999,7 @@
             ${abilities ? `<span class="q-line">${abilities}</span>` : ''}</span></${tag}>`;
         }).join('')}</div></section>`;
     }).join('');
-    const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3>${relicLore(r)}${relicEffect(id)}${relicHeld(id)}${relicNotes(id)}</article>`; }).join('')
+    const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3>${relicEffect(id)}${relicHeld(id)}${relicNotes(id)}${relicLore(r)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     const compare = view.units.map(id => run.army.find(u => u.uid === id)).filter(Boolean);
     const where = (ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map').toLowerCase();
@@ -5296,8 +5271,9 @@
     const terror = held.length ? `<section class="rif-terror"><h3>Terror ${run.terror}</h3><ul>${held.map(t => `<li><b>${esc(t.name)}.</b> ${esc(t.line)}</li>`).join('')}</ul></section>` : '';
     return `<h2 id="fight-rules-heading">Rules in force</h2><section class="rules-in-force" aria-label="Rules in force">${col('Yours', R.yours, 'Only the usual rules.')}${col('Theirs', R.theirs, 'Only the usual rules.')}</section>${terror}${combatBox(g, f)}${mindBox(g, f)}`;
   }
-  /* Fight rules' "The turn and the field" (docs/COMBAT.md): the combat rules this fight plays, as both views print them
-   * (the side mods), its battlefield condition first. A fight with none of them plays the classic rules. */
+  /* Fight rules' "This fight" (docs/COMBAT.md): the fight's battlefield condition and objective, each in full, then the
+   * usual turn rules in one row of names, each name opening its rule (docs/GLOSSARY.md 3: How to play explains them).
+   * A fight with none of them plays the classic rules. */
   const COMBAT_TURN = ['coord', 'endTurn', 'support', 'swap', 'exploit', 'decline', 'probe', 'pressure', 'forwardDeploy'];
   const COMBAT_HELD = { endTurn: 'coord', decline: 'exploit' };
   function combatBox(g, f) {
@@ -5306,22 +5282,23 @@
     // Combat rules (the objectives): the Breach or the Breaking, listed with the battlefield conditions when the fight holds one.
     const objs = OBJECTIVE_IDS.filter(id => g.mods.enemy[id] || g.mods.player[id]);
     if (!rules.length && !conds.length && !objs.length) return '';
+    const split = id => { const t = C.RULE_TIPS[id] || '', at = t.indexOf(': '); return at > 0 ? [t.slice(0, at), t.charAt(at + 2).toUpperCase() + t.slice(at + 3)] : [C.RULE_NAMES[id] || id, t]; };
     const li = (id, cls) => {
-      const t = C.RULE_TIPS[id] || '', at = t.indexOf(': ');
-      const body = at > 0 ? `<b>${esc(t.slice(0, at))}.</b> ${glossaryText(t.charAt(at + 2).toUpperCase() + t.slice(at + 3))}` : `<b>${esc(C.RULE_NAMES[id] || id)}.</b> ${glossaryText(t)}`;
+      const [name, text] = split(id);
       // A condition carries its own mark from the board; an objective its rule's plaque.
       const icon = cls === 'rif-cond' ? `<span class="howto-mark${id === 'manuscript' ? ' manu' : ''}" aria-hidden="true"></span>` : `<span class="rep-icon">${spr(C.RULE_ICON[id] || 'i_star', '', '◆')}</span>`;
-      return `<li class="${cls}">${icon}<span>${body}</span></li>`;
+      return `<li class="${cls}">${icon}<span><b>${esc(name)}.</b> ${glossaryText(text)}</span></li>`;
     };
-    const none = f.kind === 'boss' ? 'A master’s fight has its ordeal instead of a battlefield condition.' : 'This fight has no battlefield condition.';
-    return `<section class="rif-combat" aria-label="The turn and the field"><h3>The turn and the field</h3>
-      ${conds.length ? `<ul>${conds.map(id => li(id, 'rif-cond')).join('')}</ul>` : `<p class="muted">${esc(none)}</p>`}
+    const chip = id => { const [name, text] = split(id); return abilityWord(name, text, 'intrinsic'); };
+    return `<section class="rif-combat" aria-label="This fight"><h3>This fight</h3>
+      ${conds.length ? `<ul>${conds.map(id => li(id, 'rif-cond')).join('')}</ul>` : ''}
       ${objs.length ? `<ul class="rif-objs">${objs.map(id => li(id, 'rif-obj')).join('')}</ul>` : ''}
-      ${rules.length ? `<ul>${rules.map(id => li(id, 'rif-rule')).join('')}</ul>` : ''}</section>`;
+      ${!conds.length && !objs.length ? `<p class="muted">${esc(f.kind === 'boss' ? 'The master’s ordeal instead of a battlefield condition.' : 'No battlefield condition or objective.')}</p>` : ''}
+      ${rules.length ? `<div class="rif-usual"><span class="rif-usual-h">The usual rules</span><div class="q-list">${rules.map(chip).join('')}</div></div>` : ''}</section>`;
   }
   /* Fight rules' "Your mind" (docs/SANITY.md 14): what this fight costs your sanity, in a descent only. */
   const MIND_WORD = { lucid: 'Lucid', steady: 'Steady', shaken: 'Shaken', broken: 'Broken' };
-  const MIND_SAY = { lucid: 'Three quarters of your limit or more.', steady: 'Nothing special.', shaken: 'One of your pieces starts each fight face up.', broken: 'Pieces start face up and every loss in a fight shows one more; no Steel.' };
+  const MIND_SAY = { lucid: 'Three quarters of your limit or more.', steady: 'Nothing special.', shaken: 'One of your pieces starts each fight revealed.', broken: 'Pieces start revealed and every loss in a fight reveals one more; no Steel.' };
   function mindLines(g, f) {
     if (!run || run.mode !== 'run') return [];
     const P = Run.startOf(run) || {}, R = (P.run && P.run.toll) || null, fx = Run.effects(run).run;
@@ -5331,20 +5308,18 @@
     const kinds = list => and(list.filter((t, i) => list.indexOf(t) === i).map(t => C.plural('player', t)));
     if (R && R.free) reading = ` Your ${kinds(R.free)} cost nothing; the rest cost ${R.staff === 2 ? 'double' : R.staff + ' times as much'}.`;
     else if ((P.animals || []).length || (P.machines || []).length) reading = ` Your ${kinds((P.animals || []).concat(P.machines || []))} cost half, rounded down.`;
-    out.push({ name: 'The toll', icon: 'i_skull', text: `Each piece of yours that falls costs sanity: ${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3, 4 or 5, ${C.SANITY.toll.warlord} for a 6 or 7; traps nothing.${reading}${fx.tideDue ? ' The tide takes it when the fight ends, for each piece still down; each fallen Offering pays the dearest other.' : ''}` });
-    if (field) {
-      // Soldiers fallen, each once; the near-destruction line; the victory's own sanity (docs/SANITY.md 23).
-      const near = Math.max(2, Math.ceil(field * C.SANITY.nearRout));
-      const nearSay = near <= L.h ? ` ${near} of ${field} fallen routs the fight.` : '';
-      const fallen = f.falls != null ? ` Fallen so far: ${Run.casualtiesOf(f)} (each soldier once).` : '';
-      out.push({ name: 'The rout', icon: 'i_skull', text: `Past ${L.q} fallen, +${C.SANITY.rout.quarter} each; past ${L.h}, +${C.SANITY.rout.half}.${fallen}${nearSay} A win gives back ${C.SANITY.victory}; with ${L.few} or fewer fallen, ${C.SANITY.rollCall.few} more, with none ${C.SANITY.rollCall.clean} more.` });
-    }
+    // The toll and the rout in one line: what a fall costs, and what passing each line adds (docs/SANITY.md 23).
+    const rout = field ? ` Past ${L.q} fallen, +${C.SANITY.rout.quarter} each; past ${L.h}, +${C.SANITY.rout.half}.` : '';
+    out.push({ name: 'Falls', icon: 'i_skull', text: `A fall of yours costs ${C.SANITY.toll.runner} sanity (ranks 1 and 2), ${C.SANITY.toll.sapper} (3 to 5) or ${C.SANITY.toll.warlord} (6 and 7); a trap nothing.${reading}${rout}${fx.tideDue ? ' Paid as the fight ends, for each piece still down.' : ''}${f.falls != null ? ` Fallen so far: ${Run.casualtiesOf(f)}.` : ''}` });
+    if (field) out.push({ name: 'A win', icon: 'i_sanity', text: `Gives back ${C.SANITY.victory} sanity; ${C.SANITY.rollCall.few} more with ${L.few} or fewer fallen, ${C.SANITY.rollCall.clean} more with none.` });
     const n = g && g.pieces ? g.pieces.filter(p => p.owner === 'enemy' && p.alive && p.type === 'seer').length : 0;
-    if (n) out.push({ name: C.plural('enemy', 'seer'), art: unitSpr('enemy', 'seer'), text: `${n === 1 ? 'Their Listener stands' : `${n} of their Listeners stand`}: every fall of yours costs ${C.listenerCharge(n)} more.` });
+    if (n) out.push({ name: C.plural('enemy', 'seer'), art: unitSpr('enemy', 'seer'), text: `While ${n === 1 ? 'it stands' : `${n} stand`}, every fall of yours costs ${C.listenerCharge(n)} more.` });
     const pm = (g && g.mods && g.mods.player) || {};
-    if (pm.stare || f.lineup) out.push({ name: 'The stare', icon: 'i_stare', text: pm.mirror ? 'Your Hand Mirror shuts the Eyes and the Cyclops: they do not stare.' : `As each of your turns ends, each open Eye with a piece of yours beside it${C.SANITY.stareMoved ? ' that moved this turn' : ''} costs ${C.SANITY.stare}, and so does a shown Cyclops.` });
+    // The stare: the floor's own line names the Eyes' (Theirs); here only what it adds: the Cyclops, or the Mirror.
+    const cyclops = !!(g && g.pieces && g.pieces.some(p => p.owner === 'enemy' && p.alive && p.type === 'warlord'));
+    if ((pm.stare || f.lineup) && (pm.mirror || cyclops)) out.push({ name: 'The stare', icon: 'i_stare', text: pm.mirror ? 'Your Hand Mirror shuts the Eyes and the Cyclops.' : `A revealed ${C.name('enemy', 'warlord')} stares as an Eye does: ${C.SANITY.stare} sanity as your turn ends, while a piece of yours${C.SANITY.stareMoved ? ' that moved' : ''} stands beside it.` });
     const mind = Run.mindOf(run);
-    const say = { lucid: `At three quarters of your limit or more (and at least ${C.SANITY.lucidMin}).`, steady: 'Nothing special.', shaken: 'Under a quarter of your limit: one of your pieces starts each fight face up.', broken: `At zero: ${C.SANITY.brokenShown} of your pieces start each fight face up, and each further loss in a fight shows one more (one a turn at most). Any sanity regained lifts it.` };
+    const say = { lucid: 'Your first reading costs one less.', steady: 'Nothing special.', shaken: 'One of your pieces starts the fight revealed.', broken: `${C.SANITY.brokenShown} of your pieces start revealed, each further loss reveals one more, and there is no Steel.` };
     out.push({ name: `Your mind: ${MIND_WORD[mind]}`, icon: mind === 'broken' ? 'i_fear' : 'i_sanity', text: say[mind] });
     for (const [id, count] of Object.entries(C.relicCounts(run.pacts || []))) {
       const item = C.PACTS[id];
@@ -5357,8 +5332,8 @@
       out.push({ name: 'Bargain', icon: 'i_bargain_trade', text });
     }
     if (run.ritebook && run.ritebook.length) out.push({ name: run.startId === 'order' ? 'Tide-Book' : 'Rites', icon: 'n_reading',
-      text: run.startId === 'order' ? 'Read two different rites with V. They stay in the Tide-Book, and the first reading while Lucid costs one less.' : 'Open your book with V. The first reading while Lucid costs one less.' });
-    if (f.kind === 'boss' && f.wake) out.push({ name: 'Its wake', icon: 'i_wake', text: `When it wakes you lose ${C.SANITY.wake[Math.max(0, Math.min(5, run.act - 1))]} sanity. Destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.` });
+      text: run.startId === 'order' ? 'Read two different rites with V; they stay in the Tide-Book.' : 'Read a rite with V.' });
+    if (f.kind === 'boss' && f.wake) out.push({ name: 'Its wake', icon: 'i_wake', text: `Its waking costs ${C.SANITY.wake[Math.max(0, Math.min(5, run.act - 1))]} sanity. Destroyed asleep, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.` });
     return out;
   }
   function mindBox(g, f) {
@@ -5458,7 +5433,7 @@
     const vault = g.phase === 'battle' || g.phase === 'over' ? (Engine.vaultOf && Engine.vaultOf(g)) : null;
     const sea = r => !!(vault && vault.flooded.indexOf(r) >= 0), rippled = r => !!(vault && g.phase === 'battle' && vault.warned.indexOf(r) >= 0);
     const habits = {};
-    if (g.phase === 'deploy' && g.mods.player.ord_oldHabits && ordealsOn(g).some(o => o.id === 'oldHabits')) for (const e of g.oldSetup || []) habits[e.r + ',' + e.c] = { k: e.k, title: e.k.charAt(0) === 'r' ? 'rank ' + e.k.slice(1) : e.k === 'mine' ? 'a trap' : 'your Lullaby' };
+    if (g.phase === 'deploy' && g.mods.player.ord_oldHabits && ordealsOn(g).some(o => o.id === 'oldHabits')) for (const e of g.oldSetup || []) habits[e.r + ',' + e.c] = { k: e.k, title: e.k.charAt(0) === 'r' ? 'rank ' + e.k.slice(1) : e.k === 'mine' ? 'a trap' : 'your book' };
     // An Eye is drawn shut under the Hand Mirror (while it is not turned), and once a turned Eye has seen.
     const turner = Engine.eyesTurner(g), open = Engine.openEyes(g);
     const eyeShut = (r, c) => turner ? !open.some(([er, ec]) => er === r && ec === c) : !!g.mods.player.mirror;
@@ -5550,7 +5525,7 @@
         if (lake && (g.burrow || []).some(([br, bc]) => br === r && bc === c)) inner += `<span class="mouth shelf" title="${!Engine.mouthJoined(g, r, c) ? 'A mouth. It opens when the second is cut.' : 'A mouth of the burrow. Stepping in comes out beside the other. Either side may.'}">${spr('x_mouth', '', '')}</span>`;
         if (!lake && rippled(r)) inner += `<span class="ripple" title="The sea takes this row at ${vault.next} losses">${spr('mk_ripple', '', '')}</span>`;
         // Candles for the Dead: a candle stub where a horror fell (public).
-        if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are shown">${spr('mk_candle', '', '')}</span>`;
+        if (candles.some(x => x[0] === r && x[1] === c)) inner += `<span class="candle" title="A candle: your pieces on or beside it are revealed">${spr('mk_candle', '', '')}</span>`;
         // Combat rules: the Forbidden Manuscript's square, a passage of the Shifting Shelves (public).
         const fmk = marks[r + ',' + c];
         const bm = bmarks[r + ',' + c];
@@ -5884,7 +5859,7 @@
         const debt = g.mods.player.maskDebt, free = Math.max(0, masks - used), owed = Engine.masksOwed(g, 'player');
         const p = ui.maskFor && byId(ui.maskFor);
         disguisePrompt = p ? 'Choose the rank this piece will appear to be.' : 'Choose a piece to disguise.';
-        if (debt) disguisePrompt += free ? ` ${free} free before a disguise exposes another piece.` : owed ? ` ${owed} of your pieces will be shown.` : ' Another disguise exposes one of your other pieces.';
+        if (debt) disguisePrompt += free ? ` ${free} free before a disguise reveals another piece.` : owed ? ` ${owed} of your pieces will be revealed.` : ' Another disguise reveals one of your other pieces.';
         if (p) {
           // Never the book's face, but under the Wreckers’ False Light a trap may wear it (Engine.canMask has the last word).
           const types = TYPES.filter(t => g.armies.player[t] && t !== p.type && (t !== 'banner' || (p.type === 'mine' && g.mods.player.falseColors)));
@@ -5961,7 +5936,7 @@
         const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
         const one = !!(sel && sel.owner === 'player' && INFO[sel.type] && INFO[sel.type].mover && INFO[sel.type].rank === 1);
         const on = one && Engine.crowned(g, sel);
-        actions.push(fightAction('falseKing', on ? 'Uncrown' : 'Crown', { icon: 'r_false_king', key: 'T', pressed: !!on, disabled: !one, why: one ? '' : 'Select one of your rank 1 soldiers to crown it.' }));
+        actions.push(fightAction('falseKing', on ? 'Uncrown' : 'Crown', { icon: 'r_false_king', key: 'T', pressed: !!on, disabled: !one, why: one ? '' : 'Select one of your rank 1 pieces to crown it.' }));
       }
       // The Poacher's Glove (P, js/catalog-relics.js): choose the selected trap, or let it go.
       if (g.mods.player.poachersGlove) {
@@ -5978,7 +5953,7 @@
         const ok = !!(sel && sel.owner === 'player' && INFO[sel.type] && INFO[sel.type].mover);
         const ids = (g.memo && g.memo.player && g.memo.player[id] && g.memo.player[id].ids) || [];
         const on = ok && ids.indexOf(sel.id) >= 0;
-        actions.push(fightAction(id, on ? off1 : on1, { icon, key, pressed: !!on, disabled: !ok, why: ok ? '' : 'Select one of your soldiers to choose it.' }));
+        actions.push(fightAction(id, on ? off1 : on1, { icon, key, pressed: !!on, disabled: !ok, why: ok ? '' : 'Select one of your pieces to choose it.' }));
       }
       // The Spring-Latched Firebox (R, an evolution of the Broken Spring's): the selected engine is a furnace, or let go.
       if (g.mods.player.centralFurnace) {
@@ -5992,7 +5967,7 @@
         const sel = ui.deploySel && Engine.pieceAt(g, ui.deploySel.r, ui.deploySel.c);
         const ok = !!(sel && sel.owner === 'player' && INFO[sel.type] && INFO[sel.type].mover);
         const pair = ok && Engine.reliquaryOf(g, 'player').pairs.find(x => x.at === sel.id);
-        actions.push(fightAction('reliquary', pair ? C.RULE_NAMES[pair.key] || pair.key : 'Reliquary', { icon: 'r_reliquary_flesh', key: 'Z', pressed: !!pair, disabled: !ok, why: ok ? 'Lay a rank relic on this soldier: twice for it, nothing for the rest.' : 'Select one of your soldiers to lay a relic on it.' }));
+        actions.push(fightAction('reliquary', pair ? C.RULE_NAMES[pair.key] || pair.key : 'Reliquary', { icon: 'r_reliquary_flesh', key: 'Z', pressed: !!pair, disabled: !ok, why: ok ? 'Lay a rank relic on this piece: twice for it, nothing for the rest.' : 'Select one of your pieces to lay a relic on it.' }));
       }
       // The Speaker’s Gavel (L, js/catalog-relics.js): the motion cycles through its three offers.
       const motion = g.mods.player.parliamentFools && g.memo && g.memo.player && g.memo.player.parliament;
@@ -6041,7 +6016,7 @@
           const active = ui.pairMode === A.id, can = myTurn && Engine.canAction(g, 'player', A.id);
           acts.push(fightAction('pair', C.RULE_NAMES[A.id] || A.id, { id: A.id, icon: C.RULE_ICON[A.id] || 'i_star', key, preferred: A.id === 'probe',
             active, pressed: active, disabled: !can && !active, uses: A.id === 'swap' ? null : uses[A.id] || 0, prompt: pairPrompt(A.id),
-            why: A.id === 'parleyFlag' ? 'Show one of your hidden soldiers; learn how a hidden horror beside it compares with it.'
+            why: A.id === 'parleyFlag' ? 'Reveal one of your hidden pieces; learn how a hidden horror beside it compares with it.'
               : A.id === 'rentBook' ? 'Swap two of their pieces that stand side by side. Earned for every 2 they lose.' : undefined }));
           continue;
         }
@@ -6154,7 +6129,7 @@
           // The Many-Pupilled Glass Eye (the revised catalog): one look at every hidden horror mover, for its sanity.
           const why = run.mode === 'run' ? Run.omniscientWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
-            cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Show every hidden horror mover.' }));
+            cost: run.mode === 'run' ? `${Run.omniscientPrice(run)} sanity` : '', why: why || 'Reveal every hidden horror mover.' }));
         } else if (ARTEFACT_SAYS[A.id]) {
           // The Smoked Mirror (a Dig artefact): the row of the horrors' Volume, for its sanity. The accessions' looks and
           // shuffles (the Shelf-Mark, the Lamp, the Follower's Glass, the Stack Key) are used the same way, at once.
@@ -6168,12 +6143,12 @@
           const why = run.mode === 'run' ? Run.delusionWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
             uses: Engine.usesLeft(g, 'player', A.id), cost: run.mode === 'run' ? `${Run.delusionPrice(run)} sanity` : '',
-            why: why || 'Strap down every shown horror with two of your soldiers beside it, until its army loses another piece.' }));
+            why: why || 'Strap down every revealed horror with two of your pieces beside it, until its army loses another piece.' }));
         } else if (A.id === 'otherVoice') {
           // The Night-Ward Speaking Tube (the revised catalog): one more move or attack, for its sanity.
           const why = run.mode === 'run' ? Run.otherVoiceWhy(run) : (Engine.canAction(g, 'player', A.id) ? null : 'Not now.');
           acts.push(fightAction('action', C.RULE_NAMES[A.id], { id: A.id, icon: C.RULE_ICON[A.id], key, disabled: !(myTurn && !why),
-            cost: run.mode === 'run' ? `${Run.OTHER_VOICE} sanity` : '', why: why || 'One more move or attack by any soldier.' }));
+            cost: run.mode === 'run' ? `${Run.OTHER_VOICE} sanity` : '', why: why || 'One more move or attack by any piece.' }));
         } else if (A.id === 'movingEarth') {
           // The Pencilled Plan (the revised catalog, batch I2): each kept move of the earth, used on the board.
           const left = Engine.earthOf(g, 'player').banked, can = myTurn && Engine.canAction(g, 'player', A.id) && earthTargets().length > 0;
@@ -6190,9 +6165,9 @@
           const asking = !!(t && ui.exchangeAsk);
           acts.push(fightAction('exchange', asking ? `Give up ${nm('player', giveU ? giveU.type : 'runner')}?` : t ? `Exchange for ${nm('player', fallen.type)}` : 'Exchange', {
             icon: C.RULE_ICON[A.id], key, active: asking, pressed: asking, disabled: !t, uses: Engine.usesLeft(g, 'player', A.id),
-            why: t ? `Your reserve ${nm('player', giveU ? giveU.type : 'runner')} leaves your roster for good; your fallen ${nm('player', fallen.type)} rises.${asking ? ' Press again to confirm.' : ''}` : 'No fallen soldier a reserve soldier can pay for.',
+            why: t ? `Your reserve ${nm('player', giveU ? giveU.type : 'runner')} leaves your roster for good; your fallen ${nm('player', fallen.type)} rises.${asking ? ' Press again to confirm.' : ''}` : 'No fallen piece a reserve piece can pay for.',
           }));
-          if (ts.length > 1) acts.push(fightAction('exchange-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another fallen soldier, or another reserve soldier to give.' }));
+          if (ts.length > 1) acts.push(fightAction('exchange-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another fallen piece, or another reserve piece to give.' }));
         } else if (A.id === 'bostonCallingCard') {
           // The Boston Calling Card (the revised catalog): a disguise given back, put on a hidden soldier; Another cycles.
           const ts = myTurn && Engine.canAction(g, 'player', A.id) ? Engine.ACTIONS.bostonCallingCard.targets(Engine.viewFor(g, 'player'), 'player') : [];
@@ -6200,9 +6175,9 @@
           const who = t && byId(t.at), left = Engine.callingCardFaces(g, 'player');
           acts.push(fightAction('callingcard', t ? `Disguise as ${nm('player', t.face)}` : 'Disguise', {
             icon: C.RULE_ICON[A.id], key, disabled: !t, uses: left,
-            why: t ? `Your hidden ${nm('player', who.type)} shows the horrors a ${nm('player', t.face)}.` : left ? 'No hidden soldier can wear a face the army could show.' : 'No disguise to put on.',
+            why: t ? `Your hidden ${nm('player', who.type)} shows the horrors a ${nm('player', t.face)}.` : left ? 'No hidden piece can wear a face the army could show.' : 'No disguise to put on.',
           }));
-          if (ts.length > 1) acts.push(fightAction('callingcard-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another soldier, or another face.' }));
+          if (ts.length > 1) acts.push(fightAction('callingcard-pick', 'Another', { icon: C.RULE_ICON[A.id], why: 'Choose another piece, or another face.' }));
         } else if (A.id === 'buyoff') {
           const why = run.mode === 'run' ? Run.buyoffWhy(run) : (Engine.canAction(g, 'player', 'buyoff') ? null : 'Not now.');
           const can = myTurn && !why;
@@ -6214,7 +6189,7 @@
           }));
           // The chosen dead (a flag): the Raise takes the strongest by default; Another names the next fallen soldier.
           if (t && myTurn && g.mods.player.xf_raiseChoice && Run.raiseChoices(run).length > 1) {
-            acts.push(fightAction('raise-pick', 'Another', { icon: C.RULE_ICON.raise, why: 'Choose another fallen soldier to raise.' }));
+            acts.push(fightAction('raise-pick', 'Another', { icon: C.RULE_ICON.raise, why: 'Choose another fallen piece to raise.' }));
           }
         } else if (A.id !== 'raise') {
           // An action with no screen of its own yet: one target or none, used at once.
@@ -6230,7 +6205,7 @@
       const ex = g.extra && g.extra.player;
       if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `The Fallen Officer’s Sword: your ${nm('player', a.type)} moves again.`; }
       else if (ex && ex.armed && ex.src === 'breakthrough') { const z = actKeys.stay || Engine.ACTIONS.stay.key; hint = ex.thenChain ? `The Storming Ladder: step one square, or stay (${z}). The Signaller’s Flags still comes after.` : `The Storming Ladder: step one square onto an empty square, or stay (${z}).`; }
-      else if (ex && ex.armed && ex.src === 'chain') hint = 'The Signaller’s Flags: move a piece that has not moved. It may attack only a revealed horror, never the Volume.';
+      else if (ex && ex.armed && ex.src === 'chain') hint = 'The Signaller’s Flags: move a piece that has not moved. It may attack only a revealed horror, never a book.';
       // Combat rules: the follow-ups of Exploitation and the Forbidden Manuscript.
       else if (ex && ex.armed && ex.src === 'exploit') hint = `Exploitation: another piece may step one square, without attacking, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (ex && ex.armed && ex.src === 'manuscript') hint = `The Forbidden Manuscript: another piece may move at once, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
@@ -6581,7 +6556,7 @@
     return `<h2 id="fight-inspector-heading">${esc(pl('enemy', t))}</h2>
       <p>${INFO[t].mover ? `Rank ${INFO[t].rank} · ` : ''}${count} ${lineup ? 'expected' : 'standing'}${fallen ? ` · ${fallen} fallen` : ''}</p>
       ${lineup ? '' : `${named ? `<ul class="foe-found-list" aria-label="Found horrors">${named}</ul>` : ''}${unknown ? `<p>${unknown} unfound</p>` : ''}`}
-      ${loreLine('enemy', t)}${rulesList('enemy', t)}${typeRuled(t)}`;
+      ${rulesList('enemy', t)}${typeRuled(t)}${loreLine('enemy', t)}`;
   }
   function renderRoster(side) {
     const g = game(), you = side === 'player', over = g.phase === 'over', R = ROSTER[side];
@@ -6626,7 +6601,7 @@
     }
     const waiting = Math.max(0, (g.mods[side].kennel?.length || 0) - (g.memo[side].kennel?.out || 0));
     const roster = you ? groups : compactEnemyRoster(groups, ranks);
-    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all shown' : up.filter(p => p.revealed).length + ' ' + R.seen}${!over && waiting ? ' · ' + waiting + ' reinforcing' : ''}${rout}</small></div>${roster}</section>`;
+    return `<section class="armycol ${R.cls}" aria-label="${R.label}"><div class="armycol-head"><b>${R.head}</b><small>${up.length} standing · ${!you && over ? 'all revealed' : up.filter(p => p.revealed).length + ' ' + R.seen}${!over && waiting ? ' · ' + waiting + ' reinforcing' : ''}${rout}</small></div>${roster}</section>`;
   }
   /* ---------- Reward, recruit, shop, camp, event, over ---------- */
   // A piece's sprite with what is done to it (the slate of Teach, the coats of Retrain) in the corner.
@@ -6661,11 +6636,12 @@
       art = rankedArt(o.type, o);
       title = o.specialist && C.SPECIALISTS[o.specialist] ? `${C.SPECIALISTS[o.specialist].label} (${rankOf(o.type)})` : pieceLabel('player', o);
       text = '';
-      extra = loreLine('player', o.type, o) + rulesList('player', o.type, o.quirks);
+      extra = rulesList('player', o.type, o.quirks);
       const q = (o.quirks || []).find(q => !C.WATCH_TRAPS.includes(q));
       rarity = o.rarity || (q ? TIER_RARITY[C.QUIRKS[q].tier || 1] : null);
       head = cardHead(o.changed ? 'the Changed' : o.slot === 'specialist' ? 'specialist' : 'piece', rarity, o.loyalty ? o.loyalty + ' silver' : o.parts ? o.parts + ' parts' : o.sanity ? o.sanity + ' sanity' : null);
       if (o.quirks && o.quirks.length) extra += quirkLines(o.quirks);
+      extra += loreLine('player', o.type, o);
     }
     else if (o.kind === 'relic' && o.evolution) {
       const base = C.RELICS[C.RELICS[o.choices[0].id].evolution];
@@ -6680,15 +6656,15 @@
       const r = C.RELICS[o.id]; art = spr(r.icon, '', '◆'); title = r.name; text = r.text;
       rarity = r.rarity === 'provision' ? null : RARITY_WORD[r.rarity] ? r.rarity : 'common';
       head = rarity ? cardHead('relic', rarity) : cardHead('provision');
-      extra = relicLore(r);
       if (!sold) extra += relicOffered(o.id) + relicNotes(o.id);
+      extra += relicLore(r);
       if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
       const alt = action === 'reward' && !sold ? Run.collectList(run, o.id) : [];
       if (alt.length) choices = [{ i: 0, label: 'Take it', why: null }].concat(alt.map((id, k) => ({ i: k + 1, label: `Another ${C.RELICS[id].name}`, why: null })));
     }
     else if (o.kind === 'teach' && o.targeted) {
-      art = spr('i_teach', '', '+'); title = o.mutation ? 'Choose a soldier to mutate' : o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.lesson ? 'An inherited lesson' : o.advanced ? 'Advanced training' : 'Choose a soldier to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
-      if (o.fieldPromotion) text = 'Teach a soldier one ability at their current rank.';
+      art = spr('i_teach', '', '+'); title = o.mutation ? 'Choose a piece to mutate' : o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.lesson ? 'An inherited lesson' : o.advanced ? 'Advanced training' : 'Choose a piece to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
+      if (o.fieldPromotion) text = 'Teach a piece one ability at their current rank.';
       if (o.veteran) text = 'Promote, or keep the rank and learn an ability.';
       choices = o.choices.map((c, i) => {
         const soldier = run.army.find(x => x.uid === c.uid);
@@ -6718,7 +6694,7 @@
       const to = o.what === 'rank' ? C.PROMOTE[u.type] : u.type;
       art = rankedArt(to); title = o.what === 'rank' ? `${pl('player', u.type)} to ${pl('player', to)}` : `${o.what === 'armour' ? 'Armour' : 'Gears'}: ${pl('player', u.type)}`;
       head = cardHead('upgrade', null, '3 parts');
-      if (o.what === 'rank') extra = loreLine('player', to) + rulesList('player', to);
+      if (o.what === 'rank') extra = rulesList('player', to) + loreLine('player', to);
       else extra = abilityWord(o.what === 'armour' ? 'Armour' : 'Gears', o.what === 'armour' ? 'Wins tied fights.' : 'Moves two squares at a time.');
     }
     else if (o.kind === 'teach') {
@@ -6729,7 +6705,7 @@
     }
     else if (o.kind === 'retrain') {
       const to = C.RETRAIN[u.type];
-      art = badgeArt(to, 'i_retrain'); title = `${pl('player', u.type)} to ${pl('player', to)}`; head = cardHead('upgrade', null, 'Retrain'); extra = loreLine('player', to) + rulesList('player', to);
+      art = badgeArt(to, 'i_retrain'); title = `${pl('player', u.type)} to ${pl('player', to)}`; head = cardHead('upgrade', null, 'Retrain'); extra = rulesList('player', to) + loreLine('player', to);
     }
     else {
       // A promotion: the next rank, or a calling; where two roles are above it, a button for each.
@@ -6737,7 +6713,7 @@
       const school = (o.choices || []).findIndex(c => c.school);
       art = rankedArt(tos[0] || u.type); head = cardHead('upgrade', null, 'Promotion');
       title = tos.length > 1 ? `Promote: ${pl('player', u.type)}` : `${pl('player', u.type)} to ${pl('player', tos[0])}`;
-      if (tos.length === 1) extra = loreLine('player', tos[0]) + rulesList('player', tos[0]);
+      if (tos.length === 1) extra = rulesList('player', tos[0]) + loreLine('player', tos[0]);
       if (tos.length > 1) { extra = `<ul class="callings">${tos.map(t => `<li><b>${esc(pl('player', t))}</b> ${rulesList('player', t)}</li>`).join('')}</ul>`; choices = tos.map((t, i) => ({ i, label: pl('player', t), why: Run.offerWhy(run, o, i) })); }
       // The Schoolroom Slate: two abilities at its rank instead.
       if (school >= 0) choices = (choices || tos.map((t, i) => ({ i, label: 'Promote', why: Run.offerWhy(run, o, i) }))).concat([{ i: school, label: 'Two abilities instead', why: Run.offerWhy(run, o, school), ability: 'Keeps its rank and learns two abilities.' }]);
@@ -6783,8 +6759,8 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.passOnly ? 'Take it, or pass.' : p.draft ? 'Recruit one soldier or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
-      p.options.some(o => o.lane === 'drill') ? 'Recruit one soldier or train a member of your expedition.' : 'Recruit one soldier.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
+    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.passOnly ? 'Take it, or pass.' : p.draft ? 'Recruit one piece or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+      p.options.some(o => o.lane === 'drill') ? 'Recruit one piece or train a member of your expedition.' : 'Recruit one piece.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
       ${p.draft || p.mixedReward ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}
       ${p.victorySpoils && ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section><div class="spoils">
@@ -6854,7 +6830,7 @@
         o.choices.map(id => btn('relic:' + id, C.RELICS[id].name, 'relic:' + id)).join(''));
       if (o.kind === 'sanity') return card('Sanity', spr('i_sanity', '', ''), `${o.n} sanity`, `You hold ${run.sanity} of ${run.maxSanity}.`, btn('sanity:', `Pay ${o.n} sanity`));
       if (o.kind === 'silver') return card('Silver', spr('i_silver', '', ''), `${o.n} silver`, `You hold ${run.silver}.`, btn('silver:', `Pay ${o.n} silver`));
-      return card('A soldier', spr('i_stair', '', ''), 'A soldier sits out', 'It stays with you, but cannot be fielded on this floor.',
+      return card('A piece', spr('i_stair', '', ''), 'A piece sits out', 'It stays with you, but cannot be fielded on this floor.',
         o.choices.map(uid => run.army.find(u => u.uid === uid)).filter(Boolean).map(u => btn('soldier:' + u.uid, Run.roleName(u), 'unit:' + u.uid)).join(''));
     }).join('');
     return `<section class="screen-head"><h1>The Tithe</h1><p>The house takes its tithe at the stair: one of these, your choice (Terror 2).</p></section>
@@ -6891,7 +6867,7 @@
           <div class="card-head rb-ash"><span>${muts ? 'mutation' : 'the Changed'}</span></div>
           <span class="art draft-art">${icons}</span>
           <h3>${esc(muts ? `${names.length === 1 ? 'A mutation' : `One of ${names.length} mutations`}` : `One of ${names.length} recruits`)}</h3>
-          <p>${esc(names.join(', '))}. ${esc(muts ? 'You choose the soldier.' : C.CHANGED.text)}</p>
+          <p>${esc(names.join(', '))}. ${esc(muts ? 'You choose the piece.' : C.CHANGED.text)}</p>
           <div class="reading-controls"><button type="button" class="btn eld" data-act="read-draft" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>Choose · from ${price} sanity</button></div>
         </article>`;
       }
@@ -6922,7 +6898,7 @@
   function riteTargetTitle(t) {
     const where = p => p.alive ? Engine.squareName(game(), p.r, p.c) : 'fallen';
     const who = p => p ? `${p.owner === 'player' ? nm('player', p.type) + ' · ' : ''}${where(p)}` : '';
-    if (t.unit != null) { const u = run.army.find(x => x.uid === t.unit); return u ? `${nm('player', u.type)} · from the roster` : 'A soldier of the roster'; }
+    if (t.unit != null) { const u = run.army.find(x => x.uid === t.unit); return u ? `${nm('player', u.type)} · from the roster` : 'A piece of the roster'; }
     if (t.a && t.b && t.id === 'severedThread') return `${who(byId(t.a))} and ${who(byId(t.b))}`;
     if (t.piece && t.b) return `Give ${who(byId(t.piece))} · lift ${who(byId(t.b))}`;
     const p = byId(t.piece || t.b);
@@ -6986,8 +6962,8 @@
         ${Run.effects(run).run.trapworks ? `<article class="box card paper"><span class="art">${spr(C.RULE_ICON.layLine, '', '*')}</span><span class="kind">${run.trapParts || 0} salvage · the night stays yours</span><h3>The Trapworks</h3><p>Refit a trap: ${Object.values(Run.trapFittingsFor(run)).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} salvage.</p><button type="button" class="btn" data-act="trap-fit-pick" ${run.army.some(u => u.type === 'mine' && Object.keys(Run.trapFittingsFor(run)).some(w => !Run.trapFitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose which trap</button></article>` : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">Free · the night stays yours</span><h3>Scrap</h3><p>Break a piece up for ${Run.SCRAP_PARTS} parts. It is gone.</p><button type="button" class="btn ghost" data-act="scrap-pick">Choose who</button></article>` : ''}
         <article class="box card paper"><span class="art">${spr('i_retrain', '', '~')}</span><span class="kind">${C.SANITY.retrain} sanity · the night stays yours</span><h3>Retrain</h3><p>One 2 or 1 changes role within its rank: ${esc(pl('player', 'runner'))} and ${esc(pl('player', 'seer'))}, ${esc(pl('player', 'assassin'))} and ${esc(pl('player', 'martyr'))}. It keeps its abilities.</p>${reWhy ? `<p class="full-line">${esc(reWhy)}</p>` : ''}<button type="button" class="btn" data-act="retrain-pick" ${reWhy ? 'disabled' : ''}>Choose who</button></article>
-        ${Run.effects(run).run.laughingSaint > (run.saintUsed || 0) ? (() => { const u = run.saintOffering && run.army.find(x => x.uid === run.saintOffering); return `<article class="box card paper"><span class="art">${spr('r_laughing_saint', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Laughing Saint</h3><p>${u ? `Offered: your ${esc(C.label('player', u.type))}. If a loss would leave you no sanity, it takes this soldier instead and leaves you 5.` : 'Nothing offered. Offer a soldier: if a loss would leave you no sanity, it takes that soldier instead and leaves you 5.'}</p><button type="button" class="btn" data-act="saint-next">${u ? 'Offer another' : 'Offer a soldier'}</button>${u ? '<button type="button" class="btn ghost" data-act="saint-none">Take it back</button>' : ''}</article>`; })() : ''}
-        ${Run.effects(run).run.relicEater ? (() => { const full = Run.eatWhy(run, null, null); return `<article class="box card paper"><span class="art">${spr('r_relic_eater', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Tooth-Lidded Box</h3><p>Feed it a relic you hold: it is gone, and a soldier you choose learns three abilities.</p>${full ? `<p class="full-line">${esc(full)}</p>` : ''}<button type="button" class="btn" data-act="eat-pick" ${full || !Run.eatable(run).length ? 'disabled' : ''}>Choose a relic</button></article>`; })() : ''}
+        ${Run.effects(run).run.laughingSaint > (run.saintUsed || 0) ? (() => { const u = run.saintOffering && run.army.find(x => x.uid === run.saintOffering); return `<article class="box card paper"><span class="art">${spr('r_laughing_saint', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Laughing Saint</h3><p>${u ? `Offered: your ${esc(C.label('player', u.type))}. If a loss would leave you no sanity, it takes this piece instead and leaves you 5.` : 'Nothing offered. Offer a piece: if a loss would leave you no sanity, it takes that piece instead and leaves you 5.'}</p><button type="button" class="btn" data-act="saint-next">${u ? 'Offer another' : 'Offer a piece'}</button>${u ? '<button type="button" class="btn ghost" data-act="saint-none">Take it back</button>' : ''}</article>`; })() : ''}
+        ${Run.effects(run).run.relicEater ? (() => { const full = Run.eatWhy(run, null, null); return `<article class="box card paper"><span class="art">${spr('r_relic_eater', '', '')}</span><span class="kind">Free · the night stays yours</span><h3>The Tooth-Lidded Box</h3><p>Feed it a relic you hold: it is gone, and a piece you choose learns three abilities.</p>${full ? `<p class="full-line">${esc(full)}</p>` : ''}<button type="button" class="btn" data-act="eat-pick" ${full || !Run.eatable(run).length ? 'disabled' : ''}>Choose a relic</button></article>`; })() : ''}
         <article class="box card paper"><span class="kind">Free · the night stays yours</span><h3>Dismiss</h3><p>Send a piece home; one that has fought earns ${C.DISMISS_SILVER} silver.</p>${ui.dismissed ? `<p class="good">${esc(ui.dismissed)}</p>` : ''}<button type="button" class="btn ghost" data-act="dismiss-pick">Dismiss one</button></article>
       </div>`;
   }
@@ -7019,7 +6995,7 @@
   function renderOver() {
     const o = run.over, s = run.stats;
     const text = o.won ? 'You came back. Not everyone did, and you will never talk about what you saw. But you came back.'
-      : o.reason === 'defeat' ? 'You lost a fight, and with it the descent. The horrors keep the Lullaby until next year.'
+      : o.reason === 'defeat' ? 'You lost a fight, and with it the descent. The horrors keep your book until next year.'
       : o.reason === 'madness' ? 'Your mind gave way under the library. The party never came back up the stair.'
         : o.reason === 'army' ? 'No one is left who can fight. The fog closes over your camp.'
           : 'You turned back. The fog keeps what it took.';
@@ -7172,20 +7148,20 @@
       }).join('')}</div>`;
     } else if (modal.kind === 'read-mutation-who') {
       const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
-      body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="read-mut-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
+      body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which piece?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="read-mut-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
     } else if (modal.kind === 'boon-notes' || modal.kind === 'boon-covenant') {
       const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { kind: 'notes' }), lent = modal.kind === 'boon-covenant';
       body = `<h2>${esc(G.name)}: choose a mutation</h2><p>${esc(G.text)}</p><div class="roster">${(ch ? ch.draft : []).map(id => {
         const m = C.MUTATIONS[id];
         return `<button type="button" class="unit-chip" data-act="boon-mut" data-id="${id}">${spr(m.icon, '', '')}<span><b>${esc(m.name)}</b> · ${lent ? 'this floor' : 'free'}<br>${esc(m.text)}</span></button>`;
-      }).join('') || '<p class="muted">No soldier of yours can take these now.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+      }).join('') || '<p class="muted">No piece of yours can take these now.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-recruit' || modal.kind === 'boon-relic') {
       const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { kind: 'rite' });
       const offers = !ch ? [] : ch.kind === 'recruit' ? ch.offers : ch.draft.map(id => ({ kind: 'relic', id }));
       body = `<h2>${esc(G.name)}: choose ${ch && ch.kind === 'relic' ? 'a relic' : 'a recruit'}</h2><div class="cards">${offers.map((o, k) => offerCard(o, 'boon-pick', k)).join('') || '<p class="muted">Nothing is left to take.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-notes-who') {
       const m = C.MUTATIONS[modal.id], units = Run.mutationRecipients(run, modal.id);
-      body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which soldier?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="boon-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
+      body = `<h2>${spr(m.icon, '', '')} ${esc(m.name)}: which piece?</h2><p>${esc(m.text)}</p><div class="roster">${paged(units.map(u => `<button type="button" class="unit-chip" data-act="boon-who" data-id="${u.uid}">${pieceSpr(u.admitted ? 'enemy' : 'player', u)}${esc(Run.roleName(u))}${unitNote(u) ? ' · ' + esc(unitNote(u)) : ''}</button>`))}</div>`;
     } else if (modal.kind === 'boon-rite') {
       const ch = Run.boonChoices(run, modal.boon), L = boonGiver(Run.boonsOf(run)[modal.boon] || { kind: 'rite' });
       body = `<h2>${esc(L.name)}: choose a rite</h2><div class="roster">${(ch ? ch.draft : []).map(id => {
@@ -7195,7 +7171,7 @@
     } else if (modal.kind === 'boon-lesson') {
       // The Garrison Diary's lesson: one of two abilities for its soldier.
       const ch = Run.boonChoices(run, modal.boon), G = boonGiver(Run.boonsOf(run)[modal.boon] || { src: 'garrison_diary' }), u = ch && run.army.find(x => x.uid === ch.uid);
-      body = `<h2>${esc(G.name)}: ${u ? esc(Run.roleName(u)) : 'a soldier'} may learn</h2><div class="roster">${(ch ? ch.draft : []).map(q => {
+      body = `<h2>${esc(G.name)}: ${u ? esc(Run.roleName(u)) : 'a piece'} may learn</h2><div class="roster">${(ch ? ch.draft : []).map(q => {
         const Q = C.QUIRKS[q];
         return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${q}">${spr(Q.icon, '', '')}<span><b>${esc(Q.name)}</b><br>${esc(Q.text || '')}</span></button>`;
       }).join('') || '<p class="muted">It has nothing left to learn of these.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
@@ -7208,10 +7184,10 @@
       }).join('') || '<p class="muted">No room of the first two rows is left to change.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'boon-inherit') {
       const ch = Run.boonChoices(run, modal.boon), u = ch && run.army.find(x => x.uid === ch.uid);
-      body = `<h2>The Flesh Remembers</h2><p>${u ? `Your ${esc(Run.roleName(u))} may take a mutation one of your soldiers holds. That soldier keeps it.` : 'The recruit is gone.'}</p><div class="roster">${(ch && u ? ch.ids : []).map(id => {
+      body = `<h2>The Flesh Remembers</h2><p>${u ? `Your ${esc(Run.roleName(u))} may take a mutation one of your pieces holds. That piece keeps it.` : 'The recruit is gone.'}</p><div class="roster">${(ch && u ? ch.ids : []).map(id => {
         const m = C.MUTATIONS[id];
         return `<button type="button" class="unit-chip" data-act="boon-take" data-id="${id}">${spr(m.icon, '', '')}<span><b>${esc(m.name)}</b><br>${esc(m.text)}</span></button>`;
-      }).join('') || '<p class="muted">No mutation of your soldiers fits it.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
+      }).join('') || '<p class="muted">No mutation of your pieces fits it.</p>'}</div><div class="center"><button type="button" class="btn" data-act="boon-leave">Leave it</button></div>`;
     } else if (modal.kind === 'read-changed') {
       const card = run.pending.shelves[modal.shelf];
       body = `<h2>The Changed: choose a recruit</h2><div class="cards">${card.draft.map((r, k) => {
@@ -7256,7 +7232,7 @@
     } else if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
       const held = run && Array.isArray(run.relics) ? C.relicCount(run.relics, modal.id) : 0, eff = held ? C.effCount(run.relics, modal.id) : 0;
-      body = `<div class="insp-head"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div><h2 id="fight-inspector-heading" style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div>${relicLore(r)}${relicEffect(modal.id)}${relicHeld(modal.id)}${relicNotes(modal.id)}`;
+      body = `<div class="insp-head"><span class="tile relic-tile">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><div><h2 id="fight-inspector-heading" style="margin:0">${esc(r.name)}</h2><span class="muted">${C.relicKind(r)}</span></div></div>${relicEffect(modal.id)}${relicHeld(modal.id)}${relicNotes(modal.id)}${relicLore(r)}`;
     } else if (modal.kind === 'rif') {
       body = rulesBox();
     } else if (modal.kind === 'foe-rank') {
@@ -7287,120 +7263,73 @@
       body = `<h2>Sanity and silver</h2>
         <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go (once a fight for each horror: hidden and seen again, it costs nothing more). On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${Run.startOf(run).run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` The Missing Courier’s Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
-        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight face up. At zero you are Broken: ${C.SANITY.brokenShown} start face up, each loss shows one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
+        <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight revealed. At zero you are Broken: ${C.SANITY.brokenShown} start revealed, each loss reveals one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;
     } else if (modal.kind === 'register') {
       body = renderRegister();
     } else if (modal.kind === 'howto') {
-      const marks = TYPES.map(t => `${C.MARKS.enemy[t]} ${E(t)}`).join(', ');
-      const rankRows = TYPES.slice().sort(byRank).map(t => `<tr><td class="rk">${rankOf(t)}</td><td>${esc(P(t))}</td><td>${esc(E(t))}</td><td>${esc(C.rules('player', t, game() ? game().mods : undefined).slice(1).join(' '))}</td></tr>`).join('');
-      const sec = modal.sec === 'tips' ? 'tips' : 'rules';
+      // How to play (owner, 9 Dec 2026): the basic rules only, no specifics. A relic, an ability, an ordeal or a Terror
+      // says what it does on its own card; Fight rules (T) says what is in force in a fight. The Glossary tab holds the
+      // game's words (docs/GLOSSARY.md).
+      const rankRows = TYPES.slice().sort(byRank).map(t => `<tr><td class="rk">${rankOf(t)}</td><td>${esc(P(t))}</td><td>${esc(E(t))}</td><td>${esc(C.rules('player', t, { player: {}, enemy: {} }).slice(1).join(' '))}</td></tr>`).join('');
+      const sec = modal.sec === 'glossary' ? 'glossary' : 'rules';
       const stab = (id, label, k) => sec === id ? `<span class="tab on" role="tab" aria-selected="true">${label}</span>` : `<button type="button" class="tab" role="tab" aria-selected="false" data-act="howto-sec" data-id="${id}" data-k="${k}">${label}</button>`;
-      const head = `<div class="howto-head"><h2>How to play</h2><div class="tabs" role="tablist" aria-label="Section">${stab('rules', 'Rules', 'R')}${stab('tips', 'Tips', 'T')}</div></div>`;
-      if (sec === 'tips') body = `${head}<div class="rules-page">${tipsPage()}</div>`;
+      const head = `<div class="howto-head"><h2>How to play</h2><div class="tabs" role="tablist" aria-label="Section">${stab('rules', 'Rules', 'R')}${stab('glossary', 'Glossary', 'G')}</div></div>`;
+      if (sec === 'glossary') body = `${head}<div class="rules-page">${glossaryPage()}</div>`;
       else body = `${head}<div class="rules-page">
-        <p class="lead">A game of hidden ranks, like Stratego. Both sides set their pieces face down. You know what the horrors brought, never where each one stands.</p>
+        <p class="lead">A game of hidden ranks, like Stratego. Both sides set up face down: you know what the horrors brought, never where each one stands.</p>
         <h3>Win a fight</h3>
-        <p>Take the horrors’ ${E('banner')}, or destroy every horror that can move. If they take your ${P('banner')}, or you run out of pieces that can move, you lose. There is no turn limit. If both sides pass in succession, the side with the larger share of its opening strength still standing wins. Higher ranks weigh more. Equal shares are a draw. The same holds when neither side can reach the other for ${Engine.APART_ROUNDS} rounds running (a board cut in two). <b>A lost or drawn fight ends the descent.</b></p>
-        <h3>Your turn: two actions</h3>
-        <ul><li>Each turn you take <b>two actions, with two different pieces</b>, in either order: a <b>maneuver</b>, a move that does not attack, and a <b>tactical action</b>, a move, an attack, or a turn action (a prod, a survey and the like) by a piece that has not acted. After the first, <b>End turn</b> (F) gives up the second. The horrors play the same turn.</li>
-          <li>A move is one square: up, down, left or right. Never diagonally.</li>
-          <li>${C.plural('player', 'runner')} (and their ${C.plural('enemy', 'runner')}) run any distance in a straight line.</li>
-          <li>Traps and books never move, unless a relic says so (the Pedlar’s Barrow, the Gull Row Wards: traps only).</li>
-          <li><b>Attack</b> by moving onto a horror. Both pieces are turned face up. The higher rank wins and the loser is destroyed; equal ranks both fall.</li>
-          <li><b>Supported attack.</b> Attack a piece that already has another of your movers beside it and you fight one rank higher. Never against a trap or their ${E('banner')}. A mover counts once both sides know it as one: shown, or hidden and moved where your traps cannot walk.</li>
-          <li><b>Tactical swap</b> (C). Two of your movers side by side trade squares, in plain view. It is the turn’s maneuver.</li>
-          <li><b>Exploitation.</b> Once a turn, when a piece of yours beats a horror that was already face up, another of your pieces may step one square without attacking. <b>Decline</b> (Z) passes it up.</li></ul>
+        <ul><li>Take their book (the ${E('banner')}), or destroy every horror that can move. If they take your book (the ${P('banner')}), or you have no piece left that can move, you lose.</li>
+          <li>Some fights add an <b>objective</b>, a second way to win, named before the fight starts.</li>
+          <li>A fight where nothing happens for long brings <b>Pressure</b>: both books are slowly revealed. If both sides pass, or neither can reach the other, the side with more of its strength left wins.</li>
+          <li><b>A lost or drawn fight ends the descent.</b> Your pieces that fall are back for the next fight.</li></ul>
+        <h3>Your turn</h3>
+        <ul><li><b>Two actions, with two different pieces</b>, in either order: a <b>maneuver</b> (a move that does not attack) and a <b>tactical action</b> (a move, an attack, or an action such as Probe). <b>End turn</b> (F) gives up the second.</li>
+          <li>A piece moves one square: up, down, left or right, never diagonally. Runners run any distance in a straight line. Traps and books never move.</li>
+          <li>The buttons under a chosen piece are what it can do now. Relics and abilities may add extra moves and actions.</li></ul>
+        <h3>Attacking</h3>
+        <ul><li>Move onto a horror to attack it. Both pieces are revealed. The higher rank wins and the loser falls; equal ranks both fall.</li>
+          <li><b>Supported attack</b>: if another of your movers already stands beside the horror, you fight one rank higher (never against a trap or a book).</li>
+          <li><b>Exploitation</b>: once a turn, when you destroy a horror that was already revealed, another of your pieces may step one square. <b>Decline</b> (Z) passes it up.</li>
+          <li><b>Tactical swap</b> (C): two of your movers side by side trade squares, as the turn’s maneuver.</li></ul>
         <h3>The ranks</h3>
         <table class="ladder howto-ranks"><thead><tr><th>Rank</th><th>Yours</th><th>Theirs</th><th>What it does</th></tr></thead><tbody>${rankRows}</tbody></table>
         <h3>The three exceptions</h3>
-        <ul><li>A <b>1</b> that attacks the enemy <b>7</b> destroys it. If the 7 attacks first, the 1 loses as usual.</li>
+        <ul><li>A <b>1</b> that attacks the <b>7</b> destroys it. If the 7 attacks first, the 1 falls as usual.</li>
           <li>A <b>trap</b> destroys any piece that attacks it, except a <b>3</b>, which clears it.</li>
-          <li>The <b>${P('martyr')}</b> and the <b>${E('martyr')}</b> take whatever destroys them down too. A <b>${P('seer')}</b> (and a ${E('seer')}) can draw back from one attack a fight that would lose.</li></ul>
-        <h3>Finding out what they are</h3>
-        <ul><li>The only sure way is to attack. That is the whole game: spend weak pieces to find their strong ones, and hide your own strong ones until they matter.</li>
-          <li><b>Probe</b> (O): once a fight, free, a mover of yours beside a hidden horror learns whether it ranks above, level with or below it, if it moves at all. A trap or their ${E('banner')} answers as a mover would, so a probe never tells them apart. The horrors learn the same of your piece.</li>
-          <li>Their moves give them away a little. A horror that moves can’t be a trap or their book. One that runs more than one square is a ${E('runner')}. (Where a side’s traps walk, as yours do with the Pedlar’s Barrow or the Gull Row Wards, the other side’s marks keep “or a trap” on its pieces that have moved, and under the Gull Row Wards on its runs too.)</li>
-          <li><b>Deduction help</b> (Settings, off at first): pencil marks on each hidden horror show what it could still be: ${marks}. With one of your pieces selected, point at a horror you can attack to see what would happen against each of them.</li>
-          <li>Some relics teach you a <b>comparison</b> when a piece falls: whether a hidden horror is rank 4 or higher, or outranks the one that fell. It never names a piece and it is always true. It stays on the horror’s card with its reason, and a badge on the board says what it is (≥4: rank 4 or higher; ≤3: rank 3 or lower, or a piece that never moves; ≥5?: rank 5 or higher, or a piece that never moves, as a probe answers).</li>
-          <li>Some relics <b>count</b> or <b>show</b>: The Pilot’s Sounding Lead counts the traps among the hidden horrors of each of their rows (“1 of these 6 is a trap”); the Runner’s Field Notes compares a horror you picked with rank 4 as the fight starts. A few <b>show a horror outright</b>, each at its own price and with no count: The Missing Courier’s Dispatch (a runner that falls lets you reveal a horror near it, for ${C.SANITY.dispatch} sanity) and the Masonry Lens (the Eyes in the Wall watch the horrors, each seeing once, for ${C.SANITY.turnedEye} sanity a sight). None can show their ${E('banner')}: that is found by attacking, or by the tide.</li>
-          <li><b>Trades</b> (Sleight; the Informer’s Letters, the Coal-Hole Cover, the False-Bottomed Valise and the Thimblerigger’s Cups on I): pieces that may have traded places go face down, and what each side knew of them is kept only where it is still true of all of them, with a note that at least one of them is the rank it had seen. A <b>Feint</b> (V) puts them face down untraded; nobody else can tell. A trap trades only by the Coal-Hole Cover, and a book only by the False-Bottomed Valise, once a fight, while it is hidden. Under the Wreckers’ False Light any face shown at the start may be a trap: the marks say so.</li></ul>
-        <h3>Long fights and the field</h3>
-        <ul><li><b>Pressure.</b> Rounds in which nothing falls, nothing is shown and neither side gains ground close in on your ${P('banner')} and their ${E('banner')}: a warning after 4 such rounds, then each side learns a group of four pieces that holds the other’s (after 6), a group of two (after 9), and both are shown (after 12). Each time a group is given, every disguise on both sides falls first. The count stands beside the turn.</li>
-          <li><b>Forward ranks.</b> The horrors may set up to three movers one row ahead of their own, never where your first move could reach them.</li>
-          <li><b>Battlefield conditions.</b> An ordinary or elite fight may have one. <span class="howto-mark manu" aria-hidden="true"></span> <b>The Forbidden Manuscript</b>: a marked square in the middle; the first piece to end a move on it is shown, and its side may move another piece at once. <span class="howto-mark" aria-hidden="true"></span> <b>The Shifting Shelves</b>: two marked passages open and close every four rounds, marked in red <span class="howto-mark warn" aria-hidden="true"></span> the round before; a passage with a piece on it waits. A master brings its ordeal instead.</li></ul>
-        <h3>Objectives</h3>
-        <p>Some ordinary and elite fights carry a second way to win, besides taking the book: one objective, named on the fight’s plaque before it starts and in Fight rules (T). It holds for both sides alike.</p>
-        <ul>${OBJECTIVE_IDS.map(id => { const t = C.RULE_TIPS[id] || '', at = t.indexOf(': '); return `<li>${spr(C.RULE_ICON[id] || 'i_star', '', '')} <b>${esc(C.RULE_NAMES[id] || id)}</b>: ${esc(at > 0 ? t.slice(at + 2).replace(/^an objective\.\s*/i, '') : t)}${id === 'breach' ? ' Both back rows carry a mark at their edge.' : ' The count of both sides stands beside the turn.'}</li>`; }).join('')}</ul>
-        <h3>The ground</h3>
-        <ul><li>Shelving, water, brick and flesh stand where nothing can enter, and the Eyes in the Wall among them. With ${spr('r_kit', '', '')} <b>Engineer’s Kit</b> (J) a 3 of yours may raise a <b>barricade</b> ${spr('x_barricade', '', '')} on an empty square beside it, or clear one such square, once a fight: never an Eye, never in either side’s two rows, never so that the board is cut in two or a side is left with no move. A barricade is ground like any other: nothing stands on it, a tunnel passes under.</li></ul>
-        <h3>Nerve</h3>
-        <ul><li>${spr(C.RULE_ICON.steel, '', '')} <b>Steel</b> (E): once a fight, before you attack, pay sanity (${C.SANITY.steel[0]} on Floors I and II, ${C.SANITY.steel[2]} on III and IV, ${C.SANITY.steel[4]} on V and VI). If this turn’s attack would lose, your piece draws back instead, and both are still revealed; a trade still trades. It is spent on that attack whatever happens, or when the turn ends. At zero sanity you cannot steel yourself. While you carry the Bull’s-eye Lantern you are not offered Steel: the Lantern already draws back every losing attack, for less.</li>
-          <li><b>Sanity does not come back with a new floor.</b> Rest sites, the inn, a fallen master, a careful win and a few relics and events give it back (see Sanity).</li></ul>
+          <li>The <b>${P('martyr')}</b> (and their ${E('martyr')}) takes whatever destroys it down too. The <b>${P('seer')}</b> (and their ${E('seer')}) draws back from one losing attack a fight.</li></ul>
+        <h3>Learning what they are</h3>
+        <ul><li>Attacking is the only sure way. Spend weak pieces to find their strong ones, and keep your own strong ones hidden until they matter.</li>
+          <li>A horror that moves is not a trap or a book; one that runs more than one square is a runner.</li>
+          <li><b>Probe</b> (O), once a fight: a mover of yours beside a hidden horror learns whether it ranks above, level with or below it. The horrors learn the same of your piece.</li>
+          <li><b>Pencil marks</b> (Settings) show what each hidden horror could still be. Right-click a horror (long press, or K) to note your own guess.</li>
+          <li><b>Bluffing</b>: the horrors know only what you have shown them. A disguise shows them a false rank until that piece fights.</li></ul>
+        <h3>Your army</h3>
+        <ul><li>Every fight opens at <b>Arrange</b>: choose who takes the field, place them on your two rows, then <b>Start fight</b> (F). Each expedition fields its own number of pieces; the rest wait on the bench.</li>
+          <li>After a won fight, recruit a piece, train one (a rank higher) or teach one an <b>ability</b>. An ability is a rule printed on one piece: point at its name for what it does.</li>
+          <li>Your roster has no limit, and a piece may hold any number of abilities.</li></ul>
+        <h3>Relics</h3>
+        <ul><li>A relic is carried by your whole expedition and works in every fight, on its own. Elite fights, masters, the trader and some rooms offer them.</li>
+          <li>A relic you use yourself has a button in the fight, with its key. Point at a relic in the bar above for its card.</li>
+          <li><b>Copies stack.</b> Hold a relic (or teach an ability) more than once and each copy adds to the first; its card says what the count does.</li></ul>
+        <h3>Rites, mutations and pacts</h3>
+        <ul><li>The <b>Reading Room</b> sells them for sanity.</li>
+          <li>A <b>rite</b> is kept in your book of rites and read in a fight with V, at the price printed on it.</li>
+          <li>A <b>mutation</b> is an ability of the flesh: choose the mutation, then the piece that takes it.</li>
+          <li>A <b>pact</b> gives its gift for as long as you keep it; pay its price in sanity each time it falls due. Miss a payment and your strongest piece is Marked.</li></ul>
         <h3>Sanity</h3>
-        <ul>
-          <li><b>The Reading Room.</b> Spend sanity on rites, mutations and Changed recruits. A mutation shelf offers two mutations: choose one, then the soldier who takes it. A Changed shelf offers two recruits. Some rooms lean one way, named on the map. Read a rite with V at its printed price. Lucid offers three choices instead of two and makes the first reading cost one less. Shaken or Broken, a bargain that pays comes first, and something to grow by stays on the shelves. The Unburnt Margin adds a reading per copy.</li>
-          <li><b>The Witness Page.</b> Stake ${C.WITNESS_PAGE.stake} sanity on a Reading Room rite. To recover it, your witness must attack at least once in the next fight and still be standing when you win it.</li>
-          <li><b>Lore, bargains and pacts.</b> Lore cuts your sanity limit. A bargain changes this floor’s master fight. Four of them are paid to you: Let it sleep light (the master’s recurring twists or ordeal trigger after fewer losses), Name two faces (it learns two of your pieces a copy), Take the harsh form (its ordeal’s harsh form), and Pay the dread (a sighting that already costs sanity costs 1 more a copy, in that fight). Pacts collect when you sign and at every stair. Break a pact or miss a payment and your strongest piece is Marked.</li>
-          <li><b>Haunted.</b> A rout you survive or an event may leave a Haunt. Each one costs one sanity on room entry. Rest or the inn lifts them all. Defeat a master to lift one.</li>
-          <li><b>The Asylum.</b> Lucid Composure denies the horrors’ draw-backs. Admission keeps a living horror turned by Committal, but below half sanity it fights for the host. Transference restores sanity by passing a mutation to a patient.</li>
-          <li><b>The Order.</b> Keep rites in the Tide-Book and read two different ones per fight at their printed price. Evensong pays one sanity per raised piece still standing after a win. At rest sites, Immersion grants a tide-mark for sanity.</li>
-        </ul>
-        <p>Silver piles up; sanity must be kept. It is spent on Steel, the Order’s raisings and other prices, and it drains in every fight of a descent.</p>
-        <ul><li><b>The toll.</b> Each piece of yours that falls costs sanity: ${C.SANITY.toll.runner} for a 1 or 2, ${C.SANITY.toll.sapper} for a 3, 4 or 5, ${C.SANITY.toll.warlord} for a 6 or 7; traps nothing. Animals and machines cost half (rounded down). The Asylum’s patients cost nothing and its staff double; the Order pays when the fight ends, for each piece still down, and each fallen Offering pays the dearest other.</li>
-          <li><b>The rout.</b> Once ${C.SANITY.routMin.quarter} of the pieces you fielded have fallen (or a quarter, if that is more), each further fall costs ${C.SANITY.rout.quarter} more; once ${C.SANITY.routMin.half} (or half), ${C.SANITY.rout.half} more. A soldier counts once, however often it falls and rises. Your army column counts your falls, with a brass tick for each line passed. A fight with more than half the field fallen is routed, and so is a small army that loses three quarters of its field (a Haunt, if you win; the floor’s limit rises less).</li>
-          <li><b>The roll call.</b> Every won fight gives back ${C.SANITY.victory} sanity (never more for Laudanum or the Roll of Names). Besides, a won fight with none of yours fallen gives back ${C.SANITY.rollCall.clean}; with ${C.SANITY.rollFew} or fewer (or a quarter, if that is more), ${C.SANITY.rollCall.few}. After a master, your limit rises by ${C.SANITY.maxSteady} if no fight on that floor lost more than half its field, else by ${C.SANITY.maxPerFloor}${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}.</li>
-          <li><b>The house.</b> As each of your turns ends, each open Eye in the Wall with a piece of yours beside it costs ${C.SANITY.stare} (one an Eye, not one a piece), and so does a Cyclops once it is shown. The Hand Mirror shuts both; an Eye you turned never stares. Each of their ${C.plural('enemy', 'seer')} standing adds ${C.SANITY.listener} to every fall, ${C.SANITY.listenerCap} at most however many stand. A master’s waking costs ${C.SANITY.wake[0]} (Floors I and II), ${C.SANITY.wake[2]} (III and IV) or ${C.SANITY.wake[4]} (V and VI); destroyed before it wakes, it gives back ${C.SANITY.bossSleep}, not ${C.SANITY.bossWin}.</li>
-          <li><b>Your mind.</b> <b>Lucid</b> at three quarters of the limit or more (and at least ${C.SANITY.lucidMin}): the tube glows bone-white. <b>Shaken</b> under a quarter: one of your pieces (never the ${P('banner')}) starts every fight face up. <b>Broken</b> at zero: ${C.SANITY.brokenShown} start face up, every further loss in a fight shows one more (one a turn at most), and Steel and your pencil marks are gone. Any sanity regained lifts it. Sanity never ends a descent.</li>
-          <li><b>The inn</b> (at the trader) restores ${C.INN.restore} and costs half as much again for every night already bought this descent: ${[0, 1, 2, 3, 4].map(n => C.innPrice(n)).join(', ')} silver.</li></ul>
-        <h3>Relics that bend a fight</h3>
-        <ul>${Object.values(C.RELICS).filter(r => r.howto).map(r => `<li>${spr(r.icon, '', '◆')} ${esc(r.howto)}</li>`).join('')}
-          <li>Before a fight, <b>Rules in force</b> lists both sides’ rules: your doctrine, track and relics, and the horrors’ ordeal, doctrine, wake and floor. In the fight its button (T) opens it again.</li>
-          <li><b>Relics and abilities stack.</b> You may hold any relic, or teach any piece any ability, more than once; each copy adds to the first. The same one is offered a little less often for every copy you hold (a fifth less a copy), and one that another copy would not change is not offered again. Each lost fight a ${spr('r_bottle', '', '')} Witch Bottle saves breaks one bottle (under the Twin Glass a bottle cracks first, and breaks when it has saved as many fights as the Glass counts it), and each bottle the trader sells after the first costs half as much again. A relic or ability held more than once shows its count on its icon or its name (x2), and its card says what that count does.</li>
-          <li>${spr('r_twinglass', '', '')} ${spr('r_press', '', '')} <b>Two rare relics double.</b> The Twin Glass counts every other relic you carry twice, the Copying Press among them; the Copying Press counts every ability on your pieces twice, but never the Marked curse. A second of either doubles again (four times, then eight), and one Glass with one Press counts your abilities four times. Neither doubles your expedition’s doctrine or a price paid for each use. A count a doubler raised shows in violet, and the card says how many you hold.</li>
-          <li><b>How copies add.</b> A once-a-fight relic or ability is used once more a fight for each copy. A reach grows a square a copy (the Last Telegram, the Gamekeeper’s Tripwire, Captured Orders, the Prodding Rod, Soft Shoes, the Netmender’s Pincers, the Thimblerigger’s Cups, the Pedlar’s Barrow). Ties go to the strongest single claim: Steady held twice beats a piece that wins ties once, and two different claims do not add. Ironclad held twice needs a piece two ranks higher to destroy it; Giant-killer and the Quarrymen’s Dynamite held more reach lower ranks; Grudge held more takes down an Ironclad killer. Barbed held twice stands when a piece clears it, and the clearer falls. St. Wren’s Candle Stubs, the Catalogue, the Planchette, the Hand Mirror, Shade and the Marked curse climb a ladder, one rung a copy, as each card says.</li>
-          <li><b>Stand down (X).</b> Some copies give extra moves: The Fallen Officer’s Sword held twice lets its avenger move three times, and Fleet held twice may run again after a run. The Storming Ladder and the Signaller’s Flags, held twice, may be stood down the same way. Each such move past the one a single copy gives is yours to refuse: stand down, the piece holds, and the turn goes on to any action it has left, or passes.</li>
-          <li><b>Stay (Z).</b> The Storming Ladder’s step is a choice: step one square onto an empty square, or stay. The piece that steps stays face up.</li>
-          <li><b>Pass (B).</b> The Gatling Crank holds a piece between two of the other side’s. When a side can only attack the pieces that pin it, it may pass. Two passes in a row end the fight.</li></ul>
-        <h3>Bluffing</h3>
-        <p>The horrors only know what you have shown them, and they reason as you do. A <b>disguise</b> shows them a false rank until that piece fights, moves in a way the false rank can’t, or they see the real one.</p>
-        <h3>Hidden information</h3>
-        <p>The horrors do not know your hidden ranks. Both sides learn from moves, clashes and the effects of their rules.</p>
-        <h3>Who takes the field</h3>
-        <ul><li>Each expedition fields its own number of pieces of any kind, plus your ${P('banner')}, on every floor: ${Object.entries(C.STARTS).filter(([k]) => k !== 'library').map(([k, x]) => `${esc(x.name.replace(/^The /, 'the '))} ${x.cap || C.CAP}`).join(', ')}. The board has room for ${Run.boardRoom(1)}; The Kennel and extra places from the Lowell Mill Bell or the Long Table can commit reinforcements. Each time one of yours falls the next enters, shown, on your rows. Your roster has no limit; the rest wait on the bench.</li>
-          <li>Every fight opens at <b>Arrange</b>. Select a piece in your army or bench to change who takes the field directly beside the board. When full, select a reserve and then a fielded piece to swap them. Save or switch an alternate lineup beside your army, without leaving Arrange. The horrors bring a host of their own. The Floor VI masters copy your lineup; the Turncoats ordeal can draw pieces from your bench.</li>
-          <li>Lineup changes apply immediately, and you can swap positions on the board until you press <b>Start fight</b> (F). The horrors set up without seeing your pieces. The lineup you take into battle stays for the next fight, and new pieces automatically take eligible open field slots before waiting on the bench.</li>
-          <li><b>No caps.</b> Nothing limits how many pieces you own or how many abilities a piece holds, and a relic that would break a fight if used freely has a price for each use rather than a count (the Lantern, the Plaster Mask, the Draft Wheel: see Relics above). The once-a-fight actions keep their count: Forward!, Sleight and Raise (the Hobnailed Boots and rites add to them), each expedition’s signature (the Grand Army’s Steel, the others’ G action), the Dig’s Pick and shovel (twice), the Pilot’s Sounding Lead’s survey, Engineer’s Kit’s barricade, Salt Circle’s first attack, and the trades the Informer’s Letters, the Coal-Hole Cover and the False-Bottomed Valise (the Trade button shows what is left); each further copy of one of those relics adds a use. The Thimblerigger’s Cups has no count: every reveal without a fight readies it. The Missing Courier’s Dispatch and the Masonry Lens have none either: each sight has its sanity price, and the Runner’s Field Notes picks one horror for each runner you field. You may <b>dismiss</b> a piece if you wish: at a rest site, at the trader, or on a screen that offers pieces (D). A piece that has fought goes with ${C.DISMISS_SILVER} silver; a piece a card on the screen names stays. Ironclad is offered to ranks 3 to 6 only, but a 6 that has it keeps it when it becomes a 7.</li></ul>
+        <ul><li>Sanity is the purse you keep, and it does not refill on a new floor. Spend it on Steel, rites and mutations.</li>
+          <li>You lose it when your pieces fall (more once many have fallen), when an Eye in the Wall stares at you, and when a master wakes. A won fight gives some back, more if few of yours fell. Rest sites, the inn and fallen masters restore it.</li>
+          <li><b>Steel</b> (E), once a fight: pay sanity before you attack. If the attack would lose, your piece draws back instead.</li>
+          <li><b>Lucid</b> (three quarters or more): more choices in the Reading Room, and your first reading a fight costs one less. <b>Shaken</b> (under a quarter): one of your pieces starts each fight revealed. <b>Broken</b> (zero): more start revealed, and Steel and pencil marks are gone. Sanity never ends a descent.</li></ul>
         <h3>The descent</h3>
-        <ul><li>Six floors, each ending at its master. A master brings an <b>ordeal</b> (below), and its horrors fight by a rule of their own (its doctrine, marked ✦ in their army column). Between fights: trader, rest sites, recruits, events, elite fights for a relic.</li>
-          <li><b>Most masters wake.</b> Its box says what wakes it (<b>Wakes</b> on a turn, or after so many falls), with a counter beside the turn. When it wakes the fight stops on its banner, something happens at once (its pieces swap, a fallen horror comes back, your pieces are seen), and it gains twists for the rest of the fight. A turn trigger comes whatever you do (the Watchman, the Sleeper); the Mourner wakes on your own losses, which the horrors can force; the rest wake on their own falls, so you choose when: get into place first, or force it early.</li>
-          <li><b>Build your army</b> on the way down: rewards, recruits and the trader bring new pieces, and any of them may come with an <b>ability</b>, a rule of its own printed on the piece (common, uncommon or rare). Only your pieces have abilities.</li>
-          <li><b>After a won fight</b> choose one of three recruits, train a piece you already have, or pass. Victories pay silver. An ordinary win deals no relic; an <b>elite</b> adds a second screen of three relics, and a <b>master</b> three by a richer table: take one, or half the silver a declined reward pays. Elite and master drafts include stronger candidates, and recruit abilities become rarer as you descend. When training is offered, a Teach, promotion or Retrain card names a piece of your last lineup three times as often as one on the bench. The last master ends the descent.</li>
-          <li><b>Promotions</b> you choose may take up a calling: a 1 rises to either 2, a runner becomes a 3, the rest go up a rank. <b>Retrain</b> (at a rest site, ${C.SANITY.retrain} sanity, the night still yours) moves a 2 or a 1 sideways and keeps its abilities. A calling or a retraining keeps an animal or a machine its kind; the next rank up is whatever stands there. Either way the piece keeps every ability: an ability is never a reason it cannot be promoted, and one its new role cannot use becomes another of the same rarity (the screen says so). <b>Teach</b> gives one of two common or uncommon abilities: on a Drill card, at the stair, at a rest site (Study) or from the trader’s tutor (${C.TEACH_PRICE} silver).</li>
-          <li><b>Relic cards</b> come common, uncommon, rare or legendary, rarer on deeper floors, by two tables: the ordinary (an elite’s choice, the Antiquary’s shelf) and the master’s (a master’s choice, a curio). A rarity a floor’s table holds at none is never dealt there: no rare on Floor I, no legendary before Floor III (a relic that names its rarity deals it as named). After ${C.PITY_RARE} relic cards on elite and master screens with no rare among them, the next is rare; a rare or a legendary you have been offered comes back only after every other of its rarity has been; at most one legendary comes to a screen, and while you hold one the others come half as often. If no legendary has been offered by Floor III’s master, its first card is one. One card on each screen leans toward what you already hold (your doctrine’s own kind left out).</li>
-          <li><b>The trader is the Antiquary</b>: a shelf of five relics (six from Floor IV), all different, each at its own price, beside three or four choices from hires, provisions and services. A specialist always brings an ability. The Witch Bottle can appear from Floor III, and each one bought raises the price of the next by half.</li>
-          <li><b>The Dig’s finds</b> turn up two relics after a won fight: keep one, or leave both, before the fight’s spoils.</li>
-          <li><b>A curio.</b> From Floor II, an unknown room sometimes leaves something behind as you go: two relics by the master’s table. Take one, or pass.</li>
-          <li>Pieces that fall in a fight are back for the next one. Only losing a fight costs you anything, and it costs you the descent.</li>
-          <li><b>Sanity</b> drains when you see horrors (more the deeper you go) and pays for the Grand Army’s Steel. A new floor does not refill it. Under a quarter of it one of your pieces starts each fight face up; at zero your pencil marks stop making sense and Steel is gone until you rest.</li>
-          <li>Come back up from the Vault and that expedition may set out at Terror 1.</li></ul>
-        <h3>Going deeper</h3>
-        <ul><li>Each floor down the horrors bring a larger, stronger host: each room's host is set for its floor, not for the army you bring.</li>
-          <li>Win a descent with an expedition to open its next Terror. Each Terror adds one rule against you and keeps the ones before it. There are five:
-            <ul>${C.TERRORS.map(t => `<li><b>${t.n}. ${esc(t.name)}.</b> ${esc(t.line)}</li>`).join('')}</ul></li>
-          <li>Each expedition keeps its own Terrors. A wax seal marks each one you have won.</li></ul>
-        <h3>Ordeals</h3>
-        <ul><li>Every master brings an <b>ordeal</b>: one rule that bends its whole fight, as a boss bends a round. Each master has a deck of two or three, and one is dealt when the descent sets out; no ordeal comes twice in one descent. Most punish one shape of army (a stack of 7s, a trap wall, one piece that carries the fight, a heavy bench), and each has an answer.</li>
-          <li>You see it coming: its plaque and line head the master’s box on the floor’s map from the floor’s first room (point at the plaque for how it works), and it stands at the top of the lineup, where you choose who takes the field against it, above the board with its live state, and whole in Fight rules (T).</li>
-          <li>It binds the horrors as it binds you. They read it only from what they can see, and whatever it lets them learn is shown to you as well, on the piece’s card. A rank it bends shows as a chalk numeral beside the rank plaque.</li>
-          ${ordealHowto()}</ul>
+        <ul><li>Six floors. On each floor’s map choose your rooms: fights, elite fights, rest sites, the trader, recruits, events and Reading Rooms. The floor’s <b>master</b> waits at the bottom.</li>
+          <li>A master brings an <b>ordeal</b>, a rule that bends its whole fight, and fights by a doctrine of its own. Most masters <b>wake</b> partway through. Its box on the map says how.</li>
+          <li><b>Fight rules</b> (T) lists what is in force in a fight: your expedition and relics, the master, the floor, the Terror.</li>
+          <li>Win a descent to open the next <b>Terror</b> for that expedition: one more rule against you, up to 5.</li></ul>
         <h3>Controls</h3>
-        <ul><li><b>Mouse or touch.</b> Click a piece, then a square, or drag the piece there (in setup, click one piece and then another, or drag one onto another, to swap them). The piece you choose stays chosen after it moves and through the horrors’ turn. With nothing chosen, an empty square only one of your pieces can reach moves it in one click: pointing at it shows that piece bracketed and a faint print of it on the square. With a piece chosen, an empty square it cannot reach in one move sets a <b>route</b>: <b>Follow route</b> (R) takes one step along it each time you press it, and it stops when anything changes round the piece. The small buttons under a chosen piece are what it can do now. Every action has a button. Arrange opens with this board’s remembered setup; <b>Last setup</b> (Y) and <b>Quick start</b> (Q) bring back this expedition’s last setup on this board, from this descent or an earlier one; <b>Setups</b> (B) keeps arrangements under names of your own, for each expedition and board shape, to choose, rename or delete. Press <b>Start fight</b> (F) when ready. Right-click the board, or click outside a box, to cancel.</li>
-          <li><b>The horrors’ turn.</b> Their moves and clashes play in a moment, longer when something new or rare happens. A click or a key while they play finishes it at once; nothing is missed, and the line above the board tells all of it. Meanwhile you can point at any piece, and choose one of yours and an empty square: that move, marked with a ring, is made as the board comes back if it still can be. A square a rule acted on lights for a moment. The Presentation speed setting makes it all quicker or slower, or shows results at once (Instant).</li>
-          <li><b>Effects.</b> In a clash each bonus to a rank is named as it counts. The abilities and relics that act are named over their soldiers or lit on the bar above, your chain of them this turn is counted in the board's corner, and a rare feat has its title. All of it, and the sparks, scraps and short words, follow the Presentation speed setting (none at Instant), and their sounds the Sound setting.</li>
-          <li><b>Your notes.</b> Right-click a hidden horror (long press on touch, K on the keyboard) to tag your guess or strike letters you have ruled out; type a rank on the pad to tag it at once. The horrors’ last move stays drawn in violet until you move.</li>
-          <li><b>Keyboard.</b> Arrows or WASD move a cursor; Enter or Space acts; N picks your next piece; K notes the horror under the cursor; F ends the turn, Z declines, O probes, C swaps, R follows a route; Esc cancels. Every button shows its key.</li>
-          <li><b>What just happened</b> is the line above the board, the most important thing first (something found out, then something learned, then the rest). When a move did more, the line ends “+n more”: point at it, tap it or press L for the whole move. What you know of a piece, and why, stays on its card.</li></ul>
+        <ul><li>Click a piece, then a square, or drag it there. An empty square only one of your pieces can reach moves it in one click.</li>
+          <li>Every button shows its key. Arrows or WASD move a cursor, Enter acts, Esc cancels. T Fight rules, H How to play, P your army, L the whole last move, M the menu.</li></ul>
       </div>`;
     } else if (modal.kind === 'pick-unit') {
       // Every piece with a rank or a calling above it, a line for each result (a 1 has two callings); one its kind
@@ -7507,7 +7436,7 @@
         body = `<h2>Feed it which relic?</h2><div class="roster">${paged(Run.eatable(run).map(id => { const R = C.RELICS[id]; return `<button type="button" class="unit-chip" data-act="eat-relic" data-id="${id}">${spr(R.icon, '', '')}<span><b>${esc(R.name)}</b><br><span class="muted">${esc(R.text)}</span></span></button>`; }))}</div>`;
       } else {
         const list = run.army.filter(u => !Run.eatWhy(run, modal.relic, u.uid));
-        body = `<h2>Who learns?</h2><p class="muted">${esc(C.RELICS[modal.relic].name)} is eaten; the soldier learns three abilities.</p><div class="roster">${paged(list.map(u => `<button type="button" class="unit-chip" data-act="eat" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`))}</div>`;
+        body = `<h2>Who learns?</h2><p class="muted">${esc(C.RELICS[modal.relic].name)} is eaten; the piece learns three abilities.</p><div class="roster">${paged(list.map(u => `<button type="button" class="unit-chip" data-act="eat" data-id="${u.uid}" data-tip="unit:${u.uid}">${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(unitNote(u))}</span></span></button>`))}</div>`;
       }
     } else if (modal.kind === 'pick-cleanse') {
       const list = run.army.filter(u => u.quirks.indexOf('marked') >= 0);
@@ -7553,7 +7482,7 @@
   // A master's doctrine line, on the card of a horror kind it changes.
   const typeRuled = t => { const g = game(); return g && C.doctrineTypes(g.mods.enemy).includes(t) ? abilityWord('Master’s doctrine', C.doctrineLines(g.mods.enemy).join(' '), 'intrinsic') : ''; };
   function typeTip(side, t, extra, p) {
-    return tipHead(side === 'player' ? 'you' : 'foe', p ? pieceSpr(side, p) : unitSpr(side, t), esc(p ? pieceLabel(side, p) : pl(side, t)), sideWord(side, t, p)) + loreLine(side, t, p) + rulesList(side, t, p?.quirks) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '');
+    return tipHead(side === 'player' ? 'you' : 'foe', p ? pieceSpr(side, p) : unitSpr(side, t), esc(p ? pieceLabel(side, p) : pl(side, t)), sideWord(side, t, p)) + rulesList(side, t, p?.quirks) + (side === 'enemy' ? typeRuled(t) : '') + (extra || '') + loreLine(side, t, p);
   }
   /* The one line a relic card adds to its rule: a Standing Order replaces the one you hold. What a relic works with
    * or against is left for the player to find out (owner, 1 Dec 2026); the data stays for the bot (relicWorth). */
@@ -7612,7 +7541,7 @@
       return tipHead('', spr(base.icon, '', '◆'), esc(`${base.name} evolution`), 'Rare relic') +
         branches.map(r => `<p><b>${esc(r.name)}</b> ${glossaryText(r.text, r.name)}</p>`).join('');
     }
-    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + relicLore(r) + `<p>${glossaryText(r.text, r.name)}</p>` + relicOffered(o.id) + relicNotes(o.id); }
+    if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${glossaryText(r.text, r.name)}</p>` + relicOffered(o.id) + relicNotes(o.id) + relicLore(r); }
     if (o.kind === 'refit' && o.choices) return tipHead('', spr('i_star', '', '★'), 'A refit', `3 parts · you have ${run.parts || 0}`) + `<p>A rank higher, armour (wins tied fights) or gears (moves two squares), each for the piece it names.</p>`;
     const u = run.army.find(x => x.uid === o.uid);
     if (!u) return '';
@@ -7649,7 +7578,7 @@
         if (b) belief = `<div class="tip-sub">What the horrors think it is</div><ul class="tip-odds">${TYPES.filter(t => b.probs[t] > 0.005).sort((x, y) => b.probs[y] - b.probs[x]).map(t => `<li>${esc(nm('player', t))} <b>${pct(b.probs[t])}</b></li>`).join('')}</ul>`;
       }
       return tipHead('you', pieceSpr('player', p), 'Your ' + esc(pieceLabel('player', p)), `On ${where} · ${INFO[p.type].mover ? 'rank ' + INFO[p.type].rank : kindWord(p.type, 'player', p)}`)
-        + loreLine('player', p.type, u || p) + rulesList('player', p.type, p.quirks) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}${p.unit && p.unit !== 'tome' ? fallsLine(p.type, p.quirks, p.admitted) : ''}<p class="tip-kills">${kills(u, p)}</p>`;
+        + rulesList('player', p.type, p.quirks) + quirkLines(p.quirks) + `<ul class="facts">${myFacts(p).map(li).join('')}</ul>${belief}${p.unit && p.unit !== 'tome' ? fallsLine(p.type, p.quirks, p.admitted) : ''}<p class="tip-kills">${kills(u, p)}</p>`;
     }
     if (p.revealed || g.phase === 'over') return typeTip('enemy', p.type, `<ul class="facts"><li>${p.revealed ? 'Revealed' : 'Never revealed during the fight'}, on ${where}.</li></ul>${attackTip(p, null)}`);
     const mode = deduceMode(), b = playerBelief().pieces[p.id];
@@ -7723,7 +7652,7 @@
       notes = `<div class="tip-sub">Most likely squares</div>${odds.length ? `<ul class="tip-odds">${odds.slice(0, 8).map(([p, v]) => `<li>${sq([p.r, p.c])} <b>${pct(v)}</b></li>`).join('')}</ul>` : '<p>No square left for it.</p>'}`;
     } else if (mad() && settings.deduce !== 'off') notes = '<p class="eldt">Your notes swim on the page. You can’t make sense of them.</p>';
     else notes = '';
-    return tipHead('foe hidden-kind', unitSpr('enemy', t), esc(pl('enemy', t)), 'A horror not found yet · ' + kindWord(t, 'enemy')) + loreLine('enemy', t) + rulesList('enemy', t) + typeRuled(t) + facts + notes;
+    return tipHead('foe hidden-kind', unitSpr('enemy', t), esc(pl('enemy', t)), 'A horror not found yet · ' + kindWord(t, 'enemy')) + rulesList('enemy', t) + typeRuled(t) + facts + notes;
   }
   /* The move's whole report, for the details-card slot: every sentence whole, the most important first. */
   // The turn on the screen: a report line's action (the maneuver's stride, the tactical action's blade), in the side's colour.
@@ -7752,7 +7681,7 @@
     if (kind === 'act') return actTip(el, a, b);
     if (kind === 'note') return el.dataset.why ? `<p>${esc(el.dataset.why)}</p>` : '';
     // A relic in the bar: pointing at it says what it does (owner, 2 Dec 2026: on hover, not a click).
-    if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + relicLore(r) + `${relicEffect(a)}${relicHeld(a)}${relicNotes(a)}` : ''; }
+    if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `${relicEffect(a)}${relicHeld(a)}${relicNotes(a)}` + relicLore(r) : ''; }
     return '';
   }
   /* A master's ordeal, pointed at (docs/ORDEALS.md 2.3): its plaque, its line, how it works and, in a fight, where it

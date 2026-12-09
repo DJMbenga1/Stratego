@@ -40,7 +40,7 @@ function clash(att, def, mods, quirks) {
   const ev = go(s, 'p0', 3, 2);
   return { s, ev, k: CLASHES[0], result: ev.attack.result };
 }
-const CATALOG = ['twin_graves', 'stalemate_bell', 'narrow_defeat', 'martyrs_finger', 'great_leveller', 'cartographers_eye', 'beggars_crown', 'forgotten_regiment',
+const CATALOG = ['twin_graves', 'stalemate_bell', 'martyrs_finger', 'great_leveller', 'cartographers_eye', 'beggars_crown', 'forgotten_regiment',
   'borrowed_uniform', 'cowards_medal', 'childrens_crusade', 'old_collar', 'gospel_of_rebirth', 'travelling_snare', 'spool_black_wire', 'watchmans_reel'];
 
 /* ---------- The clash record ---------- */

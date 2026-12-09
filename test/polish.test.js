@@ -84,7 +84,7 @@ test('map rule keywords are readable and keep full inspectable rules on all six 
   assert.equal(inspect.mapRuleLabel('It wins every tied fight: when ranks are equal, only your piece falls.'), 'Wins ties');
   assert.equal(inspect.mapRuleLabel('Its pieces win tied fights when another of its pieces stands beside them.'), 'Formation');
   assert.equal(inspect.mapRuleLabel('Every 3rd turn, one destroyed horror comes back, face down, in its rows.'), 'Resurrection · 3rd turn');
-  assert.equal(inspect.mapRuleLabel('Ordeal: sealed until the battle begins.'), 'Sealed ordeal');
+  assert.equal(inspect.mapRuleLabel('Ordeal: sealed until the fight begins.'), 'Sealed ordeal');
   const novel = 'An unfamiliar rule that needs a complete and readable explanation without being arbitrarily cut short.';
   assert.equal(inspect.mapRuleLabel(novel), novel.slice(0,-1));
   for (let seed=1; seed<=12; seed++) {

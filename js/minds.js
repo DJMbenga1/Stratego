@@ -21,8 +21,8 @@
     const { INFO, defineRule, defineGrant } = Engine;
     // What the minds and the pacts keep, in the grant registry (js/grants.js): its kind and who may take it.
     for (const [src, type, origin, what] of [
-      ['orderedMind', 'act', 'relic', 'a soldier beside the officer'], ['clearFlame', 'recon', 'lore', 'a 2 of yours'],
-      ['circleBelow', 'step', 'pact', 'your trap nearest the horrors'], ['whisperingDark', 'move', 'relic', 'a soldier with a mutation'],
+      ['orderedMind', 'act', 'relic', 'a piece beside the officer'], ['clearFlame', 'recon', 'lore', 'a 2 of yours'],
+      ['circleBelow', 'step', 'pact', 'your trap nearest the horrors'], ['whisperingDark', 'move', 'relic', 'a piece with a mutation'],
     ]) if (defineGrant && !Engine.GRANT_SOURCES[src]) defineGrant(src, { type, origin, what, banked: true });
     const mover = p => !!(p && INFO[p.type] && INFO[p.type].mover);
     const mutations = p => (Engine.mutationsOf ? Engine.mutationsOf(p) : 0);

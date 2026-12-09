@@ -68,9 +68,9 @@
       strike: { name: 'Strike', text: 'an attack only', attackOnly: true },
       act: { name: 'Act', text: 'a move or an attack' },
       recon: { name: 'Recon', text: 'learn of a hidden horror' },
-      swap: { name: 'Swap', text: 'two soldiers side by side trade squares' },
-      command: { name: 'Command', text: 'another soldier moves or attacks' },
-      advance: { name: 'Advance', text: 'a move, then an attack by the same soldier' },
+      swap: { name: 'Swap', text: 'two pieces side by side trade squares' },
+      command: { name: 'Command', text: 'another piece moves or attacks' },
+      advance: { name: 'Advance', text: 'a move, then an attack by the same piece' },
     };
 
     /* ---------- Grant sources ----------
@@ -86,27 +86,27 @@
       return GRANT_SOURCES[src];
     }
     // The established sources (docs/ACTION_ECONOMY.md section 1), each with what it grants.
-    defineGrant('forward', { type: 'command', origin: 'doctrine', what: 'a different soldier' });
-    defineGrant('redCatalogue', { type: 'command', origin: 'relic', what: 'a different soldier' });
-    defineGrant('breakthrough', { type: 'step', origin: 'relic', what: 'the soldier that won' });
-    defineGrant('chain', { type: 'command', origin: 'relic', what: 'a soldier that has not moved; only a revealed horror, never the Volume' });
+    defineGrant('forward', { type: 'command', origin: 'doctrine', what: 'a different piece' });
+    defineGrant('redCatalogue', { type: 'command', origin: 'relic', what: 'a different piece' });
+    defineGrant('breakthrough', { type: 'step', origin: 'relic', what: 'the piece that won' });
+    defineGrant('chain', { type: 'command', origin: 'relic', what: 'a piece that has not moved; only a revealed horror, never a book' });
     defineGrant('vengeance', { type: 'act', origin: 'relic', what: 'the avenger', selfChain: true });
     defineGrant('steam', { type: 'act', origin: 'doctrine', what: 'the engine that rolled on' });
-    defineGrant('marshalOrder', { type: 'command', origin: 'ability', what: 'a soldier beside the marshal' });
-    defineGrant('lockstep', { type: 'act', origin: 'ability', what: 'the sapper' });
+    defineGrant('marshalOrder', { type: 'command', origin: 'ability', what: 'a piece beside the marshal' });
+    defineGrant('lockstep', { type: 'act', origin: 'ability', what: 'the 3' });
     defineGrant('fleet', { type: 'act', origin: 'ability', what: 'the runner' });
-    defineGrant('theOpening', { type: 'command', origin: 'relic', what: 'a soldier beside the sapper' });
-    defineGrant('funeralBell', { type: 'step', origin: 'relic', what: 'a soldier beside the returned piece' });
-    defineGrant('redFuse', { type: 'act', origin: 'relic', what: 'the assassin' });
-    defineGrant('exploit', { type: 'step', origin: 'rule', what: 'another soldier' });
-    defineGrant('manuscript', { type: 'act', origin: 'rule', what: 'another soldier' });
+    defineGrant('theOpening', { type: 'command', origin: 'relic', what: 'a piece beside the 3' });
+    defineGrant('funeralBell', { type: 'step', origin: 'relic', what: 'a piece beside the returned piece' });
+    defineGrant('redFuse', { type: 'act', origin: 'relic', what: 'the 1' });
+    defineGrant('exploit', { type: 'step', origin: 'rule', what: 'another piece' });
+    defineGrant('manuscript', { type: 'act', origin: 'rule', what: 'another piece' });
     // Free actions a source banks (used through their own buttons; listed for the screen and the audit).
     defineGrant('flywheel', { type: 'step', origin: 'ability', what: 'an engine with steam to spend', banked: true });
     defineGrant('specialistStep', { type: 'step', origin: 'ability', what: 'the Undertaker or the Living Mine', banked: true });
-    defineGrant('ruthlessPursuit', { type: 'step', origin: 'relic', what: 'a soldier beside the horror that drew back', banked: true });
-    defineGrant('peoplesArmy', { type: 'step', origin: 'relic', what: 'any soldier', banked: true });
+    defineGrant('ruthlessPursuit', { type: 'step', origin: 'relic', what: 'a piece beside the horror that drew back', banked: true });
+    defineGrant('peoplesArmy', { type: 'step', origin: 'relic', what: 'any piece', banked: true });
     defineGrant('emptyCartridge', { type: 'step', origin: 'relic', what: 'a rank 1 or 2', banked: true });
-    defineGrant('rollingAdvance', { type: 'advance', origin: 'relic', what: 'the soldier behind the winner', automatic: true });
+    defineGrant('rollingAdvance', { type: 'advance', origin: 'relic', what: 'the piece behind the winner', automatic: true });
     defineGrant('seatThief', { type: 'step', origin: 'ability', what: 'the defender that won', automatic: true });
     defineGrant('generalsWhistle', { type: 'command', origin: 'relic', what: 'a Forward! use returned', resource: true });
 

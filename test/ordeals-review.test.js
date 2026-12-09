@@ -174,7 +174,7 @@ test('every report line renders for every rule, both sides, one or two pieces, e
     const t = C.firedText({ rule, side: 'enemy', ids: ids2, data: { n: 1, to: 3 } }, 'player', g);
     assert.ok(t.includes(nameOf(Engine.byId(g, ids2[0]))), `${rule}: ${t}`);
   }
-  assert.match(C.firedText({ rule: 'candles', side: 'enemy', ids: ids2.slice(1), data: { kind: 'lit' } }, 'player', g), /^The candles show their /);
+  assert.match(C.firedText({ rule: 'candles', side: 'enemy', ids: ids2.slice(1), data: { kind: 'lit' } }, 'player', g), /^The candles reveal their /);
 });
 
 /* ---------- 6. The kennel under the sea ---------- */

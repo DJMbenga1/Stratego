@@ -357,7 +357,8 @@ test('the fade: STACK_FADE is 0.8; a Lantern held twice is offered 0.64 as often
   near(Run.relicWeight(run, 'lantern'), 0.64, 1e-9, 'its weight');
   const N = 20000, c = {};
   for (let k = 0; k < N; k++) { const id = Run.relicDraw(run, 'trader', { rarity: 'uncommon' }); c[id] = (c[id] || 0) + 1; }
-  const others = Object.keys(c).filter(id => id !== 'lantern' && C.RELICS[id].rarity === 'uncommon');
+  // An action relic weighs C.ACTION_WEIGHT (docs/COMBOS.md section 4): the Lantern is read against the others like it.
+  const others = Object.keys(c).filter(id => id !== 'lantern' && C.RELICS[id].rarity === 'uncommon' && !C.RELICS[id].action);
   const avg = others.reduce((a, id) => a + c[id], 0) / others.length;
   near(c.lantern / avg, 0.64, 0.05, 'the Lantern held twice against an unheld uncommon');
 });
@@ -378,7 +379,18 @@ test('the fade reaches the rarity: a held legendary is offered 0.8 as often a co
   };
   const legs = Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity === 'legendary');
   assert.ok(legs.indexOf('shell_game') >= 0);
-  near(rate('shell_game', 'shell_game') / rate(null, 'shell_game'), 0.8, 0.06, 'a held Thimblerigger’s Cups');
+  // The odds as the draw reckons them: the card is kept at the rarity's share, then the Cups weigh 0.8 of the pool's
+  // weights; nothing held, they weigh their base over the pool's (an action relic's base is C.ACTION_WEIGHT).
+  const odds = held => {
+    const r = fresh(1, 'grandarmy', 5);
+    if (held) r.relics.push(held);
+    const pool = Run.relicPool(r, 'legendary'), base = id => C.RELICS[id].action ? C.ACTION_WEIGHT : 1;
+    const W = pool.reduce((a, id) => a + base(id), 0), w = pool.reduce((a, id) => a + Run.relicWeight(r, id, base(id)), 0);
+    return (w / W) * (Run.relicWeight(r, 'shell_game', base('shell_game')) / w);
+  };
+  near(odds('shell_game') / odds(null), 0.8, 1e-9, 'a held Thimblerigger’s Cups, as reckoned');
+  // And as drawn: 8000 master's cards a side read the same within their sampling (a ratio of two rates near 1 in 25).
+  near(rate('shell_game', 'shell_game') / rate(null, 'shell_game'), 0.8, 0.15, 'a held Thimblerigger’s Cups, as drawn');
   if (legs.length > 1) {
     const other = legs.find(id => id !== 'shell_game');
     near(Run.relicWeight(Object.assign(fresh(1), { relics: ['pallid_mask', 'shell_game'] }), other), C.LEGEND_TAKEN, 1e-9, 'another legendary halves');
@@ -499,7 +511,7 @@ test('host strength counts held tier-3 copies and never the Copying Press', () =
 
 test('How to play says that relics and abilities stack', () => {
   const ui = require('fs').readFileSync(require('path').join(__dirname, '../js/ui.js'), 'utf8');
-  assert.match(ui, /<b>Relics and abilities stack\.<\/b> You may hold any relic, or teach any piece any ability, more than once/);
+  assert.match(ui, /<b>Copies stack\.<\/b> Hold a relic \(or teach an ability\) more than once and each copy adds to the first/);
   assert.match(C.RELICS.witch_bottle.text, /half as much again/);
 });
 

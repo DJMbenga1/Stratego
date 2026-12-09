@@ -149,7 +149,8 @@ test('doublers: the count plaque is a nine-slice in the skin, drawn in brass, an
   assert.match(css, /\.cnt\.over::after \{[^}]*var\(--sk-count-over\)/);
   // No unicode multiplication sign anywhere on the count.
   assert.ok(!/×/.test(ui.match(/const countPlq[^\n]*/)[0]));
-  assert.match(ui, /Two rare relics double\./);
+  // How to play keeps to the basics (docs/GLOSSARY.md): copies stack; the doublers' own cards say they double.
+  assert.match(ui, /Copies stack\./);
 });
 
 /* ---------- The bot ---------- */

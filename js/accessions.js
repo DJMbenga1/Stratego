@@ -203,7 +203,7 @@
     });
 
     /* ---------- The Medal for Gallantry ---------- */
-    defineGrant('gallantryMedal', { type: 'step', origin: 'relic', what: 'the soldier that held', banked: true });
+    defineGrant('gallantryMedal', { type: 'step', origin: 'relic', what: 'the piece that held', banked: true });
     defineRule({
       id: 'gallantryMedal', mod: 'gallantryMedal', seen: 'all',
       on: { attackResolved(s, ctx, side, fx) {
@@ -219,8 +219,8 @@
     /* ---------- The Reaper's Ledger and the Marshal Below ---------- */
     // Horrors (not the Volume) fallen so far: the count a move or action of yours is measured from.
     const fallenFoes = (s, side) => s.pieces.filter(q => q.owner !== side && !q.alive && q.type !== 'banner').length;
-    defineGrant('reapersLedger', { type: 'command', origin: 'relic', what: 'another soldier' });
-    defineGrant('marshalBelow', { type: 'command', origin: 'rule', what: 'another soldier' });
+    defineGrant('reapersLedger', { type: 'command', origin: 'relic', what: 'another piece' });
+    defineGrant('marshalBelow', { type: 'command', origin: 'rule', what: 'another piece' });
     // The soldiers a Command may go to: any of yours that moves and has not moved this turn.
     const commandable = (s, side, not) => s.pieces.filter(q => q.owner === side && mover(q) && q.id !== not && (s.movedThisTurn[side] || []).indexOf(q.id) < 0).map(q => q.id).sort();
     function commands(s, side, fx, src, k, not, ctx) {
@@ -316,7 +316,7 @@
     defineRule({ id: 'stackKey', seen: 'all' });
 
     /* ---------- The Book of Exchanges (lore) ---------- */
-    defineGrant('bookExchanges', { type: 'swap', origin: 'lore', what: 'the soldier that was shown', banked: true });
+    defineGrant('bookExchanges', { type: 'swap', origin: 'lore', what: 'the piece that was revealed', banked: true });
     defineRule({
       id: 'bookExchanges', mod: 'bookExchanges', seen: 'owner', each: 'piece',
       on: { revealed(s, ctx, side, fx) {

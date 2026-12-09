@@ -57,7 +57,7 @@ test('only declared counted relics and once-a-fight actions fill a uses entry', 
     assert.deepEqual(counted, [], `${R.name} counts ${counted.join(', ')}`);
     if (ONCE_A_FIGHT[id]) { assert.equal(s.uses.player[ONCE_A_FIGHT[id]], 1, R.name + ': once a fight'); assert.match(R.text, /^Once a fight/, R.name); continue; }
     if (own) { assert.equal(s.uses.player[own], COUNTED[id][1], R.name); continue; }
-    if (MEMO_COUNT.has(id)) { assert.match(R.text, /^Once per fight/, R.name); continue; }
+    if (MEMO_COUNT.has(id)) { assert.match(R.text, /^Once a fight/, R.name); continue; }
     if (CARD_COUNT.has(id)) continue;
     assert.doesNotMatch(R.text, /(once|twice|three times) (a|per) fight/i, R.name + ': no count on the card');
   }

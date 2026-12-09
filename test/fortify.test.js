@@ -211,7 +211,7 @@ test('Salt Circle: the first attack on the Lullaby destroys the attacker, unless
   assert.equal(s.phase, 'battle');
   const f = fired(ev, 'saltCircle')[0];
   assert.deepEqual(f.data, { kind: 'salt', att: 'major', drew: false });
-  assert.match(C.firedText(f, 'player', s), /^Salt Circle: the .+ that attacks your Lullaby is destroyed\. Your Lullaby is shown\.$/);
+  assert.match(C.firedText(f, 'player', s), /^Salt Circle: the .+ that attacks your Lullaby is destroyed\. Your Lullaby is revealed\.$/);
   assert.match(C.firedText(f, 'enemy', s), /^Salt Circle: the circle round their Lullaby destroys your .+\.$/);
   assert.equal(C.firedKind(f), 'reveal');
   assert.ok(C.clashBy(ev.attack.by, { attSide: 'enemy', result: 'defender', observer: 'player', relics: ['salt_circle'] }).some(x => /^Salt Circle: the circle round your Lullaby/.test(x)));
@@ -514,7 +514,8 @@ test('the three relics: records, rarity, icons ported from Wrenhaven, FIRED with
   }
   C.setParty('grandarmy');
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  for (const n of ['Engineer’s Kit', 'barricade', 'Salt Circle’s first attack', 'Gull Row Wards']) assert.ok(ui.includes(n), n);
+  // How to play keeps to the basics (docs/GLOSSARY.md): each relic explains itself on its own card and in Fight rules.
+  for (const n of ['Engineer’s Kit', 'barricade', 'Gull Row Wards']) assert.ok(ui.includes(n), n);
 });
 
 test('in a run: each relic gives its rule; Rules in force counts the once-a-fight two and says when the circle has held; a save mid-fight with a barricade resumes', () => {
@@ -531,7 +532,7 @@ test('in a run: each relic gives its rule; Rules in force counts the once-a-figh
   assert.match(R().find(x => x.name === 'Engineer’s Kit').text, /\(1 left\)/);
   assert.match(R().find(x => x.name === 'Salt Circle').text, /\(1 left\)$/);
   g.uses.player.saltCircle = 0;
-  assert.match(R().find(x => x.name === 'Salt Circle').text, /The circle has held: your Lullaby is shown/);
+  assert.match(R().find(x => x.name === 'Salt Circle').text, /The circle has held: your book is revealed/);
   assert.ok(g.pieces.filter(p => p.owner === 'player' && p.type === 'mine').every(p => p.moveOnce === 1), 'every trap walks');
   // A barricade, saved and loaded.
   g.lakeGrid[3 * g.cols + 3] = 1; g.memo.player.fortify = { raised: [[3, 3]], cleared: [] };

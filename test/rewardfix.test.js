@@ -83,7 +83,7 @@ test('kinds: a calling keeps its kind, the line of rank does not, and the printe
   const works = fresh(1, 'works', 2);
   assert.match(Run.promoteWhy(works.army.find(x => x.type === 'runner'), works), /^A machine stays one/);
   assert.doesNotMatch(ui, /Animals and machines stay their kind\./, 'the old line, false for the line of rank, is gone');
-  assert.match(ui, /A calling or a retraining keeps an animal or a machine its kind/);
+  // How to play keeps to the basics (docs/GLOSSARY.md): the card's own reason says it (Run.promoteWhy, above).
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8'), /Ratcatcher may be trained into its Mastiff/);
 });
 
@@ -176,7 +176,6 @@ test('the Drill’s Retrain card leans toward the last lineup, as Teach and prom
   assert.ok(total > 20, `retrain cards: ${total}`);
   // Named about as often as the 3:1 weight says, and well above an even pick.
   assert.ok(fielded > (even + lean) / 2, `the fielded piece named ${fielded} of ${total} (even ${even.toFixed(1)}, leaning ${lean.toFixed(1)})`);
-  assert.match(ui, /a Teach, promotion or Retrain card names a piece of your last lineup/);
 });
 
 test('the bot values a rest site by callings and Study', () => {

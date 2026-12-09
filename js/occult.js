@@ -31,9 +31,9 @@
 
     /* The grants the mutations earn: who may act, the action, and a price in sanity where the mutation names one (paid
      * when the action is taken, never for one declined; the run checks it can be paid before it is offered). */
-    defineGrant('predatoryLimbs', { type: 'step', origin: 'mutation', what: 'the soldier with Predatory Limbs' });
-    defineGrant('secondArm', { type: 'strike', origin: 'mutation', what: 'the soldier with the Second Arm', price: 2 });
-    defineGrant('unblinking', { type: 'recon', origin: 'mutation', what: 'the Unblinking soldier', banked: true, price: 1 });
+    defineGrant('predatoryLimbs', { type: 'step', origin: 'mutation', what: 'the piece with Predatory Limbs' });
+    defineGrant('secondArm', { type: 'strike', origin: 'mutation', what: 'the piece with the Second Arm', price: 2 });
+    defineGrant('unblinking', { type: 'recon', origin: 'mutation', what: 'the Unblinking piece', banked: true, price: 1 });
 
     defineRule({
       id: 'occultFlesh', always: true, seen: 'all',
@@ -119,11 +119,11 @@
     Engine.firstLook = (s, side, q) => !!(q && !q.revealed && !((s.facts && s.facts[side] && s.facts[side][q.id]) || []).length);
 
     /* ---------- Milestone 3: the rest of the catalogue (docs/OCCULT_OVERHAUL.md section 5) ---------- */
-    defineGrant('borrowedLimbs', { type: 'step', origin: 'mutation', what: 'the soldier with Borrowed Limbs' });
-    defineGrant('echoFlesh', { type: 'recon', origin: 'mutation', what: 'the soldier nearest a fallen Echo Flesh', banked: true });
-    defineGrant('emptyFlesh', { type: 'step', origin: 'mutation', what: 'the soldier with Empty Flesh', banked: true });
-    defineGrant('theDeathless', { type: 'move', origin: 'mutation', what: 'the risen Deathless soldier', banked: true, price: 3 });
-    defineGrant('perfectSpecimen', { type: 'move', origin: 'relic', what: 'a soldier of four mutations or more', banked: true });
+    defineGrant('borrowedLimbs', { type: 'step', origin: 'mutation', what: 'the piece with Borrowed Limbs' });
+    defineGrant('echoFlesh', { type: 'recon', origin: 'mutation', what: 'the piece nearest a fallen Echo Flesh', banked: true });
+    defineGrant('emptyFlesh', { type: 'step', origin: 'mutation', what: 'the piece with Empty Flesh', banked: true });
+    defineGrant('theDeathless', { type: 'move', origin: 'mutation', what: 'the risen Deathless piece', banked: true, price: 3 });
+    defineGrant('perfectSpecimen', { type: 'move', origin: 'relic', what: 'a piece of four mutations or more', banked: true });
     const PRICE = { theDeathless: 3 };
     const mover = q => !!(q && q.type && INFO[q.type] && INFO[q.type].mover);
     const around = (s, r, c) => [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]]

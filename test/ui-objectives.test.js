@@ -137,7 +137,7 @@ test('the Breach: both back rows marked at their edge, a horror on yours and a s
     assert.equal(await cell(page, 6, 4).locator('.brc-mark.threat').count(), 1, 'a horror on your back row');
     assert.equal(await page.locator('.cell .brc-mark').count(), 2);
     assert.match(await cell(page, 6, 4).getAttribute('aria-label'), /a horror stands on your back row/);
-    assert.match(await cell(page, 0, 2).getAttribute('aria-label'), /your soldier stands on their back row/);
+    assert.match(await cell(page, 0, 2).getAttribute('aria-label'), /your piece stands on their back row/);
     assert.equal((await page.locator('.cell .brc-edge, .cell .brc-mark').allTextContents()).join('').trim(), '', 'no words on the board');
     assert.equal(await page.locator('.obj-chip').count(), 0, 'the plaque is for before the fight');
     // Fight rules (T): the objective with the battlefield conditions.
@@ -226,7 +226,7 @@ test('the Breach won: a soldier that holds their back row through their turn win
     // The arrival is said to both sides; the turn passes (nothing else of yours can act), they play theirs, and then win.
     await page.locator('.endcard').waitFor({ timeout: 30000 });
     const lines = (await page.locator('.fight-info .sr').textContent()) || '';
-    assert.match(lines, /The Breach: your soldier held their back row through their turn\./);
+    assert.match(lines, /The Breach: your piece held their back row through their turn\./);
     assert.equal((await page.locator('.endcard h2').textContent()).trim(), 'Victory');
     assert.equal((await page.locator('.endcard .af-head p').textContent()).trim(), C.endReason('breach', 'player'));
     assert.deepEqual(errors, []);
@@ -645,7 +645,7 @@ test('a comparison badge keeps a probe\'s "or a piece that never moves" (≥5?);
   } finally { await browser.close(); }
 });
 
-test('How to play: an Objectives paragraph on the Rules page with both objectives, and the Tips page lists them; no "rout" for the Breaking', async t => {
+test('How to play: objectives in one line on the Rules page and in the Glossary; each one told in Fight rules; no "rout" for the Breaking', async t => {
   const browser = await launch(t);
   if (!browser) return;
   try {
@@ -655,18 +655,16 @@ test('How to play: an Objectives paragraph on the Rules page with both objective
     await page.goto(GAME_URL);
     await page.locator('[data-act="howto"]').click();
     const rules = await page.locator('#modal .rules-page').textContent();
-    assert.match(rules, /Objectives/);
-    assert.match(rules, /Some ordinary and elite fights carry a second way to win/);
-    assert.match(rules, /The Breach: A side wins when one of its pieces stands/);
-    assert.match(rules, /The Breaking: An army whose movers fall to a third/);
-    assert.match(rules, /every disguise on both sides falls first/);
-    await page.locator('[data-act="howto-sec"][data-id="tips"]').click();
-    const tips = await page.locator('#modal .rules-page').textContent();
-    assert.match(tips, /The Breach\. The Breach: an objective\./);
-    assert.match(tips, /The Breaking\. The Breaking: an objective\./);
-    assert.doesNotMatch(tips, /The Rout/);
-    assert.match(tips, /Prodding Rod\. Prodding Rod: instead of moving.*one of the turn’s actions/);
-    assert.doesNotMatch(tips + rules, /costs your turn/);
+    assert.match(rules, /Some fights add an objective, a second way to win, named before the fight starts/);
+    // The basic rules only (owner, 9 Dec 2026): each objective's own rule is in Fight rules (T) when the fight has it.
+    assert.doesNotMatch(rules, /The Breach|The Breaking/);
+    await page.locator('[data-act="howto-sec"][data-id="glossary"]').click();
+    const words = await page.locator('#modal .rules-page').textContent();
+    assert.match(words, /ObjectiveA second way to win a fight/);
+    assert.doesNotMatch(words, /The Rout/);
+    assert.doesNotMatch(words + rules, /costs your turn/);
+    // The Prodding Rod's own rule (its button's card) says it is one of the turn's actions.
+    assert.match(C.RULE_TIPS.prod, /Prodding Rod: instead of moving.*one of the turn’s actions/);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });

@@ -579,3 +579,14 @@ once a turn (the turn the grant system keeps, `s.moves`: an earned action never 
 `sanityFoundation`, then folded into the game with no flag (the owner, 7 Dec 2026: "I don't want flags"); its numbers
 are in `C.SANITY`. Written in docs/SANITY.md section 23, with the sanity accounts (every
 change by class, asked and got) it rests on. Tests: `test/occult-sanity.test.js`.
+## 14. Pass 4: the combo relics (`combo`, relic)
+
+The owner, 9 Dec 2026: "We want players to be able to combo, have huge turns where they move all of their pieces."
+Eighteen relics whose rule is an extra action on a trigger of its own, each a flag of the group `combo` and a source in
+the grant registry (`js/combos.js`): the Relay Baton, the Skirmishers' Side Drum, the Duelling Second's Card, the
+Reveille Bugle, the Regimental Fife, the Snare-Setter's Flag, the Sabre Knot, the Fencing Master's Glove, the Widow's
+Pocket Pistol, the Cutler's Whetstone, the Giant's Tooth, the Rearguard's Flask, the Bandmaster's Metronome, the Gilded
+Finial, the Domino Box, the Double-Struck Medal, the Parade Mace and the Butcher's Bill. A new event, `turnBegun`, arms
+the attacks earned on the horrors' turn first thing on yours. Every relic that gives a move is `action: true` and
+weighs `C.ACTION_WEIGHT` (2) in every draw; the older ones left Floor III. `docs/COMBOS.md` holds the table, the honesty
+of the rank-reading triggers and the twelve relics retired with the pass.

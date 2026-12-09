@@ -95,7 +95,7 @@ test('the occult’s statistics: only what the run counts exactly, nothing at ze
   run.pacts = ['hollowThrone', 'debtOfBlood'];
   run.ritebook = ['lateHour'];
   const rows = Object.fromEntries(Run.occultStats(run));
-  assert.equal(rows['Soldiers with a mutation'], 1);
+  assert.equal(rows['Pieces with a mutation'], 1);
   assert.equal(rows['Mutations held'], '1 (1 different)');
   assert.equal(rows['Rites held'], 1);
   assert.equal(rows['Pacts kept'], '2 (9 sanity at each stair)');
