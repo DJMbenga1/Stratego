@@ -34,10 +34,10 @@ relics, one of them the expedition's own from the start. A path that takes any r
   cards in all (and the Antiquary's shelf, for silver).
 - **Floor I is fought with what you set out with.** The first relic you earn comes after the Floor I elite (if your
   path takes it) or after the Floor I master; before that only the Antiquary sells one, and the purse rarely allows it.
-- **The smart bot agrees.** 13 descents with the full smart bot (Terror 0, every accession open, stopped at Floor III;
-  the horrors now beat it often on Floor I, so the sample is small): on Floor II it fielded 11.1 pieces against 7.7
-  horrors in ordinary fights and 12.8 against 8.3 at the master. Even the bot, which searches every move, leaves about one
-  piece in eight unmoved in a Floor II fight.
+- **The smart bot agrees.** 24 descents with the full smart bot (Terror 0, every accession open, stopped at Floor III;
+  the horrors now beat it often on Floor I, so 11 reached Floor II): on Floor II it fielded 11.2 pieces against 7.6
+  horrors in ordinary fights and 13.4 against 8.3 at the master. Even the bot, which searches every move, left one mover
+  in six unmoved in its Floor II fights (2.4 of 10.8 in an ordinary fight).
 
 ## Why it happens
 
@@ -52,7 +52,7 @@ relics, one of them the expedition's own from the start. A path that takes any r
 3. **Nothing pushes back on fielding everyone.** The lineup adds each recruit when a place is open (`defaultFielded`),
    and the horrors' host is fixed by the room (docs/ARMY_FOUNDATION.md), so a bigger field is never answered.
 4. **The board is small.** You set up two rows deep: 13 places and the Volume behind a front of 7. Fights on Floors I
-   and II last 7 to 18 turns of two actions, so a field of 11 or more gives each piece a move or two.
+   and II last 10 to 20 turns of two actions, so a field of 11 or more gives each piece a move or two.
 
 ## Ideas
 
@@ -149,7 +149,8 @@ path that takes any room). It walks the real maps with `Run.newRun`, `Run.genera
 expedition, Terror 0, every accession open. The horrors are the host each room deals (`Run.hostFor`), less the Volume;
 your field and theirs count traps. A1 is modelled by drawing the relic card with `Run.relicDraw(run, 'elite', {
 affinity: true })` on each ordinary win. Run it again after a change to see the new pace. The bot's numbers are the
-smart bot (`tools/playbot/sim.js`, look-ahead on), seeds 1 to 32, stopped at Floor III, the expedition by seed.
+smart bot (`tools/playbot/sim.js`, look-ahead on), 24 descents of seeds 1 to 32 (the last three, still playing, were
+stopped), each stopped at Floor III, the expedition by seed.
 
 What it does not show: whether any of this is fun. The walk wins every fight; the bot loses often on Floor I, so its
 deeper numbers rest on a few descents.
