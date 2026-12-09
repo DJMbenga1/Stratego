@@ -355,6 +355,51 @@ test('the Breach: a safe arrival on their back row is taken; an arrival they can
   assert.equal(bestOf(sco).m.pieceId, 'e2');
 });
 
+test('a second move from your relics: a step two squares from your piece that beats it, an empty square between, pays only where a public relic lets that piece step and strike (the Relay Baton any piece, the Side Drum a 1 or 2)', () => {
+  // Their 1 (e2) at (1,3) may step to (2,3), two squares from your shown piece at (4,3) with (3,3) empty between. Your
+  // captain and your seer each beat it. Under the combat rules a relic that gives another piece of yours an extra action
+  // after a move lets that piece take the turn's own after it (AI.extraTwice, Forward! aside); the Side Drum, a 1 or 2.
+  for (const who of ['captain', 'seer']) for (const skill of [1, 3]) {
+    const d = {};
+    for (const relic of ['', 'relayBaton', 'skirmishDrum']) {
+      const s = setup([['banner', 5, 0], ['mine', 5, 1], [who, 4, 3], ['sapper', 5, 5]], [['banner', 0, 0], ['mine', 0, 1], ['assassin', 1, 3], ['major', 1, 5]], { coord: 1 }, { turn: 'enemy' });
+      show(s, 'p2');
+      if (relic) s.mods.player[relic] = 1;
+      const sc = AI.scoreMoves(Engine.viewFor(s, 'enemy'), { profile: prof(skill), noise: false });
+      d[relic] = scoreOf(sc, x => x.m.pieceId === 'e2' && x.m.r === 2 && x.m.c === 3) - scoreOf(sc, x => x.m.pieceId === 'e2' && x.m.r === 1 && x.m.c === 2);
+    }
+    const tag = `${who}, skill ${skill}`;
+    assert.ok(d.relayBaton < d[''] - 0.3, `${tag}: the Baton prices the step (${d.relayBaton} against ${d['']})`);
+    if (who === 'seer') assert.ok(d.skirmishDrum < d[''] - 0.3, `${tag}: the Drum prices it for a 2`);
+    else assert.ok(Math.abs(d.skirmishDrum - d['']) < 1e-9, `${tag}: the Drum never moves a 6 twice`);
+  }
+  // Under the classic rules (no coordinated turns) the relic changes nothing here.
+  const c = setup([['banner', 5, 0], ['mine', 5, 1], ['captain', 4, 3], ['sapper', 5, 5]], [['banner', 0, 0], ['mine', 0, 1], ['assassin', 1, 3], ['major', 1, 5]], {}, { turn: 'enemy' });
+  show(c, 'p2');
+  const a = AI.scoreMoves(Engine.viewFor(c, 'enemy'), { profile: prof(3), noise: false });
+  c.mods.player.relayBaton = 1;
+  const b = AI.scoreMoves(Engine.viewFor(c, 'enemy'), { profile: prof(3), noise: false });
+  assert.deepEqual(b.map(x => x.s), a.map(x => x.s));
+});
+
+test('a second move every turn from your relics: a raider six moves from their Volume\'s one way in arrives in three turns, so their 7 comes back to answer it in time (a Forward! spent once is still a turn less)', () => {
+  // Their Volume at (0,0) with a trap at (1,0): the one way in is (0,1). Your shown 6 at (5,2) walks there in six moves:
+  // three turns with the Relay Baton's maneuver each turn (the race, VGUARD.depth 3), five with one move to spare. Their
+  // 7 at (0,5) answers it from (0,4) in two turns.
+  for (const skill of [1, 3]) {
+    const d = {};
+    for (const relic of ['', 'relayBaton']) {
+      const s = setup([['banner', 5, 5], ['mine', 5, 4], ['captain', 5, 2], ['sapper', 4, 5], ['seer', 5, 3]], [['banner', 0, 0], ['mine', 1, 0], ['warlord', 0, 5], ['sapper', 2, 5]], { coord: 1 }, { turn: 'enemy' });
+      show(s, 'p2');
+      if (relic) s.mods.player[relic] = 1;
+      const sc = AI.scoreMoves(Engine.viewFor(s, 'enemy'), { profile: prof(skill), noise: false });
+      d[relic] = scoreOf(sc, x => x.m.pieceId === 'e2' && x.m.r === 0 && x.m.c === 4) - scoreOf(sc, x => x.m.pieceId === 'e2' && x.m.r === 1 && x.m.c === 5);
+    }
+    assert.ok(d[''] < 0, `skill ${skill}: with no relic the step back is no answer needed (${d['']})`);
+    assert.ok(d.relayBaton > 1, `skill ${skill}: with the Baton it answers the raider in time (${d.relayBaton})`);
+  }
+});
+
 test('the Rout: near their own line the horrors avoid an even trade they do not strike, strike one that breaks both, and value a kill that breaks you', () => {
   // Nine movers a side set up (the line at 3); kills bring a side to one fall from it (4 left).
   const P = [['banner', 5, 0], ['captain', 3, 3], ['runner', 5, 5], ['sapper', 5, 4], ['assassin', 5, 3], ['major', 5, 2], ['colonel', 4, 5], ['runner', 4, 4], ['seer', 4, 0], ['martyr', 5, 1]];
