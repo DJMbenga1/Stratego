@@ -1958,7 +1958,7 @@
           if (m.familiarFace && ctx.defWasRevealed && INFO[d.type].rank === before.familiar) after.familiar = null;
           if (m.familiarFace && didWin && INFO[d.type].mover) after.familiar = INFO[d.type].rank;
           if (m.investigatorsReward && didWin && ctx.defWasRevealed) {
-            after.silver = (before.silver || 0) + 4 * Engine.copies(m, 'investigatorsReward');
+            after.silver = (before.silver || 0) + 10 * Engine.copies(m, 'investigatorsReward');
           }
           // Each soldier's own bonus (fixed: a single ledger let another soldier's attack wipe it).
           if (m.bloodOnBayonet) { after.bayonets = Object.assign({}, before.bayonets); if (didWin) after.bayonets[a.id] = s.turnCount; else delete after.bayonets[a.id]; delete after.bayonet; }

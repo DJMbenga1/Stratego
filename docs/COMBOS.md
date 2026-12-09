@@ -85,9 +85,14 @@ The Perfect Specimen (four mutations on a piece) still waits for Floor III.
 
 ## 5. Retired
 
-Twelve relics paid silver or sanity and changed nothing in a fight: Inspector Hale's Reward, Letters of Credit from
-the Harbor Bank, the Gilt-Collared Sword-Cane, the Subscribers' Book, the Shipping Office Articles, the Lamplighter's
-Spare Wick, the Counterseal of St. Wren's Parish, the Eye-Struck Penny, the Dissection Notebook, the Unopened Dispatch
-Case, the Second-Prize Rosette, and the Water Street Plates (a rank fought higher against a rank you destroyed, the
-narrowest of several). A save that holds one is paid its price (`C.RETIRED_RELICS`, `Run.sanitize`). Their rules stay
-in the engine, held by no relic.
+Twelve relics paid silver or sanity and changed nothing in a fight, and were retired. The owner brought six back the
+same day, because the Burglars' and the Order's builds need silver and sanity ("some burglar or cult builds may need
+sanity or silver"):
+
+- **Back in the draw:** the Dissection Notebook and the Eye-Struck Penny (common), the Shipping Office Articles, the
+  Subscribers' Book, the Gilt-Collared Sword-Cane and Inspector Hale's Reward (rare, Floor III). Hale's Reward now pays
+  10 silver for each revealed horror destroyed by attacking, not 4.
+- **Still retired:** Letters of Credit from the Harbor Bank, the Lamplighter's Spare Wick, the Counterseal of St. Wren's
+  Parish, the Unopened Dispatch Case, the Second-Prize Rosette, and the Water Street Plates (a rank fought higher against
+  a rank you destroyed, the narrowest of several). A save that holds one is paid its price (`C.RETIRED_RELICS`,
+  `Run.sanitize`). Their rules stay in the engine, held by no relic.

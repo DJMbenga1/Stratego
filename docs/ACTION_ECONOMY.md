@@ -589,4 +589,4 @@ Pocket Pistol, the Cutler's Whetstone, the Giant's Tooth, the Rearguard's Flask,
 Finial, the Domino Box, the Double-Struck Medal, the Parade Mace and the Butcher's Bill. A new event, `turnBegun`, arms
 the attacks earned on the horrors' turn first thing on yours. Every relic that gives a move is `action: true` and
 weighs `C.ACTION_WEIGHT` (2) in every draw; the older ones left Floor III. `docs/COMBOS.md` holds the table, the honesty
-of the rank-reading triggers and the twelve relics retired with the pass.
+of the rank-reading triggers and the relics retired with the pass (six of the twelve brought back by the owner).

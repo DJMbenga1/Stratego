@@ -8,9 +8,9 @@ const { Engine, hand, hidden, go, mine, fired, clash, fireOn } = require('./help
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-// The Unopened Dispatch Case, the Eye-Struck Penny and the Dissection Notebook were retired (docs/COMBOS.md section 5);
-// their rules stay below, read by no relic.
-const BATCH = ['davids_stone', 'pavlovs_bell', 'price_of_knowledge', 'the_witness',
+// The Unopened Dispatch Case was retired (docs/COMBOS.md section 5); its rule stays below, read by no relic. The
+// Eye-Struck Penny and the Dissection Notebook were retired with it and brought back by the owner the same day.
+const BATCH = ['davids_stone', 'pavlovs_bell', 'all_seeing_coin', 'notes_dissection', 'price_of_knowledge', 'the_witness',
   'empty_catalogue', 'book_reads_back', 'omniscient_eye', 'forbidden_index', 'forgotten_face', 'anatomists_lens'];
 // A board with six hidden horror movers, a hidden trap and the Volume; the player's major waits at (5,0).
 function field(mods) {
