@@ -255,6 +255,7 @@ test('odds agree with the engine: the attacker’s view puts full weight on reso
         for (const m of moves) {
           const att = Engine.byId(s, m.pieceId), def = Engine.byId(s, m.attack), dv = v.pieces.find(p => p.id === def.id);
           if (!def.revealed) continue;                       // a disguise is not knowing
+          if (belief.pieces[def.id] && belief.pieces[def.id].doubted) continue;   // nor a face a disguise may wear (AI.faceDoubt)
           // Known: the defender's own abilities and its friends' Rallying are public to the attacker.
           const pub = q => !q.quirks.length || (q.revealed && q.seen === 'fight');
           if (!pub(def)) continue;
