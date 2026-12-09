@@ -47,7 +47,7 @@ from Terror 1 and 3 only), and the low-skill horrors had leaned on both. (docs/A
   their Volume or the endgame begins (row 3 keeps its attacks gate). `AI.profileFor` resolves a row at the scorer's
   and the search's way in; classic play keeps the rows as they were, so the classic control's recorded fights hold.
   Floor II 56 → 40 of 80 (33 fights flipped to the horrors, 17 back; they took your Volume 19 → 34 times), Floor IV
-  24 → 22 of 40 (9 and 7). CPU per horror decision in Node: median 22 → 64 ms, p95 66 → 306 ms (skill 4 itself:
+  24 → 22 of 40 (9 and 7), Floor III (skill 2) 45 → 45 of 60 (9 and 9). CPU per horror decision in Node: median 22 → 64 ms, p95 66 → 306 ms (skill 4 itself:
   202 and 469); the browser's guard of 400 ms holds the rest.
 - **Two moves of one piece:** your extra move to another piece (Forward!, the Parade Mace, the Relay Baton, the
   Regimental Fife, the Rearguard's Flask in a small army) lets the piece you moved first take the turn's second action
@@ -56,6 +56,10 @@ from Terror 1 and 3 only), and the low-skill horrors had leaned on both. (docs/A
   IV 24 → 22, within the noise (±5 at 80); kept because it is right and it is the row the bot's relics make.
 - **Tried and dropped:** a cover term (a piece of theirs standing between your striker and their Volume worth a
   little; two weights): Floor II 54 and 55, but Floor IV 27 and 29 of 40. The horrors grew passive on the big floors.
+- **Floor III is the bot's easiest floor** (75% of fights, against 50% on Floor II and 55% on Floor IV): its horror
+  armies often field nothing above a 5 (the Hymn Board's core is a 4, a 3, two 1s and a martyr), so your 6 (14 of its
+  34 Volume captures) and your 7 have no answer there but traps. That is the armies' make-up (C.DETACHMENTS, the act 3
+  cores), not their play, and is left for the owner.
 - **Seen, not yet answered:** early runner raids under the Grand Army's formations (Floor II seeds 27 and 39): the
   setup's shield counts lone raiders, not two that move together; the threat count beside a square (`threatAt`) does
   not yet count two moves of one piece.
