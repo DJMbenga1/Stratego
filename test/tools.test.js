@@ -58,8 +58,8 @@ test('Prodding Rod: your 3 prods a hidden trap beside it: the trap is revealed, 
   assert.equal(s.turn, 'enemy', 'the prod was the turn');
   assert.equal(s.moves.player, 1);
   assert.deepEqual(ev.revealCause, { p0: 'act:prod', e0: 'act:prod' });
-  assert.equal(C.firedText(f[0], 'player', s), 'Prodding Rod: your Antiquarian prods the horror on d4: a trap, now face up.');
-  assert.equal(C.firedText(f[0], 'enemy', s), 'Prodding Rod: their Antiquarian prods your piece on d4: a trap, now face up.');
+  assert.equal(C.firedText(f[0], 'player', s), 'Prodding Rod: your Antiquarian prods the horror on d4: a trap, now revealed.');
+  assert.equal(C.firedText(f[0], 'enemy', s), 'Prodding Rod: their Antiquarian prods your piece on d4: a trap, now revealed.');
   assert.equal(C.firedKind(f[0]), 'reveal');
   assert.equal(C.ruleIcon('prod', 'player', ['prodding_rod']), 'r_rod');
 });
@@ -125,7 +125,7 @@ test('Prodding Rod runs mirrored: the horrors prod through the same action, and 
   assert.equal(Engine.byId(s, 'p0').revealed, true);
   assert.equal(Engine.byId(s, 'e0').revealed, true);
   assert.equal(s.turn, 'player');
-  assert.equal(C.firedText(fired(ev, 'prod')[0], 'player', s), 'Prodding Rod: their Hound prods your piece on d5: a trap, now face up.');
+  assert.equal(C.firedText(fired(ev, 'prod')[0], 'player', s), 'Prodding Rod: their Hound prods your piece on d5: a trap, now revealed.');
   // The AI does not prod what cannot be a trap, nor without the relic.
   const t = hand([['runner', 3, 3], ['banner', 7, 7]], [['sapper', 3, 4], ['banner', 0, 0], ['runner', 0, 7]], { enemy: { prod: true } });
   t.turn = 'enemy'; Engine.byId(t, 'p0').moved = true;

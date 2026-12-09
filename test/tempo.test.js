@@ -159,8 +159,8 @@ test('The Draft Wheel: at the third fall your lowest-ranked fallen 1 or 2 stands
   assert.equal(p.revealed, true); assert.equal(p.seen, 'rule');
   assert.equal(ev.reveals.indexOf('p0'), -1, 'nothing new is learned: both sides saw it fall');
   assert.deepEqual(s.memo.player.conscription, { falls: 3, owed: 0 });
-  assert.equal(C.firedText(f[0], 'player', s), 'The Draft Wheel: your fallen Sharpshooter stands up again, face up, on a1.');
-  assert.equal(C.firedText(f[0], 'enemy', s), 'The Draft Wheel: their fallen Sharpshooter stands up again, face up, on a1.');
+  assert.equal(C.firedText(f[0], 'player', s), 'The Draft Wheel: your fallen Sharpshooter stands up again, revealed, on a1.');
+  assert.equal(C.firedText(f[0], 'enemy', s), 'The Draft Wheel: their fallen Sharpshooter stands up again, revealed, on a1.');
   // The next rising waits for the sixth fall.
   s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] };
   const again = mv(s, 'p0', 6, 0);
@@ -221,7 +221,7 @@ test('The Draft Wheel runs mirrored: a horror stands up on their back row, face 
   assert.deepEqual(f[0].data.at, [0, 1], 'the empty back-row square nearest a5 (column 0 holds their 4)');
   assert.equal(Engine.byId(s, 'e0').alive, true, 'the martyr, rank 1, before the 2s');
   assert.equal(ev.reveals.indexOf('e0'), -1);
-  assert.match(C.firedText(f[0], 'player', s), /^The Draft Wheel: their fallen .+ stands up again, face up, on b8\.$/);
+  assert.match(C.firedText(f[0], 'player', s), /^The Draft Wheel: their fallen .+ stands up again, revealed, on b8\.$/);
 });
 
 /* ---------- The Fallen Officer’s Sword ---------- */
