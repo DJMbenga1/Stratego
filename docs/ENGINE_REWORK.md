@@ -26,6 +26,7 @@ The owner, 9 Dec 2026, in one conversation:
   action. If a 4 does a tactical action: a 2 gets a tactical action. So there's no really being 'lit' or not they're
   just like cards that have prerequisites to be able to use. I think that every fight should give a choice of either a
   unit, relic, or tactic, and masters/elites give you all 3."
+- "Since tactics are going to be so simple: the choice after a fight is 1 relic, 1 unit, or 2 tactics."
 
 ## The plan in brief
 
@@ -40,8 +41,8 @@ The owner, 9 Dec 2026, in one conversation:
 - **Combos may break the game.** Only a true loop, where nothing on the board has changed, is stopped (section 4.3).
 - **The chain is the applause:** the plaque, its bell and colours, the end card's record. Nothing reads it and it
   earns nothing (section 6).
-- **Every fight offers a piece, a tactic and a relic: take one. Elites and masters give all three,** a rarity up. A
-  descent opens with a choice of a rare piece, a rare tactic or a rare relic, never a legendary (section 7).
+- **After every fight: a relic, a piece, or two tactics; take one. Elites and masters give all of it,** a rarity up.
+  A descent opens with a choice of a rare piece, a rare tactic or a rare relic, never a legendary (section 7).
 - **The shops each sell a tactic or two,** the Reading Room for sanity and the Antiquary for silver. Sanity is still
   mainly for rites and mutations, silver mainly for relics and pieces (section 8).
 
@@ -261,10 +262,11 @@ extra special: they come from masters, legendary pity on Floor III and the rares
 
 | Fight | The screen | You take |
 | --- | --- | --- |
-| **Ordinary** | a piece, a tactic and a relic | **one** |
-| **Elite** | a piece, a tactic and a relic, each a rarity up | **all three** |
-| **Master** | a piece, a tactic and a relic (the master's table, with its evolution card and legendary pity), each a rarity up | **all three** |
+| **Ordinary** | a relic, a piece, or two tactics | **one of the three**: the relic, the piece, or both tactics |
+| **Elite** | a relic, a piece and two tactics, each a rarity up | **all of it** |
+| **Master** | a relic (the master's table, with its evolution card and legendary pity), a piece and two tactics, each a rarity up | **all of it** |
 
+- Tactics are simple, so they come two to a card: the tactic option is worth as much as a relic or a piece.
 - Passing an ordinary screen pays half the silver, as today.
 - This replaces the ordinary-win alternation of docs/ARMY_PACE.md.
 
@@ -277,11 +279,11 @@ A descent is about 15 fights: six masters, and about nine ordinary fights and el
 | --- | ---: | ---: | ---: |
 | Starting kit | 1 | 1 (the expedition's own) | the expedition's army |
 | The set-out choice | 0 or 1 | 0 or 1 | 0 or 1 |
-| Ordinary wins (~6), one card each | 0 to 6 | 0 to 6 | 0 to 6 |
-| Elites (~3) | 3 | 3 | 3 |
-| Masters (6) | 6 | 6 | 6 |
+| Ordinary wins (~6), one option each | 0 to 12 | 0 to 6 | 0 to 6 |
+| Elites (~3) | 6 | 3 | 3 |
+| Masters (6) | 12 | 6 | 6 |
 | The shops (section 8) | a few | a few | as today |
-| **A descent** | **~10 to 20** | **~10 to 20** | **~9 to 16 added** |
+| **A descent** | **~19 to 35** | **~10 to 20** | **~9 to 16 added** |
 
 **A point for the owner.** With a relic at every elite and master and one on offer after every fight, a descent can
 take more relics than today's most (about 11, docs/REWARD_SIM.md). Relics would be rarer in the catalogue (80 to 100,
@@ -471,7 +473,7 @@ The game stays whole throughout.
 - Tactics and relics are drafted for each build and each expedition (sections 4.5, 9.3 and 11), with a starting
   tactic for each expedition.
 - A descent opens with a choice of a rare piece, a rare tactic or a rare relic, never a legendary.
-- Every fight offers a piece, a tactic and a relic, take one; elites and masters give all three.
+- After every fight: a relic, a piece, or two tactics, take one; elites and masters give all of it, a rarity up.
 - A few tactics are sold in the shops, for sanity at the Reading Room and for silver at the Antiquary; sanity stays
   mainly for rites and mutations, silver for relics.
 
