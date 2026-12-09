@@ -37,8 +37,8 @@ The owner: "Continue to find ways to improve the AI." (docs/AI.md "The Volume's 
   so any piece of theirs beside it read as a turn from every way in, even one walled off on the far side (Floor IV seed
   18: your shown 1 stood beside their Volume three turns, their 4 beyond it read as answering it, their own 1 was never
   called back, and your 1 took the Volume). The walk now stops at them (test/ai-volume.test.js, "behind the wall").
-- **Measured** (the smart bot, fights, matched seeds; main's relics of 9 Dec changed the baseline: Floor II 46 of 80,
-  Floor III 44 of 60, Floor IV 25 of 40): Floor II 46 → 36 (18 fights flipped to the horrors, 8 back; the bot took
+- **Measured** (the smart bot, fights, matched seeds, before Probe and Exploitation left the base rules; main's relics
+  of 9 Dec changed the baseline: Floor II 46 of 80, Floor III 44 of 60, Floor IV 25 of 40): Floor II 46 → 36 (18 fights flipped to the horrors, 8 back; the bot took
   their Volume 40 → 26 times, they took yours 29 → 37), Floor III 44 → 42 (6 and 4), Floor IV 25 → 26 (5 and 6): 115 → 104 of 180 fights.
 - **What their marks misread** (not yet answered): every attack they scored on a hidden piece of yours, its chance to
   stand on the square after, against the truth (calwin, the scratch tools): where your piece has moved and stands beside
