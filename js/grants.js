@@ -39,6 +39,15 @@
     const XFLAGS = {
       grants: { name: 'Earned actions wait their turn', group: 'core',
         text: 'Extra moves no longer cancel one another: one earned while another waits joins a list and comes after it, in the same turn. Any of them may be declined. Your turn has no limit of moves; the horrors’ turn holds eight at most.' },
+      /* The two actions (the owner, 9 Dec 2026: "Instead of relics providing 'move 1 square' we should be using move or
+       * tactical action, to universalize the language and mechanic", and "generally remove once per turn limits on
+       * relics"). Every extra action is one of the turn's two kinds: a maneuver (a move that does not attack; a runner
+       * runs) or a tactical action (a move, an attack, or an action such as a prod). A kept step is a kept maneuver. A
+       * relic has no once-a-turn limit and no "that has not moved this turn": a piece may act again and again, and only a
+       * loop (a source granting again from a board it already granted from this turn) is stopped. docs/ACTION_ECONOMY.md
+       * section 15. */
+      twoActions: { name: 'Every extra action is a maneuver or a tactical action', group: 'core',
+        text: 'Every extra action a relic, ability, rite or rule gives is a maneuver (a move that does not attack) or a tactical action (a move, an attack, or an action). Relics have no once-a-turn limits, and a piece may act again and again; only a loop is stopped.' },
     };
     const FLAG_PREFIX = 'xf_';
     const flagKey = id => FLAG_PREFIX + id;
@@ -63,6 +72,9 @@
      * What a grant lets its soldier do. The engine reads the restrictions an extra carries (oneStep, noAttack,
      * attackOnly, openTarget, noVolume, lock); the type names them for the screen and the report. */
     const GRANT_TYPES = {
+      // The two actions (twoActions): every grant below but Recon and Swap is armed as one of these two.
+      maneuver: { name: 'Maneuver', text: 'a move that does not attack', noAttack: true },
+      tactical: { name: 'Tactical action', text: 'a move, an attack, or an action' },
       step: { name: 'Step', text: 'one square, no attack', oneStep: true, noAttack: true },
       move: { name: 'Move', text: 'a move, no attack', noAttack: true },
       strike: { name: 'Strike', text: 'an attack only', attackOnly: true },
@@ -136,8 +148,73 @@
      * reloaded fight numbered its next grant differently (the ordeals' replay checks found it once every flag was a base
      * rule). The field appears only once the grant system has armed a grant. */
 
+    /* ---------- The two actions (twoActions) ----------
+     * A grant is armed as a maneuver or a tactical action. A maneuver: the piece moves as it moves (a runner runs), no
+     * attack. A tactical action: the piece moves, attacks or takes an action (a Recon in place of it: reconInGrant).
+     * What a grant may do is the kind alone: one square, an attack only, a revealed target, never a book and the like
+     * are gone; who may take it (the lock) stays. An Advance is a maneuver, then a tactical action by the same piece.
+     * Recon and Swap stay what they are. */
+    const twoOn = (s, side) => flagOn(s, side, 'twoActions');
+    // A Move that may attack (the Deathless' kept move) is a tactical action: a Move is a maneuver by its noAttack.
+    const KIND_OF = { step: 'maneuver', move: 'tactical', maneuver: 'maneuver', strike: 'tactical', act: 'tactical', command: 'tactical', tactical: 'tactical' };
+    const NOT_KIND = ['oneStep', 'attackOnly', 'noAttack', 'noVolume', 'openTarget', 'knownTarget', 'targetId', 'diagonalOnly', 'noHidden'];
+    // The kind a grant is armed as: 'maneuver' or 'tactical' (or its own type: recon, swap).
+    function kindOf(extra) {
+      if (!extra) return null;
+      const t = extra.type || (GRANT_SOURCES[extra.src] || {}).type;
+      if (t === 'recon' || t === 'swap') return t;
+      if (t === 'advance' || extra.then) return 'maneuver';
+      if (extra.noAttack || extra.oneStep) return 'maneuver';
+      if (extra.attackOnly) return 'tactical';
+      return KIND_OF[t] || 'tactical';
+    }
+    function asTwo(s, side, extra) {
+      if (!extra || !twoOn(s, side)) return extra;
+      // Forward!'s primed second move: shaped as it is armed (its after, a kept grant drawn early, with it).
+      if (extra.primed) return extra.after ? Object.assign({}, extra, { after: asTwo(s, side, extra.after) }) : extra;
+      const k = kindOf(extra);
+      if (k !== 'maneuver' && k !== 'tactical') return extra;
+      const out = Object.assign({}, extra);
+      for (const f of NOT_KIND) delete out[f];
+      out.type = k;
+      if (k === 'maneuver') out.noAttack = true;
+      if (out.then) out.then = Object.assign({}, out.then, { type: 'tactical' });
+      return out;
+    }
+    /* The loop breaker. A grant is refused when its source granted from this very board earlier in the turn (an earlier
+     * move of the turn's: copies granted at once share their move): nothing new has happened since, so the turn would go
+     * round. Every other grant stands; a turn of yours has no ceiling (Engine.uncapped). */
+    const boardOf = s => s.pieces.filter(p => p.alive && p.r >= 0).map(p => p.id + ':' + p.r + ',' + p.c + (p.revealed ? '+' : '')).sort().join(' ');
+    const stepOf = (s, side) => ((s.movedThisTurn && s.movedThisTurn[side]) || []).length;
+    function loopsOf(s, side) {
+      const L = s.memo && s.memo[side] && s.memo[side].loops;
+      return L && L.key === turnKey(s, side) ? L : { key: turnKey(s, side), seen: {} };
+    }
+    function looped(s, side, extra) {
+      if (!twoOn(s, side) || !extra || extra.gid || extra.primed) return false;
+      const at = loopsOf(s, side).seen[(extra.src || 'extra') + '@' + boardOf(s)];
+      return at != null && at < stepOf(s, side);
+    }
+    function markLoop(s, side, extra) {
+      if (!twoOn(s, side) || !extra || !s.memo || !s.memo[side]) return;
+      const L = loopsOf(s, side), k = (extra.src || 'extra') + '@' + boardOf(s);
+      if (L.seen[k] != null) return;
+      s.memo[side].loops = { key: L.key, seen: Object.assign({}, L.seen, { [k]: stepOf(s, side) }) };
+    }
+    /* The squares a kept maneuver may take (a kept step, drawn with J; the free steps' own actions): the piece's own
+     * moves that do not attack, made with no extra move armed. A trap steps one square, as traps do. */
+    function maneuverSquares(v, p) {
+      if (!p || !p.alive || p.r < 0) return [];
+      const free = Object.assign({}, v, { extra: { player: null, enemy: null } });
+      return Engine.movesFor(free, p).filter(m => !m.attack && !m.burrow && !m.tunnel && !m.vault && !m.pile && !m.layTrap && !m.through &&
+        !Engine.pieceAt(v, m.r, m.c) && !Engine.isLake(v, m.r, m.c) && (p.type !== 'mine' || Math.abs(m.r - p.r) + Math.abs(m.c - p.c) === 1));
+    }
+
     /* ---------- The engine's hooks ---------- */
     const H = Engine.GRANT_HOOKS;
+    H.shape = asTwo;
+    H.looped = looped;
+    H.markLoop = markLoop;
     H.on = grantsOn;
     H.ceilingHit = ceilingHit;
     H.maxMoves = (s, side, chainExtra) => ACTION_CEILING + (chainExtra || 0);
@@ -169,7 +246,9 @@
       if (x) {
         if (x.triggers === false) return true;
         if (P.duringExtra === 'never') return true;
-        if (x.src === src && !P.selfChain) return true;
+        // selfChain 'classic': it sets itself off in the classic rules only (with the two actions each copy gives one
+        // action each time it fires instead: the Relay Baton, the Side Drum).
+        if (x.src === src && !(P.selfChain === true || (P.selfChain === 'classic' && !twoOn(s, side)))) return true;
       }
       if (!Engine.uncapped(side) && (grantLog(s, side).src[src] || 0) >= SOURCE_CEILING) return true;
       return ceilingHit(s, side);
@@ -190,7 +269,8 @@
       const ex = v && v.extra && v.extra[side];
       if (ex && (ex.armed || ex.primed)) out.push(Object.assign({}, ex, { armed: !!ex.armed, primed: !!ex.primed, pending: false }));
       const q = v && v.memo && v.memo[side] && v.memo[side].xQueue;
-      if (q && q.key === turnKey(v, side)) for (const x of q.list || []) out.push(Object.assign({}, x, { armed: false, pending: true }));
+      // With the two actions a waiting grant is said as the kind it will be armed as (asTwo).
+      if (q && q.key === turnKey(v, side)) for (const x of q.list || []) out.push(Object.assign({}, asTwo(v, side, x), { armed: false, pending: true }));
       return out;
     }
     const acted = (v, side) => ((v.movedThisTurn && v.movedThisTurn[side]) || []).length > 0 || (Engine.coordActs ? Engine.coordActs(v, side).length > 0 : false);
@@ -235,7 +315,7 @@
      * Sounding Lead) may be taken by a soldier an armed Act, Command or Recon grant allows, in place of that grant's
      * move; the turn then goes on to the grants still waiting (js/engine.js useAction), instead of passing. Without the
      * flag such actions are offered only with no extra move armed, as before. */
-    const RECON_TYPES = { act: 1, command: 1, recon: 1 };
+    const RECON_TYPES = { act: 1, command: 1, recon: 1, tactical: 1 };
     function reconInGrant(v, side, byId) {
       if (!grantsOn(v, side) || !myTurn(v, side) || (Engine.reconBarred && Engine.reconBarred(v, side))) return false;
       const ex = v.extra && v.extra[side];
@@ -250,6 +330,7 @@
       XFLAGS, FLAG_PREFIX, flagKey, flagOn, flagsOf, defineFlag, grantsOn, standardFlags, experimentalOn,
       GRANT_TYPES, GRANT_SOURCES, defineGrant, ACTION_CEILING, GRANT_CEILING, SOURCE_CEILING,
       grantBlocked, grantOpen, pendingGrants, grantLog, reconInGrant,
+      twoActionsOn: twoOn, actionKind: kindOf, maneuverSquares,
     });
     return Engine;
   };

@@ -146,7 +146,7 @@ test('a clash ticks your rank a step at a time, each named, its relic lit; then 
     assert.equal(ex.at, '4,4');
     assert.equal(await page.evaluate(() => document.querySelector('.combo-chip .cc-n')?.textContent), '3');
     assert.equal(plate.cls, 'extra-notice you');
-    assert.equal(plate.text, 'Extra moveExploitation');
+    assert.equal(plate.text, 'Extra actionExploitation');
     assert.ok(spear.t < ex.t && ex.t < plate.t, 'the clash, then its consequences, in order');
     // Nothing is said twice: no word repeats the support the clash named.
     assert.ok(!B.some(b => /ab-float/.test(b.cls) && /Supported/.test(b.text)), 'the support is not named again over the soldier');

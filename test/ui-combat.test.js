@@ -313,7 +313,7 @@ test('How to play explains the turn as two actions, and its Glossary names the t
     for (const w of ['Forbidden Manuscript', 'Shifting Shelves', 'The Breach']) assert.ok(!text.includes(w), w);
     await page.locator('[data-act="howto-sec"][data-id="glossary"]').click();
     const words = await page.locator('#modal .rules-page').textContent();
-    for (const w of ['Maneuver', 'Tactical action', 'Extra move', 'Turn, round', 'Revealed, hidden', 'Draw back']) assert.ok(words.includes(w), w);
+    for (const w of ['Maneuver', 'Tactical action', 'Extra action', 'Kept action', 'Turn, round', 'Revealed, hidden', 'Draw back']) assert.ok(words.includes(w), w);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
@@ -342,10 +342,10 @@ test('the words for the turn under two actions a turn: How to play\'s Your turn 
     await fp.keyboard.press('F');
     await fp.locator('.fight-id .st[data-ready="true"]').waitFor({ timeout: 40000 });
     await fp.keyboard.press('Q');
-    await fp.waitForFunction(() => /extra move/.test(document.querySelector('.fight-acts')?.textContent || ''), null, { timeout: 10000 });
+    await fp.waitForFunction(() => /a different piece then gets a tactical action/.test(document.querySelector('.fight-acts')?.textContent || ''), null, { timeout: 10000 });
     const acts = await fp.locator('.fight-acts').textContent();
     assert.ok(!/Move two different pieces this turn/.test(acts), acts);
-    assert.match(acts, /a different piece then moves at once, an extra move/);
+    assert.match(acts, /a different piece then gets a tactical action/);
     assert.deepEqual(fe, []);
   } finally { await browser.close(); }
 });

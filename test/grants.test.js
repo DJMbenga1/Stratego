@@ -239,5 +239,10 @@ test('the emergency guard ends a horrors\' turn that runs away, whatever is pend
   assert.equal(Engine.armRefusal(s, 'enemy', { src: 'test', counted: true }), 'the turn ran away');
   s.turn = 'player';
   s.movedThisTurn.player = new Array(Engine.EMERGENCY_MOVES * 2).fill('p1');
-  assert.equal(Engine.armRefusal(s, 'player', { src: 'test', counted: true }), null);
+  // In the game (a page) your turn has no guard; in Node the simulations' guard stops a bot's endless turn.
+  const was = Engine.SIM_GUARD.moves;
+  assert.ok(was > 0, 'the simulations have a guard');
+  assert.equal(Engine.armRefusal(s, 'player', { src: 'test', counted: true }), 'the turn ran away');
+  Engine.SIM_GUARD.moves = null;
+  try { assert.equal(Engine.armRefusal(s, 'player', { src: 'test', counted: true }), null); } finally { Engine.SIM_GUARD.moves = was; }
 });

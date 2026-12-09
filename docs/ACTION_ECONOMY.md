@@ -590,3 +590,71 @@ Finial, the Domino Box, the Double-Struck Medal, the Parade Mace and the Butcher
 the attacks earned on the horrors' turn first thing on yours. Every relic that gives a move is `action: true` and
 weighs `C.ACTION_WEIGHT` (2) in every draw; the older ones left Floor III. `docs/COMBOS.md` holds the table, the honesty
 of the rank-reading triggers and the relics retired with the pass (six of the twelve brought back by the owner).
+
+## 15. Pass 5: the two actions (`twoActions`, core)
+
+The owner, 9 Dec 2026: "Instead of relics providing "move 1 square" we should be using move or tactical action, to
+universalize the language and mechanic ... We should also generally remove once per turn limits on relics." Asked how
+far, the owner chose: keep the word maneuver; two kinds only; no limit on how often a piece acts, with only a true loop
+stopped; one language for relics, abilities, mutations, rites and the expeditions' actions, the once-a-turn limits off
+the relics alone.
+
+### 15.1 Two kinds of extra action
+
+Every extra action your side is given is one of the turn's own two (`GRANT_TYPES.maneuver`, `GRANT_TYPES.tactical`):
+
+| Was | Is |
+| --- | --- |
+| Step (one square, no attack) | a **maneuver**: a move that does not attack; a runner runs |
+| Move with no attack | a maneuver |
+| Move that may attack (the Deathless) | a **tactical action**: a move, an attack, or an action |
+| Strike (attack only, often one named horror) | a tactical action |
+| Act, Command | a tactical action |
+| Advance (a step, then an attack) | a maneuver, then a tactical action |
+| Recon, Swap | unchanged |
+
+`Engine.actionKind(extra)` names the kind; `asTwo` (js/grants.js) shapes the extra as it is armed (`armExtra`,
+`armRefusal`, the pending list): `oneStep`, `attackOnly`, `noAttack`, `noVolume`, `openTarget`, `knownTarget`,
+`targetId`, `diagonalOnly` and `noHidden` go, the lock (which pieces may take it) stays, a maneuver keeps `noAttack`.
+What a source gives still depends on its trigger (a piece beside, a lower rank, the 5 that won): only what the piece may
+do with it is the turn's own.
+
+A kept step (the bank, J) is a kept maneuver: `Engine.maneuverSquares(v, p)` is the piece's own moves that do not attack
+(no burrow, tunnel, vault, pile or laid trap), so a runner's kept step is a run; `shiftPiece` moves it as a move is
+moved for the free steps of `MANEUVER_SHIFTS` (the bank, the Empty Cartridge Box, the Ruthless Pursuit, the
+Specialist's Step, the People's Army, the Flywheel): the wire on its path, its distance (`far`, `movedFar`) and a mask
+a run breaks. A trap keeps its one square, as traps walk.
+
+### 15.2 No once-a-turn limits on relics
+
+A relic that gave an extra action once a turn gives it every time its trigger comes, and asks for no piece "that has
+not moved this turn": the Relay Baton, the Side Drum, the Parade Mace, the Bandmaster's Metronome, the Signaller's Flags,
+General Ashby's Whistle, the Perfect Reading, the Locksmith's Hand, the Bayonet, the Beaters' Rattle, the Column
+Drill-Book, the Orderly's Armband, the Fourth Regiment's Colours, the Funeral Bell and the rest (`perTurn`, `capped`,
+`spentThisTurn`, `moved` read false under the rule). Where a limit came off, each copy gives its own action
+(`armEach`, `each`, `keptTwo`, a march per copy), so a copy still adds.
+
+Kept as they were: the Spirit Trumpet once a turn (the owner's reveal rule, 9 Dec 2026), the Mare's Bridle one a turn,
+and the counts of relics that give no action (the Town Common Bell, the Rally Drum, the Skirmisher's Greatcoat, the
+Post's Standing Orders, the Coupling Pin; each copy adds one). Abilities, mutations and rites keep their own limits,
+in the new words. The horrors never play the rule: their extra moves are the classic ones (Exploitation one square),
+under their ceiling (`ACTION_CEILING`).
+
+### 15.3 Only a loop is stopped
+
+Your turn has no cap (`Engine.uncapped`). A grant is refused (`armRefusal`: 'a loop') when its source already granted
+from this very board (every piece's square and whether it is revealed) at an earlier move of the turn: nothing has
+happened since, so the turn would go round. Copies granted at once share their move and stand. A relic still never sets
+itself off with the action it gave where it never did (the Relay Baton and the Side Drum chain only in the classic
+rules: `selfChain: 'classic'`).
+
+The simulations (the tests and the bots, run in Node) arm no extra past 40 moves of one turn (`Engine.SIM_GUARD`), so a
+bot's turn ends; in a browser there is no such guard.
+
+### 15.4 Words
+
+Every card says "gets a maneuver", "gets a tactical action", "keeps a maneuver for later (J)"; the Glossary has
+Maneuver, Tactical action, Extra action and Kept action, How to play a bullet on extra actions, and your extra slot is
+labelled with the kind it holds. The report lines read the kind for your side and the classic words for the horrors'.
+The flag `twoActions` is of the core group and in `Engine.standardFlags()`; hand-built tests without it keep the
+classic rules to compare with. Tests: `test/two-actions.test.js`.

@@ -224,7 +224,8 @@
     defineGrant('reapersLedger', { type: 'command', origin: 'relic', what: 'another piece' });
     defineGrant('marshalBelow', { type: 'command', origin: 'rule', what: 'another piece' });
     // The soldiers a Command may go to: any of yours that moves and has not moved this turn.
-    const commandable = (s, side, not) => s.pieces.filter(q => q.owner === side && mover(q) && q.id !== not && (s.movedThisTurn[side] || []).indexOf(q.id) < 0).map(q => q.id).sort();
+    // With the two actions (js/grants.js) any mover of yours but the one that set it off: none need be unmoved.
+    const commandable = (s, side, not) => s.pieces.filter(q => q.owner === side && mover(q) && q.id !== not && ((Engine.twoActionsOn && Engine.twoActionsOn(s, side)) || (s.movedThisTurn[side] || []).indexOf(q.id) < 0)).map(q => q.id).sort();
     function commands(s, side, fx, src, k, not, ctx) {
       const among = commandable(s, side, not);
       if (!among.length) return 0;

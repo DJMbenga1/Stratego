@@ -31,3 +31,7 @@ When the owner sends feedback back, each relic's change is made in the game (its
 `js/catalog-relics.js`, `js/combos.js` or wherever it lives, its tests and the docs that name it), and the relic is
 recorded in `tools/relic-lab/rounds.js` (`{ round, said, done }`): the lab shows it on the card ("Round 1: you said ...
 Done: ...") and lists it under the filter "Changed after your feedback", for the next round to look at.
+
+Round 1 (9 Dec 2026) came before any card was reviewed: the owner asked for an overall pass first, every extra move a
+maneuver or a tactical action and no once-a-turn limits on relics (docs/ACTION_ECONOMY.md section 15). The 63 relics
+whose text changed are recorded, each with what changed.
