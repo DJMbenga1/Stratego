@@ -69,10 +69,12 @@ test('2: the pencil-mark memo never serves one side the other side\'s marks', ()
   for (const { g } of REC.slice(0, 30).concat(CREC.slice(0, 15))) {
     const vp = Engine.viewFor(g, 'player'), ve = Engine.viewFor(g, 'enemy');
     assert.ok(AI.beliefKey(vp).startsWith('player|') && AI.beliefKey(ve).startsWith('enemy|'));
-    // Interleaved: each side's entry is that side's own marks, whichever was asked first.
-    assert.deepEqual(AI.beliefs(ve), Deduce.ofView(ve));
-    assert.deepEqual(AI.beliefs(vp), Deduce.ofView(vp));
-    assert.deepEqual(AI.beliefs(ve), Deduce.ofView(ve));
+    // Interleaved: each side's entry is that side's own marks (with the doubt of a face that may be a disguise,
+    // AI.faceDoubt), whichever was asked first.
+    const own = v => { const b = Deduce.ofView(v); return AI.faceDoubt(v, b) || b; };
+    assert.deepEqual(AI.beliefs(ve), own(ve));
+    assert.deepEqual(AI.beliefs(vp), own(vp));
+    assert.deepEqual(AI.beliefs(ve), own(ve));
     assert.notEqual(AI.beliefKey(vp), AI.beliefKey(ve));
   }
 });

@@ -476,13 +476,89 @@
     k += JSON.stringify(view.facts) + JSON.stringify(view.zones) + JSON.stringify(view.armies[opp]) + (view.ruled ? JSON.stringify(view.ruled) : '') + '|sale' + (view.sales || 0);
     const m = view.mods[opp] || {};
     k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(m)) + '|' + Engine.staticSteps(m) + (m.ord_brand ? '|b' + JSON.stringify(m.ord_brand) : '') + (view.burrow && view.burrow.length ? JSON.stringify(view.burrow) : '');
+    k += '|m' + Engine.copies(m, 'masks') + (m.maskDebt ? 'd' : '') + Engine.copies(m, 'exposeOne');
     return k;
   }
   function beliefs(view) {
     const k = beliefKey(view);
     let b = BEL.get(k);
-    if (!b) { b = Deduce.ofView(view); if (BEL.size > 4000) BEL.clear(); BEL.set(k, b); }
+    if (!b) { b = Deduce.ofView(view); b = faceDoubt(view, b) || b; if (BEL.size > 4000) BEL.clear(); BEL.set(k, b); }
     return b;
+  }
+
+  /* Disguises (docs/AI.md 3.1): where the other side may wear false faces (its public mods: free disguises, masks; the
+   * Plaster Mask, maskDebt), a face shown from the start may be a lie, and Deduce trusts it (your pencil marks are
+   * Deduce's alone, so the horrors' doubt is their own). A face is read as one hypothesis each: every face true, or
+   * that one face a lie (a hidden piece of any other kind: a disguise never wears its own; never the Volume's face,
+   * which only the Wreckers' False Light may show falsely, and Deduce doubts those itself), or, where two or more may
+   * lie, every face a lie. Each face lies with chance use x the free disguises (with the Plaster Mask, debt for each
+   * pair of faces past them, the other being its price), shared over the faces less those the Leaf of the Forty-first
+   * Volume shows true, at most max; a hypothesis the marks cannot keep is dropped. The marks are the hypotheses' mix,
+   * each face marked doubted as the False Light's are, so every reader that takes a doubted face for a hidden piece
+   * (the search's worlds, the hunts, the face answer) does here too. Only public fields go in. */
+  const DISGUISE = { use: 0.85, debt: 0.5, max: 0.95 };
+  function faceDoubt(view, b0) {
+    const opp = Engine.opponent(view.side), m = view.mods[opp] || {};
+    const D = Engine.copies(m, 'masks');
+    if (!(D > 0) && !m.maskDebt) return null;
+    if (Deduce.shownMayOf(m).length || !b0.consistent || b0.relaxed) return null;
+    const S = view.pieces.filter(p => p.owner === opp && p.alive && p.revealed && p.type && p.seen === 'start' && p.type !== 'banner' &&
+      b0.pieces[p.id] && b0.pieces[p.id].known);
+    if (!S.length) return null;
+    const E = Math.min(S.length, Math.max(0, Engine.copies(m, 'exposeOne')));
+    const free = Math.min(D, S.length - E), extra = m.maskDebt ? Math.floor(Math.max(0, S.length - E - D) / 2) : 0;
+    const most = free + extra;
+    if (!(most > 0)) return null;
+    const lam = Math.min(DISGUISE.max, (DISGUISE.use * free + DISGUISE.debt * extra) / S.length);
+    // A view with these faces hidden, each known not to be its face.
+    const solveLies = ids => {
+      const facts = Object.assign({}, view.facts);
+      const pieces = view.pieces.map(p => {
+        if (ids.indexOf(p.id) < 0) return p;
+        facts[p.id] = (facts[p.id] || []).concat([p.type]);
+        return Object.assign({}, p, { revealed: false, type: null, seen: null });
+      });
+      const b = Deduce.ofView(Object.assign({}, view, { pieces, facts }));
+      return b.consistent && !b.relaxed ? b : null;
+    };
+    const hyp = [];
+    let none = 1;
+    for (const p of S) none *= 1 - lam;
+    hyp.push({ w: most === 1 ? 1 - lam * S.length : none, b: b0 });
+    for (const p of S) {
+      const b = solveLies([p.id]);
+      let w = lam;
+      if (most > 1) for (const q of S) if (q !== p) w *= 1 - lam;
+      if (b) hyp.push({ w, b });
+    }
+    if (most > 1 && S.length > 1) {
+      let w = 1 - none;
+      for (const p of S) { let x = lam; for (const q of S) if (q !== p) x *= 1 - lam; w -= x; }
+      const b = solveLies(S.map(p => p.id));
+      if (b && w > 0) hyp.push({ w, b });
+    }
+    if (hyp.length < 2) return null;
+    let W = 0;
+    for (const h of hyp) W += Math.max(0, h.w);
+    if (!(W > 0)) return null;
+    const faces = new Set(S.map(p => p.id));
+    const out = { pieces: {}, remaining: Object.assign({}, b0.remaining), hiddenCount: b0.hiddenCount + S.length,
+      consistent: b0.consistent, relaxed: b0.relaxed, dropped: b0.dropped, faces: S.length };
+    for (const p of S) out.remaining[p.type] = (out.remaining[p.type] || 0) + 1;
+    for (const id in b0.pieces) {
+      const pb0 = b0.pieces[id];
+      if (pb0.known && !faces.has(id)) { out.pieces[id] = pb0; continue; }
+      const probs = {};
+      for (const h of hyp) {
+        const x = h.b.pieces[id];
+        if (!x) continue;
+        const w = Math.max(0, h.w) / W;
+        for (const t in x.probs) probs[t] = (probs[t] || 0) + w * x.probs[t];
+      }
+      const cands = Object.keys(probs).filter(t => probs[t] > 1e-9);
+      out.pieces[id] = faces.has(id) ? { cands, probs, doubted: true } : { cands, probs };
+    }
+    return out;
   }
 
   /* From the view's side: probability that the attacker beats the defender. One of the two is the viewer's
@@ -4184,7 +4260,7 @@
     return setup;
   }
 
-  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
+  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, DISGUISE, faceDoubt, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
     intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, volumeRaids, HABIT, habitsOf,
