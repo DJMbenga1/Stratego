@@ -74,7 +74,14 @@ from Terror 1 and 3 only), and the low-skill horrors had leaned on both. (docs/A
   one piece of theirs blocks that the runner beats. Floor II 40 → 41 of 80 (2 and 3: seeds 63 and 17 to the horrors,
   two of their own Breach wins lost), Floor IV 22 → 21 of 40 (3 and 2; the bot's Breach wins 4 → 2).
 - **Kept though neutral against the bot**, as the two moves of one piece: each closes a hole a player could find and
-  play again and again, which the bot's average does not show. Together: being measured.
+  play again and again, which the bot's average does not show. Together: Floor II 40 → 37 of 80 (8 fights flipped to
+  the horrors, 5 to you), Floor IV 22 → 22 of 40 (3 and 3), the horrors' Breach wins on Floor II 3 → 6.
+- **Tests that seek their moment** instead of pinning seeds: the Watchman's waking test (test/varietybot.test.js)
+  plays on to the twenty-fourth seed (the first fight that wakes it is now the thirteenth); the bot's Fortify test
+  (test/fortify.test.js) plays from seed 950 until it has seen a Fortify and two trap moves (the new setups and
+  replies left seeds 950 and 954 without a moment for a 3; one fight in eight gives one), and the ordeal honesty test
+  takes its reload from the second ply (Floor V fights under the Lesser Hand can end in three turns; two of four had
+  no reload before either).
 - **Seen, not yet answered:** Floor II seed 27, your runner beating their 3 on the way to the Volume: an ability the
   shield does not assume (abilities are hidden); the threat count beside a square (`threatAt`) does not yet count two
   moves of one piece (Forward! is spent on the first turn in 66 of 80 fights, so it would matter little).

@@ -545,8 +545,10 @@ test('the bot uses them: it fortifies by the horrors’ own rule, runs its traps
   assert.deepEqual(Players.RELIC_NEEDS.engineers_kit, ['sapper']);
   assert.deepEqual(Players.RELIC_NEEDS.walking_wards, ['mine']);
   for (const id of ['engineers_kit', 'salt_circle', 'walking_wards']) assert.ok(Players.relicWorth(id) > 0, id);
+  // The first fights from seed 950 until both have been seen: which fight first gives a 3 its moment moves with the
+  // horrors' play (their setups and replies), so no seed is pinned.
   let fortify = 0, trapMoves = 0;
-  for (const seed of [950, 954]) {
+  for (let seed = 950; seed < 966 && !(fortify >= 1 && trapMoves >= 2); seed++) {
     const r = Sim.playFloorFight(seed, 3, 'smart', { samples: 1, depth: 2, width: 3, extra: ['mine', 'mine'], relics: ['engineers_kit', 'salt_circle', 'walking_wards'] });
     assert.equal(r.illegal, 0);
     assert.ok(r.weighs.includes('fortify'));

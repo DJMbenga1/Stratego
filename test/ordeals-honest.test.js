@@ -123,8 +123,9 @@ function play(id, party, layout, seed, plies) {
         if (ts.length && Engine.useAction(g, side, k, ts[Math.floor(rng() * ts.length)])) { actions++; check(g, label + ' after ' + k); if (g.phase !== 'battle' || g.turn !== side) continue; }
       }
     }
-    // 7. A save and reload mid-fight: the copy plays on to the same state.
-    const copy = i % 17 === 5 ? JSON.parse(JSON.stringify(g)) : null;
+    // 7. A save and reload mid-fight: the copy plays on to the same state. (From the second ply: a Floor V fight can end
+    // in three turns.)
+    const copy = i % 17 === 1 ? JSON.parse(JSON.stringify(g)) : null;
     const v = Engine.viewFor(g, side);
     const m = side === 'player' ? K.REF.chooseMove(v, { rng: rp }) : AI.chooseMove(v, { rng: re });
     if (!m) break;
