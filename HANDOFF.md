@@ -30,6 +30,32 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Controls:** full mouse and keyboard (every button shows its key; Fight rules is T; the expedition wheel turns on the arrow keys or A/D, Enter sets out; party action is Q; Steel is E; Trade is I, with Feint on V; Survey is Y; Fortify (Engineer’s Kit) is J; the Missing Courier’s Dispatch is U; Stand down (an extra move a stacked count gave) is X; Stay (the Storming Ladder’s step) is Z; Pass (a side that can only make pinned attacks) is B; Seize (the Asylum, under half sanity) is H; Buy (the Burglars) is S; at placement the Runner’s Field Notes’ picks are U and the Masonry Lens’ switch E; Burrow (the Dig) is L and Couple (the Works) is C; coach Got it is O).
 - **Layout and pieces (owner, 30 Nov 2026):** the map and the board are the biggest thing on screen (`body.fit`: the board is the largest square the window leaves; in a fight the board sits between your army column (left) and the horrors' (right), as tall as the board; on phones the armies become strips above and below the board). **(1 Dec 2026)** The owner had the fight screen's right-hand column removed (Inspect, the Ranks box, Field notes): above the board there is only one bar (the fight's name and turn, the latest event with the hint under it, the action buttons, and a master's twists and doctrine as its last row), then the coach and the deployment trays when they apply. Everything Inspect used to say is on the details cards, including what an attack by the selected piece would do (`attackTip`); on a touch screen a tap on a piece shows its card. Pieces are never shown by a personal name, only role and rank (`C.label`); `u.name` still exists in saves but no screen or message uses it. The party is its own **Army tab** (key P, Esc back). Pointing at or focusing a piece, a piece in an army column, a party piece or an offer shows a details card (`tipHtml` in `ui.js`); a hidden horror's card shows only what you have learned of it (facts and pencil marks), and a grey (not found) chip in their column stands for its kind only, never a square (`hiddenKindTip`). The UI iterates `Engine.TYPES`/`INFO` for ranks, never a fixed list.
 
+## The horrors' walls, and what they misread (9 Dec 2026, later still)
+The owner: "Continue to find ways to improve the AI." (docs/AI.md "The Volume's defence"; js/ai.js `RACE.walk`.)
+- **The walls:** the walk that tells the race and the keeper how soon a piece of theirs can stand beside a square gave a
+  distance to squares their own Volume and traps hold, which no piece can stand on. The Volume is beside every way in,
+  so any piece of theirs beside it read as a turn from every way in, even one walled off on the far side (Floor IV seed
+  18: your shown 1 stood beside their Volume three turns, their 4 beyond it read as answering it, their own 1 was never
+  called back, and your 1 took the Volume). The walk now stops at them (test/ai-volume.test.js, "behind the wall").
+- **Measured** (the smart bot, fights, matched seeds, before Probe and Exploitation left the base rules; main's relics
+  of 9 Dec changed the baseline: Floor II 46 of 80, Floor III 44 of 60, Floor IV 25 of 40): Floor II 46 → 36 (18 fights flipped to the horrors, 8 back; the bot took
+  their Volume 40 → 26 times, they took yours 29 → 37), Floor III 44 → 42 (6 and 4), Floor IV 25 → 26 (5 and 6): 115 → 104 of 180 fights.
+- **What their marks misread** (not yet answered): every attack they scored on a hidden piece of yours, its chance to
+  stand on the square after, against the truth (calwin, the scratch tools): where your piece has moved and stands beside
+  theirs, Floor II 0.32 predicted and 0.19 true (their officers 0.64 and 0.47), Floor IV 0.17 and 0.01 (their officers
+  0.35 and none of 21); pieces that never moved read about right (0.29 and 0.32). Your piece walks up to what it beats:
+  you know more of their pieces than their model of what you know (your relics' sights, kept as your own facts), and
+  their marks weigh every kind the counts allow alike. Their probes on Floor IV won 4 of 23 (20 fights).
+- **Tried and dropped, all neutral:** an officer's attack counting 0.4 of its lesson where a cheap piece of theirs stands
+  within two of the target, with their 7's trade with your martyr priced as its loss (Floor II 46 → 40, Floor III 44 →
+  44, Floor IV 25 → 25; their losing probes unchanged, 11 lost and 7 traded of 20 fights); the bold approach, a moved
+  piece of yours beside a mover of theirs weighed toward the kinds that take it, by what you can know of it, ×3 (Floor
+  II 46 → 44, Floor IV 25 → 25; on Floor II the calibration came near, 0.24 against 0.15, on Floor IV not at all), and by
+  their piece's true kind ×6 (Floor II 46 → 45). The fights turn on the Volumes, not on the probes.
+- **Seen, not yet answered:** on Floor II your shown 7 took their Volume in 8 of 9 fights traced (seeds 1-20), and in 5
+  of the 9 they had nothing left that beats it; a runner of yours running a clear line to their Volume and striking in
+  one turn under two actions a turn (Floor IV seeds 16 and 19).
+
 ## The horrors doubt your disguises and keep their Volume (9 Dec 2026, later)
 The owner: "keep improving the horror AI." Traces of the smart bot's wins showed three things (docs/AI.md "Disguises
 doubted", "The 1's worth", "The Volume's defence"; js/ai.js `faceDoubt`, `ONE_WORTH`, the keeper in `VGUARD`):

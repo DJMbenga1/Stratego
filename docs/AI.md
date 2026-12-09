@@ -467,7 +467,8 @@ you know it (never under 0.35), a move by how far it raises or lowers them:
 - the approach: one that can arrive next turn on a square it strikes from (beside it, or a line it can run), where no
   mover of theirs beside that square beats or trades it and none beside the line can block it;
 - the race: one two or three turns from such a square, where no mover of theirs that beats or trades it can stand
-  beside it in time (walks round water, through their own pieces); ×0.5 a turn further off;
+  beside it in time (walks round water, through their own pieces that can step aside; never onto their own Volume or a
+  trap, which no piece of theirs can stand on, so none answers from there); ×0.5 a turn further off;
 - the keeper: one whose kind they know (shown, or marked one kind at 0.8) two to six turns' walk from a square beside
   the Volume (a way in no piece of theirs it does not beat holds) needs a mover of theirs that beats or trades it beside
   that way in, or on it, a turn before it arrives there, from anywhere on the board. Each way in is read by its own
@@ -476,7 +477,10 @@ you know it (never under 0.35), a move by how far it raises or lowers them:
   counts, answering both counts in full), times the chance it is that kind, weighed at 0.3. One already beside the
   Volume, or a move from a way in, is chased: their nearest answer's turns to stand beside it, over 4, at most 1. A move
   changes only its mover's own walk, so a known raider keeps a piece home that answers it. (The first keeper took the
-  way answered soonest: a 4 beside one way read your 1 as answered while it walked in by the other.)
+  way answered soonest: a 4 beside one way read your 1 as answered while it walked in by the other.) The walks of the
+  race and the keeper never stand a piece of theirs on its own Volume or a trap: before 9 Dec 2026 they did, and since
+  the Volume is beside every way in, any piece of theirs beside it read as a turn from every way in, even one walled off
+  on the far side (your shown 1 beside their Volume, their 4 beyond it, and their own 1 never called back).
 Under the Shifting Shelves the passages that open as their turn ends are open for these counts, and at setup the Lake
 shadow stands behind an Eye's water alone (shelving may open). A move that touches none of the squares the three counts
 read keeps the baseline, so the counts cost little; classic play (`classic`) keeps the old guard.
