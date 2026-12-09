@@ -372,10 +372,19 @@ around, not a bonus you notice now and then.
     take both of your turn's actions."
   - *Legendary:* breaks a basic rule of Stratego or of the turn, and may break the game. "A tactic's own action may set
     it off again." "Go again gives three actions." The Parade Mace. The Twin Glass.
-- **What fails,** with today's relics as examples: a flat payment (the Library's Quarterly Draft: +12 silver after every
-  fight you win); a payment behind a narrow condition (the Unmarked Casualty Return: 12 more silver for a win with none
+- **What fails,** with today's relics as examples: a small flat payment (the Library's Quarterly Draft: +12 silver
+  after every fight you win, under half the measure below); a payment behind a narrow condition (the Unmarked Casualty Return: 12 more silver for a win with none
   of yours fallen); a count too rare to plan around (the Key to Tallow Court: every third relic fenced earns a rare
   relic draft); a small number on one kind of clash.
+- **Flat numbers are strong** (owner, 9 Dec 2026: "If we do relics with flat numbers it should be strong: like +5
+  silver for every horror you destroy."). That is the measure. A descent destroys about 5 or 6 horrors a fight (the
+  Battle Laboratory), so +5 silver a horror pays 25 to 30 silver a fight, more than a won fight's own 14 to 22, and
+  about 400 over a descent. A flat number on a broad trigger (every horror, every attack you win) pays at least that
+  much a fight; on a narrower trigger it pays more each time (an upset: about 15 silver); and none has a cap a fight
+  (the no-caps rule). Sanity at the same weight, a first guess: about 1 sanity for every horror you destroy (a
+  mutation costs 10 to 12 sanity, a relic about 85 silver). Today's that fall short and grow or merge in the audit:
+  the Burial Club Card (4 silver a fall), the Duelist's Purse (4 an upset), the Sealed Muster Roll (3 a piece never
+  seen), the All-Seeing Coin (6 every third horror learned, at most 18 a fight), the Quarterly Draft.
 - **A merge is a sum, not an average.** When several weak relics merge, the new relic is stronger than all of them
   together. The twenty-odd relics that pay silver become one or two that a Burglar descent is built around; the fifteen
   trap relics become three or four that each make a fortress. The Relic Lab shows each new relic beside the ones it
@@ -406,6 +415,8 @@ break a fight. Drafts, by build:
 - **The fortress:** *Every horror that attacks a piece of yours is revealed before the clash.* *Your traps step one
   square each turn.*
 - **The assassin:** *Your striking 1 strikes first against a 6 as well as the 7.*
+- **Silver and sanity** (the Burglars', the Order's): *Each horror you destroy pays 5 silver.* (The owner's own
+  measure, section 9.3.)
 - **The exceptions,** which give actions themselves: the Parade Mace, the Butcher's Bill.
 - **Any build:** the Spirit Trumpet, the Twin Glass, the Witch Bottle.
 
