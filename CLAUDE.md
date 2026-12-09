@@ -38,7 +38,7 @@ node tools/port-wrenhaven.js ../wrenhaven   # re-port art (horrors, masters, flo
 node tools/playbot/lab.js --seeds 8 --floor 3   # Battle Laboratory: seventeen builds, flags off and on, matched seeds
 node tools/playbot/lab.js --occult 1 --seeds 40 --floor 3   # the occult builds: the bare army against the built one, matched seeds
 node tools/power-audit.js                   # docs/POWER_AUDIT.md: every relic and ability by its power
-node tools/frame-audit.js --throttle 4      # frame audit: frames, long frames and style/layout/script time on each screen (--only fight, --frames)
+node tools/frame-audit.js --throttle 4      # frame audit: frames, long frames and style/layout/script time on each screen (--only fight, --only rooms, --frames)
 node tools/playbot/sanity-sweep.js run --out sweep.jsonl   # sanity sweep: matched seeds, every flag on; report a.jsonl b.jsonl compares builds (docs/SANITY.md 23.3)
 node tools/sound-lab/measure.js             # Sound Lab (tools/sound-lab/index.html: hear and pick the floor music, stings and effects of js/sound/): loudness, peak, length, phone and highs of each; --round 3, --only <id or group>
 ```

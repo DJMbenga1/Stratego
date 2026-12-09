@@ -154,7 +154,9 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
 - **Sixty a second** (owner, 9 Dec 2026): the game draws at the screen's rate without a dropped frame. The motion is
   the transform and opacity the compositor plays; an effect's frame costs a few milliseconds at most (the big dims fill
   rows; a hot loop is a function of its own); a redraw reads each side's view of the fight once and never makes the
-  page lay itself out mid-turn (the stains' size comes from a ResizeObserver). `node tools/frame-audit.js` measures it.
+  page lay itself out mid-turn (the stains' size comes from a ResizeObserver; the meters, a master waking, a lost fight
+  and the particles measure where they play at the next frame). `node tools/frame-audit.js` measures it, the rooms and
+  the Army tab with `--only rooms`.
 - Buttons sink 2 px and lose their thickness when pressed; hovering lifts the highlight.
 - A selected piece lifts off its base; brass brackets breathe round it. Pointing at one of yours lifts it a little.
 - Offer cards float slightly, each at its own phase, and tilt toward the pointer.
