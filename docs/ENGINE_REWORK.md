@@ -27,17 +27,19 @@ The owner, 9 Dec 2026, in one conversation:
   just like cards that have prerequisites to be able to use. I think that every fight should give a choice of either a
   unit, relic, or tactic, and masters/elites give you all 3."
 - "Since tactics are going to be so simple: the choice after a fight is 1 relic, 1 unit, or 2 tactics."
+- "We need to make it clear that relics, when you consolidate them, will have to be pretty powerful."
 
 ## The plan in brief
 
 - **Tactics** are cards with a prerequisite and an extra action: *when your 6 destroys a horror, a lower rank gets a
   tactical action.* Each time the prerequisite is met, you get the action. They are plentiful, they reward planning,
   and using one never costs sanity (section 4).
-- **Relics** are fewer in the catalogue and each one powerful: expedition-wide rules that shape how you play. They may
-  change tactics, and a rare few give an action themselves, as exceptions (section 9).
+- **Relics** are fewer in the catalogue, and once consolidated **each one is pretty powerful**: worth more than a
+  piece or two tactics, which is what it costs on every ordinary screen. They are expedition-wide rules that shape how
+  you play, they may change tactics, and a rare few give an action themselves, as exceptions (sections 9.1 and 9.3).
 - **The occult** (abilities, mutations, rites) keeps giving extra actions by its own limits (section 10).
 - **Every build is fair.** A champion 7, a swarm of 2s, a trap fortress and a long-chain engine each have tactics and
-  relics to build around, and rewards don't depend on how you win (sections 4.5 and 9.3).
+  relics to build around, and rewards don't depend on how you win (sections 4.5 and 9.4).
 - **Combos may break the game.** Only a true loop, where nothing on the board has changed, is stopped (section 4.3).
 - **The chain is the applause:** the plaque, its bell and colours, the end card's record. Nothing reads it and it
   earns nothing (section 6).
@@ -145,7 +147,7 @@ Using a tactic never costs sanity and never needs it.
 ### 4.3 Combos
 
 Tactics combo when one tactic's action meets another's prerequisite. Relics combo with them by changing a
-prerequisite or an action (section 9.3).
+prerequisite or an action (section 9.4).
 
 **Combos may run without end.** If the 3-tactic's maneuver moves a 4 that sets off a tactic whose action moves a 3,
 the turn can go on for as long as the board allows. That is a broken build, and it is allowed (the owner, 1 Dec 2026:
@@ -287,7 +289,8 @@ A descent is about 15 fights: six masters, and about nine ordinary fights and el
 
 **A point for the owner.** With a relic at every elite and master and one on offer after every fight, a descent can
 take more relics than today's most (about 11, docs/REWARD_SIM.md). Relics would be rarer in the catalogue (80 to 100,
-no commons, section 9.2) and each a real choice against a piece or a tactic, but not fewer in number. If they should
+no commons, section 9.2) and each a real choice against a piece or two tactics, but not fewer in number. With every
+relic pretty powerful (section 9.3), the playbot watches how many a descent actually takes. If they should
 also be fewer, the lever is the elite: its relic card could be a second tactic instead.
 
 ### 7.4 The piece card
@@ -332,14 +335,14 @@ relic.
 Every remaining relic gets one of four verdicts in the Relic Lab (tools/relic-lab, docs/RELIC_LAB.md): **keep**,
 **rework**, **merge**, **retire**. Its tests:
 
-1. **Is it strong enough to build a descent around?** Each relic should change your plan. A relic you'd forget you
-   hold fails.
+1. **Is it worth more than a piece or two tactics?** That is its price on every ordinary screen (section 9.3). A
+   relic you'd forget you hold fails.
 2. Does it change how you play a fight or build your army? A flat payment does not.
 3. Does it connect to something: a rank, a build, a theme, a tactic?
 4. Can it be said in one line of about 20 words?
 
 A relic that fails test 1 has three ways out: it becomes a tactic (if it was a small conditional action), it merges
-into a stronger relic with others of its kind, or it retires. **Relics have no commons.** The remaining relics are
+with others of its kind into one relic that clears the bar, or it retires. **Relics have no commons.** The remaining relics are
 uncommon, rare and legendary, about 80 to 100 of them (today 332). The catalogue serves every build in fair shares.
 
 Claude proposes a verdict for every relic and the owner overrules any of them. The six silver and sanity relics kept
@@ -347,7 +350,37 @@ for the Burglars' and the Order's builds (docs/COMBOS.md section 5) are tested l
 relic a Burglar or Order descent is built around, or merges. Retired relics are paid back on load, as
 `C.RETIRED_RELICS` already does.
 
-### 9.3 Relics worth building around
+### 9.3 How powerful a relic must be
+
+On every ordinary screen a relic is taken instead of a piece or two tactics. That is its price, and every relic must
+beat it. Consolidating the catalogue means fewer relics, and **each one pretty powerful**: a rule you build a descent
+around, not a bonus you notice now and then.
+
+- **The bar: worth more than a piece or two tactics,** on the floors it can be offered on. A relic that loses that
+  comparison is too weak, whatever its rarity.
+- **The ladder of rarity:**
+  - *Uncommon:* changes a rule for one rank, one kind of piece or one kind of action, for the whole descent. "Your 1s
+    and 2s step two squares in a straight line." "A horror with three of your pieces beside it fights one rank lower."
+  - *Rare:* changes a rule for the whole army or the whole kit. "Your tactics that give a maneuver give a tactical
+    action instead." "Every horror that attacks a piece of yours is revealed before the clash." "Your highest rank may
+    take both of your turn's actions."
+  - *Legendary:* breaks a basic rule of Stratego or of the turn, and may break the game. "A tactic's own action may set
+    it off again." "Go again gives three actions." The Parade Mace. The Twin Glass.
+- **What fails,** with today's relics as examples: a flat payment (the Library's Quarterly Draft: +12 silver after every
+  fight you win); a payment behind a narrow condition (the Unmarked Casualty Return: 12 more silver for a win with none
+  of yours fallen); a count too rare to plan around (the Key to Tallow Court: every third relic fenced earns a rare
+  relic draft); a small number on one kind of clash.
+- **A merge is a sum, not an average.** When several weak relics merge, the new relic is stronger than all of them
+  together. The twenty-odd relics that pay silver become one or two that a Burglar descent is built around; the fifteen
+  trap relics become three or four that each make a fortress. The Relic Lab shows each new relic beside the ones it
+  replaced.
+- **Measured.** The playbot records every ordinary screen and which option was taken. A relic taken less often than
+  the two tactics beside it is reworked or merged. The power audit (`tools/power-audit.js`) measures each relic's lift;
+  none sits below the lift of two tactics on its floor.
+- **Strong is allowed.** Relic and tactic combos may break the game (the owner's word). A relic is too strong only when
+  it wins Floors I and II on its own (section 16), not when a built descent breaks a fight with it.
+
+### 9.4 Relics worth building around
 
 Each should be strong enough that taking one changes your next ten picks, and the best of them make the combos that
 break a fight. Drafts, by build:
@@ -368,7 +401,7 @@ break a fight. Drafts, by build:
 "A tactic's own action may set it off again" is a relic that breaks the game on purpose: with the 3-tactic and two 3s,
 every maneuver of a 3 moves another. That is allowed.
 
-### 9.4 Where relics come from
+### 9.5 Where relics come from
 
 - **The screens:** offered after every fight, given at every elite and master (section 7.2), and in the set-out choice.
 - **The Antiquary, for silver,** at the price of each rarity (uncommon about 85, rare 120, legendary 190 today); with
@@ -453,7 +486,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **2. Tactics** | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
 | **3. Rewards and shops** | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
-| **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.3 | every relic passes section 9.2's tests |
+| **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
 | **6. Drill and the occult** | Drill at rest sites; the go-again rites and mutations | a descent can upgrade its kit |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
 
@@ -465,12 +498,13 @@ The game stays whole throughout.
 **Decided by the owner (9 Dec 2026):**
 
 - Tactics are cards in the relic row, each a prerequisite and an extra action; there is no lit or ready state.
-- Relics are powerful, may change tactics, and rarely give an action themselves.
+- Relics, once consolidated, are pretty powerful: each worth more than a piece or two tactics (section 9.3). They may
+  change tactics, and rarely give an action themselves.
 - Abilities, mutations and rites still give extra actions.
 - Using a tactic never costs or needs sanity.
 - Relic and tactic combos may break the game; only a true loop is stopped.
 - The chain gives nothing but the plaque, its sound and the end card's record.
-- Tactics and relics are drafted for each build and each expedition (sections 4.5, 9.3 and 11), with a starting
+- Tactics and relics are drafted for each build and each expedition (sections 4.5, 9.4 and 11), with a starting
   tactic for each expedition.
 - A descent opens with a choice of a rare piece, a rare tactic or a rare relic, never a legendary.
 - After every fight: a relic, a piece, or two tactics, take one; elites and masters give all of it, a rarity up.
