@@ -817,7 +817,7 @@
           + (owner === me && view.mods[other] && view.mods[other].saltCircle && Engine.usesLeft(view, other, 'saltCircle') > 0 ? 0.4 : 0);
         case 'runner': return 1.6;
         case 'seer': return 2.2;
-        case 'assassin': return left(other, 'warlord') > 0 ? 4 : 1;
+        case 'assassin': return left(other, 'warlord') > 0 ? 6 : 1;
         case 'martyr': return 2;
         case 'mine': return 1.5;
         case 'banner': return 1000;
@@ -2654,7 +2654,7 @@
       case 'major': return 4;
       case 'sapper': return alive('mine') ? 3.6 : 2.5;
       case 'seer': return 2.2;
-      case 'assassin': return alive('warlord') ? 4 : 1;
+      case 'assassin': return alive('warlord') ? 6 : 1;
       case 'martyr': return 2;
       case 'mine': return 1.5;
       default: return 0;
