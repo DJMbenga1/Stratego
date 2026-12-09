@@ -144,10 +144,17 @@ and contrast. The mock-up's lantern was too dark; a much lighter one followed (b
 - **Effects** (owner, 8 Dec 2026; `js/fx.js`, docs/UI_DIRECTIONS.md section 7): one canvas over the window at a
   skin pixel to 2 CSS px (`#fxo`), shown only while something plays, and one under the board's pieces for what a
   fight leaves (`canvas.fx-stains`: blood, dried after two turns, and a trap's matter, kept for the fight). Drawn
-  the way the skin is: whole frames at 24 a second, dithered light, no gradient or glow; bigger and bolder than the
-  prototype (the owner found the effects hard to see), every line two skin pixels thick. Any press or key ends them;
+  the way the skin is: dithered light, no gradient or glow, on the skin's pixel grid; bigger and bolder than the
+  prototype (the owner found the effects hard to see), every line two skin pixels thick. What flies (drops, sparks,
+  shards, coins, rays turning) moves on the screen's own clock, a skin pixel at a time; the beats (a flash, a blink,
+  a seal or a card's steps) still count whole frames at 24 a second (owner, 9 Dec 2026: "60FPS and smooth as
+  butter"). Any press or key ends them;
   the Animations setting and reduced motion leave only the end states.
 - Feedback is otherwise immediate: a press lands on the same frame as the click.
+- **Sixty a second** (owner, 9 Dec 2026): the game draws at the screen's rate without a dropped frame. The motion is
+  the transform and opacity the compositor plays; an effect's frame costs a few milliseconds at most (the big dims fill
+  rows; a hot loop is a function of its own); a redraw reads each side's view of the fight once and never makes the
+  page lay itself out mid-turn (the stains' size comes from a ResizeObserver). `node tools/frame-audit.js` measures it.
 - Buttons sink 2 px and lose their thickness when pressed; hovering lifts the highlight.
 - A selected piece lifts off its base; brass brackets breathe round it. Pointing at one of yours lifts it a little.
 - Offer cards float slightly, each at its own phase, and tilt toward the pointer.

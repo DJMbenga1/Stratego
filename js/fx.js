@@ -38,7 +38,11 @@
     let bx0 = W, by0 = H, bx1 = 0, by1 = 0, fx0 = W, fy0 = H, fx1 = 0, fy1 = 0;
     const R = {
       W, H, cv,
-      clear() { if (dirty) b.fill(0); dirty = false; bx0 = W; by0 = H; bx1 = 0; by1 = 0; },
+      // Only what was drawn is wiped (its box), not the whole window, at every refresh.
+      clear() {
+        if (dirty && bx1 > bx0) { if (bx0 === 0 && bx1 === W) b.fill(0, by0 * W, by1 * W); else for (let y = by0; y < by1; y++) b.fill(0, y * W + bx0, y * W + bx1); }
+        dirty = false; bx0 = W; by0 = H; bx1 = 0; by1 = 0;
+      },
       fill(c) { b.fill(c); dirty = true; bx0 = 0; by0 = 0; bx1 = W; by1 = H; },
       flush() {
         const ux0 = Math.min(bx0, fx0), uy0 = Math.min(by0, fy0), ux1 = Math.max(bx1, fx1), uy1 = Math.max(by1, fy1);
@@ -247,8 +251,21 @@
     return { x, y, rb: Math.max(2, B.rb * c2), spikes, seed };
   }
   // A pool: a lobed blot, dark at its lower right rim, a wet highlight at its upper left.
+  // A pool is worked out once for each size it is drawn at (it grows in steps) and kept: a frame draws the pixels kept.
+  const POOLS = new Map();
   function pool(R, cx, cy, rad, seed, pal) {
     if (rad < 1) return;
+    const key = cx + ',' + cy + ',' + rad + ',' + seed + ',' + pal.hi;
+    let pts = POOLS.get(key);
+    if (!pts) {
+      pts = [];
+      poolPts({ px: (x, y, c) => pts.push(x, y, c) }, cx, cy, rad, seed, pal);
+      if (POOLS.size > 600) POOLS.clear();
+      POOLS.set(key, pts);
+    }
+    for (let i = 0; i < pts.length; i += 3) R.px(pts[i], pts[i + 1], pts[i + 2]);
+  }
+  function poolPts(R, cx, cy, rad, seed, pal) {
     const ph = [hash(seed, 1, 1) * 6.28, hash(seed, 2, 1) * 6.28, hash(seed, 3, 1) * 6.28];
     const inside = (x, y) => {
       const dx = x + .5 - cx, dy = (y + .5 - cy) / .62, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
@@ -371,14 +388,17 @@
   }
 
   /* ---------- the overlay and its clock ---------- */
-  const OV = { cv: null, R: null, jobs: [], raf: 0, last: -1, shown: null };
+  const OV = { cv: null, R: null, jobs: [], raf: 0, last: -1, shown: null, vw: null };
   function overlay() {
     let cv = OV.cv && OV.cv.isConnected ? OV.cv : document.getElementById('fxo');
     if (!cv) {
       cv = document.createElement('canvas'); cv.id = 'fxo'; cv.setAttribute('aria-hidden', 'true');
       document.body.append(cv);
     }
-    const w = Math.max(1, Math.ceil(innerWidth / 2)), h = Math.max(1, Math.ceil(innerHeight / 2));
+    // The window's size is read when it changes (a resize), not at every frame: reading it can make the page lay itself
+    // out there and then.
+    if (!OV.vw) { OV.vw = [innerWidth, innerHeight]; addEventListener('resize', () => { OV.vw = [innerWidth, innerHeight]; }); }
+    const w = Math.max(1, Math.ceil(OV.vw[0] / 2)), h = Math.max(1, Math.ceil(OV.vw[1] / 2));
     if (cv !== OV.cv || cv.width !== w || cv.height !== h) {
       cv.width = w; cv.height = h; cv.style.width = w * 2 + 'px'; cv.style.height = h * 2 + 'px';
       OV.cv = cv; OV.R = raster(cv);
@@ -444,17 +464,34 @@
   // Each is a recipe in squares (so a board drawn at another size draws it again the same): blood { kind, r, c, ang,
   // tier, seed, turn } or matter { kind, r, c, seed, n, cols, turn }. Blood two turns old has dried.
   // base: the settled stains as drawn (a raster kept), so a frame with blood still landing draws only that over them.
-  const ST = { key: null, list: [], turn: 0, cv: null, R: null, c2: 0, dirty: false, geo: new Map(), base: null };
+  const ST = { key: null, list: [], turn: 0, cv: null, R: null, c2: 0, dirty: false, geo: new Map(), base: null, watched: null, size: null };
   // The board's columns: from its own style (patchBoard writes it there), else as computed (which waits for the style).
   const colsOf = board => +board.style.getPropertyValue('--cols') || +getComputedStyle(board).getPropertyValue('--cols') || 7;
+  // The board's size, as the page last laid it out: a ResizeObserver reads it after each layout that changes it (and
+  // once a board is first watched), and draws the stains again then, so a redraw of the fight never asks the page to
+  // lay itself out in the middle of a turn. Without one (or before it has answered), the board is asked.
+  const RO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    const board = ST.watched;
+    if (!board || !board.isConnected) return;
+    ST.size = { board, w: board.clientWidth, h: board.clientHeight };
+    if (ST.list.length || ST.dirty || OV.jobs.some(j => j.stain)) drawStains();
+  }) : null;
+  function watch(board) {
+    if (!RO || ST.watched === board) return;
+    if (ST.watched) RO.unobserve(ST.watched);
+    ST.watched = board; ST.size = null;
+    RO.observe(board);
+  }
+  const sizeOf = board => ST.size && ST.size.board === board ? ST.size : { w: board.clientWidth, h: board.clientHeight };
   function stainBoard() {
     const board = document.querySelector('.board');
     if (!board) return null;
+    watch(board);
     let cv = board.querySelector(':scope > canvas.fx-stains');
     if (!cv) { cv = document.createElement('canvas'); cv.className = 'fx-stains'; cv.setAttribute('aria-hidden', 'true'); }
     if (board.firstElementChild !== cv) board.prepend(cv);   // under the lantern's dark, which is drawn after it
-    const cols = colsOf(board);
-    const w = Math.max(1, Math.round(board.clientWidth / 2)), h = Math.max(1, Math.round(board.clientHeight / 2));
+    const cols = colsOf(board), sz = sizeOf(board);
+    const w = Math.max(1, Math.round(sz.w / 2)), h = Math.max(1, Math.round(sz.h / 2));
     if (cv !== ST.cv || cv.width !== w || cv.height !== h) {
       cv.width = w; cv.height = h;
       ST.cv = cv; ST.R = raster(cv); ST.c2 = w / cols; ST.geo.clear(); ST.base = null;
@@ -490,8 +527,11 @@
   function stains(key, turn) {
     if (key !== ST.key) { ST.key = key; ST.list = []; ST.geo.clear(); ST.dirty = true; }
     if (turn != null && turn !== ST.turn) { ST.turn = turn; ST.dirty = true; }
-    const cv = document.querySelector('.board > canvas.fx-stains');
-    if (ST.dirty || !cv || cv !== ST.cv || (ST.list.length && cv.width !== Math.round(cv.parentElement.clientWidth / 2))) drawStains();
+    const board = document.querySelector('.board'), cv = board && board.querySelector(':scope > canvas.fx-stains');
+    // A board newly watched is drawn when the observer first answers (after this layout, before the screen is drawn);
+    // a resize, when it answers again.
+    if (RO && board && (ST.watched !== board || !ST.size)) { watch(board); return; }
+    if (ST.dirty || !cv || cv !== ST.cv || (!RO && ST.list.length && cv.width !== Math.round(cv.parentElement.clientWidth / 2))) drawStains();
   }
   function addStain(s) { s.id = ++stainId; ST.list.push(s); if (ST.list.length > 160) ST.list.splice(0, ST.list.length - 160); ST.dirty = true; return s; }
 

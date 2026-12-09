@@ -4218,7 +4218,8 @@
     return next.className === sprite.className && next.style.cssText === sprite.style.cssText && next.innerHTML === sprite.innerHTML;
   }
   // Selecting a piece changes its highlights and the turn caption. The armies, actions and save stay in place.
-  function renderBattleSelection() {
+  function renderBattleSelection() { return Engine.viewsHeld(renderSelectionNow); }
+  function renderSelectionNow() {
     if (ui.scene) return;
     const board = $('.board'), old = mountedFight;
     if (!board || old?.game !== game()) return render(false);
@@ -4242,7 +4243,9 @@
     refreshTip();
     gratDodge();   // Gratification: no word stays over the chosen soldier's plates
   }
-  function render(persist = true) {
+  // A redraw reads the fight's views from one shared copy for each side (Engine.viewsHeld): it never changes the fight.
+  function render(persist = true) { return Engine.viewsHeld(() => renderNow(persist)); }
+  function renderNow(persist) {
     checkIdle();   // the idle loops held for a thought that is no longer theirs to think
     if (ui.scene) return;   // the board holds still while a clash plays; the scene's end redraws it
     if (page === 'run' && run && run.fight && !ui.lastFight) settleSel();   // Interaction: the kept soldier, or nothing lit
