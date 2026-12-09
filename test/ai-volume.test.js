@@ -130,3 +130,39 @@ test('the keeper: against your shown 7 walking to their Volume, their 1 comes ho
   const c = keepScores(SHOWN, {}, 1, AI.VGUARD.keep), d = keepScores(SHOWN, {}, 1, 0);
   assert.ok(Math.abs(c.home - d.home) < 1e-9 && Math.abs(c.away - d.away) < 1e-9, JSON.stringify([c, d]));
 });
+
+// The Volume in the corner (0,0) with both sides open, (1,0) and (0,1). Your 7, shown, at (2,2) reaches either in three
+// turns. Their 1 at (0,3) answers (0,1) at once, (1,0) a turn late: a step to (0,2) or (1,3) answers both.
+const WP = [['banner', 5, 5], ['mine', 5, 4], ['warlord', 2, 2, SHOWN], ['captain', 4, 3], ['runner', 5, 0], ['sapper', 5, 2]];
+const WE = [['banner', 0, 0], ['assassin', 0, 3], ['runner', 1, 5], ['sapper', 0, 5]];
+// Your 7, shown, already beside their Volume at (1,0); their 1 at (0,4), four turns from standing beside it.
+const CP = [['banner', 5, 5], ['mine', 5, 4], ['warlord', 1, 0, SHOWN], ['captain', 4, 3], ['runner', 5, 0], ['sapper', 5, 2]];
+const CE = [['banner', 0, 0], ['assassin', 0, 4], ['runner', 1, 5], ['sapper', 1, 3]];
+function wayScores(P0, E0, keep, to) {
+  const was = AI.VGUARD.keep;
+  AI.VGUARD.keep = keep;
+  try {
+    const s = setup(P0, E0, { coord: 1 });
+    s.turn = 'enemy';
+    const v = Engine.viewFor(s, 'enemy');
+    const sc = AI.scoreMoves(v, { profile: C.aiProfileOf(1, 'fight'), noise: false });
+    const out = {};
+    for (const [k, r, c] of to) { const y = sc.find(x => x.m.pieceId === 'e1' && x.m.r === r && x.m.c === c); out[k] = y && y.s; }
+    return out;
+  } finally { AI.VGUARD.keep = was; }
+}
+
+test('the keeper reads each way in: a raider takes the way answered latest, so a step that answers both counts', () => {
+  const to = [['both', 0, 2], ['both2', 1, 3], ['away', 0, 4]];
+  const on = wayScores(WP, WE, AI.VGUARD.keep, to), off = wayScores(WP, WE, 0, to);
+  assert.ok(on.both > off.both + 0.05, `the step to (0,2): ${on.both} vs ${off.both}`);
+  assert.ok(on.both2 > off.both2 + 0.05, `the step to (1,3): ${on.both2} vs ${off.both2}`);
+  assert.ok(on.away < off.away - 0.05, `the step away: ${on.away} vs ${off.away}`);
+});
+
+test('the keeper chases a known raider already beside the Volume: their 1 walks to your 7', () => {
+  const to = [['near', 0, 3], ['near2', 1, 4], ['away', 0, 5]];
+  const on = wayScores(CP, CE, AI.VGUARD.keep, to), off = wayScores(CP, CE, 0, to);
+  assert.ok(on.near - off.near > on.away - off.away + 0.05, JSON.stringify([on, off]));
+  assert.ok(on.near2 - off.near2 > on.away - off.away + 0.05, JSON.stringify([on, off]));
+});

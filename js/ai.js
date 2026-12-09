@@ -648,9 +648,9 @@
   // Combat rules: the Volume's lethal danger (scoreMoves, VG): the least chance the player is taken to strike it, and
   // the share of a raider's danger a step that sets a piece able to beat it beside it earns.
   // The keeper: a piece of theirs known at `known` from 2 to `horizon` turns off my Volume, my answer `keepSpan` turns
-  // late counting in full, `keepDecay` a turn further off, weighed at `keep`.
+  // late counting in full, `keepDecay` a turn further off, weighed at `keep`; one nearer chased, `chase` turns off in full.
   const VGUARD = { kMin: 0.35, prep: 0.5, approach: 0.4, race: 0.3, depth: 3, decay: 0.5,
-    keep: 0.3, known: 0.8, horizon: 6, keepSpan: 2, keepDecay: 0.7 };
+    keep: 0.3, known: 0.8, horizon: 6, keepSpan: 2, keepDecay: 0.7, chase: 4 };
   // Combat rules: the read of the other side's habits (habitsOf; scoreMoves, HB). A piece's activity is its moves plus
   // `kill` for each horror it took; at `active` it counts in full. A menace is a piece likely `big` (a 6 or 7) times its
   // activity, at `menace` or more. Its counter (the piece likeliest to take it striking, at the least cost) walks to it at
@@ -1864,11 +1864,14 @@
     }
     /* The keeper (the same layer): a piece of theirs whose kind I know (shown, or marked one kind at VGUARD.known) that
      * walks to a square beside my Volume in 2 to VGUARD.horizon turns (a way in: not one a piece of mine it does not
-     * beat holds) needs one of my movers that beats or trades it there in time: beside a way in, or on it, a turn before
-     * it arrives (the race's timing, past the race's depth and
-     * from anywhere on the board). Each such piece's lateness (the turns my nearest answer is late, over VGUARD.keepSpan,
-     * at most 1) times its mass, VGUARD.keepDecay a turn further off, summed; a piece no mover of mine answers is none of
-     * the keeper's. A move changes only its mover's own walk (or takes the piece off, or the mover). */
+     * beat holds) needs one of my movers that beats or trades it there in time: beside that way in, or on it, a turn
+     * before it arrives there (the race's timing, past the race's depth and from anywhere on the board). Each way in is
+     * read by its own arrival: its lateness (the turns my nearest answer is late, over VGUARD.keepSpan, at most 1),
+     * VGUARD.keepDecay a turn further off; the piece takes the way I answer latest, so a piece counts half its worst way
+     * and half the mean of its ways (an answer to one of two counts), times its mass, summed. One already beside my
+     * Volume or a move from a way in (the lethal and approach counts weigh its strike) is chased instead: my nearest
+     * answer's turns to stand beside it, over VGUARD.chase, at most 1. A piece no mover of mine answers is none of the
+     * keeper's. A move changes only its mover's own walk (or takes the piece off, or the mover). */
     const KEEPER = RACE ? (() => {
       const { cols } = VG, INF = 99, horizon = VGUARD.horizon;
       const entries = VG.adjV2.map(([r, c]) => r * cols + c);
@@ -1889,13 +1892,17 @@
           // An entry held by a piece of mine it does not beat is no way in.
           const o = grid[e];
           if (o && o.owner === me && vgCode(q, o, top, o.type) !== 0) continue;
-          ways.push(e);
+          // Each way in with the turn it arrives there.
+          ways.push({ e, A: w[e] - two, wt: Math.pow(VGUARD.keepDecay, Math.max(0, w[e] - two - 2)) });
           tR = Math.min(tR, w[e] - two);
         }
-        if (tR < 2 || tR > horizon) continue;
+        if (tR > horizon) continue;
         const savers = RACE.defenders.filter(g => { const x = vgCode(g, q, g.type, top); return x === 0 || x === 2 || x === 3; });
         if (!savers.length) continue;
-        raiders.push({ q, tR, m: tm, ways, savers: new Set(savers.map(g => g.id)), wt: Math.pow(VGUARD.keepDecay, tR - 2) });
+        // One already beside my Volume, or a move from it (the lethal and approach counts weigh its strike), is chased:
+        // my nearest answer's turns to stand beside it.
+        const chase = tR < 2 ? q.r * cols + q.c : -1;
+        raiders.push({ q, tR, m: tm, ways: chase >= 0 ? [] : ways, chase, savers: new Set(savers.map(g => g.id)) });
       }
       const isSaver = id => raiders.some(K => K.savers.has(id));
       return { raiders, walkOf, isSaver, INF };
@@ -1906,16 +1913,26 @@
       let s = 0;
       for (const K of raiders) {
         if (K.q.id === gone) continue;
-        let tK = INF;
+        // Each way's (or the chased square's) earliest answer.
+        const n = K.chase >= 0 ? 1 : K.ways.length, tK = new Array(n).fill(INF);
         for (const g of RACE.defenders) {
           if (!K.savers.has(g.id)) continue;
           let i = g.r * VG.cols + g.c;
           if (mover && g.id === mover.id) { if (T < 0) continue; i = T; }
           const d = walkOf(g, i);
-          for (const e of K.ways) { const t = RACE.reachE(d, e); if (t < tK) tK = t; }
+          if (K.chase >= 0) { const t = RACE.reachE(d, K.chase); if (t < tK[0]) tK[0] = t; continue; }
+          for (let j = 0; j < n; j++) { const t = RACE.reachE(d, K.ways[j].e); if (t < tK[j]) tK[j] = t; }
         }
-        const late = tK >= INF ? 1 : Math.min(1, Math.max(0, tK - (K.tR - 1)) / VGUARD.keepSpan);
-        s += K.m * K.wt * late;
+        if (K.chase >= 0) { s += K.m * (tK[0] >= INF ? 1 : Math.min(1, tK[0] / VGUARD.chase)); continue; }
+        // It takes the way I answer latest: the worst way, and the mean of them (so covering one of two counts).
+        let worst = 0, sum = 0;
+        for (let j = 0; j < n; j++) {
+          const W = K.ways[j], late = tK[j] >= INF ? 1 : Math.min(1, Math.max(0, tK[j] - (W.A - 1)) / VGUARD.keepSpan);
+          const v = late * W.wt;
+          if (v > worst) worst = v;
+          sum += v;
+        }
+        if (n) s += K.m * (0.5 * worst + 0.5 * sum / n);
       }
       return s;
     }

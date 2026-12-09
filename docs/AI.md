@@ -120,7 +120,7 @@ The design below was written against an older commit; this section is the record
 | endgame, combat rules (`ENDGAME`) | the hunter alone from skill 1 / its walk / the hunter / the first guard / the escort / a quiet round / End turn | a candidate at p ≥ 0.9, pressure's group of two (stage 3) or turn 40 (the trade rule stays at skill 4) / passes a piece of theirs at +2, +4 × the chance it loses to it / the lowest walk cost + 3 × the chance it may fail / an attack worth 0.4 × 3 × the chance it stands there / under two actions, the free mover likeliest to beat that guard (or a second hunter) at 0.75 of the step / the step × (1 + 0.1 × pressure's quiet count), at most ×3 / not while a move of the hunter's or escort's closes in | docs/ENDGAME_AUDIT.md 9-11 (measured there); classic play keeps the row above |
 | objectives (`OBJ`, combat rules) | Breach: a piece of yours on their back row / their open back-row squares / an arrival / a row nearer / Rout: a stroke that breaks you / one that breaks them alone / below the line / the search's leaf | +40 × the chance it is removed / −12 × the arrival weight (steps 1, 2, 3: 1, 0.5, 0.2; a clear line a kind can run; a square one of theirs holds, × the chance the arriver beats it) × what no mover beside it could beat / +25 × the chance none of yours removes it / +0.15 in the last three rows / a win (sure: as the Volume, 1000; else +40 × the chance) / −40 × the chance, and a mover's exposure −40 × its removal chance / a mover ×(1 + 0.5 / (gap − 1)) / a piece standing unanswerable on the row ±30 (±10 the turn it arrives), ±3 × (1/gap) | first guess; tested in test/ai-endgame.test.js |
 | the Volume's shield (`SHIELD`, combat rules, the horrors' own setup) | a raid's moves / mends / redraws | 2 (3 with the Hobnailed Boots and a Forward!) / 6 / 6 | measured: a first-turn raid could take the Volume in 40 of 240 setups (Floors I-VI, 40 each) before it, 4 after |
-| the Volume's defence (`VGUARD`, combat rules, from skill 1) | the player model's floor / a raider's prep / the approach / the race / its depth / a turn further / the keeper: its weight / a known raider / its walk / the answer's span / a turn further | 0.35 / 0.5 / ×0.4 / ×0.3 / 3 turns / ×0.5 / ×0.3 / shown or marked one kind at 0.8 / 2 to 6 turns / 2 turns late in full / ×0.7 | first guess, then measured (HANDOFF.md); heavier weights left the horrors passive |
+| the Volume's defence (`VGUARD`, combat rules, from skill 1) | the player model's floor / a raider's prep / the approach / the race / its depth / a turn further / the keeper: its weight / a known raider / its walk / the answer's span / a turn further / the chase | 0.35 / 0.5 / ×0.4 / ×0.3 / 3 turns / ×0.5 / ×0.3 / shown or marked one kind at 0.8 / 2 to 6 turns / 2 turns late in full / ×0.7 / a nearer one chased, 4 turns off in full | first guess, then measured (HANDOFF.md); heavier weights left the horrors passive |
 | the read of your habits (`HABIT`, combat rules, every skill; skill 0 at half) | a kill / full activity / a menace / the counter's step / its wait / a wall's step / the rest's fear / a known piece / the share read from / a swarm from / to full over / the officers' pull to small prey / the hunted / a hunter / its step | as 2 moves / 4 / p(6 or 7) × activity ≥ 0.5 / 0.35 a square × the menace / 2 squares off where your piece beats it striking / 0.25 / danger ×(1 + 0.6 × the menace) / fallen, shown or marked one kind at 0.8, not a runner / 6 moves of their work / a share of 0.1 / 0.2 more / prey ×(1 + σ × p(1 to 3)) / your 2 busiest in their half at p(1 to 3) ≥ 0.6, not a likely runner / the nearest officer taking it at ≥ 0.7, one each / 0.4 a square × σ × p(1 to 3) | measured on the bot's play styles: plain play about even, a hard swarm won 37 → 30 of 40 (HANDOFF.md) |
 | the doubt of a face from the start (`DISGUISE`, every skill; js/ai.js `faceDoubt`) | a face's lie / with the Plaster Mask, for each pair of faces past the free disguises / at most | 0.85 × the free disguises, shared over the faces / 0.5 / 0.95 | measured on the bot's disguised Volume: calibration and fights (HANDOFF.md) |
 | the 1's worth while your 7 lives (`ONE_WORTH`, combat rules; js/ai.js `makeValuer`, the search's `worthIn`) | the worth | 6 (4 under the classic rules) | measured (HANDOFF.md) |
@@ -470,9 +470,13 @@ you know it (never under 0.35), a move by how far it raises or lowers them:
   beside it in time (walks round water, through their own pieces); ×0.5 a turn further off;
 - the keeper: one whose kind they know (shown, or marked one kind at 0.8) two to six turns' walk from a square beside
   the Volume (a way in no piece of theirs it does not beat holds) needs a mover of theirs that beats or trades it beside
-  that way in, or on it, a turn before it arrives, from anywhere on the board; each such piece's lateness (the turns
-  their nearest answer is late, over 2, at most 1) times the chance it is that kind, ×0.7 a turn further off, weighed at 0.3. A move
-  changes only its mover's own walk, so a known raider keeps a piece home that answers it.
+  that way in, or on it, a turn before it arrives there, from anywhere on the board. Each way in is read by its own
+  arrival: its lateness (the turns their nearest answer is late, over 2, at most 1), ×0.7 a turn further off. Your piece
+  takes the way they answer latest, so it counts half its worst way and half the mean of its ways (answering one of two
+  counts, answering both counts in full), times the chance it is that kind, weighed at 0.3. One already beside the
+  Volume, or a move from a way in, is chased: their nearest answer's turns to stand beside it, over 4, at most 1. A move
+  changes only its mover's own walk, so a known raider keeps a piece home that answers it. (The first keeper took the
+  way answered soonest: a 4 beside one way read your 1 as answered while it walked in by the other.)
 Under the Shifting Shelves the passages that open as their turn ends are open for these counts, and at setup the Lake
 shadow stands behind an Eye's water alone (shelving may open). A move that touches none of the squares the three counts
 read keeps the baseline, so the counts cost little; classic play (`classic`) keeps the old guard.
@@ -518,8 +522,10 @@ free disguises, the Plaster Mask, the Leaf of the Forty-first Volume), and your 
 - A face read so is marked doubted, as the False Light's are, so everything that takes a doubted face for a hidden
   piece does here too: the worlds of the search, the hunts, the answer to disguises (a cheap piece at the face first,
   from skill 2, which no longer waits for the False Light), the end card's list of what they believed.
-- Measured: where their weighted chance of your Volume is 0.7 or more it is your Volume 94% of the time, and where the
-  marks are sure, every time. test/ai-review.test.js.
+- Measured (Floor II, 16 fights, the bot's Volume disguised in each): their weighted chance of your Volume matches how
+  often it is: 0.88 against 89% where it is 0.7 or more, 0.54 against 49%, 0.35 against 30%, 0.25 against 36%; where the
+  marks are sure, every time. Their hunts found your Volume 6 times in 11, your true Volume always one of the pieces
+  they weighed (before the doubt: 2 in 24, and in 16 of them it was not one of them). test/ai-review.test.js.
 
 **The 1's worth** (combat rules; `ONE_WORTH`): while your 7 lives, their 1 is worth 6 to them, not 4, so it is kept back
 from your runners and cheap trades (before, it fell to your runners in 17 of 80 Floor II fights). Classic play keeps 4.
