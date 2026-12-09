@@ -267,6 +267,27 @@ a fight, after it wins an attack, go again, for 2 sanity." Both were go again in
 **The baseline** (the playbot: `tools/playbot/sim.js` records each of your turns' chain and the fight's longest,
 `analyze.js` prints them by floor, kind of fight, expedition and build). It is below, in section 6.2.
 
+### 6.2 The baseline (9 Dec 2026)
+
+The tables are in `docs/combat-results/CHAINS.md` (`node tools/playbot/chains.js`): every expedition bare, the Battle
+Laboratory's 19 builds and its 16 occult builds, 6 fights each on Floors I, III and V, and 8 descents of each
+expedition. The bot takes every extra action the moment it is open, so it chains as long as a build lets it.
+
+- **A turn is 2, nearly always.** The bare expeditions average 1.9 to 2.0 actions a turn, 0 to 5% of their turns reach
+  3, and none goes past 3. The floors barely move it: 2.2, 2.2 and 2.3 on Floors I, III and V over every build.
+- **Most builds stay there.** Relic, ability and occult builds alike average 1.9 to 2.2, with 0 to 14% of turns at 3
+  or more and a longest of 3 to 5 (the most: the Procession 14%, the newer abilities 13%, sacrifice 12%, the swarm 11%).
+- **The combo relics are where chains live.** *combos* (the Grand Army with the Relay Baton, the Skirmish Drum, the
+  Sabre Knot, the Domino Box and the Butcher's Bill) averages 4.8 a turn, 73% of turns at 3 or more, 38% at 5 or more,
+  a fight's longest 12.6, up to 33. *comboMarch* (the Kennel with the Reveille Bugle, the Regimental Fife, the Giant's
+  Tooth and the Parade Mace) runs to the simulations' guard (40 moves, `Engine.SIM_GUARD`) on its first turn in every
+  fight, the Bugle's march setting the Fife off down a swarm of 20, and wins most fights in 2 to 6 turns.
+- **The descents** are still being measured; their line comes when the run ends.
+
+What it means for phase 2: today a turn is 2 unless the build holds the combo relics, and then it is 5 to 40. Tactics
+are meant to fill that gap for every build; phase 2 is measured by each build's share of turns at 3 or more against
+this table. comboMarch is the case to watch: in the browser there is no guard, and a turn of 40 is 40 clicks.
+
 ## 7. Rewards
 
 ### 7.1 The set-out choice
