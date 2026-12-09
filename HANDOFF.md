@@ -51,7 +51,8 @@ pieces took, the marks); classic play is as it was and the clue reads none of it
 - **Measured** (the smart bot, fights, matched seeds, the bot's wins before the read and after): plain play, Floor II
   57 → 59 of 80 (6 fights flip each way), Floor IV 27 → 24 of 40; the hard swarm (weight 6), Floor II 37 → 30 of 40
   (7 flips to the horrors, none back), their officers taking 37 → 42 of your small pieces; the heavy 7, Floor II 33 → 33
-  of 40, your 7 falling 5 → 8 times (to a 1: 3 → 5). A move is as quick (Floor IV median 47 ms → 43).
+  of 40, your 7 falling 5 → 8 times (to a 1: 3 → 5), and Floor IV 29 → 29 of 40, your 7 falling to a 1 6 → 12 times
+  and their officers taking 38 → 53 of your small pieces. A move is as quick (Floor IV median 47 ms → 43).
 - **Tried and dropped:** the officers' push forward against a swarm, and hunters anywhere on the board, cost them
   officers and fights (plain Floor II 57 → 63); hunters chasing your runners, which no officer catches; and a first read,
   the activity's mean rank less the army's, that read every army's scouting as a swarm (a hidden piece's marks say only
