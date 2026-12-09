@@ -1269,25 +1269,7 @@ test('Content: Mercy Ledger pays on the first draw-back and Unshaken reduces bas
   assert.equal(Run.tollNow(run, 'major', ['unshaken']), Run.tollNow(run, 'major') - 1);
 });
 
-test('Content: The Lamplighter’s Spare Wick and Counterseal apply once at their run entry points', () => {
-  const run = fresh(1, 'watch');
-  run.relics = ['spare_wick', 'counterseal', 'twin_glass'];
-  run.sanity = 10;
-  run.screen = 'event';
-  run.pending = { id: 'watchLocker' };
-  assert.match(Run.eventChoose(run, 1), /restores 4 sanity/);
-  assert.equal(run.sanity, 17);
-  run.pending = { id: 'watchLocker' };
-  assert.doesNotMatch(Run.eventChoose(run, 1), /Lamplighter’s Spare Wick/);
-  run.screen = 'shop';
-  run.pending = { relics: [{ kind: 'relic', id: 'tripwire', price: 1 }, { kind: 'relic', id: 'silver_pin', price: 1 }], sold: [] };
-  assert.match(Run.buy(run, 'relic', 0), /restores 6 sanity/);
-  assert.equal(run.sanity, 26);
-  run.pending.relics[1].id = 'pallid_mask';
-  assert.ok(Run.buy(run, 'relic', 1));
-  assert.equal(run.sanity, 26);
-});
-
+// The Lamplighter’s Spare Wick and the Counterseal were retired (docs/COMBOS.md section 5): Run.sanitize pays them back.
 test('Content: Colonel Vane’s Field Baton promotes the roster piece that captured the Volume twice with Twin Glass', () => {
   const run = fresh(3);
   run.relics.push('field_baton', 'twin_glass');

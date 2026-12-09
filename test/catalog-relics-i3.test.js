@@ -255,11 +255,11 @@ test('The Two-Handed Bill of Sale: a relic bought takes a quarter off the next r
 
 /* ---------- The Unpriced Auction Catalogue ---------- */
 test('The Unpriced Auction Catalogue: a relic sold to the fence offers relics one rarity lower, and a relic won at auction is never sold', () => {
-  const run = descent(['black_auction', 'spearhead', 'spearhead']);
+  const run = descent(['black_auction', 'iron_resolve', 'iron_resolve']);
   run.silver = 0;
   Run.openShop(run);
-  assert.equal(Run.sellWhy(run, 'spearhead'), null);
-  assert.ok(Run.sell(run, 'spearhead'));
+  assert.equal(Run.sellWhy(run, 'iron_resolve'), null);
+  assert.ok(Run.sell(run, 'iron_resolve'));
   assert.equal(run.catalogQueue.length, 1);
   const opts = run.catalogQueue[0].options;
   assert.ok(opts.length >= 1 && opts.length <= 2);

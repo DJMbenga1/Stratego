@@ -24,7 +24,11 @@ const ARCHETYPES = {
   mutations: { start: 'library', relics: ['grimoire', 'psalm', 'elder_sign'] },
   formations: { start: 'grandarmy', relics: ['spearhead', 'shield_wall', 'killing_field', 'officers_guard'] },
   assassination: { start: 'burglars', relics: ['silver_dagger', 'black_powder', 'red_fuse', 'anatomical_studies'] },
-  economic: { start: 'works', relics: ['letters_of_credit', 'benefactor', 'investigators_reward', 'gilded_blade', 'broken_spring'] },
+  // The economic build's silver relics were retired (docs/COMBOS.md section 5): the Works keeps its spring and the price of knowing.
+  economic: { start: 'works', relics: ['price_of_knowledge', 'broken_spring'] },
+  // The combo relics (docs/COMBOS.md): a turn of many moves.
+  combos: { start: 'grandarmy', relics: ['relay_baton', 'skirmish_drum', 'sabre_knot', 'domino_box', 'butchers_bill'] },
+  comboMarch: { start: 'kennel', relics: ['reveille_bugle', 'regimental_fife', 'giants_tooth', 'parade_mace'] },
   hybrid: { start: 'dig', relics: ['rolling_advance', 'second_muster', 'hunting_ledger', 'pincer'] },
   // Pass 2 (docs/ACTION_ECONOMY.md section 12): builds that hold the new and converted abilities, the Works' fittings, the
   // Watch's refits and the mutation forms. Off, each held ability is inert; on, it plays as its flag writes it.
@@ -69,7 +73,7 @@ const OCCULT = {
   ritualSwarm: { start: 'kennel', lore: ['endlessVerse'], rites: ['drawnBlade', 'stolenSecond', 'hastenedStep'], readRites: ['stolenSecond', 'drawnBlade', 'hastenedStep'],
     quirks: [['runner', 'joinedFlesh'], ['martyr', 'joinedFlesh']] },
   occultEngineering: { start: 'works', lore: ['bookUnchanged'], rites: ['borrowedStep', 'hastenedStep'], readRites: ['hastenedStep', 'borrowedStep'], quirks: [['sapper', 'stoneBones'], ['martyr', 'secondHeart']] },
-  lucidPurse: { start: 'grandarmy', relics: ['letters_of_credit', 'benefactor', 'ordered_mind'], lore: ['clearFlame'], mind: 'lucid' },
+  lucidPurse: { start: 'grandarmy', relics: ['ordered_mind', 'price_of_knowledge'], lore: ['clearFlame'], mind: 'lucid' },
   pactOfficers: { start: 'grandarmy', relics: ['officers_commission'], pacts: ['hollowThrone', 'debtOfBlood'], quirks: [['captain', 'secondHeart'], ['major', 'stoneBones']] },
   sacrificialIntel: { start: 'asylum', relics: ['martyrs_testament', 'funeral_bell', 'red_catalogue'], lore: ['grammarGrief'], rites: ['borrowedEye'], readRites: ['borrowedEye'],
     quirks: [['seer', 'echoFlesh']] },
@@ -146,7 +150,9 @@ function measure(t, ms) {
     'xForcedMarch', 'xBlackPowder', 'xBayonet', 'xWhistle', 'xRedCatalogue', 'xKillingField', 'xSpearhead', 'xOfficersGuard', 'xFourthRegiment',
     'xLastWill', 'xPerfectReading', 'xGrandArmy', 'xExpeditions', 'xAbilities', 'drawBanked', 'forcedMarch', 'overdrive',
     // Pass 2 (js/expansions.js, docs/ACTION_ECONOMY.md section 12).
-    'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations'];
+    'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations',
+    // The combo relics (js/combos.js, docs/COMBOS.md): each rule's id is its flag.
+    ...Object.values(require('../../js/engine.js').COMBO_RELICS || {})];
   const synergy = Object.entries(fired).filter(([k]) => grantRules.indexOf(k.split('|')[0]) >= 0 && k.endsWith('|player')).reduce((n, [, v]) => n + v, 0);
   const declined = ['decline', 'standDown', 'stay', 'declineAll'].reduce((n, k) => n + (fired[k + '|player'] || 0), 0);
   const turns = t.turns || 0;
