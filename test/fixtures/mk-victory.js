@@ -11,6 +11,9 @@
  * Taken again for the expedition audit (8 Dec 2026): seven mods joined the defaults (diagSupport, morale, strongroom,
  * scent, smokedMirror, minersLamp, curseTablet); with them taken out of the defaults every fight and position matched the
  * record before exactly.
+ * Taken again for the engine rework's phase 1 (9 Dec 2026): the state keeps the chain's count (memo.links,
+ * memo.chainBest, the last event's chain) and each baseline action's count of moves (memo.coord.acts[].m); with them
+ * taken out of the hashed state every fight and position matched the record before exactly.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-victory.js [path/to/js]  */
 'use strict';
 const fs = require('fs'), path = require('path');
