@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relic Lab: None of Us May Wake</title>
+<meta name="claude:search" content="A review page for a dark tabletop roguelike's relics: every relic in the game with its pixel art, name, rarity, rules and flavour, read live from the game's own files. Judge each one's name, rarity and effect, leave a note, then copy the feedback back. Black enamel and cream, pixel fonts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root { --void: #07060b; --bg: #0b0910; --plate: #1f1e25; --card: #24232b; --well: #16151b; --rule-c: #3a3844; --edge: #4a4756;
+    --ink: #ece3c8; --muted: #bdb49c; --dim: #8a8372; --signal: #e3b236; --violet: #b98ae6; --good: #7cc07a; --bad: #e0585e;
+    --common: #b4ad98; --uncommon: #6fa8b8; --rare: #d8ac52; --legendary: #ef7a4e; --provision: #9aa0ad; --start: #c48ad4;
+    --title: 'Silkscreen', ui-monospace, 'Courier New', monospace; --px: 'Pixelify Sans', ui-monospace, 'Courier New', monospace;
+    --lore: 'VT323', ui-monospace, 'Courier New', monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--px); }
+  button, input, select, textarea { font: inherit; color: inherit; border-radius: 0; }
+  a { color: var(--signal); }
+  .hidden { display: none !important; }
+
+  /* The header: the lab's name, its pages and the count of what is reviewed. */
+  header.bar { position: sticky; top: 0; z-index: 5; background: var(--plate); border-bottom: 2px solid var(--ink); padding: 8px 16px;
+    display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+  header.bar h1 { margin: 0; font: 400 17px/1.1 var(--title); letter-spacing: .04em; }
+  header.bar h1 small { display: block; font: 13px/1.3 var(--px); color: var(--muted); letter-spacing: 0; margin-top: 3px; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  .btn, nav button { font: 400 12px/1 var(--title); letter-spacing: .04em; text-transform: uppercase; background: var(--card); color: var(--ink);
+    border: 2px solid var(--edge); padding: 7px 10px; cursor: pointer; }
+  .btn:hover, nav button:hover { border-color: var(--ink); }
+  nav button.on, .btn.on { background: var(--signal); color: #16120a; border-color: var(--signal); }
+  .progress { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .meter { width: 120px; height: 8px; background: var(--well); border: 2px solid var(--edge); position: relative; }
+  .meter i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--signal); }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 14px 16px 60px; }
+  h2 { font: 400 18px/1.2 var(--title); letter-spacing: .04em; margin: 18px 0 6px; padding-bottom: 6px; border-bottom: 2px solid var(--rule-c); }
+  .blurb { color: var(--muted); margin: 0 0 12px; max-width: 72em; }
+
+  /* Filters. */
+  .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; background: var(--plate); border: 2px solid var(--rule-c); padding: 10px 12px; margin: 0 0 12px; }
+  .filters label { display: flex; flex-direction: column; gap: 3px; font: 400 10px/1 var(--title); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .filters input, .filters select { background: var(--well); border: 2px solid var(--edge); padding: 6px 8px; font: 14px/1.2 var(--px); text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .filters input[type=search] { width: 15em; }
+  .shown { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+
+  /* A relic, as the game prints it, with the review beneath. */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+  .relic { background: var(--card); border: 2px solid var(--rule-c); border-top: 4px solid var(--rk, var(--common)); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .relic.rc-common { --rk: var(--common); } .relic.rc-uncommon { --rk: var(--uncommon); } .relic.rc-rare { --rk: var(--rare); }
+  .relic.rc-legendary { --rk: var(--legendary); } .relic.rc-provision { --rk: var(--provision); } .relic.rc-start { --rk: var(--start); }
+  .relic .head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font: 400 11px/12px var(--title); letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted); padding-bottom: 6px; border-bottom: 2px solid var(--rule-c); }
+  .rar { color: var(--rk); display: inline-flex; align-items: center; gap: 3px; }
+  .rar i { display: inline-block; width: 6px; height: 6px; background: currentColor; }
+  .top { display: flex; gap: 12px; align-items: center; }
+  .art { flex: none; width: 72px; height: 72px; background: var(--well); border: 2px solid var(--void); box-shadow: inset 2px 2px 0 #000;
+    display: flex; align-items: center; justify-content: center; }
+  .art img { width: 64px; height: 64px; image-rendering: pixelated; }
+  .art .fb { font: 10px var(--title); color: var(--dim); text-align: center; }
+  .ttl { min-width: 0; }
+  .ttl h3 { margin: 0 0 4px; font: 400 15px/1.25 var(--title); letter-spacing: .02em; color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 12px; line-height: 1.2; padding: 2px 6px; border: 1px solid var(--edge); color: var(--muted); background: var(--well); }
+  .chip.party { border-color: var(--signal); color: var(--signal); }
+  .chip.moves { border-color: var(--good); color: var(--good); }
+  .chip.sealed { border-color: var(--violet); color: var(--violet); }
+  .chip.id { font-family: ui-monospace, monospace; font-size: 11px; color: var(--dim); }
+  .rule { margin: 2px 0 0; font-size: 15px; }
+  .lore { margin: 0; font: 19px/1.05 var(--lore); color: var(--dim); }
+  details.more { font-size: 13px; color: var(--muted); }
+  details.more summary { cursor: pointer; font: 400 11px/1.6 var(--title); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  details.more dl { margin: 6px 0 0; }
+  details.more dt { font: 400 10px/1.4 var(--title); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin-top: 6px; }
+  details.more dd { margin: 0; }
+  .st { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag { font: 400 10px/1.2 var(--title); letter-spacing: .05em; text-transform: uppercase; padding: 3px 6px; border: 2px solid var(--edge); color: var(--dim); }
+  .tag.ok { border-color: var(--good); color: var(--good); }
+  .tag.ask { border-color: var(--signal); color: var(--signal); }
+  .tag.chg { border-color: var(--violet); color: var(--violet); }
+  .said { font-size: 13px; color: var(--violet); margin: 0; }
+
+  /* The review: name, rarity and effect, a note. */
+  .fb { border-top: 2px solid var(--rule-c); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .fbr { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .lbl { width: 4.6em; font: 400 10px/1 var(--title); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .fbb { font: 13px/1 var(--px); background: var(--well); border: 2px solid var(--edge); color: var(--muted); padding: 6px 8px; cursor: pointer; min-height: 30px; }
+  .fbb:hover { border-color: var(--ink); color: var(--ink); }
+  .fbb.now { border-style: dashed; }
+  .fbb.on { background: var(--signal); border-color: var(--signal); color: #16120a; }
+  .fbb.on.good { background: var(--good); border-color: var(--good); }
+  .fb input.rename, .fb textarea { width: 100%; background: var(--well); border: 2px solid var(--edge); padding: 6px 8px; font-size: 14px; resize: vertical; }
+  .fb input.rename { flex: 1 1 12em; width: auto; }
+  .fb input:focus, .fb textarea:focus, .filters input:focus, .filters select:focus { outline: 2px solid var(--signal); outline-offset: 0; }
+  .fbf { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fbf .btn { font-size: 11px; padding: 6px 8px; }
+
+  /* One at a time. */
+  .focus { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow: auto; padding: 12px; }
+  .focus .fbar { max-width: 760px; margin: -12px auto 10px; padding: 12px 0 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: sticky; top: -12px; z-index: 1; background: var(--bg); }
+  .focus .fbar .pos { flex: 1; text-align: center; color: var(--muted); font-size: 14px; }
+  .focus .fcard { max-width: 760px; margin: 0 auto; }
+  .relic.big { padding: 12px 16px 14px; }
+  .relic.big .art { width: 104px; height: 104px; } .relic.big .art img { width: 96px; height: 96px; }
+  .relic.big .ttl h3 { font-size: 19px; } .relic.big .rule { font-size: 17px; } .relic.big .lore { font-size: 22px; }
+  .keys { max-width: 760px; margin: 10px auto 0; color: var(--dim); font-size: 13px; }
+
+  /* Overview and feedback. */
+  table { border-collapse: collapse; background: var(--card); border: 2px solid var(--rule-c); }
+  th, td { padding: 6px 10px; border-bottom: 1px solid var(--rule-c); text-align: right; font-size: 14px; }
+  th { font: 400 10px/1.2 var(--title); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  th:first-child, td:first-child { text-align: left; }
+  td button.n { background: none; border: 0; color: var(--ink); text-decoration: underline; text-decoration-color: var(--edge); cursor: pointer; padding: 0 2px; font-size: 14px; }
+  td button.n:hover { color: var(--signal); }
+  td.z { color: var(--dim); }
+  .tables { display: flex; flex-wrap: wrap; gap: 16px; align-items: start; }
+  .tables h3 { font: 400 12px/1.2 var(--title); letter-spacing: .05em; text-transform: uppercase; margin: 0 0 6px; color: var(--muted); }
+  textarea.out { width: 100%; min-height: 360px; font: 13px/1.45 ui-monospace, monospace; background: var(--well); color: var(--ink); border: 2px solid var(--edge); padding: 10px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+  .tools label { display: flex; gap: 6px; align-items: center; }
+
+  @media (max-width: 640px) {
+    header.bar { position: static; padding: 8px 12px; }
+    main { padding: 10px 10px 60px; }
+    .cards { grid-template-columns: minmax(0, 1fr); }
+    .filters input[type=search] { width: 100%; }
+    .filters label { flex: 1 1 40%; }
+    .fbb { min-height: 36px; }
+    .lbl { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Relic Lab<small>None of Us May Wake: every relic, read from the game itself</small></h1>
+  <nav id="nav"></nav>
+  <span class="progress" id="progress"></span>
+</header>
+<main id="main"></main>
+<div class="focus hidden" id="focus" role="dialog" aria-modal="true" aria-label="One relic at a time"></div>
+
+<!-- The game's own rules and content, as index.html loads them, so every relic is shown as the game prints it. -->
+<script src="../../js/engine.js"></script>
+<script src="../../js/rules.js"></script>
+<script src="../../js/combat.js"></script>
+<script src="../../js/grants.js"></script>
+<script src="../../js/revisions.js"></script>
+<script src="../../js/expansions.js"></script>
+<script src="../../js/catalog-relics.js"></script>
+<script src="../../js/combos.js"></script>
+<script src="../../js/occult.js"></script>
+<script src="../../js/rites.js"></script>
+<script src="../../js/minds.js"></script>
+<script src="../../js/fieldwork.js"></script>
+<script src="../../js/terrors.js"></script>
+<script src="../../js/accessions.js"></script>
+<script src="../../js/content.js"></script>
+<script src="../../js/sprites.js"></script>
+<script src="../../js/art-icons.js"></script>
+<script src="../../js/art-wrenhaven.js"></script>
+<script src="rounds.js"></script>
+<script>
+(function () {
+  'use strict';
+  const C = FD.Content, Engine = FD.Engine, S = FD.Sprites, Lab = window.RelicLab || {};
+  // The base rules are the game's own (ui.js does the same): every revised relic reads its revised text.
+  if (C.applyRevisions) C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
+  const ROUNDS = Lab.ROUNDS || {};
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* kept for this visit only */ } },
+  };
+
+  /* ---------- The relics ---------- */
+  const R = C.RELICS;
+  const RAR = ['common', 'uncommon', 'rare', 'legendary'];
+  const RAR_NAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary', provision: 'Provision', start: 'Starting' };
+  const RAR_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3, provision: 4, start: 5 };
+  const PIPS = { common: 1, uncommon: 2, rare: 3, legendary: 4, provision: 1, start: 1 };
+  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
+  // The expeditions, once each (an old id may share a name: the library is the Grand Army's).
+  const PARTIES = Object.keys(C.STARTS).filter((p, i, a) => a.findIndex(q => C.STARTS[q].name === C.STARTS[p].name) === i);
+  const partyName = p => (C.STARTS[p] ? C.STARTS[p].name : p);
+  // When a relic with `needs` is offered (Run.needsMet), in a few words.
+  const NEEDS = { traps: 'Offered once you hold a trap', wire: 'Offered once you can draw the wire', rank1: 'Offered once you hold a rank 1 mover',
+    low: 'Offered once you hold a rank 1 or 2 mover', raise: 'Offered to an army that raises its fallen', withdraw: 'Offered when your pieces can draw back',
+    reserve: 'Offered once a relic calls up reserves', rites: 'Offered once you hold a rite', readable: 'Never offered to the Asylum',
+    rankRelic: 'Offered once you hold a rank relic', mutations: 'Offered once a piece of yours is mutated', raising: 'Offered to an army that raises its fallen' };
+  const kindOf = r => r.rarity === 'start' ? 'start' : r.rarity === 'provision' ? 'provision' : r.evolution ? 'evolution' : r.artefact ? 'artefact' : r.curse ? 'curse' : 'drawn';
+  const KIND_WORD = { start: 'Starting relic', provision: 'Provision', evolution: 'Evolution', artefact: 'The Dig’s artefact', curse: 'Cursed relic', drawn: 'Relic' };
+  const twoCopies = r => { try { return r.stack && r.stack.line ? C.lineBody(r.stack.line(2)) : ''; } catch (e) { return ''; } };
+  const IDS = Object.keys(R);
+  const artCache = {};
+  function art(r) {
+    if (!(r.icon in artCache)) artCache[r.icon] = (S && S.url(r.icon)) || null;
+    const u = artCache[r.icon];
+    return u ? `<img src="${u}" alt="" draggable="false">` : '<span class="fb">no art</span>';
+  }
+
+  /* ---------- The reviews (kept in this browser) ---------- */
+  // reviews[id]: { name: 'keep' | 'rename', rename, rarity: 'keep' | a rarity, effect, note, seen: { name, rarity, text }, at }
+  const RKEY = 'reliclab.reviews', CKEY = 'reliclab.copied';
+  const reviews = store.get(RKEY, {}) || {};
+  const save = () => store.set(RKEY, reviews);
+  const EFFECT = [['good', 'Good'], ['weak', 'Too weak'], ['strong', 'Too strong'], ['unclear', 'Unclear'], ['dull', 'Not fun'], ['cut', 'Cut it']];
+  const EFFECT_SAY = { good: 'good', weak: 'too weak', strong: 'too strong', unclear: 'unclear', dull: 'not fun', cut: 'cut it' };
+  const snap = r => ({ name: r.name, rarity: r.rarity, text: r.text });
+  const reviewed = v => !!(v && (v.name || v.rarity || v.effect || (v.note && v.note.trim())));
+  const asks = v => !!(v && (v.name === 'rename' || (v.rarity && v.rarity !== 'keep') || (v.effect && v.effect !== 'good') || (v.note && v.note.trim())));
+  // What changed in a relic since it was last reviewed: its name, its rarity, its rule.
+  function changedSince(id) {
+    const v = reviews[id], r = R[id];
+    if (!v || !v.seen) return null;
+    const out = [];
+    if (v.seen.name !== r.name) out.push(`its name was ${v.seen.name}`);
+    if (v.seen.rarity !== r.rarity) out.push(`it was ${RAR_NAME[v.seen.rarity] || v.seen.rarity}`);
+    if (v.seen.text !== r.text) out.push('its rule changed');
+    return out.length ? out : null;
+  }
+  function touch(id, patch, redraw) {
+    const v = Object.assign({}, reviews[id] || {}, patch, { seen: snap(R[id]), at: Date.now() });
+    for (const k of ['name', 'rarity', 'effect', 'note', 'rename']) if (!v[k]) delete v[k];
+    if (v.name !== 'rename') delete v.rename;
+    if (!reviewed(v)) delete reviews[id]; else reviews[id] = v;
+    save();
+    if (redraw !== false) redrawCard(id); else redrawStatus(id);
+    progress();
+  }
+
+  /* ---------- A card ---------- */
+  function chips(id, r) {
+    const out = [];
+    if (r.party) out.push(`<span class="chip party">${esc(partyName(r.party))} only</span>`);
+    if (r.evolution) out.push(`<span class="chip">Grows from ${esc(R[r.evolution] ? R[r.evolution].name : r.evolution)}</span>`);
+    if (r.floorMin) out.push(`<span class="chip">From Floor ${ROMAN[r.floorMin]}</span>`);
+    if (r.action) out.push('<span class="chip moves">Gives moves</span>');
+    if (r.combo) out.push('<span class="chip moves">Combo</span>');
+    if (r.order) out.push('<span class="chip">Standing Order: one held at a time</span>');
+    if (r.unlock) { const a = C.ACCESSIONS && C.ACCESSIONS[r.unlock]; out.push(`<span class="chip sealed">Sealed in the Register${a && a.deed ? ': ' + esc(a.deed) : ''}</span>`); }
+    if (r.needs) out.push(`<span class="chip">${esc(NEEDS[r.needs] || 'Needs: ' + r.needs)}</span>`);
+    if (r.price > 0) out.push(`<span class="chip">${r.price} silver at the trader</span>`);
+    out.push(`<span class="chip id">${esc(id)}</span>`);
+    return out.join('');
+  }
+  function statusHtml(id) {
+    const v = reviews[id], chg = changedSince(id), rd = ROUNDS[id], out = [];
+    if (!reviewed(v)) out.push('<span class="tag">Not reviewed</span>');
+    else if (asks(v)) out.push('<span class="tag ask">Asks a change</span>');
+    else out.push('<span class="tag ok">All good</span>');
+    if (chg) out.push(`<span class="tag chg">Changed since your review: ${esc(chg.join('; '))}</span>`);
+    const said = rd ? `<p class="said">Round ${rd.round || 1}: you said ${esc(rd.said || '')}${rd.done ? '. Done: ' + esc(rd.done) : ''}</p>` : '';
+    return `<div class="st">${out.join('')}</div>${said}`;
+  }
+  function fbHtml(id) {
+    const r = R[id], v = reviews[id] || {};
+    const btn = (f, x, label, on, cls) => `<button type="button" class="fbb${on ? ' on' : ''}${cls || ''}" data-f="${f}" data-v="${x}" aria-pressed="${on}">${esc(label)}</button>`;
+    const rars = RAR.indexOf(r.rarity) >= 0 ? RAR : [r.rarity].concat(RAR);
+    return `<div class="fb">
+      <div class="fbr"><span class="lbl">Name</span>${btn('name', 'keep', 'Good', v.name === 'keep', ' good')}${btn('name', 'rename', 'Rename', v.name === 'rename')}${v.name === 'rename' ? `<input class="rename" data-rename aria-label="A better name" placeholder="A better name (optional)" value="${esc(v.rename || '')}">` : ''}</div>
+      <div class="fbr"><span class="lbl">Rarity</span>${rars.map(x => x === r.rarity ? btn('rarity', x, RAR_NAME[x] + ' (now)', v.rarity === 'keep', ' now good') : btn('rarity', x, RAR_NAME[x], v.rarity === x)).join('')}</div>
+      <div class="fbr"><span class="lbl">Effect</span>${EFFECT.map(([x, l]) => btn('effect', x, l, v.effect === x, x === 'good' ? ' good' : '')).join('')}</div>
+      <textarea data-note rows="2" aria-label="A note" placeholder="A note (optional)">${esc(v.note || '')}</textarea>
+      <div class="fbf"><button type="button" class="btn" data-act="allgood">All good</button><button type="button" class="btn" data-act="open">One at a time</button>${reviewed(v) ? '<button type="button" class="btn" data-act="clear">Clear</button>' : ''}</div>
+    </div>`;
+  }
+  function cardHtml(id, big, open) {
+    const r = R[id], k = kindOf(r), two = twoCopies(r);
+    const more = [];
+    if (two) more.push(`<dt>With two copies</dt><dd>${esc(two)}</dd>`);
+    if (r.howto) more.push(`<dt>How to play says</dt><dd>${esc(r.howto)}</dd>`);
+    if (r.works) more.push(`<dt>Design note: works with (not shown in the game)</dt><dd>${esc(r.works)}</dd>`);
+    if (r.against) more.push(`<dt>Design note: works against (not shown in the game)</dt><dd>${esc(r.against)}</dd>`);
+    if (r.tags && r.tags.length) more.push(`<dt>Tags (the draw leans to them)</dt><dd>${esc(r.tags.join(', '))}</dd>`);
+    return `<article class="relic rc-${esc(r.rarity)}${big ? ' big' : ''}" data-card="${esc(id)}">
+      <div class="head"><span>${KIND_WORD[k]}</span><span class="rar">${'<i></i>'.repeat(PIPS[r.rarity] || 1)}&nbsp;${esc(RAR_NAME[r.rarity] || r.rarity)}</span></div>
+      <div class="top"><span class="art">${art(r)}</span><div class="ttl"><h3>${esc(r.name)}</h3><div class="chips">${chips(id, r)}</div></div></div>
+      <p class="rule">${esc(r.text)}</p>
+      ${r.lore ? `<p class="lore">${esc(r.lore)}</p>` : ''}
+      ${more.length ? `<details class="more"${open ? ' open' : ''}><summary>More</summary><dl>${more.join('')}</dl></details>` : ''}
+      <div class="stw">${statusHtml(id)}</div>
+      ${fbHtml(id)}
+    </article>`;
+  }
+  function redrawCard(id) {
+    document.querySelectorAll(`[data-card="${CSS.escape(id)}"]`).forEach(el => {
+      const open = !!(el.querySelector('details.more') || {}).open;
+      el.outerHTML = cardHtml(id, el.classList.contains('big'), open);
+    });
+  }
+  function redrawStatus(id) {
+    document.querySelectorAll(`[data-card="${CSS.escape(id)}"] .stw`).forEach(el => { el.innerHTML = statusHtml(id); });
+    document.querySelectorAll(`[data-card="${CSS.escape(id)}"] .fbf`).forEach(el => {
+      const has = !!el.querySelector('[data-act="clear"]'), want = reviewed(reviews[id]);
+      if (want && !has) el.insertAdjacentHTML('beforeend', '<button type="button" class="btn" data-act="clear">Clear</button>');
+      if (!want && has) el.querySelector('[data-act="clear"]').remove();
+    });
+  }
+
+  /* ---------- Filters ---------- */
+  const filt = Object.assign({ q: '', rarity: '', party: '', kind: '', status: '', sort: 'rarity' }, store.get('reliclab.filters', {}));
+  const KINDS = [['', 'Every kind'], ['drawn', 'Drawn as rewards'], ['moves', 'Gives moves'], ['combo', 'Combo relics'], ['sealed', 'Sealed in the Register'],
+    ['needs', 'Offered only on a condition'], ['evolution', 'Evolutions'], ['artefact', 'The Dig’s artefacts'], ['provision', 'Provisions'], ['start', 'Starting relics'], ['curse', 'Cursed']];
+  const STATUSES = [['', 'Every relic'], ['todo', 'Not reviewed'], ['done', 'Reviewed'], ['ask', 'Asks a change'], ['ok', 'All good'], ['changed', 'Changed since your review'], ['round', 'Changed after your feedback']];
+  const SORTS = [['rarity', 'Rarity, then name'], ['name', 'Name'], ['party', 'Expedition'], ['price', 'Trader’s price']];
+  const plain = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'");
+  function matches(id) {
+    const r = R[id], v = reviews[id];
+    if (filt.q) {
+      const q = plain(filt.q);
+      if (![r.name, r.text, r.lore, id, r.howto].some(s => plain(s).indexOf(q) >= 0)) return false;
+    }
+    if (filt.rarity && r.rarity !== filt.rarity) return false;
+    if (filt.party === 'shared' && r.party) return false;
+    if (filt.party && filt.party !== 'shared' && r.party !== filt.party) return false;
+    const k = kindOf(r);
+    if (filt.kind === 'moves' && !r.action) return false;
+    if (filt.kind === 'combo' && !r.combo) return false;
+    if (filt.kind === 'sealed' && !r.unlock) return false;
+    if (filt.kind === 'needs' && !r.needs) return false;
+    if (['drawn', 'evolution', 'artefact', 'provision', 'start', 'curse'].indexOf(filt.kind) >= 0 && k !== filt.kind) return false;
+    if (filt.status === 'todo' && reviewed(v)) return false;
+    if (filt.status === 'done' && !reviewed(v)) return false;
+    if (filt.status === 'ask' && !asks(v)) return false;
+    if (filt.status === 'ok' && (!reviewed(v) || asks(v))) return false;
+    if (filt.status === 'changed' && !changedSince(id)) return false;
+    if (filt.status === 'round' && !ROUNDS[id]) return false;
+    return true;
+  }
+  const byName = (a, b) => R[a].name.replace(/^The /, '').localeCompare(R[b].name.replace(/^The /, ''));
+  function listed() {
+    const ids = IDS.filter(matches);
+    const cmp = {
+      rarity: (a, b) => (RAR_ORDER[R[a].rarity] - RAR_ORDER[R[b].rarity]) || byName(a, b),
+      name: byName,
+      party: (a, b) => (PARTIES.indexOf(R[a].party) - PARTIES.indexOf(R[b].party)) || (RAR_ORDER[R[a].rarity] - RAR_ORDER[R[b].rarity]) || byName(a, b),
+      price: (a, b) => (R[b].price - R[a].price) || byName(a, b),
+    }[filt.sort] || byName;
+    return ids.sort(cmp);
+  }
+  const opt = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  function filtersHtml() {
+    const rar = [['', 'Every rarity']].concat(['common', 'uncommon', 'rare', 'legendary', 'provision', 'start'].map(x => [x, RAR_NAME[x]]));
+    const par = [['', 'Every expedition'], ['shared', 'Shared by all']].concat(PARTIES.map(p => [p, partyName(p)]));
+    return `<div class="filters" id="filters">
+      <label>Search<input type="search" data-filt="q" value="${esc(filt.q)}" placeholder="Name, rule, flavour or id"></label>
+      <label>Rarity<select data-filt="rarity">${opt(rar, filt.rarity)}</select></label>
+      <label>Expedition<select data-filt="party">${opt(par, filt.party)}</select></label>
+      <label>Kind<select data-filt="kind">${opt(KINDS, filt.kind)}</select></label>
+      <label>Review<select data-filt="status">${opt(STATUSES, filt.status)}</select></label>
+      <label>Sort<select data-filt="sort">${opt(SORTS, filt.sort)}</select></label>
+      <button type="button" class="btn" data-act="reset">Show every relic</button>
+      <button type="button" class="btn on" data-act="open-first">One at a time</button>
+    </div>`;
+  }
+  function drawList() {
+    const ids = listed();
+    $('#shown').textContent = ids.length === IDS.length ? `All ${IDS.length} relics.` : `${ids.length} of ${IDS.length} relics.`;
+    $('#cards').innerHTML = ids.map(id => cardHtml(id)).join('') || '<p class="blurb">No relic fits these filters.</p>';
+  }
+
+  /* ---------- One at a time ---------- */
+  let fList = [], fIdx = 0;
+  function openFocus(ids, at) {
+    fList = ids.slice(); fIdx = Math.max(0, at || 0);
+    if (!fList.length) return;
+    $('#focus').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    drawFocus();
+  }
+  function closeFocus() {
+    $('#focus').classList.add('hidden');
+    document.body.style.overflow = '';
+    const id = fList[fIdx];
+    $('#focus').innerHTML = '';
+    if (pageId === 'relics') { drawList(); const el = id && document.querySelector(`#cards [data-card="${CSS.escape(id)}"]`); if (el) el.scrollIntoView({ block: 'center' }); }
+  }
+  function drawFocus() {
+    const id = fList[fIdx];
+    $('#focus').innerHTML = `<div class="fbar">
+        <button type="button" class="btn" data-act="prev"${fIdx ? '' : ' disabled'}>Previous</button>
+        <span class="pos">${fIdx + 1} of ${fList.length}</span>
+        <button type="button" class="btn" data-act="next"${fIdx < fList.length - 1 ? '' : ' disabled'}>Next</button>
+        <button type="button" class="btn on" data-act="good-next">All good, next</button>
+        <button type="button" class="btn" data-act="next-todo">Next not reviewed</button>
+        <button type="button" class="btn" data-act="close">Close</button>
+      </div>
+      <div class="fcard">${cardHtml(id, true, window.innerWidth > 640)}</div>
+      <p class="keys">Keys: Left and Right move; G is all good, then the next; R renames; 1, 2, 3 and 4 set the rarity (common to legendary); E moves to the note; Esc closes.</p>`;
+    $('#focus').scrollTop = 0;
+  }
+  function step(d) { const n = fIdx + d; if (n >= 0 && n < fList.length) { fIdx = n; drawFocus(); } }
+  function nextTodo() {
+    for (let i = 1; i <= fList.length; i++) { const j = (fIdx + i) % fList.length; if (!reviewed(reviews[fList[j]])) { fIdx = j; drawFocus(); return true; } }
+    return false;
+  }
+  const allGood = id => touch(id, { name: 'keep', rarity: 'keep', effect: 'good' });
+
+  /* ---------- Overview ---------- */
+  function overviewHtml() {
+    const cell = (n, f) => (n ? `<td><button type="button" class="n" data-goto='${esc(JSON.stringify(f))}'>${n}</button></td>` : '<td class="z">0</td>');
+    const count = test => { const c = {}; for (const id of IDS) if (test(R[id])) c[R[id].rarity] = (c[R[id].rarity] || 0) + 1; return c; };
+    const rows = [['Shared by all', r => !r.party && kindOf(r) === 'drawn', { party: 'shared', kind: 'drawn' }]]
+      .concat(PARTIES.filter(p => IDS.some(id => R[id].party === p)).map(p => [partyName(p) + ' only', r => r.party === p && kindOf(r) === 'drawn', { party: p, kind: 'drawn' }]));
+    const total = count(r => kindOf(r) === 'drawn');
+    const head = `<tr><th></th>${RAR.map(x => `<th>${RAR_NAME[x]}</th>`).join('')}<th>Gives moves</th><th>Total</th></tr>`;
+    const line = (label, test, f) => {
+      const c = count(test), n = RAR.reduce((s, x) => s + (c[x] || 0), 0), mv = IDS.filter(id => test(R[id]) && R[id].action).length;
+      return `<tr><td>${esc(label)}</td>${RAR.map(x => cell(c[x] || 0, Object.assign({}, f, { rarity: x }))).join('')}${cell(mv, Object.assign({}, f, { kind: 'moves' }))}${cell(n, f)}</tr>`;
+    };
+    const other = [['evolution', 'Evolutions (grow from a relic you hold)'], ['artefact', 'The Dig’s artefacts'], ['provision', 'Provisions'], ['start', 'Starting relics'], ['curse', 'Cursed']]
+      .map(([k, l]) => { const n = IDS.filter(id => kindOf(R[id]) === k).length; return `<tr><td>${esc(l)}</td>${cell(n, { kind: k })}</tr>`; }).join('');
+    const odds = (title, rows) => `<div><h3>${esc(title)}</h3><table><tr><th>Floor</th>${RAR.map(x => `<th>${RAR_NAME[x]}</th>`).join('')}</tr>${rows.map((w, i) => {
+      const t = w.reduce((a, b) => a + b, 0) || 1;
+      return `<tr><td>${ROMAN[i + 1]}</td>${w.map(x => (x ? `<td>${Math.round(x * 100 / t)}%</td>` : '<td class="z">0</td>')).join('')}</tr>`;
+    }).join('')}</table></div>`;
+    const E = C.ECONOMY_ODDS || {};
+    return `<section><h2>How the relics are spread</h2>
+      <p class="blurb">The relics drawn as rewards, by rarity and by who may draw them (an expedition draws the shared ones and its own). A number opens those relics. ${IDS.length} relics in all: ${total.common || 0} common, ${total.uncommon || 0} uncommon, ${total.rare || 0} rare and ${total.legendary || 0} legendary are drawn as rewards; the rest come another way.</p>
+      <table>${head}${line('Every drawn relic', r => kindOf(r) === 'drawn', { kind: 'drawn' })}${rows.map(x => line(...x)).join('')}</table>
+      <h2>Relics that come another way</h2>
+      <table><tr><th></th><th>Relics</th></tr>${other}</table>
+      <h2>How often each rarity is dealt</h2>
+      <p class="blurb">Each card of a relic choice is dealt by these odds on each floor (the game's reward economy). A held relic is offered a fifth less often for each copy; a relic that gives moves weighs more in every draw.</p>
+      <div class="tables">${E.ordinary ? odds('A relic win and the Antiquary', E.ordinary) : ''}${E.elite ? odds('An elite', E.elite) : ''}${E.master ? odds('A master and the curio', E.master) : ''}</div>
+    </section>`;
+  }
+
+  /* ---------- Your feedback ---------- */
+  function feedbackText(since) {
+    const day = new Date().toISOString().slice(0, 10);
+    const done = IDS.filter(id => reviewed(reviews[id]) && (!since || (reviews[id].at || 0) > since));
+    const ask = done.filter(id => asks(reviews[id])).sort(byName), ok = done.filter(id => !asks(reviews[id])).sort(byName);
+    const all = IDS.filter(id => reviewed(reviews[id])).length;
+    const lines = [`Relic Lab feedback, ${day}: ${all} of ${IDS.length} relics reviewed${since ? `; ${done.length} since the last copy` : ''}.`];
+    if (ask.length) {
+      lines.push('', `Changes asked (${ask.length})`);
+      for (const id of ask) {
+        const r = R[id], v = reviews[id], chg = changedSince(id);
+        lines.push(`- ${r.name} (${id}), ${RAR_NAME[r.rarity] || r.rarity}${r.party ? ', ' + partyName(r.party) : ''}${chg ? ` [reviewed before a change: ${chg.join('; ')}]` : ''}`);
+        if (v.name === 'rename') lines.push(`  Name: rename${v.rename && v.rename.trim() ? ` to "${v.rename.trim()}"` : ''}`);
+        if (v.rarity && v.rarity !== 'keep') lines.push(`  Rarity: ${RAR_NAME[r.rarity] || r.rarity} should be ${RAR_NAME[v.rarity] || v.rarity}`);
+        if (v.effect && v.effect !== 'good') lines.push(`  Effect: ${EFFECT_SAY[v.effect]}`);
+        if (v.note && v.note.trim()) lines.push(`  Note: ${v.note.trim().replace(/\s*\n\s*/g, ' / ')}`);
+      }
+    }
+    if (ok.length) lines.push('', `All good as they are (${ok.length})`, ok.map(id => R[id].name).join('; '));
+    if (!done.length) lines.push('', since ? 'Nothing new since the last copy.' : 'Nothing reviewed yet.');
+    return lines.join('\n');
+  }
+  function feedbackHtml() {
+    const at = store.get(CKEY, 0);
+    return `<section><h2>Your feedback</h2>
+      <p class="blurb">Every relic you reviewed, ready to paste back to Claude: first the changes you asked for, then the ones you found good. Your reviews stay in this browser until you clear them.</p>
+      <div class="tools"><button type="button" class="btn on" data-act="copy">Copy</button><button type="button" class="btn" data-act="download">Download as a file</button>
+        ${at ? `<label><input type="checkbox" id="since"> Only what changed since the last copy (${esc(new Date(at).toLocaleString())})</label>` : ''}
+        <button type="button" class="btn" data-act="wipe">Clear every review</button></div>
+      <textarea class="out" id="out" readonly></textarea></section>`;
+  }
+  const outText = () => feedbackText($('#since') && $('#since').checked ? store.get(CKEY, 0) : 0);
+
+  /* ---------- Pages ---------- */
+  const PAGES = [{ id: 'relics', name: 'Relics' }, { id: 'overview', name: 'Overview' }, { id: 'feedback', name: 'Your feedback' }];
+  let pageId = PAGES.some(p => p.id === location.hash.slice(1)) ? location.hash.slice(1) : 'relics';
+  function progress() {
+    const n = IDS.filter(id => reviewed(reviews[id])).length, a = IDS.filter(id => asks(reviews[id])).length;
+    $('#progress').innerHTML = `<span class="meter"><i style="width:${Math.round(n * 100 / IDS.length)}%"></i></span>${n} of ${IDS.length} reviewed${a ? `, ${a} asking a change` : ''}`;
+  }
+  function show() {
+    $('#nav').innerHTML = PAGES.map(p => `<button type="button" data-page="${p.id}" class="${p.id === pageId ? 'on' : ''}">${p.name}</button>`).join('');
+    if (pageId === 'relics') {
+      $('#main').innerHTML = `<p class="blurb">Every relic in the game, read from the game's own files, so its name, rarity and rule are what a player sees today. For each, say whether the name is good, which rarity it should be, and what you think of its effect; a note can say anything. <b>All good</b> marks all three at once, and <b>One at a time</b> walks through the relics shown with the keyboard. <b>Your feedback</b> gathers it all to copy back.</p>${filtersHtml()}<p class="shown" id="shown"></p><div class="cards" id="cards"></div>`;
+      drawList();
+    } else if (pageId === 'overview') $('#main').innerHTML = overviewHtml();
+    else { $('#main').innerHTML = feedbackHtml(); $('#out').value = outText(); }
+    progress();
+  }
+  function go(page) { pageId = page; history.replaceState(null, '', '#' + page); show(); window.scrollTo(0, 0); }
+
+  /* ---------- Events ---------- */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.page) return go(b.dataset.page);
+    if (b.dataset.goto) {
+      Object.assign(filt, { q: '', rarity: '', party: '', kind: '', status: '' }, JSON.parse(b.dataset.goto));
+      store.set('reliclab.filters', filt);
+      return go('relics');
+    }
+    const card = b.closest('[data-card]'), id = card && card.dataset.card;
+    if (b.dataset.f && id) {
+      const v = reviews[id] || {}, f = b.dataset.f;
+      let x = b.dataset.v;
+      if (f === 'rarity' && x === R[id].rarity) x = 'keep';
+      touch(id, { [f]: v[f] === x ? '' : x });
+      if (f === 'name' && x === 'rename' && v.name !== 'rename') { const i = document.querySelector(`${card.classList.contains('big') ? '#focus ' : '#cards '}[data-card="${CSS.escape(id)}"] [data-rename]`); if (i) i.focus(); }
+      return;
+    }
+    const act = b.dataset.act;
+    if (act === 'allgood' && id) { allGood(id); if (card.classList.contains('big')) step(1); return; }
+    if (act === 'clear' && id) { delete reviews[id]; save(); redrawCard(id); progress(); return; }
+    if (act === 'open' && id) { const ids = pageId === 'relics' ? listed() : [id]; return openFocus(ids, Math.max(0, ids.indexOf(id))); }
+    if (act === 'open-first') { const ids = listed(); const i = ids.findIndex(x => !reviewed(reviews[x])); return openFocus(ids, i < 0 ? 0 : i); }
+    if (act === 'good-next') { allGood(fList[fIdx]); return step(1); }
+    if (act === 'prev') return step(-1);
+    if (act === 'next') return step(1);
+    if (act === 'next-todo') { if (!nextTodo()) b.textContent = 'Every one shown is reviewed'; return; }
+    if (act === 'close') return closeFocus();
+    if (act === 'reset') { Object.assign(filt, { q: '', rarity: '', party: '', kind: '', status: '' }); store.set('reliclab.filters', filt); return show(); }
+    if (act === 'copy') {
+      const t = $('#out'); t.select();
+      const done = () => { store.set(CKEY, Date.now()); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(done, () => { document.execCommand('copy'); done(); });
+      else { document.execCommand('copy'); done(); }
+      return;
+    }
+    if (act === 'download') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([$('#out').value], { type: 'text/plain' }));
+      a.download = `relic-lab-feedback-${new Date().toISOString().slice(0, 10)}.txt`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      store.set(CKEY, Date.now());
+      return;
+    }
+    if (act === 'wipe') {
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Click again to clear every review'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Clear every review'; }, 3000); return; }
+      for (const k of Object.keys(reviews)) delete reviews[k];
+      save(); store.set(CKEY, 0); show();
+    }
+  });
+  let qTimer = null;
+  document.addEventListener('input', e => {
+    const t = e.target, card = t.closest('[data-card]'), id = card && card.dataset.card;
+    if (t.matches('[data-note]') && id) {
+      touch(id, { note: t.value }, false);
+      document.querySelectorAll(`[data-card="${CSS.escape(id)}"] [data-note]`).forEach(x => { if (x !== t) x.value = t.value; });
+      return;
+    }
+    if (t.matches('[data-rename]') && id) return touch(id, { rename: t.value }, false);
+    if (t.dataset.filt === 'q') { filt.q = t.value; store.set('reliclab.filters', filt); clearTimeout(qTimer); qTimer = setTimeout(drawList, 150); }
+  });
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.filt && t.dataset.filt !== 'q') { filt[t.dataset.filt] = t.value; store.set('reliclab.filters', filt); drawList(); }
+    if (t.id === 'since') $('#out').value = outText();
+  });
+  document.addEventListener('keydown', e => {
+    if ($('#focus').classList.contains('hidden')) return;
+    const typing = e.target.matches('input, textarea, select');
+    if (e.key === 'Escape') { if (typing) e.target.blur(); else closeFocus(); return; }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const id = fList[fIdx], k = e.key.toLowerCase();
+    if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'ArrowLeft') step(-1);
+    else if (k === 'g') { allGood(id); step(1); }
+    else if (k === 'r') { touch(id, { name: 'rename' }); const i = $('#focus [data-rename]'); if (i) i.focus(); }
+    else if (k === 'e') { const n = $('#focus [data-note]'); if (n) n.focus(); }
+    else if (/^[1-4]$/.test(k)) { const x = RAR[+k - 1]; touch(id, { rarity: x === R[id].rarity ? 'keep' : x }); }
+    else return;
+    e.preventDefault();
+  });
+  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (PAGES.some(p => p.id === h) && h !== pageId) { pageId = h; show(); } });
+  show();
+})();
+</script>
+</body>
+</html>

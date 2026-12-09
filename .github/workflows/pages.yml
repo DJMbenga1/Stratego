@@ -35,11 +35,14 @@ jobs:
           mkdir _site
           cp -r index.html css js audio .nojekyll _site/
           # The Sound Lab (proposed music and effects to hear before they go in) loads the game's js/audio.js and menu track.
-          mkdir -p _site/tools && cp -r tools/sound-lab _site/tools/
+          # The Relic Lab (every relic to review: name, rarity, effect) loads the game's rules, content and art.
+          mkdir -p _site/tools && cp -r tools/sound-lab tools/relic-lab _site/tools/
           # Stamp the stylesheet and scripts with this commit, so a browser never mixes a new page with
           # files it cached from the last deploy (Pages lets them be cached for ten minutes).
           sed -i -E 's#(src|href)="((js|css)/[^"?]+)"#\1="\2?v='"${GITHUB_SHA::7}"'"#g' _site/index.html
           grep -c "?v=${GITHUB_SHA::7}" _site/index.html
+          sed -i -E 's#src="([^"?$]+\.js)"#src="\1?v='"${GITHUB_SHA::7}"'"#g' _site/tools/relic-lab/index.html
+          grep -c "?v=${GITHUB_SHA::7}" _site/tools/relic-lab/index.html
       - id: artifact_name
         run: echo "name=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3

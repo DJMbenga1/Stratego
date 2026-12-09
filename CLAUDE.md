@@ -26,6 +26,8 @@ A Stratego-style roguelike in plain JavaScript: open `index.html`, no build step
 
 - **Combos** (owner, 9 Dec 2026; `docs/COMBOS.md`): "We want players to be able to combo, have huge turns where they move all of their pieces ... that's where the fun lies." Eighteen combo relics (`js/combos.js`, flag group `combo`) each give extra actions on a trigger of their own (a rank's move, a kill by a rank, a hold, a loss, the start of a turn: the `turnBegun` event); every relic that gives a move is `action: true` and weighs `C.ACTION_WEIGHT` in every draw, and none waits past Floor I but the Perfect Specimen. A new relic that gives moves marks itself `action: true`. Six relics that did little in a fight were retired (`C.RETIRED_RELICS`, paid back on load); six more silver and sanity relics were kept for the Burglars' and the Order's builds (owner, 9 Dec 2026), Inspector Hale's Reward at 10 silver.
 
+- **The Relic Lab** (owner, 9 Dec 2026; `docs/RELIC_LAB.md`): `tools/relic-lab/index.html` (on the site `/tools/relic-lab/`) shows every relic from the game's own files and takes the owner's verdict on each one's name, rarity and effect, copied back as text. When feedback comes back, make each change in the game and record the relic in `tools/relic-lab/rounds.js` (`{ round, said, done }`) so the next round shows what changed.
+
 - **Rewards alternate** (owner, 9 Dec 2026; `docs/ARMY_PACE.md`): pieces came too fast and relics too slowly. Ordinary wins alternate a piece screen (recruits and training) and a choice of three relics alone, the first a piece (`run.stats.ordinaryWins`, `Run.relicWin`); elites and masters give both, their relics by richer tables (`C.ECONOMY_ODDS.elite`, the master's). The field size stays each expedition's own, and dismissing a piece is no reward.
 
 - **Sanity is the purse you keep.** The Reading Room and the Order’s Tide-Book spend sanity. Losses and Haunts must be paid as you descend. The Order’s flood counts the sanity its rites cost in a fight as still held, less any price given back (owner, 8 Dec 2026: `Engine.floodHigh`, `Engine.floodLucid`, `g.tideCredit`), so reading the Tide-Book never costs the Order its flood; losses, haunts and the rout still do.
@@ -43,6 +45,7 @@ node tools/power-audit.js                   # docs/POWER_AUDIT.md: every relic a
 node tools/frame-audit.js --throttle 4      # frame audit: frames, long frames and style/layout/script time on each screen (--only fight, --only rooms, --frames)
 node tools/playbot/sanity-sweep.js run --out sweep.jsonl   # sanity sweep: matched seeds, every flag on; report a.jsonl b.jsonl compares builds (docs/SANITY.md 23.3)
 node tools/sound-lab/measure.js             # Sound Lab (tools/sound-lab/index.html: hear and pick the floor music, stings and effects of js/sound/): loudness, peak, length, phone and highs of each; --round 3, --only <id or group>
+# Relic Lab: open tools/relic-lab/index.html (no build): every relic's name, rarity and effect to review, the feedback copied back (docs/RELIC_LAB.md)
 ```
 
 ## Code
