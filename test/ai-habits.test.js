@@ -91,11 +91,12 @@ test('a counter your 7 beats striking first waits two squares off, where your 7 
   assert.ok(far.find(x => x.p.type === 'assassin' && x.m.r === 2 && x.m.c === 0).info.counter > 0);
 });
 
-// Your small pieces out in front, your officers at home: two runners and a seer shown, a 3 hidden that has moved.
+// Your small pieces out in front, your officers at home: two runners and a seer shown (the seer come into the horrors'
+// half), a 3 hidden that has moved.
 const smallOut = (steps, kills) => {
   const sh = { revealed: true, seen: 'fight', moved: true, steps };
   return {
-    P: [['runner', 3, 2, sh], ['runner', 2, 4, sh], ['seer', 4, 3, sh], ['sapper', 3, 6, { moved: true, steps: steps ? 4 : 0 }],
+    P: [['runner', 3, 2, sh], ['runner', 2, 4, sh], ['seer', 3, 3, sh], ['sapper', 3, 6, { moved: true, steps: steps ? 4 : 0 }],
       ['warlord', 6, 2], ['captain', 6, 4], ['colonel', 5, 3], ['assassin', 6, 1], ['mine', 6, 3], ['banner', 6, 5], ['major', 5, 0]],
     E: [['banner', 0, 3], ['mine', 0, 2], ['mine', 0, 4], ['assassin', 1, 0], ['martyr', 0, 6], ['captain', 0, 1], ['colonel', 1, 2],
       ['sapper', 1, 3], ['runner', 0, 0], ['major', 1, 5], ['warlord', 0, 5]].concat(kills ? [['seer', -1, -1, { dead: true, killedBy: 'runner' }]] : []),
@@ -114,17 +115,17 @@ test('the read\'s lean: your 1s to 3s doing the work read as a swarm, your offic
   assert.equal(read(setup(smallOut(0, false).P, E, { coord: 1 })).swarm, 0);
 });
 
-test('against a swarm the horrors\' officers press forward and hunt your busiest small pieces, more than with no read', () => {
+test('against a swarm the horrors\' officers are drawn to the small prey and hunt your busy small pieces in their half, more than with no read', () => {
   const on = smallOut(5, false), off = smallOut(0, false);
   for (const skill of [1, 3]) {
     const a = scored(setup(on.P, on.E, { coord: 1 }), skill), b = scored(setup(off.P, off.E, { coord: 1 }), skill);
     const step = (sc, t, r, c) => sc.find(x => x.p.type === t && x.m.r === r && x.m.c === c);
-    // The colonel's step toward your runner at (3,2), and the 6's out of the back row.
-    for (const [t, r, c] of [['colonel', 2, 2], ['captain', 1, 1]]) {
+    // The colonel's step toward your runner at (3,2) and your seer at (3,3), and the 4's toward the seer.
+    for (const [t, r, c] of [['colonel', 2, 2], ['major', 2, 5]]) {
       const x = step(a, t, r, c), y = step(b, t, r, c);
       assert.ok(x.s > y.s + 0.05, `skill ${skill} ${t}: ${x.s} vs ${y.s}`);
     }
-    // Your busiest small pieces each draw a hunter: an officer of theirs that takes it, walking to it.
+    // Your busy small pieces in their half (not a runner) each draw a hunter: an officer of theirs that takes it, walking to it.
     assert.ok(a.some(x => ['captain', 'colonel', 'major'].indexOf(x.p.type) >= 0 && x.info.counter > 0), `skill ${skill}: a hunter's step`);
     assert.ok(b.every(x => !x.info.counter), `skill ${skill}: no hunter with no read`);
     // A small piece of theirs gains nothing from it.

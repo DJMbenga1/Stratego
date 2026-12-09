@@ -561,11 +561,11 @@
   // `step` a square, to `wait` squares off where the menace beats it striking first; a hidden piece the menace loses or
   // trades to striking (a martyr) walks up to it at `wall`; the rest fear it `fear` more.
   // The lean is the activity's mean rank less the army's: from `lean0` below it the 1s to 3s do the work (a swarm, full
-  // `leanSpan` further), and the officers press forward `push` more and are drawn to the small prey `prey` more; the
-  // `huntN` busiest pieces at least `small` likely a 1 to 3 each get a hunter, an officer that takes it striking at `sure`
-  // or more, walking to it at `hunt` a square.
+  // `leanSpan` further), and the officers are drawn to the small prey `prey` more; the `huntN` busiest pieces at least
+  // `small` likely a 1 to 3 that have come into my half each get a hunter, an officer that takes it striking at `sure` or
+  // more, walking to it at `hunt` a square. (A push forward as well cost officers: measured, HANDOFF.md.)
   const HABIT = { kill: 2, active: 4, big: 6, menace: 0.5, step: 0.35, wait: 2, wall: 0.25, fear: 0.6, lowRank: 3, swarmMin: 8,
-    lean0: -0.5, leanSpan: 1, push: 0.6, prey: 1.0, huntN: 2, small: 0.6, sure: 0.7, hunt: 0.4, skill0: 0.5 };
+    lean0: -0.5, leanSpan: 1, prey: 1.0, huntN: 2, small: 0.6, sure: 0.7, hunt: 0.4, skill0: 0.5 };
   const HUNT ={ dangerHidden: 0.45, dangerKnown: 0.40, sure: 1.5, safe: 0.3 };
   // Sound play (P5; docs/AI.md 3.7-3.8 and "As built"). seven: a quiet step of the 7 beside a hidden piece that may beat
   // it costs that chance times its worth; once the 1s are in the falls the 7 presses twice as hard.
@@ -1222,16 +1222,17 @@
       }
       if (hbCounter || hbWalls.size) hbD = walkTo(M);
     }
-    // A swarm's push: my officers (the 4s to 6s; the 7 at half while a 1 of yours may stand) forward and to small prey.
+    // A swarm's answer: my officers (the 4s to 6s; the 7 at half while a 1 of yours may stand) are drawn to small prey.
     const hbS = HB ? HB.swarm * hbK : 0;
     const hbOfficer = t => (INFO[t].rank >= 4 && INFO[t].rank <= 6 ? 1 : t === 'warlord' ? (oneGone ? 1 : 0.5) : 0);
-    // And a hunter for each of your busiest small pieces (HABIT.huntN, the likeliest 1 to 3 first by their work; not a
-    // likely runner, which no officer catches): the nearest officer of mine (the 7 once your 1s are gone) that takes it
-    // striking at HABIT.sure or more, one each, walks to it at HABIT.hunt a square times the swarm and the chance it is small.
+    // And a hunter for each of your busiest small pieces come into my half (HABIT.huntN, by their work; not a likely
+    // runner, which no officer catches): the nearest officer of mine (the 7 once your 1s are gone) that takes it striking
+    // at HABIT.sure or more, one each, walks to it at HABIT.hunt a square times the swarm and the chance it is small.
     let hbHunts = null;
     if (hbS > 0) {
       hbHunts = new Map();
-      const targets = oppAlive.filter(q => q.r >= 0 && (HB.act.get(q.id) || 0) > 0 && (HB.low.get(q.id) || 0) >= HABIT.small && (dist(q).runner || 0) < 0.5)
+      const mine = r => Math.abs(r - myHome) < view.rows / 2;
+      const targets = oppAlive.filter(q => q.r >= 0 && mine(q.r) && (HB.act.get(q.id) || 0) > 0 && (HB.low.get(q.id) || 0) >= HABIT.small && (dist(q).runner || 0) < 0.5)
         .sort((a, b) => (HB.act.get(b.id) - HB.act.get(a.id)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, HABIT.huntN);
       for (const q of targets) {
         const dq = dist(q), D = walkTo(q);
@@ -1250,7 +1251,7 @@
       if (!INFO[p.type].mover) return 0;
       const prog = me === 'enemy' ? r : view.rows - 1 - r;
       const hbO = hbS > 0 ? hbOfficer(p.type) : 0;
-      let v = aggrOf(p.type) * prog * (1 + HABIT.push * hbS * hbO) - dispatchRisk(r, c, p);
+      let v = aggrOf(p.type) * prog - dispatchRisk(r, c, p);
       if (seaRows && seaRows.indexOf(r) >= 0) v -= SEA.k * val(p.type, me);
       if (laneOn && c === PL.lane) { v += aggrOf(p.type) * prog * (TEMPER.hungry.lane - 1); if (officer(p.type)) v += TEMPER.hungry.officer * prog; }
       if (keepHome && Math.abs(r - myHome) > TEMPER.patient.rows) v -= TEMPER.patient.far;
