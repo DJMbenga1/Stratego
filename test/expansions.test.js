@@ -686,6 +686,30 @@ test('Asylum: Observation, Attendant’s Grip, Treatment Response', () => {
   assert.equal(armed(t) && armed(t).src, 'treatmentResponse');
 });
 
+test('Asylum: a hidden Attendant’s Grip is felt by the horror it holds down alone, so their view moves as the fight does', () => {
+  const moves = (s, side, id) => Engine.legalMoves(s, side).filter(m => m.pieceId === id).map(m => [m.r, m.c, m.attack || null].join()).sort();
+  const hidden = { revealed: false, seen: null };
+  // The grip alone holds the runner down: it may only attack, and the horrors' own view says so.
+  const s = hand([['major', 4, 2, Object.assign(Q('attendantsGrip'), hidden)]], [['runner', 3, 2]], { holdDown: true });
+  s.turn = 'enemy';
+  const v = Engine.viewFor(s, 'enemy');
+  assert.ok(Engine.heldDown(s, Engine.byId(s, 'e0')));
+  assert.deepEqual(moves(v, 'enemy', 'e0'), moves(s, 'enemy', 'e0'));
+  assert.ok(moves(s, 'enemy', 'e0').every(m => m.endsWith('p0')), 'held down: attacks only');
+  assert.deepEqual(Engine.byId(v, 'p0').quirks, ['attendantsGrip'], 'the grip is felt');
+  assert.equal(Engine.byId(v, 'p0').type, null, 'and the holder stays hidden');
+  assert.deepEqual(Engine.byId(Engine.viewFor(s, 'player'), 'p0').quirks, ['attendantsGrip']);
+  // Two neighbours hold it down already: the grip changes nothing, and stays hidden.
+  const t = hand([['major', 4, 2, Object.assign(Q('attendantsGrip'), hidden)], ['runner', 3, 1, hidden]], [['runner', 3, 2]], { holdDown: true });
+  t.turn = 'enemy';
+  const w = Engine.viewFor(t, 'enemy');
+  assert.deepEqual(Engine.byId(w, 'p0').quirks, []);
+  assert.deepEqual(moves(w, 'enemy', 'e0'), moves(t, 'enemy', 'e0'));
+  // Nothing held, nothing felt.
+  const u = hand([['major', 5, 2, Object.assign(Q('attendantsGrip'), hidden)]], [['runner', 3, 2]], { holdDown: true });
+  assert.deepEqual(Engine.byId(Engine.viewFor(u, 'enemy'), 'p0').quirks, []);
+});
+
 test('Asylum: Clinical Insight: a reconnaissance that identifies a new horror keeps a free step; one known at the start never does', () => {
   const s = hand([['seer', 4, 2]], [['runner', 3, 2, { revealed: false, seen: null }], ['major', 0, 3]], { xf_clinicalInsight: 1, probe: 1 });
   Engine.fillUses(s);

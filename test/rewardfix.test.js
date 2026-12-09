@@ -189,7 +189,7 @@ test('an early victory offers Field Promotion within the three-way reward and gr
   run.stats.wins = 1;
   run.lineup = Run.defaultFielded(run);
   const options = Run.battleRewardOptions(run, 'fight');
-  // The base rules' reward economy: an ordinary victory develops the army (recruits and training, no relic card).
+  // The base rules' reward economy: a piece win (an ordinary win of odd count) develops the army (recruits and training).
   assert.deepEqual(options.map(card => card.kind), ['unit', 'teach', 'unit']);
   const at = options.findIndex(card => card.fieldPromotion);
   assert.equal(at, 1);

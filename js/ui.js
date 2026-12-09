@@ -7338,10 +7338,10 @@
           <li><b>Bluffing</b>: the horrors know only what you have shown them. A disguise shows them a false rank until that piece fights.</li></ul>
         <h3>Your army</h3>
         <ul><li>Every fight opens at <b>Arrange</b>: choose who takes the field, place them on your two rows, then <b>Start fight</b> (F). Each expedition fields its own number of pieces; the rest wait on the bench.</li>
-          <li>After a won fight, recruit a piece, train one (a rank higher) or teach one an <b>ability</b>. An ability is a rule printed on one piece: point at its name for what it does.</li>
+          <li>After a won fight, recruit a piece, train one (a rank higher) or teach one an <b>ability</b>. Every second ordinary win offers a choice of three relics instead; elite fights and masters give both. An ability is a rule printed on one piece: point at its name for what it does.</li>
           <li>Your roster has no limit, and a piece may hold any number of abilities.</li></ul>
         <h3>Relics</h3>
-        <ul><li>A relic is carried by your whole expedition and works in every fight, on its own. Elite fights, masters, the trader and some rooms offer them.</li>
+        <ul><li>A relic is carried by your whole expedition and works in every fight, on its own. Every second ordinary win, elite fights, masters, the trader and some rooms offer them.</li>
           <li>A relic you use yourself has a button in the fight, with its key. Point at a relic in the bar above for its card.</li>
           <li><b>Copies stack.</b> Hold a relic (or teach an ability) more than once and each copy adds to the first; its card says what the count does.</li></ul>
         <h3>Rites, mutations and pacts</h3>

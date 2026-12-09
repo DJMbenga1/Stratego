@@ -3420,14 +3420,19 @@
    * shelf, 'master' a master's relic choice and an unknown encounter's curio. A 0 is a hard limit: under the flag no
    * draw on that floor deals that rarity by its odds, by pity or by an empty rarity's fallback (Run.relicDraw); only a
    * rarity a relic or a rule names (the fence's rare, the Patron’s Engraved Card’s) is dealt as named. */
+  /* The elite's table (the owner, 9 Dec 2026: elites and masters "weighted toward higher rarity"): between the ordinary
+   * table, which a relic win and the Antiquary deal by, and the master's. It opens no rarity the ordinary table closes
+   * on a floor; it only weighs the open ones higher. */
   const ECONOMY_ODDS = {
     ordinary: [[80, 20, 0, 0], [65, 30, 5, 0], [50, 37, 12, 1], [40, 40, 18, 2], [30, 42, 24, 4], [20, 42, 32, 6]],
+    elite: [[60, 40, 0, 0], [45, 45, 10, 0], [32, 45, 20, 3], [25, 43, 26, 6], [17, 39, 35, 9], [10, 34, 41, 15]],
     master: [[45, 55, 0, 0], [30, 60, 10, 0], [15, 50, 30, 5], [10, 45, 35, 10], [5, 35, 45, 15], [0, 25, 50, 25]],
   };
-  /* The economy's screens: an elite's and a master's relic choice (take one of three, or silver), the Antiquary's shelf
-   * by floor (five, six from Floor IV), and the curio: from Floor II, one unknown encounter in six (seeded by the
-   * descent, the floor and the room) leaves a choice of two relics at the master's odds, shown after the room. */
-  const ECONOMY = { eliteChoice: 3, masterChoice: 3, antiquary: [5, 5, 5, 6, 6, 6], curioFrom: 2, curioEvery: 6, curioChoice: 2,
+  /* The economy's screens: a relic win's, an elite's and a master's relic choice (take one of three, or silver), the
+   * Antiquary's shelf by floor (five, six from Floor IV), and the curio: from Floor II, one unknown encounter in six
+   * (seeded by the descent, the floor and the room) leaves a choice of two relics at the master's odds, shown after the
+   * room. */
+  const ECONOMY = { ordinaryChoice: 3, eliteChoice: 3, masterChoice: 3, antiquary: [5, 5, 5, 6, 6, 6], curioFrom: 2, curioEvery: 6, curioChoice: 2,
     curioTitle: 'Something Left Behind' };
   // A master's third card: a legendary this often, else a rare (Floors I to V; Floor VI's masters give no screen).
   const MASTER_LEGENDARY = [0, 0.25, 0.35, 0.35, 0.45, 0.45];

@@ -2130,6 +2130,21 @@
     for (const [dr, dc] of DIRS) { const q = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc); if (q && q.owner === o && q.alive) n += 1 + (q.quirks && q.quirks.length && hasQuirk(q, 'attendantsGrip') ? quirkN(s, q, 'attendantsGrip') : 0); }
     return n >= 2;
   }
+  /* A hidden Attendant's Grip is felt by the piece it holds down (makeView): when p's grip alone holds a piece of
+   * `side` down (p its only neighbour of p's side), that side's view shows p's grip, so the held piece's legal moves in
+   * its own view are the fight's. A grip that changes nothing (two neighbours hold it down already) stays hidden. Seen
+   * on 9 Dec 2026: the horrors' view counted one plain neighbour, offered a held horror a step, and the fight refused
+   * it. */
+  function gripFelt(s, p, side) {
+    if (!p.alive || p.r < 0 || p.owner === side || !hasQuirk(p, 'attendantsGrip') || !quirkN(s, p, 'attendantsGrip')) return false;
+    for (const [dr, dc] of DIRS) {
+      const x = inBounds(s, p.r + dr, p.c + dc) && pieceAt(s, p.r + dr, p.c + dc);
+      if (!x || x.owner !== side || !x.alive || !heldDown(s, x)) continue;
+      const others = DIRS.some(([er, ec]) => { const q = inBounds(s, x.r + er, x.c + ec) && pieceAt(s, x.r + er, x.c + ec); return q && q !== p && q.owner === p.owner && q.alive; });
+      if (!others) return true;
+    }
+    return false;
+  }
 
   /* ---------- The ordeals' hooks (docs/ORDEALS.md 3.1 and 4.3) ----------
    * The rank hook: the rank a mover fights at is its printed rank passed through every rank rule its side holds, in
@@ -4504,6 +4519,7 @@
         // Abilities are public once a fight has revealed the piece, or from the start on a piece Marked twice or more
         // (docs/STACKING.md 8.3); hidden otherwise (a disguise shows none). A trap's barbs go with them.
         const ways = p.revealed && (seen === 'fight' || abilityHeld(s, p, 'bodyguard') || (p.quirks && p.quirks.length > 1 && quirkCount(p, 'marked') >= 2));
+        const gripped = !ways && gripFelt(s, p, side);
         return {
           id: p.id, owner: p.owner, r: p.r, c: p.c, alive: p.alive, revealed: !!known,
           type: p.revealed || sold ? p.type : masked ? p.mask : null, pile, piled: !!p.piled, sold: !!sold,
@@ -4513,7 +4529,7 @@
           // or by a Boiler its fight has shown. A hidden or disguised piece's steam would tell it is an engine.
           steam: p.revealed && (ways || isEngine(s.mods[p.owner], p.type, null)) ? p.steam || 0 : 0,
           // Abilities are public once a fight has revealed the piece, hidden otherwise (a disguise shows none).
-          quirks: ways ? (p.quirks || []).slice() : p.lidlessSeen ? ['lidless'] : [],
+          quirks: ways ? (p.quirks || []).slice() : (p.lidlessSeen ? ['lidless'] : []).concat(gripped ? p.quirks.filter(q => q === 'attendantsGrip') : []),
           killedBy,
           ...(ways && p.combatMark ? { combatMark: { ...p.combatMark } } : publicMarks(p)),
           ...(ways && p.barbs != null ? { barbs: p.barbs } : {}),
