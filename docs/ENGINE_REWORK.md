@@ -28,6 +28,8 @@ The owner, 9 Dec 2026, in one conversation:
   unit, relic, or tactic, and masters/elites give you all 3."
 - "Since tactics are going to be so simple: the choice after a fight is 1 relic, 1 unit, or 2 tactics."
 - "We need to make it clear that relics, when you consolidate them, will have to be pretty powerful."
+- "You should just send me relics or tactics you're unsure of power wise. Chances are, based on how I've seen you work,
+  they'll be too weak for me."
 
 ## The plan in brief
 
@@ -345,7 +347,8 @@ A relic that fails test 1 has three ways out: it becomes a tactic (if it was a s
 with others of its kind into one relic that clears the bar, or it retires. **Relics have no commons.** The remaining relics are
 uncommon, rare and legendary, about 80 to 100 of them (today 332). The catalogue serves every build in fair shares.
 
-Claude proposes a verdict for every relic and the owner overrules any of them. The six silver and sanity relics kept
+**Claude decides each verdict and sends the owner only the relics and tactics whose power it is unsure of** (section
+9.3, "Calibrated stronger"). The owner can still overrule any card. The six silver and sanity relics kept
 for the Burglars' and the Order's builds (docs/COMBOS.md section 5) are tested like the rest: each either grows into a
 relic a Burglar or Order descent is built around, or merges. Retired relics are paid back on load, as
 `C.RETIRED_RELICS` already does.
@@ -360,7 +363,7 @@ around, not a bonus you notice now and then.
   comparison is too weak, whatever its rarity.
 - **The ladder of rarity:**
   - *Uncommon:* changes a rule for one rank, one kind of piece or one kind of action, for the whole descent. "Your 1s
-    and 2s step two squares in a straight line." "A horror with three of your pieces beside it fights one rank lower."
+    and 2s move as runners do." "A horror with two of your pieces beside it fights two ranks lower."
   - *Rare:* changes a rule for the whole army or the whole kit. "Your tactics that give a maneuver give a tactical
     action instead." "Every horror that attacks a piece of yours is revealed before the clash." "Your highest rank may
     take both of your turn's actions."
@@ -377,6 +380,11 @@ around, not a bonus you notice now and then.
 - **Measured.** The playbot records every ordinary screen and which option was taken. A relic taken less often than
   the two tactics beside it is reworked or merged. The power audit (`tools/power-audit.js`) measures each relic's lift;
   none sits below the lift of two tactics on its floor.
+- **Calibrated stronger.** The owner finds Claude's cards tend to come out too weak. So when Claude is unsure between
+  two strengths, it picks the stronger, and when it is unsure a card clears the bar at all, it sends the card to the
+  owner instead of deciding. That goes for tactics as much as relics. The unsure cards go to the owner as a short list
+  (and as a round in the Relic Lab, `tools/relic-lab/rounds.js`) at the end of each phase that makes cards; the rest
+  are decided and built.
 - **Strong is allowed.** Relic and tactic combos may break the game (the owner's word). A relic is too strong only when
   it wins Floors I and II on its own (section 16), not when a built descent breaks a fight with it.
 
@@ -390,8 +398,8 @@ break a fight. Drafts, by build:
   *A tactic's own action may set it off again.*
 - **The champion:** *Your highest rank may take both of your turn's actions.* *Your 7 cannot be destroyed by a 1
   striking first.*
-- **The swarm:** *A horror with three of your pieces beside it fights one rank lower.* *Your 1s and 2s step two
-  squares in a straight line.*
+- **The swarm:** *A horror with two of your pieces beside it fights two ranks lower.* *Your 1s and 2s move as runners
+  do.*
 - **The fortress:** *Every horror that attacks a piece of yours is revealed before the clash.* *Your traps step one
   square each turn.*
 - **The assassin:** *Your striking 1 strikes first against a 6 as well as the 7.*
@@ -498,6 +506,8 @@ The game stays whole throughout.
 **Decided by the owner (9 Dec 2026):**
 
 - Tactics are cards in the relic row, each a prerequisite and an extra action; there is no lit or ready state.
+- Claude decides relic and tactic verdicts itself, leans stronger when unsure, and sends the owner only the cards
+  whose power it is unsure of.
 - Relics, once consolidated, are pretty powerful: each worth more than a piece or two tactics (section 9.3). They may
   change tactics, and rarely give an action themselves.
 - Abilities, mutations and rites still give extra actions.
@@ -521,8 +531,7 @@ The game stays whole throughout.
    section 8. *Default: yes,* tuned by the playbot.
 4. **The piece card:** a recruit, or training once your roster fills your field. *Default: yes.*
 5. **The relic audit:** about 80 to 100 relics, no commons, in fair shares across the builds; the Parade Mace and the
-   Butcher's Bill kept as the exceptions that give actions. Claude proposes every verdict and the owner overrules.
-   *Default: yes.*
+   Butcher's Bill kept as the exceptions that give actions. *Default: yes.*
 6. **Information stays with relics** (Recon, reveals, the Spirit Trumpet). *Default: yes.*
 7. **The set-out choice's tactic** may be any rare tactic, go again included. *Default: yes,* watched on Floor I.
 
