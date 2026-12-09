@@ -22,6 +22,9 @@
  *     every    a piece on every win (idea A1; --a1 is the same);
  *     half     a piece on every other ordinary win, and on every elite and master;
  *     early    a piece on every win on Floor I, then only from elites, masters and recruit rooms;
+ *     alternate the owner's (9 Dec 2026): ordinary wins alternate, a piece, then a relic, then a piece (the count runs
+ *              through the descent; --reset starts each floor with a piece); an ordinary win gives one or the other,
+ *              never both; elites and masters give both (their piece screen, then their relic choice, as now);
  *     big      pieces only from elites, masters and recruit rooms (idea A2);
  *     masters  pieces only from masters and recruit rooms.
  *   Where an ordinary screen holds no piece, its third card is a second relic. The elite's and the master's relic
@@ -38,11 +41,12 @@ const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 && argv[
 const SEEDS = Math.max(1, +arg('seeds', 30) | 0), PATH = arg('path', 'fights'), POLICY = arg('policy', 'piece');
 const FLOORS = Math.max(1, Math.min(C.ACTS.length, +arg('floors', 2) | 0));
 const DESIGN = argv.includes('--a1') ? 'every' : arg('design', 'today');
-if (!['today', 'every', 'half', 'early', 'big', 'masters'].includes(DESIGN)) throw new Error('--design: today, every, half, early, big or masters');
+if (!['today', 'every', 'half', 'early', 'alternate', 'big', 'masters'].includes(DESIGN)) throw new Error('--design: today, every, half, early, alternate, big or masters');
+const RESET = argv.includes('--reset');
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 // Whether a victory's screen holds a piece card under the design (n: the ordinary wins so far, this one counted).
 const offersPiece = (kind, n, act) => DESIGN === 'today' || DESIGN === 'every' || (DESIGN === 'half' && (kind !== 'fight' || n % 2 === 1))
-  || (DESIGN === 'early' && (kind !== 'fight' || act === 1)) || (DESIGN === 'big' && kind !== 'fight') || (DESIGN === 'masters' && kind === 'boss');
+  || (DESIGN === 'early' && (kind !== 'fight' || act === 1)) || (DESIGN === 'alternate' && (kind !== 'fight' || n % 2 === 1)) || (DESIGN === 'big' && kind !== 'fight') || (DESIGN === 'masters' && kind === 'boss');
 const PARTIES = Object.keys(C.STARTS).filter(id => id !== 'library');
 const FIGHTS = ['fight', 'elite', 'boss'];
 
@@ -55,6 +59,7 @@ function descent(start, seed) {
   const takesPiece = relicCard => !relicCard || POLICY === 'piece' || (POLICY === 'mixed' && run.army.length <= lastHost);
   for (let act = 1; act <= FLOORS; act++) {
     if (act > 1) { run.act = act; run.map = Run.generateMap(run); run.pos = null; }
+    if (RESET) ordinary = 0;
     run.screen = 'map';
     for (let guard = 0; guard < 20; guard++) {
       const ids = Run.availableNodes(run);
@@ -74,7 +79,8 @@ function descent(start, seed) {
         Run.silver(run, kind === 'boss' ? C.SILVER.boss : kind === 'elite' ? 31 : 18);
         const opts = Run.battleRewardOptions(run, kind);
         const piece = offersPiece(kind, ordinary, act);
-        const relicCard = DESIGN !== 'today' && kind === 'fight' ? Run.relicDraw(run, 'elite', { affinity: true }) : null;
+        // Under alternate a piece win holds no relic card; a relic win holds the relic (and a second one beside it).
+        const relicCard = DESIGN !== 'today' && kind === 'fight' && !(DESIGN === 'alternate' && piece) ? Run.relicDraw(run, 'elite', { affinity: true }) : null;
         const second = relicCard && !piece ? Run.relicDraw(run, 'elite', { not: [relicCard] }) : null;
         const units = piece ? opts.filter(o => o.kind === 'unit') : [];
         shown.screens++; shown.pieces += DESIGN === 'today' ? units.length : Math.min(1, units.length);
@@ -108,7 +114,7 @@ const all = [];
 for (const start of PARTIES) for (let seed = 1; seed <= SEEDS; seed++) all.push(descent(start, seed));
 const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0).toFixed(1);
 const meanOf = k => Object.fromEntries(Object.keys(all[0][k]).map(x => [x, +(all.reduce((a, d) => a + d[k][x], 0) / all.length).toFixed(2)]));
-console.log(`${all.length} descents; Floors I to ${ROMAN[FLOORS - 1]}; path ${PATH}; player ${POLICY}; design ${DESIGN}\n`);
+console.log(`${all.length} descents; Floors I to ${ROMAN[FLOORS - 1]}; path ${PATH}; player ${POLICY}; design ${DESIGN}${RESET ? ' (each floor starts with a piece)' : ''}\n`);
 console.log('| Fight | Your roster | You field | Bench | Horrors | Relics you hold |\n| --- | ---: | ---: | ---: | ---: | ---: |');
 for (let act = 1; act <= FLOORS; act++) for (const kind of FIGHTS) {
   const f = all.flatMap(d => d.fights).filter(r => r.act === act && r.kind === kind);

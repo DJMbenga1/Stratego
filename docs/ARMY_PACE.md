@@ -156,6 +156,8 @@ piece, its third card is a second relic.
 | **every**, a player who takes the piece only while outnumbered | 10.1, 12.1, 18.3 | 10.1 | Floor IV | 6.0 | 23.5 |
 | **half**: a piece on every other ordinary win, every elite and master | 10.6, 13.4, 23.2 | 10.5 | Floor III | 10.9 | 18.5 |
 | **early**: a piece on every win on Floor I, then from elites, masters and recruit rooms | 10.1, 12.0, 18.1 | 10.1 | Floor IV | 5.8 | 23.7 |
+| **alternate** (the owner's): ordinary wins alternate a piece and a relic; elites and masters give both | 10.6, 13.5, 23.6 | 10.6 | Floor III to IV | 11.3 | 18.7 |
+| **alternate**, each floor starting with a piece | 11.0, 14.1, 24.7 | 10.9 | Floor III | 12.4 | 17.1 |
 | **big** (A2): pieces from elites, masters and recruit rooms | 8.8, 10.7, 16.7 | 8.8 | Floor V | 4.4 | 24.9 |
 | **masters**: pieces from masters and recruit rooms | 7.7, 8.9, 12.9 | 7.7 | never quite | 0.9 | 24.9 |
 
@@ -177,7 +179,7 @@ What it shows:
   (the classic rules' upper bound was 20.9). That is more power than the horrors have been tuned against; it needs the
   bot's measure, and a choice of relic or training on every win will take fewer.
 
-**Recommended: early.** A piece on every win on Floor I, while the army forms; from Floor II, pieces come from elites,
+**Recommended (first): early.** A piece on every win on Floor I, while the army forms; from Floor II, pieces come from elites,
 masters and recruit rooms, and an ordinary win offers a relic, a second relic or training. It ends Floor II with 10 pieces
 instead of 12, fills the field on Floor IV instead of III, and leaves about 6 on the bench by Floor VI: enough to choose
 a lineup, not a crowd. The pieces that still come are the better ones (an elite's and a master's drafts are already
@@ -185,10 +187,35 @@ richer), recruit rooms become a reason to take a path, and each expedition's own
 Asylum's admissions, the Grand Army's promotions, the Works' refits, the swarm relics) does more of its growing. If it
 still feels like too many, **big** is the leaner step; if Floor II feels thin, **half**.
 
+## The owner's alternation (9 Dec 2026)
+
+The owner: "alternating piece versus relic reward on every [ordinary] fight (so fight 1 gives piece, fight 2 gives relic,
+fight 3 gives piece, etc.) and then elites and masters give both, which makes them tempting." Modelled as `--design
+alternate`: an ordinary win's screen holds pieces or relics, never both, with its training card beside them; the count
+runs through the descent and only ordinary wins advance it; elites and masters keep their piece screen and then their
+relic choice.
+
+- **Floors I and II ease.** At the Floor II master you field 10.6 against 8.5 horrors (11.6 today) and hold 5.3 relics
+  (3.9 today). Floor I hardly changes (8.0 pieces at its master, 8.3 today): a path meets about one ordinary fight there
+  before the elite, and the first win is a piece.
+- **Relics rise to a level the game has known.** 18.7 relics by the end of Floor VI, against 12.6 today and the classic
+  rules' 20.9; a relic on every ordinary win would deal 24.
+- **The elites and masters are where the pieces are.** They give 9.2 of the 16.9 pieces a descent gains (ordinary wins
+  6.3, recruit rooms 1.7), each with a relic, so an elite pays twice what an ordinary win does.
+- **The bench still grows late.** The field is full from Floor III or IV, and about 11 pieces sit on the bench by the
+  Floor VI master (17 today, 6 under *early*).
+- **The count through the descent is better than a count that restarts each floor**: restarting gives a piece on every
+  floor's first win, so more pieces (24.7) and fewer relics (17.1).
+
+It meets the brief with the fewest moving parts: a rhythm the player can count, no rule that changes by floor, and the
+relics where the horrors' tuning can follow. Left to decide: how many relics a relic win offers (two, with the elite's
+three kept above it, or three), and whether a fight's room shows which it will give.
+
 ## How this was measured
 
 `node tools/army-pace.js` (the tables above; `--design every --policy piece|mixed|relic` for A1's rows, `--path
-random` for a path that takes any room, `--floors 6 --design today|every|half|early|big|masters` for the whole descent). It walks the real maps with `Run.newRun`, `Run.generateMap`, `Run.enterNode`,
+random` for a path that takes any room, `--floors 6 --design today|every|half|early|alternate|big|masters` for the whole descent, `--reset` to start each
+floor's alternation with a piece). It walks the real maps with `Run.newRun`, `Run.generateMap`, `Run.enterNode`,
 `Run.battleRewardOptions`, `Run.economySpoils`, `Run.takeOffer` and `Run.relicDraw`: seeds 1 to 30 of each
 expedition, Terror 0, every accession open. The horrors are the host each room deals (`Run.hostFor`), less the Volume;
 your field and theirs count traps. A1 is modelled by drawing the relic card with `Run.relicDraw(run, 'elite', {
