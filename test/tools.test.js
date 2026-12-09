@@ -405,8 +405,10 @@ function playTools(seed, check) {
 }
 
 test('never misleading: over 300 seeded fights with the three tools on both sides, no fact lies and your marks never relax', () => {
+  // 300 fights always, then up to 150 more only until enough ties are pincered (the horrors' own choices, every sixth
+  // ply, decide the stream: their doubt of a disguise's face, 9 Dec 2026, left the 300 with 4).
   let prods = 0, twos = 0, pincers = 0;
-  for (let g = 0; g < 300; g++) {
+  for (let g = 0; g < 450 && (g < 300 || pincers <= 5); g++) {
     const r = playTools(7300 + g, s => {
       const f = factsTrue(s);
       if (f) return f;

@@ -64,15 +64,40 @@ test('1b: the fast scorer is faster than the reference', () => {
   assert.ok(fast < ref, `fast ${fast / 1e6} ms, reference ${ref / 1e6} ms`);
 });
 
+test('2b: a kept fight table answers for its own board: under a growth rule that reads the turn (the Stairwell Pendulum), and a piece\'s combat marks', () => {
+  // Your shown 4 beside their shown 5: the Pendulum lifts your attacks two ranks on the odd rounds and drops them one on
+  // the even ones, so whether your 4 threatens their 5 turns with the round.
+  const make = (turn, mark) => {
+    const s = K.position(
+      [{ type: 'major', r: 3, c: 2, shown: true }, { type: 'banner', r: 5, c: 5 }, { type: 'runner', r: 4, c: 0 }],
+      [{ type: 'colonel', r: 2, c: 2, shown: true }, { type: 'banner', r: 0, c: 5 }, { type: 'runner', r: 1, c: 0 }],
+      { turn, mods: { player: { pendulum: 1 } } });
+    if (mark) s.pieces.find(p => p.owner === 'player' && p.type === 'major').combatMark = mark;
+    return Engine.viewFor(s, 'enemy');
+  };
+  const scores = v => AI.scoreMoves(v, { noise: false }).map(x => x.s);
+  assert.ok(AI.growthHeld(make(3)) && !AI.growthHeld(Engine.viewFor(K.position([{ type: 'banner', r: 5, c: 5 }], [{ type: 'banner', r: 0, c: 5 }]), 'enemy')));
+  AI.resetCaches(); const odd = scores(make(3));
+  AI.resetCaches(); const even = scores(make(4));
+  assert.notDeepEqual(odd, even, 'the round is read');
+  AI.resetCaches(); scores(make(3)); const warm = scores(make(4));
+  assert.deepEqual(warm, even, 'the odd round\'s tables never answer for the even one');
+  // The marks: a table kept for a piece with no wins never answers for it once it has some (Blooded reads them).
+  AI.resetCaches(); scores(make(4)); const marked = scores(make(4, { wins: 3 }));
+  AI.resetCaches(); assert.deepEqual(marked, scores(make(4, { wins: 3 })));
+});
+
 test('2: the pencil-mark memo never serves one side the other side\'s marks', () => {
   // The classic rules' views and the combat rules'.
   for (const { g } of REC.slice(0, 30).concat(CREC.slice(0, 15))) {
     const vp = Engine.viewFor(g, 'player'), ve = Engine.viewFor(g, 'enemy');
     assert.ok(AI.beliefKey(vp).startsWith('player|') && AI.beliefKey(ve).startsWith('enemy|'));
-    // Interleaved: each side's entry is that side's own marks, whichever was asked first.
-    assert.deepEqual(AI.beliefs(ve), Deduce.ofView(ve));
-    assert.deepEqual(AI.beliefs(vp), Deduce.ofView(vp));
-    assert.deepEqual(AI.beliefs(ve), Deduce.ofView(ve));
+    // Interleaved: each side's entry is that side's own marks (with the doubt of a face that may be a disguise,
+    // AI.faceDoubt), whichever was asked first.
+    const own = v => { const b = Deduce.ofView(v); return AI.faceDoubt(v, b) || b; };
+    assert.deepEqual(AI.beliefs(ve), own(ve));
+    assert.deepEqual(AI.beliefs(vp), own(vp));
+    assert.deepEqual(AI.beliefs(ve), own(ve));
     assert.notEqual(AI.beliefKey(vp), AI.beliefKey(ve));
   }
 });

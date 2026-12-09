@@ -476,13 +476,94 @@
     k += JSON.stringify(view.facts) + JSON.stringify(view.zones) + JSON.stringify(view.armies[opp]) + (view.ruled ? JSON.stringify(view.ruled) : '') + '|sale' + (view.sales || 0);
     const m = view.mods[opp] || {};
     k += '|' + JSON.stringify(Deduce.shownMayOf(m)) + JSON.stringify(Engine.farTypes(m)) + '|' + Engine.staticSteps(m) + (m.ord_brand ? '|b' + JSON.stringify(m.ord_brand) : '') + (view.burrow && view.burrow.length ? JSON.stringify(view.burrow) : '');
+    k += '|m' + Engine.copies(m, 'masks') + (m.maskDebt ? 'd' : '') + Engine.copies(m, 'exposeOne');
     return k;
   }
   function beliefs(view) {
     const k = beliefKey(view);
     let b = BEL.get(k);
-    if (!b) { b = Deduce.ofView(view); if (BEL.size > 4000) BEL.clear(); BEL.set(k, b); }
+    if (!b) { b = Deduce.ofView(view); b = faceDoubt(view, b) || b; if (BEL.size > 4000) BEL.clear(); BEL.set(k, b); }
     return b;
+  }
+
+  /* Disguises (docs/AI.md 3.1): where the other side may wear false faces (its public mods: free disguises, masks; the
+   * Plaster Mask, maskDebt), a face shown from the start may be a lie, and Deduce trusts it (your pencil marks are
+   * Deduce's alone, so the horrors' doubt is their own). The faces are read as hypotheses: every face true, or that one
+   * face a lie (a hidden piece of any other kind: a disguise never wears its own; never the Volume's face, which only
+   * the Wreckers' False Light may show falsely, and Deduce doubts those itself), or, where two or more may lie, every
+   * face a lie. Each face lies with chance use x the free disguises (with the Plaster Mask, debt for each pair of faces
+   * past them, the other being its price), shared over the faces less those the Leaf of the Forty-first Volume shows
+   * true, at most max. The evidence decides first: Deduce keeps a face before the moves (it drops movement first, then
+   * the faces), so a Volume worn as a 7 while the real 7 walks costs it every move's evidence; here the hypotheses that
+   * keep the most of it (the fewest dropped) are the only ones kept, and the chances share among those. The marks are
+   * their mix, each face marked doubted as the False Light's are, so every reader that takes a doubted face for a hidden
+   * piece (the search's worlds, the hunts, the face answer) does here too. Only public fields go in. */
+  const DISGUISE = { use: 0.85, debt: 0.5, max: 0.95 };
+  function faceDoubt(view, b0) {
+    const opp = Engine.opponent(view.side), m = view.mods[opp] || {};
+    const D = Engine.copies(m, 'masks');
+    if (!(D > 0) && !m.maskDebt) return null;
+    if (Deduce.shownMayOf(m).length || !b0.consistent) return null;
+    const S = view.pieces.filter(p => p.owner === opp && p.alive && p.revealed && p.type && p.seen === 'start' && p.type !== 'banner' && b0.pieces[p.id]);
+    if (!S.length) return null;
+    const E = Math.min(S.length, Math.max(0, Engine.copies(m, 'exposeOne')));
+    const free = Math.min(D, S.length - E), extra = m.maskDebt ? Math.floor(Math.max(0, S.length - E - D) / 2) : 0;
+    const most = free + extra;
+    if (!(most > 0)) return null;
+    const lam = Math.min(DISGUISE.max, (DISGUISE.use * free + DISGUISE.debt * extra) / S.length);
+    // How much evidence a reading dropped (Deduce's order: far, moved, what a gate ruled, the faces, the rules).
+    const lvl = b => (b.dropped || []).length;
+    // A view with these faces hidden, each known not to be its face.
+    const solveLies = ids => {
+      const facts = Object.assign({}, view.facts);
+      const pieces = view.pieces.map(p => {
+        if (ids.indexOf(p.id) < 0) return p;
+        facts[p.id] = (facts[p.id] || []).concat([p.type]);
+        return Object.assign({}, p, { revealed: false, type: null, seen: null });
+      });
+      const b = Deduce.ofView(Object.assign({}, view, { pieces, facts }));
+      return b.consistent ? b : null;
+    };
+    let none = 1;
+    for (const p of S) none *= 1 - lam;
+    const hyp = [{ w: most === 1 ? 1 - lam * S.length : none, b: b0 }];
+    for (const p of S) {
+      const b = solveLies([p.id]);
+      let w = lam;
+      if (most > 1) for (const q of S) if (q !== p) w *= 1 - lam;
+      if (b) hyp.push({ w, b });
+    }
+    if (most > 1 && S.length > 1) {
+      let w = 1 - none;
+      for (const p of S) { let x = lam; for (const q of S) if (q !== p) x *= 1 - lam; w -= x; }
+      const b = solveLies(S.map(p => p.id));
+      if (b && w > 0) hyp.push({ w, b });
+    }
+    let L = Infinity;
+    for (const h of hyp) L = Math.min(L, lvl(h.b));
+    const keep = hyp.filter(h => lvl(h.b) === L && h.w > 0);
+    if (!keep.length || (keep.length === 1 && keep[0].b === b0)) return null;
+    let W = 0;
+    for (const h of keep) W += h.w;
+    const faces = new Set(S.map(p => p.id));
+    // Counts: the faces b0 took as shown go back to the pool, as hidden pieces.
+    const out = { pieces: {}, remaining: Object.assign({}, b0.remaining), hiddenCount: b0.hiddenCount,
+      consistent: true, relaxed: L > 0, dropped: keep[0].b.dropped, faces: S.length };
+    for (const p of S) if (b0.pieces[p.id].known) { out.remaining[p.type] = (out.remaining[p.type] || 0) + 1; out.hiddenCount++; }
+    for (const id in b0.pieces) {
+      const pb0 = b0.pieces[id];
+      if (pb0.known && !faces.has(id)) { out.pieces[id] = pb0; continue; }
+      const probs = {};
+      for (const h of keep) {
+        const x = h.b.pieces[id];
+        if (!x) continue;
+        const w = h.w / W;
+        for (const t in x.probs) probs[t] = (probs[t] || 0) + w * x.probs[t];
+      }
+      const cands = Object.keys(probs).filter(t => probs[t] > 1e-9);
+      out.pieces[id] = faces.has(id) ? { cands, probs, doubted: true } : { cands, probs };
+    }
+    return out;
   }
 
   /* From the view's side: probability that the attacker beats the defender. One of the two is the viewer's
@@ -566,7 +647,10 @@
   const GUARD = { flat: 0.8, near: 3, k: 0.5, kMin: 0.15 };
   // Combat rules: the Volume's lethal danger (scoreMoves, VG): the least chance the player is taken to strike it, and
   // the share of a raider's danger a step that sets a piece able to beat it beside it earns.
-  const VGUARD = { kMin: 0.35, prep: 0.5, approach: 0.4, race: 0.3, depth: 3, decay: 0.5 };
+  // The keeper: a piece of theirs known at `known` from 2 to `horizon` turns off my Volume, my answer `keepSpan` turns
+  // late counting in full, `keepDecay` a turn further off, weighed at `keep`; one nearer chased, `chase` turns off in full.
+  const VGUARD = { kMin: 0.35, prep: 0.5, approach: 0.4, race: 0.3, depth: 3, decay: 0.5,
+    keep: 0.3, known: 0.8, horizon: 6, keepSpan: 2, keepDecay: 0.7, chase: 4 };
   // Combat rules: the read of the other side's habits (habitsOf; scoreMoves, HB). A piece's activity is its moves plus
   // `kill` for each horror it took; at `active` it counts in full. A menace is a piece likely `big` (a 6 or 7) times its
   // activity, at `menace` or more. Its counter (the piece likeliest to take it striking, at the least cost) walks to it at
@@ -677,7 +761,7 @@
   }
   /* The answers among those held that can change a score in this position (for the end card's 'How they played', which
    * must say only what they did): a face answer needs a face from the start that their own marks doubt (the face term
-   * reads only doubted faces, and only the Wreckers’ False Light makes Deduce doubt one); a guard answer needs their Volume standing,
+   * reads only doubted faces: the Wreckers’ False Light makes Deduce doubt one, disguises make their own marks, faceDoubt); a guard answer needs their Volume standing,
    * and the Shaft's needs it beside water. Read from their own view and their own marks only. */
   function answersActing(view, side, belief) {
     const held = answersHeld(view, side), me = view.side;
@@ -721,7 +805,13 @@
   const AGGRESSION = { warlord: 0.10, captain: 0.12, colonel: 0.11, major: 0.10, sapper: 0.05, runner: 0.06, seer: 0.03, assassin: 0.02, martyr: 0.07 };
   const HIDE_COST = { warlord: 1.4, captain: 0.7, colonel: 0.55, major: 0.45, sapper: 0.4, runner: 0.15, seer: 0.3, assassin: 1.0, martyr: 0.5 };
 
-  function makeValuer(view) {
+  /* The 1's worth while the other side's 7 lives: 4 under the classic rules, ONE_WORTH under the combat rules (measured on
+   * matched seeds: their 1 kept back from your runners, HANDOFF.md). cr: the combat rules are held (and, in scoreMoves,
+   * a profile plays). */
+  const ONE_WORTH = 6;
+  function makeValuer(view, cr) {
+    if (cr === undefined) cr = combatHeld(view);
+    const one = cr ? ONE_WORTH : 4;
     const me = view.side, opp = Engine.opponent(me);
     const dead = (side, t) => view.pieces.filter(p => p.owner === side && !p.alive && p.type === t).length;
     const left = (side, t) => (view.armies[side][t] || 0) - dead(side, t);
@@ -738,7 +828,7 @@
           + (owner === me && view.mods[other] && view.mods[other].saltCircle && Engine.usesLeft(view, other, 'saltCircle') > 0 ? 0.4 : 0);
         case 'runner': return 1.6;
         case 'seer': return 2.2;
-        case 'assassin': return left(other, 'warlord') > 0 ? 4 : 1;
+        case 'assassin': return left(other, 'warlord') > 0 ? one : 1;
         case 'martyr': return 2;
         case 'mine': return 1.5;
         case 'banner': return 1000;
@@ -768,6 +858,28 @@
   // The outcome tables of interned halves, per signature of both sides' mods and counters (everything a fight reads
   // that is not the two halves): pure, so they are kept across calls.
   const RESG = new Map();
+  // The mods of the growth rules (Engine.RULES with a growth), read again whenever a rule has been defined since.
+  let GROWTH_MODS = [], GROWTH_N = -1;
+  function growthHeld(view) {
+    const all = Engine.RULES || {}, n = Object.keys(all).length;
+    if (n !== GROWTH_N) { GROWTH_N = n; GROWTH_MODS = Object.values(all).filter(r => r && r.growth).map(r => r.mod || r.id); }
+    for (const sd of ['player', 'enemy']) {
+      const m = view.mods && view.mods[sd];
+      if (!m) continue;
+      if (m.perfectReading) return true;
+      for (let i = 0; i < GROWTH_MODS.length; i++) if (m[GROWTH_MODS[i]]) return true;
+    }
+    return false;
+  }
+  /* Clears the kept marks and fight tables (BEL, RESG): for a harness that wants each fight to play as in a fresh process.
+   * The game never needs it: every entry answers for its own key. */
+  function resetCaches() { BEL.clear(); RESG.clear(); }
+  // The board as a growth rule may read it: the turn, and each piece's square, life and what shows of it.
+  function boardSig(view) {
+    let k = (view.turnCount || 0) + ':';
+    for (const q of view.pieces) k += q.id + '@' + q.r + ',' + q.c + (q.alive ? 'a' : 'd') + (q.revealed ? 'r' + (q.type || '') + (q.seen || '') : '') + (q.mask ? 'k' : '') + ';';
+    return k;
+  }
   /* The positional flags of a fight as Engine.fightPair sets them (1 Underdogs' flank, 2 backstab, 4 a supported attack,
    * Combat rules), from the squares alone, never the kinds: test/ai-combat.test.js holds them to the engine's. at(r, c):
    * the living piece on a square of the board (default Engine.pieceAt). */
@@ -809,7 +921,10 @@
     const MODD = Engine.MOD_DEFAULTS;
     const packed = (q, t, attacking) => { const m = view.mods[q.owner] || MODD; return attacking && m.pack && m.pack.indexOf(t) >= 0 ? 1 : 0; };
     const sqi = at => (at ? at[0] * view.cols + at[1] + 1 : 0);
-    const sig = JSON.stringify(view.mods) + JSON.stringify(view.uses);
+    // A table is kept across calls by the mods and counters, which is all a fight reads of the board unless a growth
+    // rule is held (a catalog relic's rank that reads the turn, what a side knows, who stands where: Engine.fightPair's
+    // growth) or the Perfect Reading: then the board is part of the key, and a table answers for its own board alone.
+    const sig = JSON.stringify(view.mods) + JSON.stringify(view.uses) + (growthHeld(view) ? '|' + boardSig(view) : '');
     let G = RESG.get(sig);
     if (!G) { if (RESG.size > 64) RESG.clear(); G = { intern: new Map(), res: new Map() }; RESG.set(sig, G); }
     const halves = new Map();
@@ -826,7 +941,9 @@
           // A rule's mark on it for the fight (the First Stitch's unstruck officers).
           (h.flags ? '|f' + Object.keys(h.flags).sort().join(',') : '') +
           // The ranks it fights at under an ordeal (the rank hook): part of the half, so a turned glass is a new half.
-          (h.ranks ? '|r' + Engine.TYPES.map(t => h.ranks[t] || 0).join('.') : '');
+          (h.ranks ? '|r' + Engine.TYPES.map(t => h.ranks[t] || 0).join('.') : '') +
+          // Its combat marks (Blooded's wins, Battle Rhythm's streak, the catalog's marks), which fightPair's growth reads.
+          (p.combatMark ? '|m' + JSON.stringify(p.combatMark) : '');
         let uid = G.intern.get(ck);
         if (uid == null) { uid = G.intern.size; G.intern.set(ck, uid); }
         h.uid = uid;
@@ -1014,7 +1131,7 @@
       reserve = mine > 0 && mine <= (P.reserveN || 1) && !sure && !hunting && laneColumns(view).length > 0;
       mothVal = MOTH.base + MOTH.perHidden * Math.min(1, hiddenOpp / 10) + (reserve ? MOTH.reserve : 0);
     }
-    const val0 = makeValuer(view), valMemo = {};
+    const val0 = makeValuer(view, !!P && combatHeld(view)), valMemo = {};
     const val = (t, o) => {
       const k = o + t; let x = valMemo[k];
       if (x === undefined) { x = mothVal != null && t === 'runner' && o === me ? mothVal : val0(t, o); valMemo[k] = x; }
@@ -1745,9 +1862,84 @@
       }
       return 1 - keep;
     }
+    /* The keeper (the same layer): a piece of theirs whose kind I know (shown, or marked one kind at VGUARD.known) that
+     * walks to a square beside my Volume in 2 to VGUARD.horizon turns (a way in: not one a piece of mine it does not
+     * beat holds) needs one of my movers that beats or trades it there in time: beside that way in, or on it, a turn
+     * before it arrives there (the race's timing, past the race's depth and from anywhere on the board). Each way in is
+     * read by its own arrival: its lateness (the turns my nearest answer is late, over VGUARD.keepSpan, at most 1),
+     * VGUARD.keepDecay a turn further off; the piece takes the way I answer latest, so a piece counts half its worst way
+     * and half the mean of its ways (an answer to one of two counts), times its mass, summed. One already beside my
+     * Volume or a move from a way in (the lethal and approach counts weigh its strike) is chased instead: my nearest
+     * answer's turns to stand beside it, over VGUARD.chase, at most 1. A piece no mover of mine answers is none of the
+     * keeper's. A move changes only its mover's own walk (or takes the piece off, or the mover). */
+    const KEEPER = RACE ? (() => {
+      const { cols } = VG, INF = 99, horizon = VGUARD.horizon;
+      const entries = VG.adjV2.map(([r, c]) => r * cols + c);
+      const raiders = [], walks = new Map();
+      const walkOf = (g, i) => { const k = g.id + '@' + i; let d = walks.get(k); if (!d) { d = RACE.walk(i, 0, 1, horizon); walks.set(k, d); } return d; };
+      for (const q of oppAlive) {
+        if (q.r < 0) continue;
+        const dq = dist(q);
+        let top = null, tm = 0;
+        for (const ty in dq) if (dq[ty] > tm) { tm = dq[ty]; top = ty; }
+        if (!top || !INFO[top].mover || tm < VGUARD.known || restsOpp(q, top)) continue;
+        const two = VG.twice(q) ? 1 : 0, reach = reachOpp(oppMods, top);
+        const w = RACE.walk(q.r * cols + q.c, 1, reach, horizon + two);
+        let tR = INF;
+        const ways = [];
+        for (const e of entries) {
+          if (w[e] >= INF) continue;
+          // An entry held by a piece of mine it does not beat is no way in.
+          const o = grid[e];
+          if (o && o.owner === me && vgCode(q, o, top, o.type) !== 0) continue;
+          // Each way in with the turn it arrives there.
+          ways.push({ e, A: w[e] - two, wt: Math.pow(VGUARD.keepDecay, Math.max(0, w[e] - two - 2)) });
+          tR = Math.min(tR, w[e] - two);
+        }
+        if (tR > horizon) continue;
+        const savers = RACE.defenders.filter(g => { const x = vgCode(g, q, g.type, top); return x === 0 || x === 2 || x === 3; });
+        if (!savers.length) continue;
+        // One already beside my Volume, or a move from it (the lethal and approach counts weigh its strike), is chased:
+        // my nearest answer's turns to stand beside it.
+        const chase = tR < 2 ? q.r * cols + q.c : -1;
+        raiders.push({ q, tR, m: tm, ways: chase >= 0 ? [] : ways, chase, savers: new Set(savers.map(g => g.id)) });
+      }
+      const isSaver = id => raiders.some(K => K.savers.has(id));
+      return { raiders, walkOf, isSaver, INF };
+    })() : null;
+    function keeper(T, mover, gone) {
+      if (!KEEPER || !KEEPER.raiders.length) return 0;
+      const { raiders, walkOf, INF } = KEEPER;
+      let s = 0;
+      for (const K of raiders) {
+        if (K.q.id === gone) continue;
+        // Each way's (or the chased square's) earliest answer.
+        const n = K.chase >= 0 ? 1 : K.ways.length, tK = new Array(n).fill(INF);
+        for (const g of RACE.defenders) {
+          if (!K.savers.has(g.id)) continue;
+          let i = g.r * VG.cols + g.c;
+          if (mover && g.id === mover.id) { if (T < 0) continue; i = T; }
+          const d = walkOf(g, i);
+          if (K.chase >= 0) { const t = RACE.reachE(d, K.chase); if (t < tK[0]) tK[0] = t; continue; }
+          for (let j = 0; j < n; j++) { const t = RACE.reachE(d, K.ways[j].e); if (t < tK[j]) tK[j] = t; }
+        }
+        if (K.chase >= 0) { s += K.m * (tK[0] >= INF ? 1 : Math.min(1, tK[0] / VGUARD.chase)); continue; }
+        // It takes the way I answer latest: the worst way, and the mean of them (so covering one of two counts).
+        let worst = 0, sum = 0;
+        for (let j = 0; j < n; j++) {
+          const W = K.ways[j], late = tK[j] >= INF ? 1 : Math.min(1, Math.max(0, tK[j] - (W.A - 1)) / VGUARD.keepSpan);
+          const v = late * W.wt;
+          if (v > worst) worst = v;
+          sum += v;
+        }
+        if (n) s += K.m * (0.5 * worst + 0.5 * sum / n);
+      }
+      return s;
+    }
     if (VG) {
       VG.per = []; VG.tL = new Set(); VG.tA = new Set();
       VG.L0 = lethal(-1, -1, null, null, VG.per, VG.tL); VG.A0 = approach(-1, -1, null, null, VG.tA); VG.R0 = race(-1, null, null);
+      VG.K0 = keeper(-1, null, null);
     }
     // The three counts after a move from F to T (T < 0: the mover gone; gone: a piece of theirs taken off), as changes
     // from where they stand; a quiet move that touches no square a count looked at, and a mover too far to reach the
@@ -1757,7 +1949,9 @@
       const L = quiet && !VG.tL.has(F) && !VG.tL.has(T) ? 0 : lethal(F, T, p, gone) - VG.L0;
       const A = quiet && !VG.tA.has(F) && !VG.tA.has(T) ? 0 : approach(F, T, p, gone) - VG.A0;
       const R = quiet && !RACE.near(F) && !RACE.near(T) ? 0 : race(T, p, gone) - VG.R0;
-      return L + VGUARD.approach * A + VGUARD.race * R;
+      // The keeper: only a saver's own walk, a piece of theirs taken off, or a saver lost changes it.
+      const K = KEEPER && KEEPER.raiders.length && (!quiet || KEEPER.isSaver(p.id)) ? keeper(T, p, gone) - VG.K0 : 0;
+      return L + VGUARD.approach * A + VGUARD.race * R + VGUARD.keep * K;
     }
     // The lethal term for a quiet move of p to m, and the prep against a raider already there.
     function lethalQuiet(p, m) {
@@ -2515,7 +2709,7 @@
       case 'major': return 4;
       case 'sapper': return alive('mine') ? 3.6 : 2.5;
       case 'seer': return 2.2;
-      case 'assassin': return alive('warlord') ? 4 : 1;
+      case 'assassin': return alive('warlord') ? (combatHeld(s) ? ONE_WORTH : 4) : 1;
       case 'martyr': return 2;
       case 'mine': return 1.5;
       default: return 0;
@@ -4121,7 +4315,7 @@
     return setup;
   }
 
-  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
+  return { pickPuppet, pickSwap, SEA, TEMPER, ANSWERS, answersHeld, answersActing, answersOf, temperSetup, EVAL, evaluate, SEVEN, CLOCK, BLUFF, MEMORY, ENDGAME, TWIST, SIGN, situation, twistsDue, moversLeft, positionKey, SETUP, STAY, chooseHorrorSetup, planOf, planHolds, VOLUME_WORTH, LULL, VOI, MOTH, GUARD, HUNT, weighBeliefs, playerKnows, asPlayerSees, beliefKey, DISGUISE, faceDoubt, ONE_WORTH, resetCaches, growthHeld, chooseSetup, eyeAvoid, chooseDeploy, chooseDispatch, chooseStandDown, chooseSurvey, chooseFortify, walkDist, chooseMove, chooseAction, chooseTrade, eyeWatched, threatOn, scoreMoves, beliefs, estimate, bannerExposed, openLanes, laneColumns,
     // Combat rules (docs/COMBAT.md)
     XP, FORWARD, chooseDecline, chooseEndTurn, chooseProbe, chooseSwap, swapsLately, skipAction, expTerms, shelvesClosing, routeMap, intentOf, intentFresh, fightFlags,
     intentMetric, intentLive, nextIntent, sanitizeIntent, forwardSafe, volumeReach, horrorSetup0, SHIELD, VGUARD, volumeRaids, HABIT, habitsOf,

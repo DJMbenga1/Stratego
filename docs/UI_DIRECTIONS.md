@@ -150,8 +150,9 @@ The owner asked for visual effects (8 Dec 2026): blood spatter on good kills, an
 with the rarity of the find. They are prototyped in `tools/ui-directions/fx.js` and shown in the gallery's
 **Effects** view (`?view=fx&fx=kill|upset|master|rare|legendary`), playing in a loop with a Replay button.
 
-**How they are drawn.** Pixel art like everything else: one logical pixel to two CSS px, moving in whole frames
-(24 a second), lit from the top left. Light is dithered (an ordered 4×4 pattern), never a gradient or a glow;
+**How they are drawn.** Pixel art like everything else: one logical pixel to two CSS px, lit from the top left; what
+flies moves on the screen's clock (60 a second or more) a logical pixel at a time, and the beats (flashes, blinks, a
+seal's or a card's steps) count whole frames at 24 a second (owner, 9 Dec 2026: "60FPS and smooth as butter"). Light is dithered (an ordered 4×4 pattern), never a gradient or a glow;
 the only translucent things are the flash (two or three frames) and the dim behind a legendary find, both one
 flat shade, as the modal's backdrop is. Each scene is a pure function of time (`frame(t)` draws the moment `t`
 seconds in), so it can be scrubbed or recorded frame by frame and nothing depends on the frame before.

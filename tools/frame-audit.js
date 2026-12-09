@@ -6,7 +6,9 @@
  *                             [--width 1366 --height 768] [--frames] [--css "rules"] [--js file]
  *
  * It serves the game over http, opens Chromium with Playwright and, on each screen a player spends time on (the title,
- * the expedition wheel, the map, a fight standing still, the pointer over the board, a fight played by clicking),
+ * the expedition wheel, the map, the reward's cards dealt and the pointer over them, a shop, a reading room, the Army
+ * tab opened and scrolled, a fight standing still, the pointer over the board, a fight played by clicking; --only
+ * rooms for the rooms and the Army tab),
  * records every frame the page draws (requestAnimationFrame), the long animation frames with the scripts in them, and
  * Chromium's own counts of style, layout and script time (CDP Performance.getMetrics). Nothing in the game changes.
  * --throttle 4 slows the CPU four times (a phone, roughly). --frames lists every long frame (over 50 ms) with its
@@ -51,6 +53,17 @@ function fightRun(seed, act = 1) {
   node.kind = 'fight';
   Run.enterNode(run, node.id);
   Run.lockLineup(run);
+  return run;
+}
+
+// A room of the first floor: the reward after a fight, a shop, a reading room.
+function roomRun(seed, kind) {
+  const run = mapRun(seed, 1);
+  Run.enterNode(run, run.map.rows[0][0].id);
+  run.fight = null;
+  if (kind === 'reward') { run.screen = 'reward'; run.pending = { options: Run.battleRewardOptions(run, 'fight'), mixedReward: true }; }
+  if (kind === 'shop') Run.openShop(run);
+  if (kind === 'reading') Run.openReading(run);
   return run;
 }
 
@@ -192,6 +205,24 @@ async function sweep(page, selector, steps = 240) {
       await page.waitForTimeout(1200);
       results.push(await measure(page, cdp, 'map, idle', () => idle(page)));
       results.push(await measure(page, cdp, 'map, pointer over it', () => sweep(page, '.map')));
+      if (errors.length) console.log('  errors:', errors.slice(0, 3).join(' | '));
+      await page.close();
+    }
+    // The rooms between fights: the cards dealt (and the pointer over them, which tilts them), a shop, a reading room,
+    // and the Army tab (opened, then scrolled).
+    for (const kind of ['reward', 'shop', 'reading']) {
+      const name = { reward: 'reward, dealt', shop: 'shop, opened', reading: 'reading room, opened' }[kind];
+      if (!want(name) && !want('rooms')) continue;
+      const { page, cdp, errors } = await open(browser, url, roomRun(7, kind));
+      results.push(await measure(page, cdp, name, async () => { await page.locator('[data-act="continue"]').click(); await idle(page); }));
+      if (kind === 'reward') results.push(await measure(page, cdp, 'reward, pointer over the cards', () => sweep(page, 'body')));
+      if (kind === 'shop' && (want('army') || want('rooms'))) {
+        await page.locator('[data-act="leave"]').first().click();
+        await page.waitForTimeout(800);
+        results.push(await measure(page, cdp, 'army, opened', async () => { await page.locator('[data-act="tab"][data-id="army"]').first().click(); await idle(page); }));
+        await page.mouse.move(W / 2, H / 2);
+        results.push(await measure(page, cdp, 'army, scrolled', async () => { for (let i = 0; i < 60; i++) { await page.mouse.wheel(0, i < 30 ? 60 : -60); await page.waitForTimeout(32); } }));
+      }
       if (errors.length) console.log('  errors:', errors.slice(0, 3).join(' | '));
       await page.close();
     }

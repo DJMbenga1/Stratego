@@ -30,6 +30,47 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Controls:** full mouse and keyboard (every button shows its key; Fight rules is T; the expedition wheel turns on the arrow keys or A/D, Enter sets out; party action is Q; Steel is E; Trade is I, with Feint on V; Survey is Y; Fortify (Engineer’s Kit) is J; the Missing Courier’s Dispatch is U; Stand down (an extra move a stacked count gave) is X; Stay (the Storming Ladder’s step) is Z; Pass (a side that can only make pinned attacks) is B; Seize (the Asylum, under half sanity) is H; Buy (the Burglars) is S; at placement the Runner’s Field Notes’ picks are U and the Masonry Lens’ switch E; Burrow (the Dig) is L and Couple (the Works) is C; coach Got it is O).
 - **Layout and pieces (owner, 30 Nov 2026):** the map and the board are the biggest thing on screen (`body.fit`: the board is the largest square the window leaves; in a fight the board sits between your army column (left) and the horrors' (right), as tall as the board; on phones the armies become strips above and below the board). **(1 Dec 2026)** The owner had the fight screen's right-hand column removed (Inspect, the Ranks box, Field notes): above the board there is only one bar (the fight's name and turn, the latest event with the hint under it, the action buttons, and a master's twists and doctrine as its last row), then the coach and the deployment trays when they apply. Everything Inspect used to say is on the details cards, including what an attack by the selected piece would do (`attackTip`); on a touch screen a tap on a piece shows its card. Pieces are never shown by a personal name, only role and rank (`C.label`); `u.name` still exists in saves but no screen or message uses it. The party is its own **Army tab** (key P, Esc back). Pointing at or focusing a piece, a piece in an army column, a party piece or an offer shows a details card (`tipHtml` in `ui.js`); a hidden horror's card shows only what you have learned of it (facts and pencil marks), and a grey (not found) chip in their column stands for its kind only, never a square (`hiddenKindTip`). The UI iterates `Engine.TYPES`/`INFO` for ranks, never a fixed list.
 
+## The horrors doubt your disguises and keep their Volume (9 Dec 2026, later)
+The owner: "keep improving the horror AI." Traces of the smart bot's wins showed three things (docs/AI.md "Disguises
+doubted", "The 1's worth", "The Volume's defence"; js/ai.js `faceDoubt`, `ONE_WORTH`, the keeper in `VGUARD`):
+- **Disguises doubted:** a Volume worn as a 7 was never one of the pieces the horrors hunted (their marks, like yours,
+  trusted a face from the start). Their marks now doubt a face from your public rules alone (free disguises, the Plaster
+  Mask, the Leaf), and the evidence decides first: Deduce drops the moves before a face, so a real 7 walking beside a
+  worn 7 reads the face a lie outright. Measured (Floor II, the bot disguised every fight): their chance of your Volume
+  matches the truth in every band (0.88 against 89% at the top), their hunts found it 6 times in 11 (2 in 24 before).
+- **The 1's worth:** under the combat rules their 1 is worth 6 while your 7 lives (4 before), so it is kept from your
+  runners and cheap trades; classic play keeps 4.
+- **The keeper:** a piece of yours whose kind they know, walking to their Volume, needs one of theirs that beats it
+  beside each way in before it arrives; each way is read by its own arrival (a raider takes the way answered latest),
+  and one already beside the Volume is chased. The first keeper took the way answered soonest, and was neutral.
+- **Fight tables keyed by their board:** under a growth rule (a catalog relic's rank that reads the turn, what a side
+  knows, who stands where) or the Perfect Reading, a kept fight table answered for another board; the board joins the
+  key, a piece's combat marks join its half (test/ai-fast.test.js 2b).
+- **The bot was not deterministic:** its yardstick (tools/playbot/ref-ai.js) kept the same tables between fights in
+  one worker, so a batch hung on which worker played which seed (the same code: 59 of 80 in one batch, 55 in another,
+  20 fights different). The simulator clears them as each fight begins (`resetCaches`); earlier batch numbers in this
+  file carry that noise.
+- **Measured** (the smart bot, fights, matched seeds, deterministic; the bot's wins): the old AI against the doubt, the
+  1's worth and the first keeper: Floor II 55 → 46 of 80 (your Volume taken 20 → 29; 21 fights flipped to the horrors,
+  12 back), Floor IV 24 → 25 of 40 (9 and 10). The first keeper alone: neutral (Floor II 45 without it, 46 with; Floor
+  IV 25 and 25). The keeper reading each way and chasing: Floor II 46 → 41 (the bot took their Volume 40 → 32; 13
+  flips to the horrors, 8 back), Floor IV 25 → 26 (4 and 5). Tried and dropped: partial credit in the approach count
+  (one of two squares answered counting): Floor II 42 against 41, Floor IV 26 and 26. Their 1 still falls to your
+  runners' early probes (18 of the 25 times it fell on Floor II); the forward pickets stood it on the neutral row in 9 of
+  41 setups, but keeping it home changed nothing (Floor II 43 against 41, Floor IV 27 against 26; it fell to runners 15
+  times), so the pickets keep it. A step back along a runner's line read the line through the mover's own square, so
+  it looked like an escape (their 1 at +2.8 for stepping back down the column your runner held); read right, their 1
+  fell to your runners 6 times instead of 18, yet the bot won more (Floor II 41 → 49 of 80, Floor IV 26 and 26), the
+  bot taking their Volume 37 times against 32: the false escape kept threatened pieces home beside it. Left as it is
+  until something else keeps them home.
+- **All told** (the old AI against the one now in the game): Floor II the bot's wins 55 → 41 of 80 (26 fights flipped
+  to the horrors, 12 back; your Volume taken 20 → 34), Floor IV 24 → 26 of 40 (8 and 10: no change the bot can tell).
+- **Seen, not yet answered:** a raider your bot leaves beside their Volume for turns while the one piece that beats it
+  is walled in by their own (the walk counts their own pieces as passable, so clearing the way earns nothing); their
+  martyr following your 7 instead of standing in its path; a 7 walking in hidden.
+- **Tests:** test/ai-review.test.js (the doubt: a face, the Leaf, the banner never doubted, a walking 7 beside a worn
+  face), test/ai-volume.test.js (the keeper: in time, each way in, the chase), test/ai-fast.test.js 2b.
+
 ## The horrors read your habits (9 Dec 2026)
 The owner: "The AI in general should be more responsive to how a player is playing. If I'm moving a big rank 7
 frequently the AI should send a counter, if I'm running a bunch of small low ranks, the ai should send its larger units,

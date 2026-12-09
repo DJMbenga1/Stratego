@@ -1,6 +1,8 @@
 /* The effects (docs/UI_DIRECTIONS.md section 7; the prototype is tools/ui-directions/fx*.js). Pixel art at one logical
- * pixel to two CSS px, like every other piece of art, moving in whole frames (24 a second): no gradients, no glows, no
- * soft edges; light is dithered (an ordered 4x4 pattern). Each effect is a function of its own time, drawn on one
+ * pixel to two CSS px, like every other piece of art: no gradients, no glows, no soft edges; light is dithered (an
+ * ordered 4x4 pattern). What flies moves on the screen's clock, a logical pixel at a time, and the beats (flashes,
+ * blinks, the steps of a seal or a card) count whole frames at 24 a second (owner, 9 Dec 2026: "60FPS and smooth as
+ * butter"). Every frame is cheap: the big dims fill rows (span), the hot loops are functions of their own. Each effect is a function of its own time, drawn on one
  * canvas over the window (the overlay), and what stays (the blood and the matter a fight leaves on the stone) is drawn
  * on a canvas in the board under the pieces. ui.js says when; this file says how it looks.
  *   FD.FX.play(job)        runs { dur, frame(t, O) [, stain(B, t)] [, end()] } for dur seconds (scaled by job.k)
@@ -16,6 +18,9 @@
   /* ---------- a small raster: every pixel drawn by hand ---------- */
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const on = (x, y, a) => a >= 1 || (a > 0 && a * 16 > BAYER[(y & 3) * 4 + (x & 3)]);
+  // How many of the sixteen thresholds a light of a passes (on(x, y, a) is BAYER[...] < lvl(a)): a run of pixels at one
+  // light fills by it without asking each pixel.
+  const lvl = a => a >= 1 ? 16 : a > 0 ? Math.min(16, Math.ceil(a * 16)) : 0;
   const C32 = {};
   function col(hex, a = 1) {
     const k = hex + a;
@@ -23,7 +28,8 @@
     const n = parseInt(hex.slice(1), 16);
     return (C32[k] = ((Math.round(a * 255) << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0);
   }
-  const C = h => col(h);
+  const C1 = {};
+  const C = h => C1[h] || (C1[h] = col(h));   // the opaque colours, without making a key for each pixel
   function raster(cv) {
     const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, im = ctx.createImageData(W, H), b = new Uint32Array(im.data.buffer);
     let dirty = false;
@@ -32,7 +38,11 @@
     let bx0 = W, by0 = H, bx1 = 0, by1 = 0, fx0 = W, fy0 = H, fx1 = 0, fy1 = 0;
     const R = {
       W, H, cv,
-      clear() { if (dirty) b.fill(0); dirty = false; bx0 = W; by0 = H; bx1 = 0; by1 = 0; },
+      // Only what was drawn is wiped (its box), not the whole window, at every refresh.
+      clear() {
+        if (dirty && bx1 > bx0) { if (bx0 === 0 && bx1 === W) b.fill(0, by0 * W, by1 * W); else for (let y = by0; y < by1; y++) b.fill(0, y * W + bx0, y * W + bx1); }
+        dirty = false; bx0 = W; by0 = H; bx1 = 0; by1 = 0;
+      },
       fill(c) { b.fill(c); dirty = true; bx0 = 0; by0 = 0; bx1 = W; by1 = H; },
       flush() {
         const ux0 = Math.min(bx0, fx0), uy0 = Math.min(by0, fy0), ux1 = Math.max(bx1, fx1), uy1 = Math.max(by1, fy1);
@@ -64,6 +74,37 @@
           if (ry1 > by1) by1 = ry1;
         }
       },
+      // A row of pixels from x0 to x1 (whole numbers, x1 not drawn) at a light of a, or at a level l of lvl(): what px
+      // would draw at each, filled four apart. The big dims (a lost fight, a master waking, a legendary's room) are rows.
+      span(y, x0, x1, c, a = 1) { R.spanL(y, x0, x1, c, lvl(a)); },
+      spanL(y, x0, x1, c, l) {
+        if (l <= 0 || y < 0 || y >= H) return;
+        if (x0 < 0) x0 = 0;
+        if (x1 > W) x1 = W;
+        if (x1 <= x0) return;
+        const row = y * W;
+        if (l >= 16) b.fill(c, row + x0, row + x1);
+        else {
+          const br = (y & 3) * 4;
+          let any = false;
+          for (let k = 0; k < 4; k++) if (BAYER[br + k] < l) { any = true; for (let x = x0 + ((k - x0) & 3); x < x1; x += 4) b[row + x] = c; }
+          if (!any) return;
+        }
+        dirty = true;
+        if (x0 < bx0) bx0 = x0;
+        if (x1 > bx1) bx1 = x1;
+        if (y < by0) by0 = y;
+        if (y >= by1) by1 = y + 1;
+      },
+      // The pixels themselves (b[y * W + x]), for an effect that fills a great many: it says where it drew (mark).
+      buf: b,
+      mark(x0, y0, x1, y1) {
+        dirty = true;
+        if (x0 < bx0) bx0 = Math.max(0, x0);
+        if (x1 > bx1) bx1 = Math.min(W, x1);
+        if (y0 < by0) by0 = Math.max(0, y0);
+        if (y1 > by1) by1 = Math.min(H, y1);
+      },
       line(x0, y0, x1, y1, c, a = 1) {
         x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
         const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
@@ -79,6 +120,17 @@
     };
     return R;
   }
+  // A dithered shade over a box (whole numbers, the ends not drawn) but for a hole in it (or none): rows, not pixels.
+  function shade(O, x0, y0, x1, y1, c, a, hole) {
+    const l = lvl(a);
+    if (!l) return;
+    for (let y = Math.max(0, y0); y < Math.min(O.H, y1); y++) {
+      if (hole && y >= hole.y0 && y < hole.y1) { O.spanL(y, x0, Math.min(x1, hole.x0), c, l); O.spanL(y, Math.max(x0, hole.x1), x1, c, l); }
+      else O.spanL(y, x0, x1, c, l);
+    }
+  }
+  // The whole pixels a box covers, as px would ask of each (x >= b.x and x < b.x + b.w): from ceil to ceil.
+  const cover = (x, y, w, h) => ({ x0: Math.ceil(x), y0: Math.ceil(y), x1: Math.ceil(x + w), y1: Math.ceil(y + h) });
   function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const gauss = r => (r() + r() + r() - 1.5) / 1.5;
   function hash(a, b, c) {
@@ -86,8 +138,17 @@
     h = Math.imul(h ^ (h >>> 13), 1274126177);
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
-  const fr = t => Math.floor(t * FPS + 1e-6);                 // the frame a time falls in
-  const seq = (t, t0, list, dt = 1 / FPS) => t < t0 ? null : list[Math.min(list.length - 1, Math.floor((t - t0) / dt + 1e-6))];
+  const fr = t => Math.floor(t * FPS + 1e-9);                 // the frame a time falls in
+  const seq = (t, t0, list, dt = 1 / FPS) => t < t0 ? null : list[Math.min(list.length - 1, Math.floor((t - t0) / dt + 1e-9))];
+  // A style an effect sets on the page, written only when it changes (an effect draws at every refresh, and a style
+  // written is a style the page works out again).
+  const STY = new WeakMap();
+  function sty(el, prop, v) {
+    let m = STY.get(el);
+    if (!m) STY.set(el, m = { s: {} });
+    if (m[prop] === v && el.style[prop] === m.s[prop]) return;
+    el.style[prop] = v; m[prop] = v; m.s[prop] = el.style[prop];
+  }
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, k) => a + (b - a) * k;
 
@@ -190,8 +251,21 @@
     return { x, y, rb: Math.max(2, B.rb * c2), spikes, seed };
   }
   // A pool: a lobed blot, dark at its lower right rim, a wet highlight at its upper left.
+  // A pool is worked out once for each size it is drawn at (it grows in steps) and kept: a frame draws the pixels kept.
+  const POOLS = new Map();
   function pool(R, cx, cy, rad, seed, pal) {
     if (rad < 1) return;
+    const key = cx + ',' + cy + ',' + rad + ',' + seed + ',' + pal.hi;
+    let pts = POOLS.get(key);
+    if (!pts) {
+      pts = [];
+      poolPts({ px: (x, y, c) => pts.push(x, y, c) }, cx, cy, rad, seed, pal);
+      if (POOLS.size > 600) POOLS.clear();
+      POOLS.set(key, pts);
+    }
+    for (let i = 0; i < pts.length; i += 3) R.px(pts[i], pts[i + 1], pts[i + 2]);
+  }
+  function poolPts(R, cx, cy, rad, seed, pal) {
     const ph = [hash(seed, 1, 1) * 6.28, hash(seed, 2, 1) * 6.28, hash(seed, 3, 1) * 6.28];
     const inside = (x, y) => {
       const dx = x + .5 - cx, dy = (y + .5 - cy) / .62, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
@@ -314,14 +388,17 @@
   }
 
   /* ---------- the overlay and its clock ---------- */
-  const OV = { cv: null, R: null, jobs: [], raf: 0, last: -1, shown: null };
+  const OV = { cv: null, R: null, jobs: [], raf: 0, last: -1, shown: null, vw: null };
   function overlay() {
     let cv = OV.cv && OV.cv.isConnected ? OV.cv : document.getElementById('fxo');
     if (!cv) {
       cv = document.createElement('canvas'); cv.id = 'fxo'; cv.setAttribute('aria-hidden', 'true');
       document.body.append(cv);
     }
-    const w = Math.max(1, Math.ceil(innerWidth / 2)), h = Math.max(1, Math.ceil(innerHeight / 2));
+    // The window's size is read when it changes (a resize), not at every frame: reading it can make the page lay itself
+    // out there and then.
+    if (!OV.vw) { OV.vw = [innerWidth, innerHeight]; addEventListener('resize', () => { OV.vw = [innerWidth, innerHeight]; }); }
+    const w = Math.max(1, Math.ceil(OV.vw[0] / 2)), h = Math.max(1, Math.ceil(OV.vw[1] / 2));
     if (cv !== OV.cv || cv.width !== w || cv.height !== h) {
       cv.width = w; cv.height = h; cv.style.width = w * 2 + 'px'; cv.style.height = h * 2 + 'px';
       OV.cv = cv; OV.R = raster(cv);
@@ -329,7 +406,8 @@
     return OV.R;
   }
   // A job: { dur (s), frame(t, O), stain(B, t) (what it is leaving on the board, drawn over the stains each frame),
-  // end() (once: at its end, at a skip, or when it is dropped), k (time scale: .5 plays twice as fast) }.
+  // end() (once: at its end, at a skip, or when it is dropped), k (time scale: .5 plays twice as fast), step (s: it
+  // moves only in steps of this; none: on every refresh) }.
   function play(job) {
     if (!job) return null;
     job.t0 = performance.now(); job.k = job.k || 1; job.done = false;
@@ -346,11 +424,13 @@
     OV.raf = 0;
     const now = performance.now();   // the clock the jobs started on (a frame's own stamp can be earlier)
     const O = overlay(), L = OV.jobs;
-    // The effects move in whole frames (24 a second) and the screen refreshes faster: a refresh that brings no job a
-    // new frame (none came, none went, the canvas is the same) would draw the same picture, so it draws nothing.
+    // The effects move on the screen's own clock (60 a second or more), so what flies glides; their beats (a flash, a
+    // blink, a seal coming down) still count whole frames at 24 a second through fr() and seq(). A job with a step
+    // (seconds) moves only in steps of it. A refresh that brings no job a new time (none came, none went, the canvas
+    // is the same) would draw the same picture, so it draws nothing.
     let stainy = false, fresh = O !== OV.shown;
     for (let i = 0; i < L.length; i++) {
-      const j = L[i], t = Math.floor((now - j.t0) / 1000 / j.k * FPS + 1e-6) / FPS;
+      const j = L[i], s = (now - j.t0) / 1000 / j.k, t = j.step ? Math.floor(s / j.step + 1e-6) * j.step : s;
       if (t >= j.dur) { endJob(j); L.splice(i--, 1); fresh = true; continue; }
       if (j.t !== t) { j.t = t; fresh = true; }
     }
@@ -384,17 +464,34 @@
   // Each is a recipe in squares (so a board drawn at another size draws it again the same): blood { kind, r, c, ang,
   // tier, seed, turn } or matter { kind, r, c, seed, n, cols, turn }. Blood two turns old has dried.
   // base: the settled stains as drawn (a raster kept), so a frame with blood still landing draws only that over them.
-  const ST = { key: null, list: [], turn: 0, cv: null, R: null, c2: 0, dirty: false, geo: new Map(), base: null };
+  const ST = { key: null, list: [], turn: 0, cv: null, R: null, c2: 0, dirty: false, geo: new Map(), base: null, watched: null, size: null };
   // The board's columns: from its own style (patchBoard writes it there), else as computed (which waits for the style).
   const colsOf = board => +board.style.getPropertyValue('--cols') || +getComputedStyle(board).getPropertyValue('--cols') || 7;
+  // The board's size, as the page last laid it out: a ResizeObserver reads it after each layout that changes it (and
+  // once a board is first watched), and draws the stains again then, so a redraw of the fight never asks the page to
+  // lay itself out in the middle of a turn. Without one (or before it has answered), the board is asked.
+  const RO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    const board = ST.watched;
+    if (!board || !board.isConnected) return;
+    ST.size = { board, w: board.clientWidth, h: board.clientHeight };
+    if (ST.list.length || ST.dirty || OV.jobs.some(j => j.stain)) drawStains();
+  }) : null;
+  function watch(board) {
+    if (!RO || ST.watched === board) return;
+    if (ST.watched) RO.unobserve(ST.watched);
+    ST.watched = board; ST.size = null;
+    RO.observe(board);
+  }
+  const sizeOf = board => ST.size && ST.size.board === board ? ST.size : { w: board.clientWidth, h: board.clientHeight };
   function stainBoard() {
     const board = document.querySelector('.board');
     if (!board) return null;
+    watch(board);
     let cv = board.querySelector(':scope > canvas.fx-stains');
     if (!cv) { cv = document.createElement('canvas'); cv.className = 'fx-stains'; cv.setAttribute('aria-hidden', 'true'); }
     if (board.firstElementChild !== cv) board.prepend(cv);   // under the lantern's dark, which is drawn after it
-    const cols = colsOf(board);
-    const w = Math.max(1, Math.round(board.clientWidth / 2)), h = Math.max(1, Math.round(board.clientHeight / 2));
+    const cols = colsOf(board), sz = sizeOf(board);
+    const w = Math.max(1, Math.round(sz.w / 2)), h = Math.max(1, Math.round(sz.h / 2));
     if (cv !== ST.cv || cv.width !== w || cv.height !== h) {
       cv.width = w; cv.height = h;
       ST.cv = cv; ST.R = raster(cv); ST.c2 = w / cols; ST.geo.clear(); ST.base = null;
@@ -430,8 +527,11 @@
   function stains(key, turn) {
     if (key !== ST.key) { ST.key = key; ST.list = []; ST.geo.clear(); ST.dirty = true; }
     if (turn != null && turn !== ST.turn) { ST.turn = turn; ST.dirty = true; }
-    const cv = document.querySelector('.board > canvas.fx-stains');
-    if (ST.dirty || !cv || cv !== ST.cv || (ST.list.length && cv.width !== Math.round(cv.parentElement.clientWidth / 2))) drawStains();
+    const board = document.querySelector('.board'), cv = board && board.querySelector(':scope > canvas.fx-stains');
+    // A board newly watched is drawn when the observer first answers (after this layout, before the screen is drawn);
+    // a resize, when it answers again.
+    if (RO && board && (ST.watched !== board || !ST.size)) { watch(board); return; }
+    if (ST.dirty || !cv || cv !== ST.cv || (!RO && ST.list.length && cv.width !== Math.round(cv.parentElement.clientWidth / 2))) drawStains();
   }
   function addStain(s) { s.id = ++stainId; ST.list.push(s); if (ST.list.length > 160) ST.list.splice(0, ST.list.length - 160); ST.dirty = true; return s; }
 
@@ -571,6 +671,26 @@
     return out;
   }
   const SHAKE = [[1, 0], [-1, 1], [1, -1], [-1, 0], [0, 1], [1, 0], [0, -1], [-1, 1], [1, 0], [0, 0]];
+  // A turned card's rays: n spokes turning by rot, Lr long, the near light brighter, never over what stands in front
+  // (mask). In a function of its own, so the rest of the deal changing course never slows it.
+  function rays(O, P, l, rot, n, Lr, L, mask, MW) {
+    const per = 2 * Math.PI / n, RR = P.rr, AN = P.an, OB = O.buf, OW = O.W;
+    const c1 = C(L ? '#e0603c' : '#f0d890'), c2 = C(L ? '#f0c860' : '#d8ac52');
+    const ya = Math.max(0, Math.floor(l.cy - Lr)), xa = Math.max(0, Math.floor(l.cx - Lr)), yb = Math.min(O.H, l.cy + Lr), xb = Math.min(O.W, l.cx + Lr);
+    for (let y = ya; y < yb; y++) {
+      const row = P.row(y) - P.x0, mrow = y * MW, br = (y & 3) * 4;
+      for (let x = xa; x < xb; x++) {
+        const rr = RR[row + x];
+        if (rr > Lr || mask[mrow + x]) continue;
+        const sv = (AN[row + x] - rot) / per, fp = sv - Math.floor(sv), w = .2 * (1 - .55 * rr / Lr);
+        if (fp > w && fp < 1 - w) continue;
+        const edge = fp > w * .55 && fp < 1 - w * .55, a = (edge ? .3 : .6) * (1 - .6 * rr / Lr) + .1;
+        if (!(a >= 1 || (a > 0 && a * 16 > BAYER[br + (x & 3)]))) continue;
+        OB[y * OW + x] = L ? ((((Math.round(sv) % n) + n) % n) % 2 ? c1 : c2) : (rr < Lr * .45 ? c1 : c2);
+      }
+    }
+    if (yb > ya && xb > xa) O.mark(xa, ya, Math.ceil(xb), Math.ceil(yb));
+  }
   function deal(els, o = {}) {
     const cards = els.filter(el => el && el.isConnected).map((el, i) => ({ el, i, rar: RARS.slice().reverse().find(r => el.classList.contains('rc-' + r)) || 'common' }));
     if (!cards.length) return null;
@@ -613,6 +733,25 @@
       }
       for (const e of o.words || []) if (e.isConnected) fill(logical(e.getBoundingClientRect()), 2);
     }
+    // Each pixel's distance and angle from a card's middle, for its rays: worked out a row at a time as the rays first
+    // reach it (and the rows ahead while the card lies face down), then kept for the rest of the deal.
+    function polar(c, Lmax, O) {
+      if (c.P && c.P.W === O.W && c.P.H === O.H) return c.P;
+      const l = c.l, y0 = Math.max(0, Math.floor(l.cy - Lmax)), y1 = Math.min(O.H, Math.ceil(l.cy + Lmax)), x0 = Math.max(0, Math.floor(l.cx - Lmax)), x1 = Math.min(O.W, Math.ceil(l.cx + Lmax));
+      const w = Math.max(0, x1 - x0), h = Math.max(0, y1 - y0), rr = new Float64Array(w * h), an = new Float64Array(w * h), done = new Uint8Array(h);
+      const P = c.P = { W: O.W, H: O.H, x0, rr, an, next: 0,
+        row(y) {
+          const j = y - y0;
+          if (!done[j]) {
+            done[j] = 1;
+            for (let i = 0; i < w; i++) { const ddx = x0 + i + .5 - l.cx, ddy = y + .5 - l.cy; rr[j * w + i] = Math.hypot(ddx, ddy); an[j * w + i] = Math.atan2(ddy, ddx); }
+          }
+          return j * w;
+        },
+        ahead(n) { for (; n > 0 && P.next < h; P.next++) if (!done[P.next]) { P.row(y0 + P.next); n--; } },
+      };
+      return P;
+    }
     const twk = l => [[l.x + 3, l.y + 3], [l.x + l.w - 4, l.y + l.h * .42], [l.x + 3, l.y + l.h - 4], [l.x + l.w * .62, l.y + 3]];
     const reset = () => { for (const c of cards) { c.el.style.visibility = ''; c.el.style.transform = ''; c.el.style.filter = ''; } if (shakeEl) shakeEl.style.transform = ''; };
     for (const c of cards) c.el.style.visibility = 'hidden';
@@ -629,12 +768,12 @@
           let a = 0;
           if (t >= tdim) a = seq(t, tdim, [.25, .45, .6], 2 / FPS);
           if (t >= T.tr + .1) a = seq(t, T.tr + .1, [.5, .4, .3, .2, .1, 0], 4 / FPS);
-          if (a) { const l = T.l; for (let y = 0; y < O.H; y++) for (let x = 0; x < O.W; x++) if (!(x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + l.h)) O.px(x, y, col('#050408', a)); }
+          if (a) shade(O, 0, 0, O.W, O.H, col('#050408', a), 1, cover(T.l.x, T.l.y, T.l.w, T.l.h));
         }
         for (const c of cards) {
           const el = c.el, l = c.l, L = c.rar === 'legendary';
-          if (t < c.t0) { el.style.visibility = 'hidden'; continue; }
-          el.style.visibility = '';
+          if (t < c.t0) { sty(el, 'visibility', 'hidden'); continue; }
+          sty(el, 'visibility', '');
           const dy = L ? seq(t, c.t0, [-96, -70, -48, -30, -16, -6, -2, 0]) : seq(t, c.t0, [28, 16, 8, 2, 0]);
           let sx = 1, face = true;
           if (c.back) {
@@ -642,7 +781,7 @@
             face = k >= 4;
             if (k >= 0 && k < 7) sx = [.75, .45, .2, .06, .2, .5, .8][k];
           }
-          el.style.transform = dy || sx !== 1 ? `translateY(${dy}px) scaleX(${sx})` : '';
+          sty(el, 'transform', dy || sx !== 1 ? `translateY(${dy}px) scaleX(${sx})` : '');
           const cw = l.w * sx, cx0 = l.cx - cw / 2, cy0 = l.y + dy / 2, top = { x0: cx0, y0: cy0, w: cw, h: l.h };
           // The pillar: falls to the card's place and holds while it is face down.
           if (L) {
@@ -658,6 +797,7 @@
           }
           // Face down: the back, over the card; charged with light in beats before it turns.
           if (c.back && !face) {
+            polar(c, L ? 230 : 140, O).ahead(L ? 12 : 8);
             const charge = t >= c.land + .1 && fr(t - c.land) % (L ? 3 : 4) < (L ? 1 : 2), B = cardBack(c.bw, c.bh, c.rar, charge);
             const w = Math.max(1, Math.round(c.bw * sx)), x0 = Math.round(l.cx - w / 2), y0 = Math.round(cy0);
             for (let y = 0; y < c.bh; y++) for (let x = 0; x < w; x++) { const v = B[y * c.bw + Math.min(c.bw - 1, Math.floor(x / sx))]; if (v) O.px(x0 + x, y0 + y, v); }
@@ -674,17 +814,7 @@
             if (fl) O.rect(l.x, l.y, l.w, l.h, C('#fff6e0'), fl);
             const s = t - c.tr, n = L ? 16 : 12, hold = L ? 1.5 : 1.1, Lmax = L ? 230 : 140;
             const Lr = s < hold ? Lmax * Math.min(1, (fr(s) + 1) / 4) : Lmax * Math.max(0, 1 - (s - hold) / .35);
-            if (Lr > 2) {
-              const rot = Math.floor(s * 8) * (Math.PI / n / 3), per = 2 * Math.PI / n;
-              for (let y = Math.max(0, Math.floor(l.cy - Lr)); y < Math.min(O.H, l.cy + Lr); y++) for (let x = Math.max(0, Math.floor(l.cx - Lr)); x < Math.min(O.W, l.cx + Lr); x++) {
-                const ddx = x + .5 - l.cx, ddy = y + .5 - l.cy, rr = Math.hypot(ddx, ddy);
-                if (rr > Lr || mask[y * MW + x]) continue;
-                const sv = (Math.atan2(ddy, ddx) - rot) / per, fp = sv - Math.floor(sv), w = .2 * (1 - .55 * rr / Lr);
-                if (fp > w && fp < 1 - w) continue;
-                const idx = ((Math.round(sv) % n) + n) % n, edge = fp > w * .55 && fp < 1 - w * .55;
-                O.px(x, y, C(L ? (idx % 2 ? '#e0603c' : '#f0c860') : (rr < Lr * .45 ? '#f0d890' : '#d8ac52')), (edge ? .3 : .6) * (1 - .6 * rr / Lr) + .1);
-              }
-            }
+            if (Lr > 2) rays(O, polar(c, Lmax, O), l, Math.floor(s * 8) * (Math.PI / n / 3), n, Lr, L, mask, MW);
             if (L && s < .5) { const rad = 14 + s * 640, a = Math.max(.25, 1 - s * 2); for (let i = 0; i < 480; i++) { const ang = i / 480 * 6.283; for (const dr of [0, 1]) { const x = l.cx + Math.cos(ang) * (rad + dr), y = l.cy + Math.sin(ang) * (rad + dr) * .8; if (!behind(x, y)) O.px(x, y, C('#fff3c8'), a); } } }
             for (const m of c.motes) { const q = s - m.dl; if (q < 0 || q > m.life || (q > m.life - .2 && fr(q) % 2)) continue; const x = m.x + Math.round(Math.sin(q * 6 + m.ph)), y = m.y - m.v * q; if (!behind(x, y)) { O.px(x, y, C(m.c)); O.px(x, y + 1, C(m.c), .5); } }
             for (const p of c.sparks) {
@@ -710,7 +840,7 @@
           }
           if (c === loud) { if (L) { shk(c.land, 4, 2); shk(c.tr, 10, 4); } else if (c.back) shk(c.tr, 4, 2); }
         }
-        if (shakeEl) shakeEl.style.transform = sh;
+        if (shakeEl) sty(shakeEl, 'transform', sh);
         void last;
       },
       end: reset,
@@ -877,7 +1007,7 @@
       frame(t, O) {
         if (t > out && !o.el && (fr(t) % 2 || t > out + .2)) return;   // the figure blinks out as its banner comes
         const dim = t < out ? seq(t, 0, [.2, .35, .5, .58], 2 / FPS) : seq(t, out, [.45, .3, .15, 0], 2 / FPS);
-        if (dim) for (let y = Math.round(B.y); y < B.y + B.h; y++) for (let x = Math.round(B.x); x < B.x + B.w; x++) { if (x >= Q.x && x < Q.x + Q.w && y >= Q.y - Q.h * .4 && y < Q.y + Q.h) continue; O.px(x, y, C('#050408'), dim); }
+        if (dim) shade(O, Math.round(B.x), Math.round(B.y), Math.ceil(B.x + B.w), Math.ceil(B.y + B.h), C('#050408'), dim, { x0: Math.ceil(Q.x), y0: Math.ceil(Q.y - Q.h * .4), x1: Math.ceil(Q.x + Q.w), y1: Math.ceil(Q.y + Q.h) });
         for (let i = 0; i < 4; i++) { const s = t - .15 - i * .22; if (s >= 0 && s < .8) { ring(O, cx, cy, 6 + s * 150, C(i % 2 ? '#e8c8f0' : '#c48ad4'), .85 - s, .55); ring(O, cx, cy + 1, 6 + s * 150, C('#5a2a6a'), .6 - s, .55); } }
         const rise = t < .35 ? 1 : seq(t, .35, [.92, .82, .7, .58, .46, .34, .24, .15, .08, .03, 0], 1 / 16);
         if (fb && t >= .35) {
@@ -893,14 +1023,25 @@
   function defeat(o) {
     const O0 = overlay(), W = O0.W, H = O0.H, kr = o.keep && o.keep.getBoundingClientRect();
     const K = kr && kr.width ? { x0: kr.left / 2, y0: kr.top / 2, x1: kr.right / 2, y1: kr.bottom / 2 } : null;
+    const hk = K && { x0: Math.ceil(K.x0), y0: Math.ceil(K.y0), x1: Math.ceil(K.x1), y1: Math.ceil(K.y1) };
     return play({ k: o.k || 1, dur: 2.3,
       frame(t, O) {
         const p = t < 1.9 ? Math.floor(clamp(t / 1.1, 0, 1) * 12) / 12 : Math.max(0, 1 - Math.ceil((t - 1.9) / .1) / 4);
         if (!p) return;
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-          if (K && x >= K.x0 && x < K.x1 && y >= K.y0 && y < K.y1) continue;
-          const dd = Math.min(x, y, W - 1 - x, H - 1 - y) / (Math.min(W, H) / 2), a = clamp(p * 1.6 - dd * 1.2, 0, .72);
-          if (a > 0) O.px(x, y, C('#050408'), a);
+        // The dark at a distance m from the nearest edge, as a level; then each row in runs of one level.
+        const c = C('#050408'), half = Math.min(W, H) / 2, M = Math.ceil(half) + 1, lv = new Uint8Array(M + 1);
+        for (let m = 0; m <= M; m++) lv[m] = lvl(clamp(p * 1.6 - m / half * 1.2, 0, .72));
+        const at = (x, my) => lv[Math.min(M, x, W - 1 - x, my)];
+        for (let y = 0; y < H; y++) {
+          const my = Math.min(y, H - 1 - y), hole = hk && y >= hk.y0 && y < hk.y1;
+          for (let x = 0; x < W;) {
+            const l = at(x, my);
+            let x2 = x + 1;
+            if (Math.min(x, W - 1 - x) >= my) x2 = Math.max(x2, W - my);   // the middle of the row: one distance
+            while (x2 < W && at(x2, my) === l) x2++;
+            if (l) { if (hole) { O.spanL(y, x, Math.min(x2, hk.x0), c, l); O.spanL(y, Math.max(x, hk.x1), x2, c, l); } else O.spanL(y, x, x2, c, l); }
+            x = x2;
+          }
         }
       },
       end() { if (o.board) o.board.classList.add('lost'); } });
@@ -942,12 +1083,24 @@
       const h = hash(bx, by, 5), g = hash(x, y, 9);
       return C(g < .06 ? M[0] : g > .94 ? '#1a1410' : h < .5 ? M[1] : M[2] || M[1]);
     };
+    // The masonry is worked out a row at a time as the columns first need it (rows -H..-1 above a column's foot), and
+    // kept: a frame copies it.
+    const TX = new Uint32Array(W * H), done = new Uint8Array(H), dark = C('#0b0a0e');
+    const texRow = v => { const n = v + H; if (!done[n]) { done[n] = 1; for (let x = 0; x < W; x++) TX[n * W + x] = tex(x, v); } return n * W; };
     return play({ k: o.k || 1, dur: .5 + hold + .6,
       frame(t, O) {
+        const b = O.buf, OW = O.W;
         for (let i = 0; i < cols; i++) {
           const fall = clamp((t - delay[i]) * speed, 0, H), leave = clamp((t - .3 - hold - delay[i]) * speed, 0, H);
-          const top = Math.floor(leave / 4) * 4, bot = Math.floor(fall / 4) * 4;
-          for (let y = top; y < bot; y++) for (let x = i * cw; x < (i + 1) * cw && x < W; x++) O.px(x, y, y >= bot - 2 && bot < H ? C('#0b0a0e') : tex(x, y - bot));
+          const top = Math.floor(leave / 4) * 4, bot = Math.floor(fall / 4) * 4, x0 = i * cw, x1 = Math.min((i + 1) * cw, W, OW);
+          if (bot > top && x1 > x0) {
+            for (let y = top; y < bot && y < O.H; y++) {
+              const row = y * OW;
+              if (y >= bot - 2 && bot < H) b.fill(dark, row + x0, row + x1);
+              else { const src = texRow(y - bot); for (let x = x0; x < x1; x++) b[row + x] = TX[src + x]; }
+            }
+            O.mark(x0, top, x1, bot);
+          }
           if (bot > 0 && bot < H) for (let k = 0; k < 3; k++) O.rect(i * cw + 2 + k * 4, bot + 4 + ((k * 5 + fr(t)) % 9), 2, 2, C(M[k % M.length]));
           if (top > 0 && top < H) for (let k = 0; k < 3; k++) O.rect(i * cw + 2 + k * 4, top - 8 - ((k * 3 + fr(t)) % 7), 2, 2, C(M[(k + 1) % M.length]));
         }
@@ -987,8 +1140,8 @@
         }
         const s = t - .3;
         if (s >= 0 && s < .5) ring(O, S.x, S.y, S.w / 2 + s * 70, C('#b45a6a'), .8 - s * 1.5, .4);
-        if (o.el && s >= 0 && s < 8 / FPS) o.el.style.transform = `translate(${[3, -3, 2, -2, 1, -1, 1, 0][fr(s)]}px,0)`;
-        else if (o.el) o.el.style.transform = '';
+        if (o.el && s >= 0 && s < 8 / FPS) sty(o.el, 'transform', `translate(${[3, -3, 2, -2, 1, -1, 1, 0][fr(s)]}px,0)`);
+        else if (o.el) sty(o.el, 'transform', '');
       },
       end() { if (o.el) o.el.style.transform = ''; } });
   }

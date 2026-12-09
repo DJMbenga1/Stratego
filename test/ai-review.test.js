@@ -75,18 +75,20 @@ test('a master\'s shuffle: the plan\'s roles and bait hold only on the type they
   assert.equal(AI.planHolds({ roles: { a: 'sentinel' } }, { id: 'a', type: 'warlord' }), true);
 });
 
-test('the end card names only answers that could act: disguises alone are not answered (no doubted face), the Shaft only with their Volume beside water', () => {
-  // Disguises alone: a face from the start that the marks trust.
+test('the end card names only answers that could act: disguises only while a face from the start stands, the Shaft only with their Volume beside water', () => {
+  // Disguises: a face from the start, which the horrors' own marks doubt (AI.faceDoubt), so the face answer acts.
   const s = K.position(
-    [{ type: 'runner', r: 2, c: 2 }, { type: 'banner', r: 5, c: 5 }, { type: 'mine', r: 5, c: 4 }, { type: 'sapper', r: 4, c: 3, moved: true }],
+    [{ type: 'runner', r: 2, c: 2 }, { type: 'banner', r: 5, c: 5 }, { type: 'mine', r: 5, c: 4 }, { type: 'sapper', r: 4, c: 3, moved: true }, { type: 'captain', r: 5, c: 2 }],
     [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 5 }, { type: 'mine', r: 0, c: 4 }, { type: 'runner', r: 1, c: 0 }],
     { turn: 6, mods: { player: { masks: 1 } } });
+  const plain = Engine.viewFor(s, 'enemy');
+  assert.ok(!AI.answersHeld(plain, 'player').includes('masks'), 'no face worn: not held');
   const face = at(s, 2, 2);
   face.mask = 'captain';
   const v = Engine.viewFor(s, 'enemy');
   assert.ok(AI.answersHeld(v, 'player').includes('masks'), 'held');
-  assert.ok(!AI.answersActing(v, 'player').includes('masks'), 'but not answered: nothing doubts the face');
-  // Under the Wreckers’ False Light the face is doubted, and both face answers act.
+  assert.ok(AI.answersActing(v, 'player').includes('masks'), 'and answered: their marks doubt the face');
+  // Under the Wreckers’ False Light the face is doubted by Deduce itself, and both face answers act.
   s.mods.player.falseColors = 1;
   const v2 = Engine.viewFor(s, 'enemy');
   const acting = AI.answersActing(v2, 'player');
@@ -104,7 +106,7 @@ test('the end card names only answers that could act: disguises alone are not an
   };
   assert.equal(shaft([]), false, 'no water beside their Volume');
   assert.equal(shaft([[0, 2]]), true, 'water beside it');
-  // In a fight: Burglars' disguises alone are never written into the plan's answers.
+  // In a fight: Burglars' disguises are written into the plan's answers only while one of their faces from the start stands.
   let fights = 0;
   for (const seed of [1, 2, 3, 4]) {
     const run = K.fightRun(seed, { floor: 3, start: 'burglars' });
@@ -112,13 +114,72 @@ test('the end card names only answers that could act: disguises alone are not an
     const g = run.fight.game;
     if (!(Engine.copies(g.mods.player, 'masks') > 0) || g.mods.player.falseColors) continue;
     fights++;
+    const worn = g.pieces.some(p => p.owner === 'player' && p.mask);
     for (let i = 0; i < 30 && g.phase === 'battle'; i++) {
       if (g.turn === 'player') Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(seed * 7 + i) }));
       else Run.enemyMove(run);
     }
-    assert.ok(!(g.aiPlan.answered || []).includes('masks'), `seed ${seed}: ${JSON.stringify(g.aiPlan.answered)}`);
+    if (!worn) assert.ok(!(g.aiPlan.answered || []).includes('masks'), `seed ${seed}: ${JSON.stringify(g.aiPlan.answered)}`);
   }
   assert.ok(fights >= 1, 'a Burglars fight with disguises');
+});
+
+test('a face from the start that a disguise may wear: the horrors\' marks doubt it, your pencil marks (Deduce) trust it', () => {
+  const Deduce = require('../js/deduce.js');
+  // Your runner at (2,2) wears your captain's face; your captain hides at (5,2).
+  const make = (mods, faceOn) => {
+    const s = K.position(
+      [{ type: 'runner', r: 2, c: 2 }, { type: 'banner', r: 5, c: 5 }, { type: 'mine', r: 5, c: 4 }, { type: 'sapper', r: 4, c: 3 }, { type: 'captain', r: 5, c: 2 }],
+      [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 5 }, { type: 'mine', r: 0, c: 4 }, { type: 'runner', r: 1, c: 0 }],
+      { turn: 6, mods: { player: mods } });
+    if (faceOn) at(s, 2, 2).mask = 'captain';
+    return s;
+  };
+  const sum = probs => Object.values(probs).reduce((a, x) => a + x, 0);
+  // One free disguise and one face: a lie with chance DISGUISE.use.
+  const s = make({ masks: 1 }, true), v = Engine.viewFor(s, 'enemy'), face = at(s, 2, 2), cap = at(s, 5, 2);
+  const b = AI.beliefs(v), d = Deduce.ofView(v);
+  assert.ok(d.pieces[face.id].known, 'Deduce trusts the face');
+  assert.ok(b.pieces[face.id].doubted, 'the horrors doubt it');
+  assert.ok(Math.abs(b.pieces[face.id].probs.captain - (1 - AI.DISGUISE.use)) < 1e-9, JSON.stringify(b.pieces[face.id].probs));
+  assert.ok((b.pieces[face.id].probs.runner || 0) > 0 && (b.pieces[face.id].probs.banner || 0) > 0, 'any other kind under it');
+  assert.ok((b.pieces[cap.id].probs.captain || 0) > 0 && !(d.pieces[cap.id].probs.captain > 0), 'the real captain may be a hidden piece');
+  for (const id in b.pieces) assert.ok(Math.abs(sum(b.pieces[id].probs) - 1) < 1e-9, id);
+  assert.equal(b.remaining.captain, 1);
+  assert.ok(Math.abs(Deduce.distOf(b, v.pieces.find(p => p.id === face.id)).captain - (1 - AI.DISGUISE.use)) < 1e-9, 'distOf reads the doubt');
+  // Your own view is not touched: your marks of the horrors are Deduce's.
+  const vp = Engine.viewFor(s, 'player');
+  assert.deepEqual(AI.beliefs(vp), Deduce.ofView(vp));
+  // No disguises held: the face is trusted.
+  const v0 = Engine.viewFor(make({}, true), 'enemy');
+  assert.ok(AI.beliefs(v0).pieces[face.id].known);
+  // The Leaf of the Forty-first Volume shows one of yours true at the start (here your trap): a lone face is its, never
+  // a disguise; beside a worn one, the one lie is shared between the two faces.
+  const leaf = make({ masks: 1, exposeOne: 1 }, false), trap = at(leaf, 5, 4);
+  const vl = Engine.viewFor(leaf, 'enemy');
+  assert.ok(trap.revealed && AI.beliefs(vl).pieces[trap.id].known, 'the Leaf\'s face alone');
+  const vl2 = Engine.viewFor(make({ masks: 1, exposeOne: 1 }, true), 'enemy'), bl = AI.beliefs(vl2);
+  assert.ok(bl.pieces[face.id].doubted && bl.pieces[trap.id].doubted);
+  assert.ok(Math.abs(bl.pieces[face.id].probs.captain - (1 - AI.DISGUISE.use / 2)) < 1e-9, JSON.stringify(bl.pieces[face.id].probs));
+  // The evidence first: your Volume wears your 7's face while your real 7 walks. Trusting the face leaves one still
+  // piece for your Volume and your trap, so Deduce drops every move's evidence; the horrors' marks keep the moves and
+  // read the face as the lie it must be.
+  const ev = K.position(
+    [{ type: 'banner', r: 5, c: 0 }, { type: 'mine', r: 5, c: 1 }, { type: 'warlord', r: 4, c: 3, moved: true }, { type: 'runner', r: 4, c: 5, moved: true }],
+    [{ type: 'captain', r: 1, c: 2 }, { type: 'banner', r: 0, c: 5 }, { type: 'mine', r: 0, c: 4 }, { type: 'runner', r: 1, c: 0 }],
+    { turn: 6, mods: { player: { masks: 1 } } });
+  const vol0 = at(ev, 5, 0);
+  vol0.mask = 'warlord';
+  const ve = Engine.viewFor(ev, 'enemy'), de = Deduce.ofView(ve), be = AI.beliefs(ve);
+  assert.ok(de.dropped.includes('moved') && de.pieces[vol0.id].known, 'your marks keep the face and lose the moves');
+  assert.deepEqual(be.dropped, [], 'theirs keep every move');
+  assert.ok(be.pieces[vol0.id].doubted && !(be.pieces[vol0.id].probs.warlord > 0), JSON.stringify(be.pieces[vol0.id].probs));
+  assert.ok(Math.abs(be.pieces[vol0.id].probs.banner - 0.5) < 1e-9 && !(be.pieces[at(ev, 4, 3).id].probs.banner > 0), 'the walker is no Volume');
+  // A face of the Volume is never doubted (only the Wreckers\' False Light may wear it, and Deduce doubts those).
+  const sv = make({ masks: 1 }, false);
+  const vol = at(sv, 5, 5);
+  vol.revealed = true; vol.seen = 'start';
+  assert.ok(AI.beliefs(Engine.viewFor(sv, 'enemy')).pieces[vol.id].known);
 });
 
 test('the search\'s volume gate reads public facts only: two games that differ only in where their Volume hides open it alike', () => {

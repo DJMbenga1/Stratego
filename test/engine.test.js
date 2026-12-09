@@ -292,10 +292,13 @@ test('disguises: shown to the enemy as a false rank, broken by the truth', () =>
   assert.equal(seen.type, 'warlord');
   assert.equal(seen.revealed, true);
   assert.equal('mask' in seen, false);
-  // The enemy's deduction now believes the real Warlord is something else.
+  // The pencil marks (Deduce) now believe the real Warlord is something else.
   const realW = s.pieces.find(p => p.owner === 'player' && p.type === 'warlord');
-  const b = AI.beliefs(v);
+  const b = Deduce.ofView(v);
   assert.ok(!b.pieces[realW.id].cands.includes('warlord'));
+  // The horrors' own marks doubt the face, as your free disguise allows (AI.faceDoubt): the real Warlord may be it.
+  const hb = AI.beliefs(v);
+  assert.ok(hb.pieces[runner.id].doubted && hb.pieces[realW.id].cands.includes('warlord'));
   // Revealing the real Warlord exposes the fake one by count.
   realW.revealed = true;
   Engine.startBattle(s);

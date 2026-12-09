@@ -426,9 +426,14 @@ test('tactical swap: a run of swaps is worth more each time (the margin, and as 
   // Bot measurement (7 Dec 2026): each half of a swap is scored as a step by that piece, so a term that follows a piece
   // (the hunter's step) paid a swap of two pieces that could stand for each other, and the next turn the other was the
   // hunter and paid it back: 7 fights in 432 with more than 10 swaps of theirs (23 at most), 57 to 110 rounds.
-  let swaps = 0, refused = 0, checked = 0, backs = 0;
+  // The first eight fights always; the rest only until a swap has been refused (the horrors' own play decides how often
+  // they swap: valuing their 1 more, 9 Dec 2026, left the first eight with one swap).
+  let swaps = 0, refused = 0, checked = 0, backs = 0, fought = 0;
   for (const [start, seed, exp] of [['grandarmy', 3, { swap: true }], ['burglars', 3, { swap: true, coord: true }], ['kennel', 3, { swap: true, coord: true }], ['works', 9, { swap: true }],
-    ['works', 2, { swap: true }], ['kennel', 4, { swap: true, coord: true }], ['order', 5, Kit.ALL], ['grandarmy', 6, Kit.ALL]]) {
+    ['works', 2, { swap: true }], ['kennel', 4, { swap: true, coord: true }], ['order', 5, Kit.ALL], ['grandarmy', 6, Kit.ALL],
+    ['works', 3, { swap: true }], ['grandarmy', 4, { swap: true }], ['burglars', 5, { swap: true, coord: true }], ['order', 7, Kit.ALL],
+    ['works', 5, { swap: true }], ['kennel', 6, { swap: true, coord: true }], ['grandarmy', 8, Kit.ALL], ['works', 7, { swap: true }]]) {
+    if (fought++ >= 8 && swaps > 0 && refused > 0 && checked > 50 && backs > 0) break;
     const run = labFight({ start, act: 3, combat: exp, army: 'moderate' }, seed, 0);
     const g = run.fight.game, pick = seededPlayer(seed), profile = Run.aiProfile(run);
     const mine = [];

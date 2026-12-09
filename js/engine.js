@@ -774,7 +774,7 @@
   }
   /* One move of a horror, played on the player's turn: the turn does not pass and their turn is not spent. */
   function seizeList(s, side) {
-    const o = opponent(side), out = [];
+    const o = opponent(side), out = [], was = s.seizeGen;
     s.seizeGen = true;
     try {
       for (const mv of legalMoves(s, o)) {
@@ -784,7 +784,7 @@
         if (q && q.type === 'banner' && q.owner === o) continue;
         out.push({ by: p.id, r: mv.r, c: mv.c });
       }
-    } finally { s.seizeGen = false; }
+    } finally { if (was === undefined) delete s.seizeGen; else s.seizeGen = false; }   // a view leaves the fight as it found it
     return out;
   }
   function playSeized(s, side, move) {
@@ -4373,7 +4373,33 @@
     }
     return out;
   };
+  /* While a screen is drawn (viewsHeld), each side's view of a fight is built once and shared: drawing the fight reads
+   * a view dozens of times (every action's check builds one) and never changes the fight. A view is only read; with
+   * FD_CHECK_VIEWS set (the tests can), the fight and each shared view are fingerprinted when first read and again when
+   * the drawing ends, which must find them the same (no reader wrote to a view, nothing changed the fight). */
+  let VIEWS = null;
+  function viewsHeld(fn) {
+    if (VIEWS) return fn();
+    VIEWS = new Map();
+    try { return fn(); } finally {
+      const held = VIEWS;
+      VIEWS = null;
+      if (checkViews()) for (const [st, m] of held) {
+        if (m.print !== viewPrint(st)) throw new Error('The fight changed while a screen was drawn from its shared views');
+        for (const sd of ['player', 'enemy']) if (m[sd] && m[sd + 'Print'] !== viewPrint(m[sd])) throw new Error('A shared view of the fight was written to while a screen was drawn (' + sd + ')');
+      }
+    }
+  }
+  const checkViews = () => typeof globalThis !== 'undefined' && !!globalThis.FD_CHECK_VIEWS;
+  const viewPrint = o => { try { return JSON.stringify(o); } catch (e) { return String(Math.random()); } };
   function viewFor(s, side) {
+    if (!VIEWS) return makeView(s, side);
+    let m = VIEWS.get(s);
+    if (!m) { VIEWS.set(s, m = {}); if (checkViews()) m.print = viewPrint(s); }
+    if (!m[side]) { m[side] = makeView(s, side); if (checkViews()) m[side + 'Print'] = viewPrint(m[side]); }
+    return m[side];
+  }
+  function makeView(s, side) {
     const facts = {}, factWhy = {};
     for (const id in (s.facts && s.facts[side]) || {}) facts[id] = s.facts[side][id].slice();
     for (const id in (s.factWhy && s.factWhy[side]) || {}) factWhy[id] = s.factWhy[side][id].map(w => Object.assign({ rule: w.rule, out: w.out.slice() }, w.cmp ? { cmp: Object.assign({}, w.cmp) } : {}));
@@ -4523,7 +4549,7 @@
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
     pieceAt, byId, hasQuirk, hideable, freeMasks, faceLimit, placeArmy, swapInZone, canSwapInZone, middleDeploy, checkMaskContradictions, masksUsed, masksOwed, canMask, maskRoom, setMask, startBattle, canForward, useForward, sleightPieces, canSleight, sleight, raiseOne, fightQuirks, fightOpts,
     mindHigh, mindLow, mindLucid, mindShaken, floodSanity, floodHigh, floodLucid, poolAt, addPool, spreadPools, pileOnto, peelUnder, canPile, pieceMods, burrowPair, burrowPairs, mouthJoined, edgeWall, mouthOpen, mouthName, borrowPiece, seizeList, playSeized, longestTrain, trainOk, breakTrain, dragTrain,
-    backSquareNear, canReveal, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, falterNow, supportDirs, strongroomed, STRONGROOM_TRAPS, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
+    backSquareNear, canReveal, isEngine, rests, orderOf, STEAM_FULL, steamCap, heldNow, heldDown, falterNow, supportDirs, strongroomed, STRONGROOM_TRAPS, guardPost, movesFor, legalMoves, pinOf, reachOf, doubleMovers, combat, outcome, resolve, moverCount, applyMove, viewFor, viewsHeld, VIEW_PUBLIC, VIEW_OWN, VIEW_TOP, reveal, eyesLook, callOne, mendOne, lampSweep, followOne,
     makeRng, squareName, nextRand, shuffleHidden, openingCount, armyLoss, halfArmy, wakeLeft, wakeNeed, wakeUp, WAKE_WHEN, WAKE_BURSTS, wireBetween, wireAnchors, wireLinks, wireCells, wireHit,
     // Combat rules (docs/COMBAT.md): the hook registry and helpers.
     COMBAT_HOOKS, combatOn, supported, knownMover, forwardRow, forwardSquare, FORWARD_MAX, swapStep, stepFaceBreaks,

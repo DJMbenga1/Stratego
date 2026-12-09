@@ -5249,7 +5249,8 @@
     return g.pieces.filter(p => p.owner === 'player').map(p => {
       const seen = view.pieces.find(x => x.id === p.id);
       let top = null, prob = 0;
-      if (seen.revealed && seen.type) { top = seen.type; prob = 1; }
+      // A face from the start that their marks doubt (a disguise may wear it: AI.faceDoubt) reads from the marks.
+      if (seen.revealed && seen.type && !(b.pieces[p.id] && b.pieces[p.id].doubted)) { top = seen.type; prob = 1; }
       else if (b.pieces[p.id]) for (const [t, pr] of Object.entries(b.pieces[p.id].probs)) if (pr > prob) { top = t; prob = pr; }
       return { id: p.id, unit: p.unit, type: p.type, alive: p.alive, believed: top, prob, masked: !!p.mask, fooled: !!top && top !== p.type && prob >= 0.5 };
     });
