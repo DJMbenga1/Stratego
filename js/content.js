@@ -1201,7 +1201,7 @@
       links: { with: ['breakthrough'], against: [] } },
     peoples_army: { name: 'The Ropewalk Petition', lore: 'A petition from the men of Ropewalk Lane asking to serve, signed with more marks than names.', icon: 'r_peoples_army', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['swarm', 'flank'], mods: { peoplesArmy: 1 },
-      text: 'For every three 1s and 2s of yours that start on the board, one free step onto an empty square, once a fight.',
+      text: 'Each fight, one free step onto an empty square for every three 1s and 2s of yours that start on the board.',
       stack: { kind: 'add', line: n => `The Ropewalk Petition x${n}: ${n} free steps for every three 1s and 2s.` },
       works: 'Low-ranked formations and mobile infantry.', against: 'Lineups heavy on officers.',
       links: { with: ['u:runner', 'u:assassin'], against: [] } },
