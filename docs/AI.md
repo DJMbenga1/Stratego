@@ -471,7 +471,13 @@ by how far it raises or lowers them. Two moves of one piece of yours count where
 Hobnailed Boots with a Forward! left, the Fallen Officer’s Sword's avengers, and under two actions a turn any extra move
 that goes to a different piece, which may then take the turn's second action too (`extraTwice`: a Forward! left, the
 Parade Mace, the Relay Baton, the Regimental Fife, the Rearguard’s Flask while you field six pieces that may move or
-fewer):
+fewer). A relic among these gives it every turn, so the race and the keeper read a raider's arrival as half its walk
+(`arrive`: k moves in k/2 turns, looking twice as far), where a Forward! spent once is a turn less (9 Dec 2026: under
+the two actions your 4 took the Relay Baton's maneuver beside a horror each turn and struck with the turn's own,
+walking to the Volume in six turns while their 6 came back a turn late). The general threat model reads the same
+relics, Forward! aside (any piece of yours two squares off, an empty square between, may step and strike), and the
+Skirmishers' Side Drum for your 1s and 2s alone (`drumTwice`); counting a Forward! left there made the horrors too
+cautious on every first turn (Floor II 35 → 47 of 80 your wins) and was dropped:
 - lethal: a piece that can strike it this turn (beside it, down a clear line, or with two moves of one piece);
 - the approach: one that can arrive next turn on a square it strikes from (beside it, or a line it can run), where no
   mover of theirs beside that square beats or trades it and none beside the line can block it; with two moves, a step

@@ -30,6 +30,41 @@ A Stratego-style roguelike set under Wrenhaven (the owner's other game, whose ho
 - **Controls:** full mouse and keyboard (every button shows its key; Fight rules is T; the expedition wheel turns on the arrow keys or A/D, Enter sets out; party action is Q; Steel is E; Trade is I, with Feint on V; Survey is Y; Fortify (Engineer’s Kit) is J; the Missing Courier’s Dispatch is U; Stand down (an extra move a stacked count gave) is X; Stay (the Storming Ladder’s step) is Z; Pass (a side that can only make pinned attacks) is B; Seize (the Asylum, under half sanity) is H; Buy (the Burglars) is S; at placement the Runner’s Field Notes’ picks are U and the Masonry Lens’ switch E; Burrow (the Dig) is L and Couple (the Works) is C; coach Got it is O).
 - **Layout and pieces (owner, 30 Nov 2026):** the map and the board are the biggest thing on screen (`body.fit`: the board is the largest square the window leaves; in a fight the board sits between your army column (left) and the horrors' (right), as tall as the board; on phones the armies become strips above and below the board). **(1 Dec 2026)** The owner had the fight screen's right-hand column removed (Inspect, the Ranks box, Field notes): above the board there is only one bar (the fight's name and turn, the latest event with the hint under it, the action buttons, and a master's twists and doctrine as its last row), then the coach and the deployment trays when they apply. Everything Inspect used to say is on the details cards, including what an attack by the selected piece would do (`attackTip`); on a touch screen a tap on a piece shows its card. Pieces are never shown by a personal name, only role and rank (`C.label`); `u.name` still exists in saves but no screen or message uses it. The party is its own **Army tab** (key P, Esc back). Pointing at or focusing a piece, a piece in an army column, a party piece or an offer shows a details card (`tipHtml` in `ui.js`); a hidden horror's card shows only what you have learned of it (facts and pencil marks), and a grey (not found) chip in their column stands for its kind only, never a square (`hiddenKindTip`). The UI iterates `Engine.TYPES`/`INFO` for ranks, never a fixed list.
 
+## The horrors against your extra actions (9 Dec 2026, after the two actions)
+
+The relic pass on main (every extra action a maneuver or a tactical action, no once-a-turn limits; docs/ACTION_ECONOMY.md
+section 15) was merged and measured: Floor II fight batches, the bot handed relics (`batch.js --mode fight --cfg
+'{"relics":[...]}'`), fights matched by seed. js/ai.js only; the horrors' own extra moves are unchanged.
+
+- **What the relics do to the fights** (your wins, mean turns): none 35 of 80 (44%), 14.1; the Relay Baton alone 30 of
+  40 (75%), 9.4; the Regimental Fife alone 20 of 40 (50%); the Skirmishers' Side Drum alone 22 of 40 (55%); the Baton
+  and the Fife 33 of 40 (83%), 8.2; all three 59 of 80 (74%), 4.6, seven fights won on your first turn and 17 by your
+  second. The Baton gives a maneuver after every move of a 2, 3 or 4, so each turn a piece steps beside a horror and
+  strikes with the turn's own action (seed 11: your 4 walked through their 3s to the Volume in six turns). The three
+  together chain, each move they give setting off the next (seed 13: one turn of 32 moves, the whole army across the
+  board and the Volume taken before the horrors moved; Node stops a turn at 40 moves, `Engine.SIM_GUARD`, a browser
+  never). **For the owner:** no decision of the horrors answers a turn of thirty moves (their Floor II army has no
+  traps and their own extra moves stay capped), so three common relics decide Floor II; whether that is the build the
+  owner wants, or the chain should stop somewhere (a move a relic gave setting off no other relic, say), is the
+  owner's call, and nothing of the relics was changed here.
+- **Two moves of one piece, in the general threat model** (js/ai.js `extraTwice`, `drumTwice`): the Volume guard read
+  the relics that give your piece an extra action before the turn's own (the Baton, the Fife, the Parade Mace, the
+  Rearguard's Flask), but the threat every move weighs did not: a horror two squares from your piece, an empty square
+  between, was safe from it. It now reads them (Forward! aside), and the Side Drum for your 1s and 2s alone. With no
+  relic it plays the same (24 fights, none changed); the Baton alone 30 → 29 of 40, the Drum alone 22 → 19, all three
+  59 → 62 of 80.
+- **Every turn, not once** (VG `arrive`): the race and the keeper counted two moves of one piece as a turn less, which a
+  Forward! is; a relic gives it every turn, so a raider k moves off now arrives in k/2 turns, read twice as far. The
+  Baton alone 30 → 28 of 40, the Baton and the Fife 33 → 29, all three 59 → 62 of 80 (with the first: neither helps
+  against the chain).
+- **Kept though within the noise**, both: each closes a hole a player would find and repeat (a piece stepping and
+  striking every turn), and neither changes a fight with none of these relics.
+- **Tried and dropped:** counting a Forward! left in the general threat model: the horrors turned cautious on every
+  first turn, Floor II 35 → 47 of 80 your wins (16 fights flipped to you, 4 to them).
+- **Tests:** test/ai-endgame.test.js, two: a step two squares from your piece is priced with the Baton (any piece) and
+  the Drum (a 1 or 2 only), never under the classic rules; with the Baton their 7 comes back to answer a raider six
+  moves from the way in.
+
 ## The horrors look ahead from Floor II (9 Dec 2026, last)
 The owner: "The rules of AI changed while you were working, continue to improve the AI. It should be challenging to
 beat the AI, requiring player strategy." Probe and Exploitation left the base rules that day (the horrors keep them

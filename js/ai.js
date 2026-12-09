@@ -1168,15 +1168,22 @@
 
     // The opponent's pieces that may move twice in its next turn by public rules (the Hobnailed Boots with a Forward!
     // left; the Fallen Officer’s Sword’s avengers): from two squares off, by an empty square between, they step and strike.
-    const dbl = Engine.doubleMovers ? Engine.doubleMovers(view, opp) : { all: false, ids: [] };
+    // Combat rules (coord): a public relic that gives another piece of theirs an extra action after an ordinary move, or
+    // begins their turn with one (extraTwice, Forward! aside), lets that piece take the turn's own action after it, so
+    // any piece of theirs may step and strike; the Skirmishers' Side Drum lets their 1s and 2s alone (lowTwo).
+    const dbl0 = Engine.doubleMovers ? Engine.doubleMovers(view, opp) : { all: false, ids: [] };
+    const dbl = !dbl0.all && extraTwice(view, opp, oppAlive, true) ? Object.assign({}, dbl0, { all: true }) : dbl0;
+    const lowTwo = !dbl.all && drumTwice(view, opp);
     // The Fallen Officer’s Sword chain (docs/STACKING.md 7.8) lets its avenger make dbl.times moves: from further off, it walks to an
     // empty square beside the target with the moves before its last, and strikes (a reach by steps, lakes and pieces
     // aside, from the view alone).
     const times = dbl.times || 2;
+    const ownTwo = q => dbl.all || dbl.ids.indexOf(q.id) >= 0;
     const twoSteps = (q, r, c) => {
-      if (!(dbl.all || dbl.ids.indexOf(q.id) >= 0)) return false;
+      const own = ownTwo(q);
+      if (!own && !lowTwo) return false;
       const d = Math.abs(q.r - r) + Math.abs(q.c - c);
-      if (d > 2 && (dbl.all || d > times)) return false;
+      if (d > 2 && (dbl.all || !own || d > times)) return false;
       for (const [dr, dc] of Engine.DIRS) {
         const mr = (d === 2 ? q.r : r) + dr, mc = (d === 2 ? q.c : c) + dc;
         const near = d === 2 ? Math.abs(mr - r) + Math.abs(mc - c) === 1 : Math.abs(mr - q.r) + Math.abs(mc - q.c) <= times - 1;
@@ -1229,8 +1236,10 @@
             if (block && block.owner === opp && block.id !== ignoreId) vault = dist(block).mine || 0;
           }
         }
-        // A step and then the attack: every mover can, so it counts as one square's reach.
-        if (d >= 2 && twoSteps(q, r, c)) reach = 1;
+        // A step and then the attack: every mover can, so it counts as one square's reach (only their 1s and 2s, where
+        // the Side Drum alone gives it: low).
+        let low = false;
+        if (d >= 2 && twoSteps(q, r, c)) { low = reach !== 1 && !ownTwo(q); reach = 1; }
         // Combat rules (coord): a line another piece of theirs may step out of first.
         if (coordOpp && !reach && !vault && d >= 2 && (q.r === r || q.c === c)) { opened = opener(q.r, q.c, r, c); if (opened > 0) reach = d; }
         if (!reach && !vault) continue;
@@ -1241,6 +1250,7 @@
           // Beyond one square: a runner, or a kind the other side's public rules let step that far (the pack's
           // dogs, Soft Shoes' 1s: Engine.stepReach).
           if (reach > 1 && reachOpp(oppMods, ty) < reach) continue;
+          if (low && !LOW_KIND(ty) && !(d === 1 || ((q.r === r || q.c === c) && clearLine(q.r, q.c, r, c) && reachOpp(oppMods, ty) >= d))) continue;
           if (restsOpp(q, ty)) continue;
           const weight = dq[ty] * (reach ? 1 : vault) * opened;
           const res = code(q, p, ty, p.type, null, at, ignoreId);
@@ -1545,6 +1555,9 @@
     const VG = P && CR && myBanner && on('guard') ? (() => {
       const fwdLeft = extraTwice(view, opp, oppAlive);
       const twice = q => dbl.all || fwdLeft || dbl.ids.indexOf(q.id) >= 0;
+      // A relic that gives it every turn (extraTwice, Forward! aside): a raider k moves off arrives in k/2 turns, not k-1.
+      const every = extraTwice(view, opp, oppAlive, true);
+      const arrive = (w, two) => (every ? Math.ceil(w / 2) : w - two);
       const V = myBanner, cols = view.cols, vi = V.r * cols + V.c;
       // Combat rules (the Shifting Shelves): the shelving that opens as my turn ends is open when they move.
       const opening = shelvesOpening(view, me);
@@ -1552,7 +1565,7 @@
       const adjV2 = [];
       for (const [dr, dc] of Engine.DIRS) { const r = V.r + dr, c = V.c + dc; if (Engine.inBounds(view, r, c) && !lakeV(r, c)) adjV2.push([r, c]); }
       const kv = Math.max(VGUARD.kMin, Kv);
-      return { V, cols, vi, adjV2, twice, lakeV, W: VOLUME_WORTH * kv, per: null, L0: 0 };
+      return { V, cols, vi, adjV2, twice, every, arrive, lakeV, W: VOLUME_WORTH * kv, per: null, L0: 0 };
     })() : null;
     // The fight's outcome code by the two pieces and their kinds, where they stand (the Volume's terms ask it often, and
     // a square or two off changes only a supporter's count: weighed from where the pieces stand now).
@@ -1808,10 +1821,10 @@
         const out = { q, cls: [] };
         for (let k = 0; k < 2; k++) {
           if (cls[k].m <= 0) continue;
-          const w = walk(qs, 1, k ? far : 1, VGUARD.depth + two);
+          const w = walk(qs, 1, k ? far : 1, VG.every ? 2 * VGUARD.depth : VGUARD.depth + two);
           const ent = [];
           for (const e of entries) {
-            const A = w[e] - two;
+            const A = VG.arrive(w[e], two);
             if (w[e] >= INF || A < 2 || A > VGUARD.depth) continue;
             // The chance it takes what stands there (mine: by my own knowledge of it).
             const o = grid[e];
@@ -1898,7 +1911,7 @@
         for (const ty in dq) if (dq[ty] > tm) { tm = dq[ty]; top = ty; }
         if (!top || !INFO[top].mover || tm < VGUARD.known || restsOpp(q, top)) continue;
         const two = VG.twice(q) ? 1 : 0, reach = reachOpp(oppMods, top);
-        const w = RACE.walk(q.r * cols + q.c, 1, reach, horizon + two);
+        const w = RACE.walk(q.r * cols + q.c, 1, reach, VG.every ? 2 * horizon : horizon + two);
         let tR = INF;
         const ways = [];
         for (const e of entries) {
@@ -1907,8 +1920,9 @@
           const o = grid[e];
           if (o && o.owner === me && vgCode(q, o, top, o.type) !== 0) continue;
           // Each way in with the turn it arrives there.
-          ways.push({ e, A: w[e] - two, wt: Math.pow(VGUARD.keepDecay, Math.max(0, w[e] - two - 2)) });
-          tR = Math.min(tR, w[e] - two);
+          const A = VG.arrive(w[e], two);
+          ways.push({ e, A, wt: Math.pow(VGUARD.keepDecay, Math.max(0, A - 2)) });
+          tR = Math.min(tR, A);
         }
         if (tR > horizon) continue;
         const savers = RACE.defenders.filter(g => { const x = vgCode(g, q, g.type, top); return x === 0 || x === 2 || x === 3; });
@@ -2255,12 +2269,14 @@
         let reach = 0;
         if (d === 1) reach = 1;
         else if ((q.r === r || q.c === c) && lineOpen(q.r, q.c)) reach = d;
-        if (d >= 2 && twoSteps(q, r, c)) reach = 1;
+        let low = false;
+        if (d >= 2 && twoSteps(q, r, c)) { low = reach !== 1 && !ownTwo(q); if (low && reach > 1) low = 'line'; reach = 1; }
         if (!reach) continue;
         const dq = dist(q);
         let pr = 0;
         for (const ty in dq) {
           if (!INFO[ty].mover || (reach > 1 && reachOpp(oppMods, ty) < reach) || restsOpp(q, ty)) continue;
+          if (low && !LOW_KIND(ty) && !(low === 'line' && reachOpp(oppMods, ty) >= d)) continue;
           const res = code(q, p, ty, p.type, null, at, ignoreId);
           if (res === 0 || res === 2 || res === 3) pr += dq[ty];
         }
@@ -4181,10 +4197,10 @@
    * the Relay Baton, after a 2, 3 or 4; the Regimental Fife, to a piece beside the mover), or begin the turn with one
    * (the Rearguard’s Flask, while the side fields six movers or fewer: counted only when its pieces that may move are
    * six or fewer). `alive`: the side's pieces on the board, as the caller has them. */
-  function extraTwice(view, side, alive) {
+  function extraTwice(view, side, alive, relicsOnly) {
     const m = (view.mods && view.mods[side]) || {};
     if (!m.coord) return false;
-    if (Engine.ACTIONS && Engine.ACTIONS.forward && (Engine.usesLeft(view, side, 'forward') || 0) > 0) return true;
+    if (!relicsOnly && Engine.ACTIONS && Engine.ACTIONS.forward && (Engine.usesLeft(view, side, 'forward') || 0) > 0) return true;
     const held = id => Engine.copies(m, id) > 0;
     if (held('paradeMace') || held('relayBaton') || held('regimentalFife')) return true;
     if (held('rearguardFlask') && alive) {
@@ -4194,6 +4210,13 @@
     }
     return false;
   }
+  /* The Skirmishers' Side Drum (coord): when a 1 or 2 of the side moves, another 1 or 2 gets a tactical action, and may
+   * take the turn's own after it: its 1s and 2s may move twice. */
+  function drumTwice(view, side) {
+    const m = (view.mods && view.mods[side]) || {};
+    return !!m.coord && Engine.copies(m, 'skirmishDrum') > 0;
+  }
+  const LOW_KIND = ty => { const r = INFO[ty] && INFO[ty].rank; return r === 1 || r === 2; };
   function shieldMoves(s, side) {
     const om = (s.mods && s.mods[Engine.opponent(side)]) || {};
     // The Hobnailed Boots with a Forward!: one piece may make the march's two moves and the turn's own.
