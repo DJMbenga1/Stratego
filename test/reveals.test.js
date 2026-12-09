@@ -186,7 +186,7 @@ test('The Missing Courier’s Dispatch: a runner that falls readies, for its sid
   const g = fired(ev2, 'lastDispatch')[0];
   assert.equal(g.data.kind, 'dispatch');
   assert.equal(C.firedKind(g), 'reveal');
-  assert.equal(C.firedText(g, 'player', s), 'The Missing Courier’s Dispatch: your fallen Terrier’s word shows the Hive on e5.');
+  assert.equal(C.firedText(g, 'player', s), 'The Missing Courier’s Dispatch: your fallen Terrier’s word reveals the Hive on e5.');
   assert.equal(s.turn, 'player', 'free of the turn');
   assert.equal(s.memo.player.lastDispatch, undefined, 'spent');
   assert.equal(Engine.canAction(s, 'player', 'dispatch'), false);
