@@ -5945,7 +5945,7 @@
   // The reward screens of the engine rework: a descent's, under the revised reward economy.
   const tacticRewards = run => flagOn(run, 'rewardEconomy') && run.mode === 'run';
   const takeSilver = run => {
-    if (run.pending?.draft || run.pending?.mixedReward) return 0;
+    if (run.pending?.draft || run.pending?.mixedReward || run.pending?.passOnly) return 0;
     const amount = C.TAKE_SILVER[Math.max(1, Math.min(C.TAKE_SILVER.length, run.act || 1)) - 1];
     return run.pending?.victorySpoils ? Math.floor(amount / 2) : amount;
   };
@@ -6177,6 +6177,51 @@
       if (pid && C.RELICS[pid].rarity === 'rare') out.push({ kind: 'relic', id: pid, lane: 'relic', patron: true });
     }
     return out;
+  }
+  /* The set-out choice (the owner, 9 Dec 2026; docs/ENGINE_REWORK.md 7.1): as a descent begins, before Floor I's first
+   * room, one of a rare piece, a rare tactic and a rare relic, never a legendary, each drawn with the expedition's
+   * affinity and only from cards the Register has opened. It comes on top of the expedition's army, relic and tactic.
+   * Drawn on dice of its own (the run's stream is put back after the draw and after the taking), so the map's and the
+   * fights' dice are the same whichever card is taken. A single fight has none, and neither have the classic rules. */
+  const SETOUT_SEED = run => (Engine.hashOf(run.rngState0, 'set out') >>> 0) || 1;
+  function aside(run, fn) {
+    const keep = run.rngState;
+    run.rngState = (Engine.hashOf(SETOUT_SEED(run), run.setOutRolls = (run.setOutRolls || 0) + 1) >>> 0) || 1;
+    try { return fn(); } finally { run.rngState = keep; }
+  }
+  // The rare piece: a recruit of the expedition's that moves, carrying a rare ability (the recruit draft's rare grade).
+  function setOutPiece(run) {
+    if (recruitBlocked(run)) return null;
+    const w = {};
+    for (const [t, v] of Object.entries(C.RECRUIT_WEIGHTS[1] || {})) if (INFO[t] && INFO[t].mover && rankFits(run, t)) w[t] = v;
+    if (!Object.keys(w).length) return null;
+    const card = unitOffers(run, 1, 0, w)[0];
+    const q = rollAbility(run, card.type, card.quirks, 3, 3);
+    if (!q) return null;
+    card.quirks.push(q);
+    return longFirmPrice(run, Object.assign(card, { rarity: 'rare', lane: 'recruit' }));
+  }
+  function setOutOptions(run) {
+    return aside(run, () => {
+      const out = [];
+      const piece = setOutPiece(run);
+      if (piece) out.push(piece);
+      const tid = tacticDraw(run, { rarity: 'rare', affinity: true });
+      if (tid) out.push({ kind: 'tactic', id: tid, lane: 'tactic' });
+      const rid = relicDraw(run, 'setout', { rarity: 'rare', affinity: true });
+      if (rid && C.RELICS[rid].rarity !== 'legendary') out.push({ kind: 'relic', id: rid, lane: 'relic' });
+      return out;
+    });
+  }
+  // Deal the set-out choice to a descent that has not had it (js/ui.js startRun; the playbot's descents). True when it waits.
+  function setOut(run) {
+    if (!run || run.mode !== 'run' || !tacticRewards(run) || run.setOut || run.stats?.fights) return false;
+    run.setOut = 1;
+    const options = setOutOptions(run);
+    if (!options.length) return false;
+    run.screen = 'reward';
+    run.pending = { options, setOut: true, passOnly: true };
+    return true;
   }
   /* The revised reward economy (the flag rewardEconomy, docs/REWARD_ECONOMY.md): the relic choice after a victory's
    * reward, shown as its own screen (pending.spoils: take one card, or half the silver). An ordinary fight deals none
@@ -6446,7 +6491,8 @@
       // A relic card's choice past the first (the Beetle Drawer): another copy of a relic held, instead.
       const collect = card.kind === 'relic' && !card.choices && sub ? collectList(run, card.id)[sub - 1] : null;
       if (card.kind === 'relic' && !card.choices && sub && !collect) return null;
-      text = takeOffer(run, collect ? { kind: 'relic', id: collect, lane: 'relic' } : choiceOf(card, sub));
+      const take = () => takeOffer(run, collect ? { kind: 'relic', id: collect, lane: 'relic' } : choiceOf(card, sub));
+      text = pend.setOut ? aside(run, take) : take();
       if (!text) return null;
     }
     // A draft's spoils, and under the revised reward economy an elite's or a master's relic choice: their own screen.
@@ -7436,7 +7482,7 @@
     setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainAvailable, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets, riteForm, storedForm, riteDraft, giveRite,
-    VERSION, MIN_VERSION, OLD_SAVE, startOf, groundChoices, chooseGround, buyoffPrice: buyoff, rankFits, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, planRooms, taleDue, taleWhy, TWICE_TOLD, thinVeil, afterReward, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveTactic, tacticDraw, tacticOpen, tacticCount, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, ordinaryOptions, pieceCard, tacticPair, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, startOf, groundChoices, chooseGround, buyoffPrice: buyoff, rankFits, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, planRooms, taleDue, taleWhy, TWICE_TOLD, thinVeil, afterReward, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveTactic, tacticDraw, tacticOpen, tacticCount, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, ordinaryOptions, pieceCard, tacticPair, setOut, setOutOptions, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, tollParts, readingRoom, readingDraw, mutationRecipients, mutationPrice, changedCost, boonsOf, boonChoices, claimBoon, declineBoon, anatomyScan, inLineup, canEditLineup, editLineup, previewGame,

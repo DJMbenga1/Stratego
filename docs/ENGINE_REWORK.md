@@ -351,6 +351,14 @@ extra special: they come from masters, legendary pity on Floor III and the rares
   same whichever card is taken.
 - A single fight has no set-out choice; it isn't a descent.
 
+**Built (phase 3, 10 Dec 2026).** `Run.setOut(run)`, called as the game starts a descent (`js/ui.js` startRun) and by the
+playbot's descents, deals the screen "Setting out" (`pending.setOut`): a recruit that moves carrying a rare ability
+(`rarity: 'rare'`, never a named specialist), a rare tactic (`Run.tacticDraw`) and a rare relic (`Run.relicDraw` with
+`rarity: 'rare'`), each with affinity, falling to a lower rarity only where no rare is open. Take one; the screen has no
+Pass. Every draw and the taking run on dice of their own (the run's stream is put aside and put back), so the map, the
+masters and every later draw are the same whichever card is taken; a descent is dealt it once (`run.setOut`), never
+after a fight, a single fight or the classic rules. Tested in `test/set-out.test.js`.
+
 ### 7.2 After a fight
 
 | Fight | The screen | You take |

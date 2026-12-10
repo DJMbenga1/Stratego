@@ -555,6 +555,8 @@ function playDescent(seed, kind, cfg) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 2654435761 >>> 0);
   const run = Run.newRun(Object.assign({ seed, start: (cfg && cfg.start) || 'library', flags: cfg && cfg.flags }, terrorOpts(cfg)));
+  // The set-out choice (docs/ENGINE_REWORK.md 7.1), as the game deals it when a descent begins.
+  Run.setOut(run);
   horrorsCfg(run, cfg);
   const out = { seed, kind, cfg: player.cfg, party: run.startId, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], offers: [], dismissals: [], ms: Date.now() };
   let floorSeen = 0, steps = 0;
@@ -591,7 +593,7 @@ function playDescent(seed, kind, cfg) {
       // A pick is an index, or { i, sub } for one choice on a card (pass 4); null takes the silver.
       const pick = player.choices.reward(run, rng, out);
       const i = pick == null ? null : typeof pick === 'object' ? pick.i : pick, sub = pick && typeof pick === 'object' ? pick.sub : null;
-      const screen = run.pending.quartermaster ? 'quartermaster' : run.pending.draft ? (run.pending.boss ? 'draft-master' : run.pending.elite ? 'draft-elite' : 'draft') : run.pending.boss ? 'reward-master' : run.pending.elite ? 'reward-elite' : 'reward';
+      const screen = run.pending.setOut ? 'set-out' : run.pending.quartermaster ? 'quartermaster' : run.pending.draft ? (run.pending.boss ? 'draft-master' : run.pending.elite ? 'draft-elite' : 'draft') : run.pending.boss ? 'reward-master' : run.pending.elite ? 'reward-elite' : 'reward';
       out.offers.push(Object.assign({ screen, ...(run.pending.mixedReward ? { mixedReward: true } : {}), ...(run.pending.ordinary ? { ordinary: true } : {}), floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub }, out.worth ? { worth: out.worth } : {}));
       delete out.worth;
       const selected = i == null ? null : Run.choiceOf(run.pending.options[i], sub);

@@ -344,6 +344,8 @@
     meta.terrors[startId] = { won: row.won, pick: n, carried: row.carried };
     delete meta.terrorNote;
     run = Run.newRun({ start: startId, terror: n, first: !meta.runs, variant: variantPicked(startId), unlocks: ALL_ACCESSIONS_OPEN ? 'all' : Object.assign({}, meta.accessions) });
+    // The set-out choice (docs/ENGINE_REWORK.md 7.1): a rare piece, tactic or relic, before Floor I's first room.
+    Run.setOut(run);
     page = 'run'; ui = fresh(); modal = null; tab = 'game';
     meta.runs++; saveMeta();
     SND.play('sting-set-out');
@@ -6835,7 +6837,7 @@
     const p = run.pending;
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
-    const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.passOnly ? 'Take it, or pass.' : p.draft ? 'Recruit one piece or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
+    const head = p.setOut ? ['Setting out', 'Take one card.'] : p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.passOnly ? 'Take it, or pass.' : p.draft ? 'Recruit one piece or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
       p.options.some(o => o.lane === 'drill') ? 'Recruit one piece or train a member of your expedition.' : 'Recruit one piece.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : p.ordinary ? ['Victory reward', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
     // What an elite or a master gave at once (docs/ENGINE_REWORK.md 7.2): two tactics, shown under the first screen.
     const gifted = (p.gifted || []).filter(id => C.TACTICS[id]);
@@ -6845,7 +6847,7 @@
       ${p.victorySpoils && ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section><div class="spoils">
       ${dismissedNote()}<div class="cards">${cards}</div>${giftHtml}
       ${admissionCards()}
-      <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${p.draft || p.mixedReward || p.passOnly ? 'Pass' : `${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver`}</button>${dismissBtn()}</div></div>`;
+      ${p.setOut ? '' : `<div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${p.draft || p.mixedReward || p.passOnly ? 'Pass' : `${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver`}</button>${dismissBtn()}</div>`}</div>`;
   }
   /* The stair after a master (docs/ROGUELIKE.md 6): take 2 of 4 who came down after you (3 of 5 from Floor V), or
    * spend one pick on the lesson. */
@@ -7388,6 +7390,7 @@
           <li><b>Bluffing</b>: the horrors know only what you have shown them. A disguise shows them a false rank until that piece fights.</li></ul>
         <h3>Your army</h3>
         <ul><li>Every fight opens at <b>Arrange</b>: choose who takes the field, place them on your two rows, then <b>Start fight</b> (F). Each expedition fields its own number of pieces; the rest wait on the bench.</li>
+          <li>As a descent sets out, take one: a rare piece, a rare tactic or a rare relic.</li>
           <li>After a won fight, take one: a relic, a piece (a recruit, or once your field is full, training for one of yours) or two tactics. Elite fights and masters give all of it. Training teaches an <b>ability</b> or a rank: an ability is a rule printed on one piece; point at its name for what it does.</li>
           <li>Your roster has no limit, and a piece may hold any number of abilities.</li></ul>
         <h3>Relics</h3>
