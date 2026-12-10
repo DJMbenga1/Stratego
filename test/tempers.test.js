@@ -58,8 +58,11 @@ test('ordinary fights draw their temperament by the floor and the skill, on the 
   };
   const f1 = draw(1, 'fight', 80);
   assert.deepEqual(Object.keys(f1).sort(), ['hungry', 'patient'], `Floor I fights (skill 0): ${JSON.stringify(f1)}`);
+  // Floor I's elites play at its fights' skill (docs/combat-results/BALANCE.md); Floor II's fights are skill 1.
   const e1 = draw(1, 'elite', 80);
-  assert.ok(!e1.cunning && e1.searching > 0, `Floor I elites (skill 1): ${JSON.stringify(e1)}`);
+  assert.deepEqual(Object.keys(e1).sort(), ['hungry', 'patient'], `Floor I elites (skill 0): ${JSON.stringify(e1)}`);
+  const f2 = draw(2, 'fight', 80);
+  assert.ok(!f2.cunning && f2.searching > 0, `Floor II fights (skill 1): ${JSON.stringify(f2)}`);
   const f4 = draw(4, 'fight', 300);
   for (const t of Object.keys(C.TEMPERS)) assert.ok(f4[t] >= 10, `Floor IV fights: ${JSON.stringify(f4)}`);
   // The memo: the two used last are drawn ×TEMPER_MEMO.

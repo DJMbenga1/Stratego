@@ -181,7 +181,8 @@ test('the setups draw on the fight\'s seed: the run\'s stream is the same whatev
 test('C.AI_SKILL: the ladder by floor and kind, rows that only sharpen, a master at or above its floor\'s fights', () => {
   for (let act = 1; act <= 6; act++) {
     const f = C.aiSkillOf(act, 'fight'), e = C.aiSkillOf(act, 'elite'), b = C.aiSkillOf(act, 'boss');
-    assert.equal(f, act - 1); assert.equal(e, f + 1); assert.equal(b, f + 2);
+    // Floor I's elites play as its fights and its master a step above (docs/combat-results/BALANCE.md); below, one and two.
+    assert.equal(f, act - 1); assert.equal(e, f + (act === 1 ? 0 : 1)); assert.equal(b, f + (act === 1 ? 1 : 2));
     if (act > 1) assert.ok(f >= C.aiSkillOf(act - 1, 'fight'));
   }
   assert.equal(C.aiSkillOf(6, 'boss', 9), 9, 'the clamp holds');

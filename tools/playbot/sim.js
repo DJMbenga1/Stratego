@@ -566,7 +566,9 @@ function playDescent(seed, kind, cfg) {
   horrorsCfg(run, cfg);
   const out = { seed, kind, cfg: player.cfg, party: run.startId, fights: [], floorStarts: [], nodes: [], events: [], rewards: [], shop: [], offers: [], dismissals: [], ms: Date.now() };
   let floorSeen = 0, steps = 0;
-  while (run.screen !== 'over' && steps++ < 4000) {
+  // cfg.lastFloor (bot-only): stop once the descent leaves that floor, to measure the first floors alone (docs/combat-results/BALANCE.md).
+  const last = cfg && cfg.lastFloor;
+  while (run.screen !== 'over' && !(last && run.act > last) && steps++ < 4000) {
     if (run.act !== floorSeen && run.screen === 'map') {
       floorSeen = run.act;
       out.floorStarts.push({ floor: run.act, sanity: run.sanity, max: run.maxSanity, mind: Run.mindOf(run), army: run.army.length, movers: run.army.filter(u => INFO[u.type].mover).length, silver: run.silver, relics: run.relics.slice(), tactics: (run.tactics || []).slice() });
@@ -682,7 +684,8 @@ function playDescent(seed, kind, cfg) {
   }
   out.sanity = Object.assign({ reading: 0 }, out.sanity, { innNights: run.innNights || 0, haunts: run.haunts || 0 });
   out.ms = Date.now() - out.ms;
-  out.result = { won: run.over && run.over.won, reason: run.over ? run.over.reason : 'stuck', floor: run.over ? run.over.act : run.act };
+  out.result = last && !run.over && run.act > last ? { won: true, reason: 'lastFloor', floor: last }
+    : { won: run.over && run.over.won, reason: run.over ? run.over.reason : 'stuck', floor: run.over ? run.over.act : run.act };
   // The draw's cadence (pass 4): rares and legendaries dealt over the descent, and where the rare pity stood.
   out.draw = { legends: (run.legendsOffered || []).slice(), pity: run.pity ? run.pity.rare : 0 };
   out.final = { relics: run.relics.slice(), tactics: (run.tactics || []).slice(), army: run.army.map(u => u.type), sanity: run.sanity, silver: run.silver, stats: run.stats };

@@ -3099,8 +3099,8 @@
     { act: 6, name: 'The Warm Silt', text: 'Somewhere close, a clock you once owned strikes the half. The town is very near.', core: 'warlord sapper runner seer seer' },
   ];
   const ELITES = [
-    { act: 1, name: 'The Curator’s Desk', text: 'A tall figure turns the leaf of a book it is not holding, and raises its head to you.', core: 'captain colonel sapper runner assassin' },
-    { act: 1, name: 'The Locked Case', text: 'Behind the glass, a lead casket crusted with barnacle. Something very large stands guard.', core: 'warlord major sapper runner mine' },
+    { act: 1, name: 'The Curator’s Desk', text: 'A tall figure turns the leaf of a book it is not holding, and raises its head to you.', core: 'colonel major sapper runner assassin' },
+    { act: 1, name: 'The Locked Case', text: 'Behind the glass, a lead casket crusted with barnacle. Something very large stands guard.', core: 'warlord sapper runner mine mine' },
     { act: 2, name: 'The Binder’s Bench', text: 'Work left half done, on leather finer in the grain than any calf.', core: 'captain sapper sapper runner mine' },
     { act: 2, name: 'The Order Book', text: 'One volume a year, since 1801, for delivery at a high tide.', core: 'colonel sapper seer assassin assassin' },
     { act: 3, name: 'The Choir Stalls', text: '"Sing with us," says a voice you know, through a throat full of water.', core: 'captain sapper runner martyr martyr' },
@@ -3124,7 +3124,7 @@
     curator: { act: 1, name: 'The Tall Curator', sprite: 'b_curator', doctrine: { formation: true },
       wake: { when: { kind: 'armyHalf' }, burst: 'shuffle', twists: [{ kind: 'shuffle', every: 4 }] },
       text: 'It keeps every shelf in order, and its book is walled in with Counterfeits. Bring an Antiquarian, who knows a forgery.',
-      army: () => ({ captain: 1, major: 1, sapper: 1, runner: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
+      army: () => ({ captain: 1, sapper: 1, runner: 1, assassin: 1, mine: 2, banner: 1 }), wall: true },
     restorer: { act: 2, name: 'The Restorer', sprite: 'b_restorer', doctrine: { captainTies: true },
       wake: { when: { kind: 'armyHalf' }, burst: 'mend', twists: [{ kind: 'mend', every: 3 }] },
       text: 'A brass thing that mends what breaks, and sews its own up first.',
@@ -3157,7 +3157,7 @@
     watchman: { act: 1, name: 'The Watchman', sprite: 'b_watchman', alt: true, doctrine: { anyWithdraw: 2 },
       wake: { when: { kind: 'armyHalf' }, burst: 'lamp', twists: [{ kind: 'lamp', every: 3 }] },
       text: 'It keeps the stacks at night with a lamp on a pole, and it remembers where everything was.',
-      army: () => ({ warlord: 1, major: 1, sapper: 1, runner: 2, seer: 1, assassin: 1, mine: 1, banner: 1 }) },
+      army: () => ({ warlord: 1, sapper: 1, runner: 1, seer: 1, assassin: 1, mine: 1, banner: 1 }) },
     lodger: { act: 2, name: 'The Lodger', sprite: 'b_lodger', alt: true, doctrine: { extraWithdraw: 1 },
       wake: { when: { kind: 'armyHalf' }, burst: 'mend', twists: [{ kind: 'shuffle', every: 4 }, { kind: 'mend', every: 6 }] },
       text: 'It has taken a room over the bindery and will not be put out. Its book is walled in with Counterfeits, and it moves your things about.',
@@ -3520,7 +3520,7 @@
     ['colonel sapper runner seer assassin mine', 'warlord major runner seer assassin martyr mine', 'captain colonel sapper runner seer assassin mine mine'],
   ];
   const ELITE_DETACHMENTS = [
-    ['sapper mine', 'seer sapper mine', 'runner sapper mine mine'],
+    ['mine', 'sapper mine', 'seer mine'],
     ['sapper seer mine', 'major sapper runner mine mine', 'colonel sapper runner assassin mine mine'],
     ['sapper runner martyr mine mine', 'major seer sapper assassin martyr mine', 'captain sapper runner martyr mine mine mine'],
     ['major sapper runner seer assassin mine', 'colonel sapper seer martyr mine mine', 'warlord major sapper runner assassin mine mine'],
@@ -5207,7 +5207,9 @@
    * move's score), the layers on (docs/AI.md 2.1) and the layer numbers. Rows 0-9 are built (the moths pass, P3, made
    * 0-2; sound play, P5, the rest); each row's layers hold the row before's, and its temperature never rises. Words are
    * rules-first and name no number. A quick fight (a preset) plays AI_QUICK. */
-  const AI_FLOOR = [0, 1, 2, 3, 4, 5], AI_KIND = { fight: 0, elite: 1, boss: 2 }, AI_QUICK = 4;
+  // Floor I's elites play as its fights, and its master one step above them (phase 7 of docs/ENGINE_REWORK.md;
+  // docs/combat-results/BALANCE.md: a step sharper there ended three descents in five on Floor I).
+  const AI_FLOOR = [0, 1, 2, 3, 4, 5], AI_KIND = { fight: 0, elite: 1, boss: 2 }, AI_KIND_FIRST = { fight: 0, elite: 0, boss: 1 }, AI_QUICK = 4;
   const L0 = ['base', 'moth', 'guardFlat', 'setup', 'temper'], L1 = L0.concat(['guard', 'hunt']), L2 = L1.concat(['seven', 'clock', 'twists', 'answers']),
     L3 = L2.concat(['bluff', 'memory']), L4 = L3.concat(['endgame']);
   // search: the look-ahead (docs/AI.md 3.11, js/search.js, pass P7). when: what makes it run ('attacks': an attack in
@@ -5346,7 +5348,7 @@
       line: 'Their book stood walled in by traps.' },
   };
   function aiSkillOf(act, kind, bonus) {
-    const k = AI_FLOOR[Math.max(0, Math.min(AI_FLOOR.length - 1, (act || 1) - 1))] + (AI_KIND[kind] || 0) + (bonus || 0);
+    const k = AI_FLOOR[Math.max(0, Math.min(AI_FLOOR.length - 1, (act || 1) - 1))] + (((act || 1) <= 1 ? AI_KIND_FIRST : AI_KIND)[kind] || 0) + (bonus || 0);
     return Math.max(0, Math.min(9, k));
   }
   /* The profile the AI plays (js/ai.js and js/search.js read only this object, never C): the row for the skill, an
@@ -5559,7 +5561,9 @@
   }
   /* The floor card's line (docs/AI.md 4): how its ordinary fights play, and that elites and the master play sharper. */
   function aiFloorSay(act) {
-    return `How they play here. ${aiSay(aiSkillOf(act, 'fight'))} Elites play a step sharper, the master two steps.`;
+    const f = aiSkillOf(act, 'fight'), e = aiSkillOf(act, 'elite') - f, b = aiSkillOf(act, 'boss') - f;
+    const steps = n => (n === 1 ? 'a step' : 'two steps');
+    return `How they play here. ${aiSay(f)} ${e ? `Elites play ${steps(e)} sharper, the master ${steps(b)}.` : `Elites play the same, the master ${steps(b)} sharper.`}`;
   }
 
   /* ---------- The accessions register (docs/ACCESSIONS.md; docs/UNLOCKS_AUDIT.md 4) ----------
@@ -5678,7 +5682,7 @@
     enemyArmy, swellArmy, STARTS, RECRUIT_WEIGHTS, RECRUIT_ROOMS, EVENTS, TIER_NAME, FIRED, RULE_NAMES, firedText,
     ORDEALS, ORDEAL_GROUPS, ORDEAL_EXCLUDE, ORDEAL_TERRORS, turnedWords, ordealLine, ordealState, ordealLines, bossText, GIVE_WAY, rankWords,
     TERRORS, TERROR, TERROR_RESERVES, HELD_LEVERS, FLOOR_ROWS,
-    AI_SKILL, AI_FLOOR, AI_KIND, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
+    AI_SKILL, AI_FLOOR, AI_KIND, AI_KIND_FIRST, AI_QUICK, AI_MASTER_SAY, HORROR_LAYOUTS, aiSkillOf, aiProfileOf, aiSay, aiFloorSay,
     TEMPERS, TEMPER_MEMO, TEMPER_MIRROR, MIRROR, TEMPER_PHASE, ANSWER_LINES, temperSay,
     INTENT_CLUES, INTENT_WHERE, clueLine,   // Combat rules: intention clues
     GRAT_WORDS, accoladeLines,   // Combat rules: gratification

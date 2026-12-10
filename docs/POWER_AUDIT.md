@@ -11,7 +11,7 @@ section 3); "convertible" a rank that could become an action, not built.
 | Dimension | Relics | Abilities | Mutations | Rites |
 | --- | --- | --- | --- | --- |
 | printed rank | 30 | 0 | 0 | 0 |
-| effective strength | 5 | 56 | 9 | 16 |
+| effective strength | 5 | 57 | 10 | 17 |
 | horizontal development | 0 | 0 | 0 | 0 |
 | army size | 13 | 2 | 1 | 0 |
 | action generation | 21 | 26 | 2 | 4 |
@@ -296,6 +296,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Joined Flesh | effective strength | – | preserve | – |  |
 | The Long Arm | mobility | army size | preserve | – |  |
 | The Many Mouths | information | survivability | preserve | – |  |
+| The Many Names | effective strength | – | preserve | – |  |
 | The Mirrored Flesh | effective strength | – | preserve | – |  |
 | The Returned | action generation | survivability | preserve | `theReturned` |  |
 | The Second Arm | effective strength | – | preserve | – |  |
@@ -339,6 +340,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Joined Flesh | effective strength | – | preserve | – |  |
 | The Long Arm | mobility | army size | preserve | – |  |
 | The Many Mouths | information | survivability | preserve | – |  |
+| The Many Names | effective strength | – | preserve | – |  |
 | The Mirrored Flesh | effective strength | – | preserve | – |  |
 | The Second Arm | effective strength | – | preserve | – |  |
 | The Taken Mantle | information | – | preserve | – |  |
@@ -357,6 +359,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Cleared Aisle | battlefield control | – | preserve | – |  |
 | The Climber’s Rope | information | – | preserve | – |  |
 | The Drawn Blade | action generation | – | preserve | `riteActions` |  |
+| The Echoed Order | effective strength | – | preserve | – |  |
 | The Empty Grave | survivability | – | preserve | – |  |
 | The Final Offering | effective strength | – | preserve | – |  |
 | The Hastened Step | action generation | – | preserve | `riteActions` |  |
