@@ -623,6 +623,26 @@ builds hold these as `tactics:`; the README counts 286 relics and (with section 
 action relics are tactics now") and `test/tactics.test.js` (each converted card in the grammar, its grants from a
 tactic).
 
+### 9.7 The audit (phase 5a, 10 Dec 2026)
+
+Every relic has its verdict in **docs/RELIC_AUDIT.md**, written by `node tools/relic-audit.js` from
+`tools/relic-lab/audit.js`, which the Relic Lab also reads (each card shows "Audit: ...", and the Review filter lists
+the relics by verdict). Of 286: 91 kept, 41 reworked, 61 merged into another, 84 retired, and 9 that are never on the
+screens (the provisions, the Dig's artefacts, the start relic); and the seven new relics of section 9.4. That leaves 139
+on the screens: 96 any expedition may draw, 35 the expeditions' own (three to eight each), 10 evolutions. A descent's draw
+holds about 100, the 80 to 100 of decision 5 counted from the player's side. None is common: 35 uncommon, 69 rare, 35
+legendary.
+
+What goes: the flat trickles of silver and sanity (they merge into Inspector Hale's Reward, at the owner's +5 a horror,
+and the Dissection Notebook, at a sanity a horror); the lessons behind a narrow win (into the Oilcloth Will, a lesson for
+every fall); the once-a-fight versions of a rule another relic has whole (the Foolscap Pact under the Cannon-Bronze
+Star, four reserve relics into the Post's Reserve Roll with no limit a fight); counts too rare to plan around; and the
+commons, each made an uncommon or merged. Every expedition keeps three to eight of its own. Two cards go to the owner
+(section "Asked" of that page): the Dissection Notebook and the Steel Gorget.
+
+Built in two parts: **5b** retires and merges (no new rule: a merge either sums the merged relics' rules, or gives the
+holder the relic it went into) and changes the numbers and rarities; **5c** builds the new rules and the new relics.
+
 ## 10. The occult: the world of exceptions
 
 ### 10.1 Three verbs
@@ -763,7 +783,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **2. Tactics** (built) | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
 | **3. Rewards and shops** (built) | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** (built: section 9.6, and section 4.5's tactics) | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
-| **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
+| **5. The relic audit** (5a decided: section 9.7, docs/RELIC_AUDIT.md) | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
 | **6. Drill and the occult** | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
 

@@ -43,3 +43,10 @@ in `tools/relic-lab/rounds.js` as `Lab.ASKED` (`{ card id: 'the question' }`): t
 ("Claude asks: ...") and the Review filter "Claude is unsure of its power" lists them. The Kind filter "Tactics" shows
 the tactics (cards of their own since phase 2 of the engine rework, docs/ENGINE_REWORK.md). The first questions (10 Dec
 2026) are three of the expeditions' starting tactics: Orderlies, Open the Throttle and Slip Away.
+
+## The relic audit
+
+Phase 5 of the engine rework (docs/ENGINE_REWORK.md section 9.7): Claude's verdict on every relic, keep, rework, merge
+or retire, is in `tools/relic-lab/audit.js` (`Lab.AUDIT`, and the new relics in `Lab.NEW`). The lab prints it on each
+card ("Audit: Rework. ... The card: ...") and the Review filter lists the relics by verdict; `node tools/relic-audit.js`
+writes the same verdicts as docs/RELIC_AUDIT.md. The owner can overrule any of them in a round like the others.

@@ -85,5 +85,8 @@
     // Phase 4 of the engine rework (10 Dec 2026): two of the builds' new tactics fire seldom in bot fights.
     hem_in: 'The engine build’s new tactic (the draft’s Pincer). The bots never plan a flank, so it fired once in six fights. Too weak, or right for a player who hems horrors in on purpose?',
     stand_fast: 'The champion build’s new tactic, a common. The horrors seldom attack your highest rank (once in five fights). Too weak, or should it give more when it does?',
+    // Phase 5, the relic audit (10 Dec 2026; docs/RELIC_AUDIT.md): two cards whose power rests on a first guess.
+    notes_dissection: 'The Order’s sanity relic, at the sanity measure’s first guess (1 a horror destroyed, 1 more a horror identified: about 10 a fight). Six sanity trickles merge into it. Too much, or right for a relic taken instead of a piece?',
+    steel_gorget: 'A new uncommon for the champion: your 7 is never destroyed by a 1 striking first. Is taking away the one counter to your 7 worth more than a piece, or too little for a relic?',
   };
 })(typeof self !== 'undefined' ? self : this);

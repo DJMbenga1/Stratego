@@ -160,13 +160,23 @@
 <script src="../../js/art-icons.js"></script>
 <script src="../../js/art-wrenhaven.js"></script>
 <script src="rounds.js"></script>
+<script src="audit.js"></script>
 <script>
 (function () {
   'use strict';
   const C = FD.Content, Engine = FD.Engine, S = FD.Sprites, Lab = window.RelicLab || {};
   // The base rules are the game's own (ui.js does the same): every revised relic reads its revised text.
   if (C.applyRevisions) C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
-  const ROUNDS = Lab.ROUNDS || {}, ASKED = Lab.ASKED || {};
+  const ROUNDS = Lab.ROUNDS || {}, ASKED = Lab.ASKED || {}, AUDIT = Lab.AUDIT || {};
+  // The relic audit (audit.js, docs/RELIC_AUDIT.md): Claude's verdict on each relic, and the card a rework becomes.
+  const VERDICT = { keep: 'Keep', rework: 'Rework', merge: 'Merge', retire: 'Retire', shelf: 'Not on the screens' };
+  function auditHtml(id) {
+    const a = AUDIT[id]; if (!a) return '';
+    const [v, why, more] = a, m = more || {};
+    const into = m.into ? ` into ${esc((R[m.into] || {}).name || m.into)}` : '';
+    const card = m.text ? `<br>The card: ${esc(m.text)}${m.rarity && m.rarity !== R[id].rarity ? ` (${esc(RAR_NAME[m.rarity] || m.rarity)})` : ''}` : '';
+    return `<p class="said">Audit: ${VERDICT[v] || esc(v)}${into}. ${esc(why || '')}${card}</p>`;
+  }
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const store = {
@@ -255,7 +265,7 @@
     const said = rd ? `<p class="said">Round ${rd.round || 1}: you said ${esc(rd.said || '')}${rd.done ? '. Done: ' + esc(rd.done) : ''}</p>` : '';
     // A card Claude is unsure of (rounds.js ASKED; the owner, 9 Dec 2026: send only those whose power is in doubt).
     const ask = ASKED[id] ? `<p class="said">Claude asks: ${esc(ASKED[id])}</p>` : '';
-    return `<div class="st">${out.join('')}</div>${said}${ask}`;
+    return `<div class="st">${out.join('')}</div>${said}${ask}${auditHtml(id)}`;
   }
   function fbHtml(id) {
     const r = R[id], v = reviews[id] || {};
@@ -306,7 +316,7 @@
   const filt = Object.assign({ q: '', rarity: '', party: '', kind: '', status: '', sort: 'rarity' }, store.get('reliclab.filters', {}));
   const KINDS = [['', 'Every kind'], ['drawn', 'Drawn as rewards'], ['moves', 'Gives moves'], ['combo', 'Combo relics'], ['sealed', 'Sealed in the Register'],
     ['needs', 'Offered only on a condition'], ['evolution', 'Evolutions'], ['artefact', 'The Dig’s artefacts'], ['provision', 'Provisions'], ['start', 'Starting relics'], ['curse', 'Cursed'], ['tactic', 'Tactics (not relics: cards of their own)']];
-  const STATUSES = [['', 'Every relic'], ['todo', 'Not reviewed'], ['done', 'Reviewed'], ['ask', 'Asks a change'], ['ok', 'All good'], ['changed', 'Changed since your review'], ['round', 'Changed after your feedback'], ['asked', 'Claude is unsure of its power']];
+  const STATUSES = [['', 'Every relic'], ['todo', 'Not reviewed'], ['done', 'Reviewed'], ['ask', 'Asks a change'], ['ok', 'All good'], ['changed', 'Changed since your review'], ['round', 'Changed after your feedback'], ['asked', 'Claude is unsure of its power'], ['a-keep', 'Audit: keep'], ['a-rework', 'Audit: rework'], ['a-merge', 'Audit: merge'], ['a-retire', 'Audit: retire']];
   const SORTS = [['rarity', 'Rarity, then name'], ['name', 'Name'], ['party', 'Expedition'], ['price', 'Trader’s price']];
   const plain = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'");
   function matches(id) {
@@ -331,6 +341,7 @@
     if (filt.status === 'changed' && !changedSince(id)) return false;
     if (filt.status === 'round' && !ROUNDS[id]) return false;
     if (filt.status === 'asked' && !ASKED[id]) return false;
+    if (/^a-/.test(filt.status) && !(AUDIT[id] && AUDIT[id][0] === filt.status.slice(2))) return false;
     return true;
   }
   const byName = (a, b) => R[a].name.replace(/^The /, '').localeCompare(R[b].name.replace(/^The /, ''));
