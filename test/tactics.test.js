@@ -14,6 +14,12 @@ const Run = require('../js/run.js');
 
 const IDS = Object.keys(C.TACTICS);
 const BUILDS = ['engine', 'champion', 'swarm', 'fortress', 'assassin', 'occultist'];
+// The action relics that became tactics in phase 4, and the grant a side mod's rule gives where its name differs.
+const CONVERTED = ['second_muster', 'watchmans_chalk', 'spearhead', 'killing_field', 'officers_guard', 'red_catalogue', 'last_will',
+  'perfect_reading', 'blood_on_bayonet', 'generals_whistle', 'the_opening', 'peoples_army', 'officers_commission', 'fourth_regiment',
+  'vengeance', 'breakthrough', 'chain_of_command', 'travelling_snare', 'unbroken_line', 'locksmiths_hand', 'common_man',
+  'generals_last_order', 'living_perimeter', 'moving_fortress', 'perfect_specimen', 'reapers_ledger'];
+const GRANT_OF = { bloodOnBayonet: 'bayonet' };
 
 test('every tactic: a prerequisite and an action in the grammar, a flag of its own, a grant from a tactic, a stack line', () => {
   assert.ok(IDS.length >= 16);
@@ -27,12 +33,23 @@ test('every tactic: a prerequisite and an action in the grammar, a flag of its o
     assert.ok(C.TACTIC_RARITIES.includes(T.rarity), id);
     assert.ok(BUILDS.includes(T.build), id);
     assert.ok(T.lore && T.icon && T.name, id);
-    assert.equal(T.mods[T.flag], 1, id);
-    assert.equal(Engine.XFLAGS[T.flag].group, 'combo', id);
-    assert.equal(Engine.XFLAGS[T.flag].tactic, id, id);
-    assert.equal(Engine.GRANT_SOURCES[T.flag].origin, 'tactic', id);
+    if (T.flag && Engine.XFLAGS[T.flag] && Engine.XFLAGS[T.flag].group === 'combo') {
+      assert.equal(T.mods[T.flag], 1, id);
+      assert.equal(Engine.XFLAGS[T.flag].tactic, id, id);
+      assert.equal(Engine.GRANT_SOURCES[T.flag].origin, 'tactic', id);
+      assert.ok(C.FIRED[T.flag], id + ' has a report line');
+    } else {
+      // A relic that became a tactic (phase 4, docs/ENGINE_REWORK.md section 4): its rules read its
+      // side mod, a base rule or a catalog flag, and every action it grants comes from a tactic.
+      assert.ok(CONVERTED.includes(id), id + ' is a combo tactic or a converted relic');
+      const mods = Object.keys(T.mods);
+      assert.ok(mods.length && mods.every(k => T.mods[k] === 1), id);
+      if (T.flag) assert.equal(Engine.XFLAGS[T.flag].group, 'catalog', id);
+      const grants = mods.map(k => GRANT_OF[k] || k).filter(k => Engine.GRANT_SOURCES[k]);
+      for (const g of grants) assert.equal(Engine.GRANT_SOURCES[g].origin, 'tactic', id + ': ' + g);
+      if (id !== 'officers_commission') assert.ok(grants.length, id + ' grants an action');
+    }
     assert.ok(/x3: /.test(T.stack.line(3)) && T.stack.line(3).startsWith(T.name), id);
-    assert.ok(C.FIRED[T.flag], id + ' has a report line');
     // No tactic reads sanity, a state of mind or a rite (docs/ENGINE_REWORK.md section 10.4).
     assert.ok(!/sanity|lucid|shaken|broken|rite/i.test(T.text), id);
   }

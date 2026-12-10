@@ -76,25 +76,23 @@ test('the relic icons are drawn for every combo relic', () => {
   for (const id of COMBOS) assert.ok(src.indexOf(`r_${id}: [`) >= 0, id);
 });
 
-test('the draw weighs an action relic up: C.ACTION_WEIGHT, and the older action relics come from Floor I', () => {
-  assert.ok(C.ACTION_WEIGHT >= 2);
-  // The older action relics that waited for Floor III come at once now (none waits but the mutated Perfect Specimen).
-  for (const id of ['spearhead', 'killing_field', 'officers_guard', 'last_will', 'blood_on_bayonet', 'fourth_regiment', 'the_opening', 'ruthless_pursuit',
-    'generals_whistle', 'red_catalogue', 'funeral_bell', 'peoples_army', 'funeral_procession', 'other_voice', 'perfect_reading'])
-    assert.ok(C.RELICS[id].action && !C.RELICS[id].floorMin, id);
-  // Over many Floor I draws an action relic comes up more often than its share of the pool.
-  const run = Run.newRun({ seed: 11, start: 'grandarmy' });
-  const pool = Run.relicPool(run, 'common');
-  const share = pool.filter(id => C.RELICS[id].action).length / pool.length;
-  let hits = 0, n = 0;
-  for (let i = 0; i < 400; i++) {
-    const r = Run.newRun({ seed: 100 + i, start: 'grandarmy' });
-    const id = Run.relicDraw(r, 'event', { rarity: 'common' });
-    if (!id) continue;
-    n++;
-    if (C.RELICS[id].action) hits++;
-  }
-  assert.ok(hits / n > share + 0.08, `action relics drawn ${(hits / n).toFixed(2)} against a pool share of ${share.toFixed(2)}`);
+test('the action relics are tactics now (docs/ENGINE_REWORK.md 9.1): the draw weighs no relic up, and the older ones come from Floor I', () => {
+  // C.ACTION_WEIGHT is retired with phase 4: an action comes on a tactic card of its own.
+  assert.equal(C.ACTION_WEIGHT, undefined);
+  assert.equal(Engine.XFLAGS.actionDraw, undefined);
+  // The older action relics that waited for Floor III come at once, as tactics (none waits but the mutated Perfect Specimen).
+  for (const id of ['spearhead', 'killing_field', 'officers_guard', 'last_will', 'blood_on_bayonet', 'fourth_regiment', 'the_opening',
+    'generals_whistle', 'red_catalogue', 'peoples_army', 'perfect_reading'])
+    assert.ok(C.TACTICS[id] && !C.RELICS[id] && !C.TACTICS[id].floorMin, id);
+  assert.equal(C.TACTICS.perfect_specimen.floorMin, 3);
+  // A relic that merged went into a tactic already in the kit.
+  assert.deepEqual(C.MERGED_RELICS, { empty_cartridge_box: 'last_will', funeral_procession: 'last_will', ruthless_pursuit: 'seconds_card', surveyors_compass: 'into_gallery' });
+  // The few relics that still act are the exceptions: the two legendaries, the evolutions, a march you call, and the
+  // relics that pay or cost sanity.
+  assert.deepEqual(Object.keys(C.RELICS).filter(id => C.RELICS[id].action).sort(),
+    ['black_powder', 'butchers_bill', 'forced_march', 'funeral_bell', 'gallantry_medal', 'other_voice', 'parade_mace']);
+  // The funeral bell is still dealt on Floor I.
+  assert.ok(Run.relicPool(Run.newRun({ seed: 11, start: 'grandarmy' })).indexOf('funeral_bell') >= 0);
 });
 
 test('the Relay Baton: a 2, 3 or 4 that moves lets another piece move, no attack, once a turn for each copy; owner-only', () => {

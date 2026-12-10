@@ -14,15 +14,15 @@ const path = require('path');
 const { playFloorFight } = require('./sim.js');
 
 const ARCHETYPES = {
-  swarm: { start: 'kennel', relics: ['reserve_battalion', 'second_line', 'peoples_army', 'human_wave'], extra: ['assassin', 'martyr', 'runner'] },
-  elite: { start: 'grandarmy', relics: ['officers_commission', 'professional_army', 'gilded_standard', 'fourth_regiment'] },
-  champion: { start: 'grandarmy', relics: ['iron_resolve', 'blood_on_bayonet', 'executioners_contract'] },
-  mobileTraps: { start: 'watch', relics: ['walking_wards', 'tripwire', 'dynamite', 'watchmans_chalk'] },
-  actionEngine: { start: 'grandarmy', relics: ['breakthrough', 'vengeance', 'the_opening', 'generals_whistle', 'forced_march'] },
-  sacrifice: { start: 'order', relics: ['martyrs_testament', 'funeral_bell', 'last_will', 'conscription'] },
-  recon: { start: 'asylum', relics: ['red_catalogue', 'perfect_reading', 'captured_orders', 'deep_recon'] },
+  swarm: { start: 'kennel', relics: ['reserve_battalion', 'second_line', 'human_wave'], tactics: ['peoples_army'], extra: ['assassin', 'martyr', 'runner'] },
+  elite: { start: 'grandarmy', relics: ['professional_army', 'gilded_standard'], tactics: ['officers_commission', 'fourth_regiment'] },
+  champion: { start: 'grandarmy', relics: ['iron_resolve', 'executioners_contract'], tactics: ['blood_on_bayonet'] },
+  mobileTraps: { start: 'watch', relics: ['walking_wards', 'tripwire', 'dynamite'], tactics: ['watchmans_chalk'] },
+  actionEngine: { start: 'grandarmy', relics: ['forced_march'], tactics: ['breakthrough', 'vengeance', 'the_opening', 'generals_whistle'] },
+  sacrifice: { start: 'order', relics: ['martyrs_testament', 'funeral_bell', 'conscription'], tactics: ['last_will'] },
+  recon: { start: 'asylum', relics: ['captured_orders', 'deep_recon'], tactics: ['red_catalogue', 'perfect_reading'] },
   mutations: { start: 'library', relics: ['grimoire', 'psalm', 'elder_sign'] },
-  formations: { start: 'grandarmy', relics: ['spearhead', 'shield_wall', 'killing_field', 'officers_guard'] },
+  formations: { start: 'grandarmy', relics: ['shield_wall'], tactics: ['spearhead', 'killing_field', 'officers_guard'] },
   assassination: { start: 'burglars', relics: ['silver_dagger', 'black_powder', 'red_fuse', 'anatomical_studies'] },
   // Letters of Credit were retired (docs/COMBOS.md section 5); the build's other silver relics came back.
   economic: { start: 'works', relics: ['benefactor', 'investigators_reward', 'gilded_blade', 'broken_spring'] },
@@ -31,7 +31,7 @@ const ARCHETYPES = {
   // Me In, Dominoes; Reveille, Fall In, Giant-Killer.
   combos: { start: 'grandarmy', relics: ['butchers_bill'], tactics: ['relay_baton', 'skirmish_drum', 'sabre_knot', 'domino_box'] },
   comboMarch: { start: 'kennel', relics: ['parade_mace'], tactics: ['reveille_bugle', 'regimental_fife', 'giants_tooth'] },
-  hybrid: { start: 'dig', relics: ['rolling_advance', 'second_muster', 'hunting_ledger', 'pincer'] },
+  hybrid: { start: 'dig', relics: ['rolling_advance', 'hunting_ledger', 'pincer'], tactics: ['second_muster'] },
   // Pass 2 (docs/ACTION_ECONOMY.md section 12): builds that hold the new and converted abilities, the Works' fittings, the
   // Watch's refits and the mutation forms. Off, each held ability is inert; on, it plays as its flag writes it.
   newAbilities: { start: 'grandarmy', relics: [], quirks: [['runner', 'quickstep'], ['seer', 'fieldScout'], ['assassin', 'readiedBlade'],
@@ -52,7 +52,7 @@ const ARCHETYPES = {
  * it, and the Indebted build holds only the pacts that act in a fight. units: added to both arms; quirks: mutations and
  * abilities (built only); readRites: the rites the bot reads, first with a target first; mind: lucid, steady or shaken. */
 const OCCULT = {
-  fleshLegion: { start: 'library', units: ['runner', 'assassin'], relics: ['flesh_catalogue', 'black_anatomy', 'perfect_specimen'], lore: ['unnaturalLineage'],
+  fleshLegion: { start: 'library', units: ['runner', 'assassin'], relics: ['flesh_catalogue', 'black_anatomy'], tactics: ['perfect_specimen'], lore: ['unnaturalLineage'],
     quirks: [['captain', 'secondHeart'], ['captain', 'predatoryLimbs'], ['major', 'paleHunger'], ['runner', 'gills'], ['sapper', 'stoneBones'],
       ['seer', 'lidless'], ['martyr', 'echoFlesh'], ['runner', 'manyJointed']] },
   forbiddenChoir: { start: 'order', relics: ['black_communion'], lore: ['firstLanguage', 'endlessVerse', 'hereticsGospel', 'finalChapter'],
@@ -68,7 +68,7 @@ const OCCULT = {
   procession: { start: 'order', relics: ['tide_stained_psalter', 'black_communion', 'gospel_of_rebirth'], lore: ['bookOfReturning'],
     rites: ['emptyGrave', 'procession'], readRites: ['emptyGrave', 'procession'], quirks: [['martyr', 'theDeathless'], ['runner', 'theDeathless']] },
   minefield: { start: 'watch', relics: ['walking_wards', 'spare_spool'], lore: ['geometryTeeth'], pacts: ['circleBelow'], rites: ['teethBeneath'], readRites: ['teethBeneath'] },
-  unchanged: { start: 'grandarmy', relics: ['officers_commission', 'professional_army'], lore: ['bookUnchanged'], mind: 'lucid' },
+  unchanged: { start: 'grandarmy', relics: ['professional_army'], tactics: ['officers_commission'], lore: ['bookUnchanged'], mind: 'lucid' },
   // The brief's hybrids: the occult beside a military, relic or expedition plan.
   mutatedAssassins: { start: 'burglars', relics: ['silver_dagger', 'anatomical_studies'], quirks: [['assassin', 'borrowedSkin'], ['assassin', 'predatoryLimbs'], ['runner', 'unseenMouth']],
     rites: ['drawnBlade'], readRites: ['drawnBlade'] },
@@ -76,8 +76,8 @@ const OCCULT = {
     quirks: [['runner', 'joinedFlesh'], ['martyr', 'joinedFlesh']] },
   occultEngineering: { start: 'works', lore: ['bookUnchanged'], rites: ['borrowedStep', 'hastenedStep'], readRites: ['hastenedStep', 'borrowedStep'], quirks: [['sapper', 'stoneBones'], ['martyr', 'secondHeart']] },
   lucidPurse: { start: 'grandarmy', relics: ['benefactor', 'ordered_mind', 'price_of_knowledge'], lore: ['clearFlame'], mind: 'lucid' },
-  pactOfficers: { start: 'grandarmy', relics: ['officers_commission'], pacts: ['hollowThrone', 'debtOfBlood'], quirks: [['captain', 'secondHeart'], ['major', 'stoneBones']] },
-  sacrificialIntel: { start: 'asylum', relics: ['martyrs_testament', 'funeral_bell', 'red_catalogue'], lore: ['grammarGrief'], rites: ['borrowedEye'], readRites: ['borrowedEye'],
+  pactOfficers: { start: 'grandarmy', relics: [], tactics: ['officers_commission'], pacts: ['hollowThrone', 'debtOfBlood'], quirks: [['captain', 'secondHeart'], ['major', 'stoneBones']] },
+  sacrificialIntel: { start: 'asylum', relics: ['martyrs_testament', 'funeral_bell'], tactics: ['red_catalogue'], lore: ['grammarGrief'], rites: ['borrowedEye'], readRites: ['borrowedEye'],
     quirks: [['seer', 'echoFlesh']] },
 };
 // The rules of the occult (js/occult.js, js/rites.js, js/minds.js, the mutations and the rite action): a fight's firings of

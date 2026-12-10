@@ -30,7 +30,7 @@ async function launch(t) {
 function descentFight(seed = 5, { units = [], host = null, relics = [], flags } = {}) {
   const run = Run.newRun(flags ? { seed, start: 'grandarmy', flags } : { seed, start: 'grandarmy' });
   for (const u of units) Run.addUnit(run, u);
-  for (const r of relics) run.relics.push(r);
+  for (const r of relics) (C.RELICS[r] ? run.relics : run.tactics).push(r);   // an action relic that became a tactic is held as one
   const node = run.map.rows[0][0];
   node.kind = 'fight';
   Run.enterNode(run, node.id);
@@ -332,7 +332,7 @@ test('the catalog\'s relics light as they act: at the fight\'s start, a kept act
     await page.waitForFunction(() => window.__glints.length >= 1, null, { timeout: 10000 });
     assert.deepEqual(await page.evaluate(() => [...new Set(window.__glints.map(g => g.id))]), ['common_man']);
     const named = (await beats(page)).filter(b => /ab-float/.test(b.cls)).map(b => b.text);
-    assert.ok(named.includes(C.RELICS.common_man.name), 'named by its relic: ' + named.join(', '));
+    assert.ok(named.includes(C.TACTICS.common_man.name), 'named by its tactic: ' + named.join(', '));
     assert.deepEqual(errors, []);
     await page.close();
   } finally { await browser.close(); }

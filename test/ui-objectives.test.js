@@ -757,6 +757,7 @@ test('keys: no two controls on the screen share one, at Arrange or in battle; an
  * text that names a key is checked too. */
 const KEY_TEXTS = [
   [/\bEnd turn \(([A-Z])\)/g, '[data-act="action"][data-id="endTurn"]'],
+  [/\bfor later \(([A-Z])[,)]/g, '[data-act="action"][data-id="drawBanked"]'],   // a kept action (the tactics that keep one name its key)
   [/\b[Dd]ecline \(([A-Z])\)/g, '[data-act="action"][data-id="decline"]'],
   [/\b[Ss]tay \(([A-Z])\)/g, '[data-act="action"][data-id="stay"]'],
   [/\b(?:Stand down|stood down) \(([A-Z])\)/g, '[data-act="action"][data-id="standDown"]'],

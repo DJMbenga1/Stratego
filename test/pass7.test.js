@@ -220,8 +220,9 @@ test('The Lowell Mill Bell adds two places for the low ranks, and the Regulars�
   assert.equal(tv.attack.result, 'defender');
   assert.equal(trap.uses.player.armyWithdraw, 3);
   assert.equal(C.RELICS.pinning_fire.stack.line(2), 'The Gatling Crank x2: diagonal pairs pin too, and only a side\'s last mover is spared.');
-  assert.equal(C.RELICS.breakthrough.stack.line(2), 'The Storming Ladder x2: four times a fight, a piece that destroys a horror by attacking gets a maneuver.');
-  assert.equal(C.RELICS.chain_of_command.stack.line(2), 'The Signaller’s Flags x2: six times a fight, a horror destroyed by attacking gives a piece of yours a tactical action.');
+  // The Storming Ladder and the Signaller’s Flags became tactics (docs/ENGINE_REWORK.md 9.1).
+  assert.equal(C.TACTICS.breakthrough.stack.line(2), 'Breakthrough x2: four times a fight, a piece that destroys a horror by attacking gets a maneuver.');
+  assert.equal(C.TACTICS.chain_of_command.stack.line(2), 'Chain of Command x2: six times a fight, a horror destroyed by attacking gives a piece a tactical action.');
   assert.match(C.RELICS.human_wave.stack.line(2), /two places beyond your usual line, open to your 1s, 2s and 3s/);
   assert.equal(C.RELICS.professional_army.stack.line(2), 'The Regulars’ Manual x2: field 10 or fewer, and six times a fight a losing attack draws back.');
   Run.giveRelic(small, 'professional_army');

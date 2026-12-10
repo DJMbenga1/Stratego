@@ -47,10 +47,10 @@
     catalog('oldCollar', 'old_collar', 'The Old Collar', 'A Kennel dog of rank 1 or 2 standing at the end of three won fights learns an ability.', 'B');
     catalog('gospelOfRebirth', 'gospel_of_rebirth', 'The Tide-Line Gospel', 'Each rise again adds a rank for the rest of the fight, up to three.', 'B');
     // Batch C: traps and wire.
-    catalog('travellingSnare', 'travelling_snare', 'The Travelling Snare', 'A trap that destroys a horror and stands may step once more (where traps walk, keeps a maneuver).', 'C');
+    catalog('travellingSnare', 'travelling_snare', 'Travelling Snare', 'A trap that destroys a horror and stands may step once more (where traps walk, keeps a maneuver).', 'C');
     catalog('spoolBlackWire', 'spool_black_wire', 'Spool of Black Wire', 'The Watch’s wire may be drawn twice more in each fight.', 'C');
     catalog('watchmansReel', 'watchmans_reel', 'The Watchman’s Reel', 'Every second move of your traps lets the wire be drawn once more, up to twice.', 'C');
-    defineGrant('travellingSnare', { type: 'step', origin: 'relic', what: 'the walking trap that destroyed a horror', banked: true });
+    defineGrant('travellingSnare', { type: 'step', origin: 'tactic', what: 'the walking trap that destroyed a horror', banked: true });
     // Batch D: identification and what it pays.
     catalog('davidsStone', 'davids_stone', 'The Slinger’s Pebble', 'The first of yours beaten by three ranks or more in each fight reveals two hidden horrors near it.', 'D');
     catalog('pavlovsBell', 'pavlovs_bell', 'The Miskatonic Handbell', 'Each trap’s first kill reveals the nearest hidden horror mover, the first two in each fight.', 'D');
@@ -91,19 +91,19 @@
     catalog('emptySheath', 'empty_sheath', 'The Empty Sheath', 'The first horror you knew and destroy in each fight keeps a look for the piece that destroyed it.', 'F');
     catalog('poachersGlove', 'poachers_glove', 'The Poacher’s Glove', 'Choose a trap as you arrange: it may step twice more in each fight.', 'F');
     catalog('deadMansWire', 'dead_mans_wire', 'Dead Man’s Wire', 'The first of yours to fall beside a trap in each fight gives that trap two more steps.', 'F');
-    catalog('unbrokenLine', 'unbroken_line', 'The Drill Sergeant’s Pace Stick', 'The first draw-back by Steel in each fight keeps a maneuver for a piece beside it.', 'F');
+    catalog('unbrokenLine', 'unbroken_line', 'Unbroken Line', 'The first draw-back by Steel in each fight keeps a maneuver for a piece beside it.', 'F');
     catalog('nestingInstinct', 'nesting_instinct', 'The Kennel’s Nesting Box', 'A dog that comes out from under a fallen dog keeps a tactical action.', 'F');
     catalog('falseRetreat', 'false_retreat', 'The Flat-Noted Bugle', 'A piece that draws back fights two ranks higher in its next attack; the first in each fight keeps a tactical action too.', 'F');
-    catalog('locksmithsHand', 'locksmiths_hand', 'The Locksmith’s Hand', 'Each step of a trap of yours on your turn gives a piece a tactical action.', 'F');
-    catalog('commonMan', 'common_man', 'The Unranked Ration Card', 'Each rank 1 you field keeps a maneuver for itself.', 'F');
+    catalog('locksmithsHand', 'locksmiths_hand', 'Clockwork', 'Each step of a trap of yours on your turn gives a piece a tactical action.', 'F');
+    catalog('commonMan', 'common_man', 'The Common Man', 'Each rank 1 you field keeps a maneuver for itself.', 'F');
     catalog('blackCommunion', 'black_communion', 'The Black Glass Chalice', 'Each rite you read in a fight keeps a maneuver or a Recon for one of your mutated pieces.', 'F');
     catalog('gnawedWhistle', 'gnawed_whistle', 'The Gnawed Whistle', 'A dog that destroys a horror lets another dog near the kill keep a maneuver.', 'F');
     catalog('funeralProcession', 'funeral_procession', 'The Mourning Band', 'When one of yours falls, a piece beside it keeps a maneuver.', 'F');
     catalog('otherVoice', 'other_voice', 'The Night-Ward Speaking Tube', 'Once in each fight, pay 6 sanity: a piece gets a tactical action.', 'F');
-    catalog('generalsLastOrder', 'generals_last_order', 'The General’s Sealed Envelope', 'When your highest-ranked piece falls, every other piece keeps a maneuver and fights two ranks higher in its next attack.', 'F');
+    catalog('generalsLastOrder', 'generals_last_order', 'Last Order', 'When your highest-ranked piece falls, every other piece keeps a maneuver and fights two ranks higher in its next attack.', 'F');
     catalog('surveyorsCompass', 'surveyors_compass', 'Surveyor’s Compass', 'A piece coming out of a tunnel or a burrow for the first time in each fight keeps a tactical action.', 'F');
-    catalog('livingPerimeter', 'living_perimeter', 'The Watch’s Pole Lantern', 'A horror the wire destroys gives each trap holding that stretch a kept maneuver.', 'F');
-    catalog('movingFortress', 'moving_fortress', 'The Siege Wheel', 'When a piece of yours steps, a trap beside where it stood keeps a maneuver.', 'F');
+    catalog('livingPerimeter', 'living_perimeter', 'Live Wire', 'A horror the wire destroys gives each trap holding that stretch a kept maneuver.', 'F');
+    catalog('movingFortress', 'moving_fortress', 'Moving Fortress', 'When a piece of yours steps, a trap beside where it stood keeps a maneuver.', 'F');
     catalog('greatLocomotive', 'great_locomotive', 'The Locomotive Builder’s Plate', 'The train’s lead engine may take three steam from the engines behind it for another tactical action.', 'F');
 
     // Batch G: what a fight leaves the army (the run's: js/run.js catalogDevelop, gainMutation, madmansTestament).
@@ -224,19 +224,19 @@
     catalog('bellWithoutEnd', 'bell_without_end', 'The Fever Ward Bell', 'A trap that destroys a horror sets a Bell Snare near it, for the fight.', 'I7');
     defineGrant('thirteenthHour', { type: 'recon', origin: 'relic', what: 'the piece that drew back', banked: true });
     defineGrant('emptySheath', { type: 'recon', origin: 'relic', what: 'the piece that destroyed a horror it knew', banked: true });
-    defineGrant('unbrokenLine', { type: 'step', origin: 'relic', what: 'a piece beside the one Steel drew back', banked: true });
+    defineGrant('unbrokenLine', { type: 'step', origin: 'tactic', what: 'a piece beside the one Steel drew back', banked: true });
     defineGrant('nestingInstinct', { type: 'strike', origin: 'relic', what: 'the dog that came out of the pile', banked: true });
     defineGrant('falseRetreat', { type: 'strike', origin: 'relic', what: 'the piece that drew back', banked: true });
-    defineGrant('locksmithsHand', { type: 'act', origin: 'relic', what: 'any piece, after a trap stepped' });
-    defineGrant('commonMan', { type: 'step', origin: 'relic', what: 'each rank 1 fielded', banked: true });
+    defineGrant('locksmithsHand', { type: 'act', origin: 'tactic', what: 'any piece, after a trap stepped' });
+    defineGrant('commonMan', { type: 'step', origin: 'tactic', what: 'each rank 1 fielded', banked: true });
     defineGrant('blackCommunion', { type: 'step', origin: 'relic', what: 'a mutated piece, after a rite', banked: true });
     defineGrant('gnawedWhistle', { type: 'step', origin: 'relic', what: 'a dog near the kill', banked: true });
     defineGrant('funeralProcession', { type: 'step', origin: 'relic', what: 'a piece beside the fallen', banked: true });
     defineGrant('otherVoice', { type: 'act', origin: 'relic', what: 'any piece' });
-    defineGrant('generalsLastOrder', { type: 'step', origin: 'relic', what: 'every other piece', banked: true });
+    defineGrant('generalsLastOrder', { type: 'step', origin: 'tactic', what: 'every other piece', banked: true });
     defineGrant('surveyorsCompass', { type: 'act', origin: 'relic', what: 'the piece that came out of a tunnel or burrow', banked: true });
-    defineGrant('livingPerimeter', { type: 'step', origin: 'relic', what: 'each trap holding the wire', banked: true });
-    defineGrant('movingFortress', { type: 'step', origin: 'relic', what: 'a trap beside where the piece stood', banked: true });
+    defineGrant('livingPerimeter', { type: 'step', origin: 'tactic', what: 'each trap holding the wire', banked: true });
+    defineGrant('movingFortress', { type: 'step', origin: 'tactic', what: 'a trap beside where the piece stood', banked: true });
     defineGrant('greatLocomotive', { type: 'act', origin: 'relic', what: 'the lead engine' });
     defineGrant('poachersGlove', { type: 'step', origin: 'relic', what: 'the chosen trap, where traps walk freely', banked: true });
     defineGrant('deadMansWire', { type: 'step', origin: 'relic', what: 'the trap, where traps walk freely', banked: true });
@@ -434,7 +434,7 @@
 
     /* ---------- Batch D: identification ----------
      * Identified (the catalog's terms): a horror physically shown by a fight, a rule or an act (never one known as the
-     * fight began, seen 'start'), or one its side's pencil facts have narrowed to a single kind (the Curator’s Red Catalogue’s
+     * fight began, seen 'start'), or one its side's pencil facts have narrowed to a single kind (Cross-Reference’s
      * test). A rule that pays for identifications keeps the pieces it has counted in its own memo (by id), so a horror
      * hidden again and shown again, or seen and then deduced, is counted once a fight. */
     const { TYPES, opponent, byId } = Engine;
@@ -1071,7 +1071,7 @@
         return { ids: [trap.id], data: { kind: trapSteps(s, side, fx, trap, 2, 'deadMansWire'), n: 2 } };
       } },
     });
-    // The Drill Sergeant’s Pace Stick (the Grand Army): the first draw-back by Steel a copy in each fight keeps a free step for one
+    // Unbroken Line (the Grand Army): the first draw-back by Steel a copy in each fight keeps a free step for one
     // soldier beside the one drawn back (a choice: drawing one drops the others).
     defineRule({
       id: 'unbrokenLine', seen: 'owner',
@@ -1144,7 +1144,7 @@
         return { ids: [p.id], data: { kind: 'move' } };
       } },
     });
-    // The Unranked Ration Card: each rank 1 fielded keeps a free step for itself (one a copy) as the fight starts.
+    // The Common Man: each rank 1 fielded keeps a free step for itself (one a copy) as the fight starts.
     defineRule({
       id: 'commonMan', seen: 'owner',
       on: { fightStart(s, ctx, side, fx) {
@@ -1229,7 +1229,7 @@
       },
     });
     defineRule({ id: 'otherVoice', seen: 'all' });
-    // The General’s Sealed Envelope (the Grand Army): when your highest-ranked mover falls (no other of yours standing outranks
+    // Last Order (the Grand Army): when your highest-ranked mover falls (no other of yours standing outranks
     // it), once in each fight a copy, every other mover of yours keeps a free step and fights two ranks higher in its next
     // clash (combatMark.lastOrder, spent by that clash, attacking or attacked).
     defineRule({
@@ -1267,7 +1267,7 @@
         return { ids: [p.id], data: { kind: 'act' } };
       } },
     });
-    // The Watch’s Pole Lantern (the Watch): a horror the wire destroys keeps a free step for each trap holding the wire (its
+    // Live Wire (the Watch): a horror the wire destroys keeps a free step for each trap holding the wire (its
     // anchors), once a round a copy, until your next turn ends. With segments (the Spare Spool, memo.wireSegs), the
     // traps holding the link that ran across the square where it fell; if none did, every link's.
     const perimeterAnchors = (s, side, ctx) => {
@@ -1297,7 +1297,7 @@
         turnEnd: (s, ctx, side, fx) => lapse(s, ctx, side, fx, 'livingPerimeter'),
       },
     });
-    // The Siege Wheel (the Watch): once a turn a copy, when a soldier of yours takes an ordinary step, one trap beside
+    // Moving Fortress (the Watch): once a turn a copy, when a soldier of yours takes an ordinary step, one trap beside
     // the square it left (a choice) may step too, free, until your next turn ends. A trap's step never moves another.
     defineRule({
       id: 'movingFortress', seen: 'owner',
@@ -2470,7 +2470,7 @@
      * one of its traps and the square it steps to; where two links in one line share that trap and that square, the one
      * drawn first sweeps (the other is still chosen by its other trap). Never the Volume: one the wire crosses is shown
      * and stands, so the sweep never tells by silence what a hidden piece is. The horrors fall before the traps step, so
-     * a rule that reads where the wire ran (the Watch’s Pole Lantern) reads the link that cut them. The traps' ordinary
+     * a rule that reads where the wire ran (Live Wire) reads the link that cut them. The traps' ordinary
      * moves sweep nothing, as ever. */
     function sweepsOf(v, side) {
       const out = [];

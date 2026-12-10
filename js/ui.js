@@ -1144,7 +1144,7 @@
     }
   }
 
-  /* The Fallen Officer’s Sword’s avengers on the turn it is live for you (none once one has moved or an extra move is pending). */
+  /* Take Up the Sword’s avengers on the turn it is live for you (none once one has moved or an extra move is pending). */
   function avengersNow(g) {
     const v = g.memo && g.memo.player && g.memo.player.vengeance;
     if (!v || v.on !== ((g.moves && g.moves.player) || 0) || (g.extra && g.extra.player)) return [];
@@ -1645,7 +1645,7 @@
     ui.sel = null; ui.foeMove = null; ui.queued = null;
     if (mv.layTrap) ui.layTrap = false;
     // Kept selection: the soldier that moved stays chosen while it stands and is yours. As the move is told
-    // (settleSel), a second move armed for one piece (the Fallen Officer’s Sword’s avenger) picks that piece, one free for the same
+    // (settleSel), a second move armed for one piece (Take Up the Sword’s avenger) picks that piece, one free for the same
     // piece (the Hobnailed Boots) keeps it lit, and one locked to another piece parks it.
     if (mv.pieceId) { const mp = byId(mv.pieceId); ui.keepSel = mp && mp.alive && mp.owner === 'player' ? mp.id : null; }
     // A route is followed only by its own step (R): any other move of its soldier ends it (routeWatch).
@@ -2741,7 +2741,7 @@
     for (const id of new Set(run.tactics || [])) { const T = C.TACTICS[id]; if (T && T.mods && T.mods[key] != null) out.push(id); }
     const k = typeof key === 'string' && key.indexOf('xf_') === 0 ? key : sigKey(key);
     const flag = !out.length && typeof k === 'string' && k.indexOf('xf_') === 0 && Engine.XFLAGS ? Engine.XFLAGS[k.slice(3)] : null;
-    if (flag && flag.relic && (run.relics || []).indexOf(flag.relic) >= 0) out.push(flag.relic);
+    if (flag && flag.relic && ((run.relics || []).indexOf(flag.relic) >= 0 || (run.tactics || []).indexOf(flag.relic) >= 0)) out.push(flag.relic);
     return out;
   }
   function sigName(id, side) {
@@ -2834,7 +2834,7 @@
     const out = pres.acts.map(e => {
       const inClash = stepped.has(e.rule), relics = inClash ? [] : sigEntryRelics(e);
       // A shared rule (the catalogue's, the reserve's) is named by the relic that acted through it.
-      const own = SIG_SHARED.indexOf(e.rule) >= 0 && relics.length ? C.RELICS[relics[0]] : null;
+      const own = SIG_SHARED.indexOf(e.rule) >= 0 && relics.length ? C.RELICS[relics[0]] || C.TACTICS[relics[0]] : null;
       return { rule: e.rule, side: e.side, at: inClash ? null : sigAnchor(e), name: own ? own.name : sigName(e.rule, e.side), icon: own ? own.icon : sigIcon(e.rule, e.side), inClash,
         weight: sigWeight(e, before, relics), relics };
     });
@@ -2856,7 +2856,7 @@
     if (!out.length && typeof d.kind === 'string') out = sigRelics(d.kind);
     if (!out.length && typeof d.src === 'string') out = sigRelics(sigKey(d.src));
     const icon = C.RULE_ICON[e.rule];
-    if (!out.length && icon) out = [...new Set(run.relics || [])].filter(id => C.RELICS[id] && C.RELICS[id].icon === icon);
+    if (!out.length && icon) out = [...new Set((run.relics || []).concat(run.tactics || []))].filter(id => (C.RELICS[id] || C.TACTICS[id] || {}).icon === icon);
     const room = sigRoomRelics(e.rule);
     return room.length ? [...new Set(out.concat(room))] : out;
   }
@@ -2871,8 +2871,8 @@
     const listed = SIG_ROOM[rule] || [];
     let full = null;
     try { full = A.uses ? A.uses(m, g, 'player') : null; } catch (err) { full = null; }
-    return [...new Set(run.relics || [])].filter(id => {
-      const R = C.RELICS[id], keys = R && R.mods ? Object.keys(R.mods) : [];
+    return [...new Set((run.relics || []).concat(run.tactics || []))].filter(id => {
+      const R = C.RELICS[id] || C.TACTICS[id], keys = R && R.mods ? Object.keys(R.mods) : [];
       if (keys.some(k => listed.indexOf(k) >= 0)) return true;
       if (typeof full !== 'number' || !keys.some(k => m[k])) return false;
       const less = Object.assign({}, m);
@@ -4480,7 +4480,7 @@
 
   /* The accessions register (docs/ACCESSIONS.md): every entry, open or sealed, with its deed. Off the title, never in
    * play. */
-  const FAMILY_WORD = { relic: 'Relics', rite: 'Rites', mutation: 'Mutations', pact: 'Pacts', lore: 'Lore', event: 'Rooms', variant: 'Expeditions', badge: 'Gilt', skin: 'Skins' };
+  const FAMILY_WORD = { relic: 'Relics', tactic: 'Tactics', rite: 'Rites', mutation: 'Mutations', pact: 'Pacts', lore: 'Lore', event: 'Rooms', variant: 'Expeditions', badge: 'Gilt', skin: 'Skins' };
   // A skin's entry shows it worn: two of its expedition's figures (the horrors' for theirs), as the wheel stands them.
   const skinPreview = sk => {
     const K = C.SKINS[sk], types = K.party === 'horrors' ? ['major', 'hidden'] : wheelPortraits(K.party).slice(0, 2);
@@ -5481,7 +5481,7 @@
     // Barricades raised by an Engineer's Kit (either side's): drawn over the floor, and nothing enters them.
     const bars = Engine.barricades(g);
     const isBar = (r, c) => bars.some(([br, bc]) => br === r && bc === c);
-    // The Fallen Officer’s Sword: on the turn it is live, the pieces that may avenge are lit until one has moved.
+    // Take Up the Sword: on the turn it is live, the pieces that may avenge are lit until one has moved.
     const avengers = g.phase === 'battle' && g.turn === 'player' && !ui.sel && !prodLit && !tradeLit ? avengersNow(g) : [];
     const floor = run && run.mode === 'run' ? run.act : 1;
     const FT = (FD.FloorTiles && FD.FloorTiles[floor]) || null;
@@ -6048,7 +6048,7 @@
       // Combat rules: End turn (F) and Decline (Z) show, as Stand down and Stay do, only while they may be used; they,
       // Probe (O) and the swap (C) keep their own keys, and any other action that shares one takes a spare letter.
       const whenUsable = ['standDown', 'stay', 'endTurn', 'decline'];
-      // Stay and Decline share Z: each answers an armed extra move (the Storming Ladder’s step, Exploitation's follow-up), and a
+      // Stay and Decline share Z: each answers an armed extra move (Breakthrough’s step, Exploitation's follow-up), and a
       // side has one armed at a time, so they are never offered together (test/ui-objectives.test.js).
       // Key texts: every action whose own key its words name (its rule's tip on its button, its relic's text, Fight rules,
       // the hint under the board) keeps that key while its button shows, as these five always did; another action that
@@ -6261,16 +6261,16 @@
         }
       }
     }
-    // The Fallen Officer’s Sword: the second move armed for the avenger, or the chance waiting this turn for one of the lit pieces.
+    // Take Up the Sword: the second move armed for the avenger, or the chance waiting this turn for one of the lit pieces.
     if (g.phase === 'battle' && g.turn === 'player') {
       const ex = g.extra && g.extra.player;
-      if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `The Fallen Officer’s Sword: your ${nm('player', a.type)} moves again.`; }
-      else if (ex && ex.armed && ex.src === 'breakthrough') { const z = actKeys.stay || Engine.ACTIONS.stay.key; const go = ex.type === 'maneuver' ? 'take a maneuver' : 'step one square onto an empty square'; hint = ex.thenChain ? `The Storming Ladder: ${go}, or stay (${z}). The Signaller’s Flags still comes after.` : `The Storming Ladder: ${go}, or stay (${z}).`; }
-      else if (ex && ex.armed && ex.src === 'chain') hint = ex.type === 'tactical' ? 'The Signaller’s Flags: a tactical action for any piece of yours.' : 'The Signaller’s Flags: move a piece that has not moved. It may attack only a revealed horror, never a book.';
+      if (ex && ex.armed && ex.src === 'vengeance' && ex.lock && ex.lock.only) { const a = byId(ex.lock.only); if (a) hint = `Take Up the Sword: your ${nm('player', a.type)} moves again.`; }
+      else if (ex && ex.armed && ex.src === 'breakthrough') { const z = actKeys.stay || Engine.ACTIONS.stay.key; const go = ex.type === 'maneuver' ? 'take a maneuver' : 'step one square onto an empty square'; hint = ex.thenChain ? `Breakthrough: ${go}, or stay (${z}). Chain of Command still comes after.` : `Breakthrough: ${go}, or stay (${z}).`; }
+      else if (ex && ex.armed && ex.src === 'chain') hint = ex.type === 'tactical' ? 'Chain of Command: a tactical action for any piece of yours.' : 'Chain of Command: move a piece that has not moved. It may attack only a revealed horror, never a book.';
       // Combat rules: the follow-ups of Exploitation and the Forbidden Manuscript.
       else if (ex && ex.armed && (ex.src === 'exploit' || ex.src === 'exploitation')) hint = `Exploitation: ${ex.type === 'maneuver' ? 'a maneuver for another piece' : 'another piece may step one square, without attacking'}, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
       else if (ex && ex.armed && ex.src === 'manuscript') hint = `The Forbidden Manuscript: another piece may move at once, or decline (${actKeys.decline || Engine.ACTIONS.decline.key}).`;
-      else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'The Fallen Officer’s Sword: one of the lit pieces, beside your fallen officer, may move twice this turn.';
+      else if (!ui.prodMode && !ui.sleightMode && !ui.tradeMode && avengersNow(g).length) hint = 'Take Up the Sword: one of the lit pieces, beside your fallen officer, may move twice this turn.';
       // The action economy (js/grants.js): any other earned action says its source, its soldier, what it may do and
       // whether it may be declined; the ones waiting behind it are named after it, in order.
       if (ex && ex.armed && !hint) hint = grantHint(g, ex, actKeys);
@@ -6454,6 +6454,7 @@
     if (pre === 'pact' && C.PACTS[id]) return { name: C.PACTS[id].name, icon: C.PACTS[id].icon };
     if (pre === 'lore' && C.LORE[id]) return { name: C.LORE[id].name, icon: C.LORE[id].icon };
     if (C.RELICS[id]) return { name: C.RELICS[id].name, icon: C.RELICS[id].icon };
+    if (C.TACTICS[id]) return { name: C.TACTICS[id].name, icon: C.TACTICS[id].icon };
     // An effect's key (fx.run.silverPerWin): the relic that holds it, one you hold first.
     const holds = r => ['run', 'mods'].some(o => r[o] && typeof r[o] === 'object' && id in r[o]);
     const rid = (run.relics || []).find(x => C.RELICS[x] && holds(C.RELICS[x])) || Object.keys(C.RELICS).find(x => holds(C.RELICS[x]));

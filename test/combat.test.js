@@ -268,7 +268,7 @@ test('exploitation: beating a revealed horror queues a one-square, non-attacking
   assert.equal(s.turn, 'enemy');
 });
 
-test('exploitation: an unrevealed horror gives no follow-up; Steam and the Fallen Officer’s Sword keep their places in the queue', () => {
+test('exploitation: an unrevealed horror gives no follow-up; Steam and Take Up the Sword keep their places in the queue', () => {
   const s = setup([['captain', 4, 3], ['sapper', 5, 1], ['banner', 5, 5]], [['major', 3, 3], ['runner', 0, 0], ['banner', 0, 5]], { exploit: true });
   Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });
   assert.equal(s.turn, 'enemy');

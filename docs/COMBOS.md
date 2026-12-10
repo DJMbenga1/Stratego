@@ -76,6 +76,10 @@ lapses unsaid. The Reveille and the Flask arm there too.
 
 ## 4. Earlier, and more often
 
+**Retired in the engine rework's phase 4 (10 Dec 2026):** most of the relics below became tactics, four merged into
+them, and `C.ACTION_WEIGHT` and the flag `actionDraw` are gone (docs/ENGINE_REWORK.md section 9.6). What follows is
+how they were drawn until then.
+
 Every relic whose rule gives a move or an action is marked `action: true`, and `relicDraw` weighs it
 `C.ACTION_WEIGHT` (2) times as much as any other relic of its rarity (the flag `actionDraw`, a base rule; the classic
 rules of a test's comparison draw as they did) (the rarity shares are ratios, so a floor's odds of

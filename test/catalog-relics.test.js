@@ -41,7 +41,8 @@ function clash(att, def, mods, quirks) {
   return { s, ev, k: CLASHES[0], result: ev.attack.result };
 }
 const CATALOG = ['twin_graves', 'stalemate_bell', 'martyrs_finger', 'great_leveller', 'cartographers_eye', 'beggars_crown', 'forgotten_regiment',
-  'borrowed_uniform', 'cowards_medal', 'childrens_crusade', 'old_collar', 'gospel_of_rebirth', 'travelling_snare', 'spool_black_wire', 'watchmans_reel'];
+  'borrowed_uniform', 'cowards_medal', 'childrens_crusade', 'old_collar', 'gospel_of_rebirth', 'spool_black_wire', 'watchmans_reel'];
+// The Travelling Snare became a tactic (docs/ENGINE_REWORK.md 9.1): its rule and flag are the catalog's still (test/tactics.test.js).
 
 /* ---------- The clash record ---------- */
 test('the clash record names what decided a fight and the ranks it was fought at', () => {

@@ -68,10 +68,14 @@
     /* Tactics (docs/ENGINE_REWORK.md section 9.1): a combo relic that became a tactic moves from the relics to the
      * tactics, a copy each, and a card that offered it offers the tactic. */
     run.tactics = Array.isArray(run.tactics) ? run.tactics.filter(id => C.TACTICS[id]) : [];
-    if (Array.isArray(run.relics)) for (const id of run.relics) if (!C.RELICS[id] && C.TACTICS[id]) run.tactics.push(id);
+    if (Array.isArray(run.relics)) for (const id of run.relics) if (!C.RELICS[id] && (C.TACTICS[id] || C.MERGED_RELICS[id])) run.tactics.push(C.MERGED_RELICS[id] || id);
     // A descent saved before the starting tactics (docs/ENGINE_REWORK.md section 11) is given its expedition's, once.
     if (run.mode === 'run' && !run.startKit) { for (const id of startOf(run).tactics || []) if (C.TACTICS[id] && run.tactics.indexOf(id) < 0) run.tactics.push(id); run.startKit = 1; }
-    const asTactic = o => { if (o && o.kind === 'relic' && o.id && !C.RELICS[o.id] && C.TACTICS[o.id]) o.kind = 'tactic'; return o; };
+    const asTactic = o => {
+      if (o && o.kind === 'relic' && o.id && !C.RELICS[o.id] && C.MERGED_RELICS[o.id]) o.id = C.MERGED_RELICS[o.id];
+      if (o && o.kind === 'relic' && o.id && !C.RELICS[o.id] && C.TACTICS[o.id]) o.kind = 'tactic';
+      return o;
+    };
     if (Array.isArray(run.relics)) {
       // A retired relic (the Service Revolver, the Salt Line: Content.RETIRED_RELICS) is paid back at its price.
       for (const id of run.relics) if (C.RETIRED_RELICS[id] && !C.RELICS[id]) run.silver = (run.silver || 0) + C.RETIRED_RELICS[id].price;
@@ -1056,6 +1060,7 @@
    * replaces every copy of a different order you hold (docs/ROGUELIKE.md 6), and a copy of the one you hold adds to it:
    * only ever from a card you chose. A Witch Bottle had is counted for the next one's price (run.bottlesBought). */
   function giveRelic(run, id) {
+    if (!C.RELICS[id] && (C.TACTICS[id] || C.MERGED_RELICS[id])) return giveTactic(run, C.MERGED_RELICS[id] || id);
     const R = C.RELICS[id];
     if (R && R.order) run.relics = run.relics.filter(h => h === id || !(C.RELICS[h] && C.RELICS[h].order));
     run.relics.push(id);
@@ -1081,7 +1086,8 @@
   };
   function acquireRelic(run, id) {
     const R = C.RELICS[id];
-    if (!R) return [];
+    // A relic that became a tactic (docs/ENGINE_REWORK.md section 4): an event or a draft that names it gives the tactic.
+    if (!R) { giveRelic(run, id); return []; }
     const had = relicCount(run, id) > 0;
     giveRelic(run, id);
     if (id === 'anatomists_notes') anatomistsNotes(run);   // what the descent has taken already counts
@@ -5837,10 +5843,9 @@
     const comp = opts.complement && run.flags && run.flags.complementDraw ? heldTags(run) : null;
     const held = opts.affinity ? heldTags(run) : null;
     const field = held ? composition(unitsOf(run, defaultFielded(run))) : null;
-    // An action relic weighs C.ACTION_WEIGHT times as much (the flag actionDraw, docs/COMBOS.md section 4; the shares
-    // below are ratios, so a rarity's odds stay).
-    const lean = flagOn(run, 'actionDraw') ? C.ACTION_WEIGHT || 1 : 1;
-    const base = id => (comp ? complementOf(id, comp) : held ? affinity(run, id, held, field) : 1) * (C.RELICS[id].action ? lean : 1);
+    // An action relic once weighed double (C.ACTION_WEIGHT, retired with phase 4 of docs/ENGINE_REWORK.md: the actions
+    // are tactics now, dealt on their own card, and the few relics that act are the exceptions).
+    const base = id => (comp ? complementOf(id, comp) : held ? affinity(run, id, held, field) : 1);
     const open = r => relicPool(run, r).filter(id => not.indexOf(id) < 0 && !(noOrders && C.RELICS[id].order) && !(r === 'legendary' && noLegend));
     // A rarity's share: what its open relics weigh now over what they would weigh with nothing held (1 when it is empty).
     const share = r => {
@@ -5905,7 +5910,7 @@
   // A tactic you may be dealt: open in the Register, its flag on, what it needs in the army; an expedition's own
   // (T.party) only to that expedition.
   const tacticOpen = (run, T) => unlockOpen(run, T) && (!T.flag || flagOn(run, T.flag)) && (!T.needs || needsMet(run, T.needs)) &&
-    (!T.party || T.party === run.startId);
+    (!T.party || T.party === run.startId) && (!T.floorMin || (run.act || 1) >= T.floorMin);
   function giveTactic(run, id) {
     if (!C.TACTICS[id]) return null;
     (run.tactics ||= []).push(id);

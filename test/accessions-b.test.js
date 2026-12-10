@@ -39,7 +39,7 @@ const ICONS = (() => { const root = { FD: {} }; new Function('self', require('fs
 
 const RELICS_B = ['curators_shelfmark', 'watchmans_lamp', 'restorers_thread', 'followers_glass', 'mothmothers_wick', 'mourning_ring',
   'trespass_warrant', 'broken_colours', 'stack_key', 'copyists_gloves', 'sealed_muster_roll', 'sounding_cane', 'warded_tome',
-  'gallantry_medal', 'reapers_ledger', 'parley_flag', 'quartermasters_chit', 'bell_rope', 'gamblers_rosary', 'burial_club_card',
+  'gallantry_medal', 'parley_flag', 'quartermasters_chit', 'bell_rope', 'gamblers_rosary', 'burial_club_card',
   'hearth_stone', 'plumb_line', 'hand_of_glory'];
 
 /* ---------- The cards ---------- */
@@ -58,6 +58,11 @@ test('batch B: every card is printed, sealed in the register, drawn with its ico
     assert.ok(P && P.upkeep > 0 && C.PACT_WHEN[P.when] && ICONS[P.icon] && P.stack.line(2), id);
     assert.equal(P.unlock, id);
   }
+  // The Reaper’s Ledger became a tactic, Two at a Stroke (docs/ENGINE_REWORK.md 9.1), sealed in the register as it was.
+  const T = C.TACTICS.reapers_ledger;
+  assert.ok(T && T.name && T.text && T.lore && ICONS[T.icon] && T.stack.line(2), 'reapers_ledger printed as a tactic');
+  assert.equal(T.unlock, 'reapers_ledger');
+  assert.equal(C.ACCESSIONS.reapers_ledger.family, 'tactic');
   for (const id of ['grammarWaking', 'bookExchanges']) assert.ok(C.LORE[id] && ICONS[C.LORE[id].icon] && C.LORE[id].stack.line(2) && C.LORE[id].unlock === id, id);
   assert.ok(ICONS[C.BARGAINS.boundThing.icon] && C.BARGAINS.boundThing.unlock === 'hand_of_glory');
   // A once-a-fight action prints it.
@@ -71,6 +76,8 @@ test('batch B: a sealed card is never dealt; an open one may be; the cursed Hand
   for (const id of RELICS_B) assert.equal(Run.relicPool(sealed).includes(id), false, id + ' sealed');
   for (const id of RELICS_B.filter(x => x !== 'hand_of_glory')) assert.ok(Run.relicPool(open).includes(id), id + ' open');
   assert.equal(Run.relicPool(open).includes('hand_of_glory'), false, 'the Hand is never dealt');
+  assert.equal(Run.tacticOpen(sealed, C.TACTICS.reapers_ledger), false, 'Two at a Stroke sealed');
+  assert.ok(Run.tacticOpen(open, C.TACTICS.reapers_ledger), 'Two at a Stroke open');
 });
 
 /* ---------- The masters' trophies ---------- */

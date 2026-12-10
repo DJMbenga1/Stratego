@@ -11,6 +11,9 @@ const C = require('../js/content.js');
 const BATCH = ['thirteenth_hour', 'empty_sheath', 'poachers_glove', 'dead_mans_wire', 'unbroken_line', 'nesting_instinct', 'false_retreat',
   'locksmiths_hand', 'common_man', 'black_communion', 'gnawed_whistle', 'funeral_procession', 'other_voice', 'generals_last_order',
   'surveyors_compass', 'living_perimeter', 'moving_fortress', 'great_locomotive'];
+// Seven of the batch became tactics, two of them merged into another (docs/ENGINE_REWORK.md 9.1): a card is either.
+const card = id => C.RELICS[id] || C.TACTICS[id] || C.TACTICS[C.MERGED_RELICS[id]];
+const dealt = (run, id) => (C.RELICS[id] ? Run.relicPool(run).indexOf(id) >= 0 : Run.tacticOpen(run, card(id)));
 const bank = s => (s.memo.player && s.memo.player.bank) || [];
 const of = (s, src) => bank(s).filter(b => b.src === src);
 // A kept action drawn with J (the flag of any catalog relic held makes J the side's: the hands below set one).
@@ -34,7 +37,8 @@ function coward(s, id) {
 
 test('batch F: every relic has its flag, icon, stack line and a mod default, and is dealt only with its flag', () => {
   for (const id of BATCH) {
-    const R = C.RELICS[id];
+    if (C.MERGED_RELICS[id]) { assert.ok(card(id), id + ' merged'); continue; }
+    const R = card(id);
     assert.ok(R && R.flag && Engine.XFLAGS[R.flag].group === 'catalog', id);
     assert.equal(Engine.CATALOG_RELICS[id], R.flag);
     assert.ok(R.icon && R.icon !== 'r_unknown' && typeof R.stack.line(2) === 'string', id);
@@ -44,23 +48,22 @@ test('batch F: every relic has its flag, icon, stack line and a mod default, and
   // Each party's relics go to its own expedition only; the rest wait for what they need.
   const PARTY = { unbroken_line: 'grandarmy', generals_last_order: 'grandarmy', nesting_instinct: 'kennel', gnawed_whistle: 'kennel',
     surveyors_compass: 'dig', living_perimeter: 'watch', moving_fortress: 'watch', great_locomotive: 'works' };
-  for (const [id, party] of Object.entries(PARTY)) assert.equal(C.RELICS[id].party, party, id);
+  for (const [id, party] of Object.entries(PARTY)) assert.equal(card(id).party, party, id);
   const on = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['group:catalog'] });
   on.act = 3;
-  const pool = Run.relicPool(on);
   for (const id of ['thirteenth_hour', 'empty_sheath', 'unbroken_line', 'false_retreat', 'funeral_procession', 'other_voice', 'generals_last_order'])
-    assert.ok(pool.indexOf(id) >= 0, id + ' dealt to the Grand Army on floor III');
+    assert.ok(dealt(on, id), id + ' dealt to the Grand Army on floor III');
   for (const id of ['nesting_instinct', 'gnawed_whistle', 'surveyors_compass', 'living_perimeter', 'moving_fortress', 'great_locomotive'])
-    assert.ok(pool.indexOf(id) < 0, id + ' is another expedition’s');
+    assert.ok(!dealt(on, id), id + ' is another expedition’s');
   // The Black Glass Chalice waits for a rite to read.
-  assert.ok(pool.indexOf('black_communion') < 0);
+  assert.ok(!dealt(on, 'black_communion'));
   assert.ok(Run.needsMet(Object.assign({}, on, { ritebook: ['quietMind'] }), 'rites'));
   // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
   assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), []);
-  for (const id of BATCH) {
-    const off = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['-' + C.RELICS[id].flag] });
+  for (const id of BATCH.filter(x => !C.MERGED_RELICS[x])) {
+    const off = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['-' + card(id).flag] });
     off.act = 3;
-    assert.ok(Run.relicPool(off).indexOf(id) < 0, id + ' is not dealt with its own flag off');
+    assert.ok(!dealt(off, id), id + ' is not dealt with its own flag off');
   }
 });
 
@@ -364,7 +367,7 @@ test('batch F: with no relic of the batch, no rule of it fires and nothing is ke
   const s = hand([['major', 4, 2], ['runner', 4, 3], ['mine', 5, 2], ['banner', 5, 5]], [['colonel', 3, 2], ['banner', 0, 0]], {});
   s.turn = 'enemy';
   const ev = go(s, 'e0', 4, 2);
-  const ids = BATCH.map(id => C.RELICS[id].flag);
+  const ids = BATCH.map(id => Engine.CATALOG_RELICS[id]);
   assert.deepEqual((ev.fired || []).filter(e => ids.indexOf(e.rule) >= 0), []);
   assert.deepEqual(bank(s), []);
 });

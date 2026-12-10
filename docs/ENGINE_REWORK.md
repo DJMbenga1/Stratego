@@ -88,7 +88,7 @@ building an engine feels almost impossible: the parts don't fit.
 
 Extra actions come from six places with six sets of limits: 53 relics (no once-a-turn limits since 9 Dec), 8
 abilities and 7 mutations (their own limits), about 15 rites (a sanity price), 9 doctrines and 3 signatures. The
-relic draw weighs action relics double (`C.ACTION_WEIGHT`) to make them arrive at all.
+relic draw weighs action relics double (`C.ACTION_WEIGHT`, retired in phase 4) to make them arrive at all.
 
 ## 2. Principles
 
@@ -446,6 +446,8 @@ piece that has not moved may act) are the models. They are legendary, and there 
 Information stays with relics. A Recon or a reveal is something you learn, not a move. The Spirit Trumpet stays a
 relic.
 
+Built in phase 4 (section 9.6): twenty-six became tactics, four merged into them, and seven stay relics.
+
 ### 9.2 The audit
 
 Every remaining relic gets one of four verdicts in the Relic Lab (tools/relic-lab, docs/RELIC_LAB.md): **keep**,
@@ -541,6 +543,63 @@ every maneuver of a 3 moves another. That is allowed.
   no commons, every relic there is a real purchase. The Burglars' discount applies.
 - **Events, the curio, the Dig's finds** (with relics stronger, the expedition that digs them up means more), and the
   **Burglars' fence**, as today.
+
+### 9.6 Built (phase 4, 10 Dec 2026)
+
+**Twenty-six action relics became tactics** (`C.TACTICS`, `js/content.js`), each rewritten in the grammar ("When ...:
+..."), with its rule, its icon, its lore, its tags and its rarity as before (the Perfect Specimen still waits for Floor
+III, `floorMin`, and asks for mutations). Its rule is unchanged: a side mod, a base rule or a flag of the revised
+catalog, so a tactic held is that mod, a copy each, as a relic's was; every action it grants comes from a tactic
+(`origin: 'tactic'` in the grant registry). An expedition's own relic stays its own (`party`).
+
+| Relic | Tactic | Rarity | Build (section 4.5) |
+| --- | --- | --- | --- |
+| The Sergeant's Roll-Call Board (`second_muster`) | Second Muster | uncommon | swarm |
+| The Watchman's Chalk (`watchmans_chalk`) | Chalk Mark | common | fortress |
+| The Column Drill-Book (`spearhead`) | Column | uncommon | engine |
+| The Beaters' Rattle (`killing_field`) | Mob | uncommon | swarm |
+| The Orderly's Armband (`officers_guard`) | Bodyguard | common | champion |
+| The Curator's Red Catalogue (`red_catalogue`) | Cross-Reference | uncommon | engine |
+| The Half-Signed Will (`last_will`) | Close the Ranks | uncommon | swarm |
+| A Leaf of Obadiah's Grammar (`perfect_reading`) | Read Them All | rare | engine |
+| The Uncleaned Bayonet (`blood_on_bayonet`) | Blood Up | uncommon | champion |
+| General Ashby's Whistle (`generals_whistle`) | Whistle Up | uncommon | engine |
+| The Pathfinder's Tape (`the_opening`) | Through the Breach | common | assassin |
+| The Ropewalk Petition (`peoples_army`) | The People's Army | uncommon | swarm |
+| Colonel Whitlock's Commission (`officers_commission`) | Officers' Call | uncommon | champion, The Grand Army Post only |
+| The Fourth's Tankards (`fourth_regiment`) | Shoulder to Shoulder | uncommon | engine |
+| The Fallen Officer's Sword (`vengeance`) | Take Up the Sword | uncommon | champion |
+| The Storming Ladder (`breakthrough`) | Breakthrough | uncommon | champion |
+| The Signaller's Flags (`chain_of_command`) | Chain of Command | uncommon | engine |
+| The Travelling Snare (`travelling_snare`) | Travelling Snare | uncommon | fortress |
+| The Drill Sergeant's Pace Stick (`unbroken_line`) | Unbroken Line | common | fortress, The Grand Army Post only |
+| The Locksmith's Hand (`locksmiths_hand`) | Clockwork | uncommon | fortress |
+| The Unranked Ration Card (`common_man`) | The Common Man | uncommon | swarm |
+| The General's Sealed Envelope (`generals_last_order`) | Last Order | uncommon | champion, The Grand Army Post only |
+| The Watch's Pole Lantern (`living_perimeter`) | Live Wire | uncommon | fortress, The Wrenhaven Watch only |
+| The Siege Wheel (`moving_fortress`) | Moving Fortress | uncommon | fortress, The Wrenhaven Watch only |
+| The Perfect Specimen (`perfect_specimen`) | Perfect Specimen | rare | occultist, from Floor III |
+| The Reaper's Ledger (`reapers_ledger`) | Two at a Stroke | rare | assassin |
+
+**Four merged** into the tactic of the same shape (`C.MERGED_RELICS`): the Empty Cartridge Box and the Mourning Band
+into Close the Ranks (a piece falls: the nearest keeps a tactical action), the Hue-and-Cry Rattle into Second Blade,
+the Surveyor's Compass into Into the Gallery. A save that held one holds the tactic, and an event or a card that named
+it gives the tactic (`Run.giveRelic`, `Run.sanitize`).
+
+**Seven stay relics, the exceptions** (`action: true`): the Parade Mace and the Butcher's Bill (the legendary models,
+section 9.1), the Hobnailed Boots (a march called by its button, the Grand Army's), the Black Powder (an evolution of
+the Silver Dagger), the Funeral Bell (the stem of an evolution), the Night-Ward Speaking Tube (a sanity price, so the
+occult's, section 10) and the Medal for Gallantry (it restores sanity).
+
+**`C.ACTION_WEIGHT` is retired** (and the flag `actionDraw` with it): with the action relics tactics, the relic draw
+weighs every relic of a rarity alike, and actions come from the tactic draw and the screens of section 7.
+
+Elsewhere: Officers' Call now names its Forward! a tactical action; Cross-Reference's spent entry is the action
+"Cross-Reference"; the Unclaimed Dispatch (a rare event) gives Cross-Reference as a tactic; the bots count a tactic's
+tags beside a relic's (`relicWorth`, `styleOf`) and a tactic's minimum ranks (`RELIC_MIN`); the Battle Laboratory's
+builds hold these as `tactics:`; the README counts 286 relics and 49 tactics. Tested in `test/combos.test.js` ("the
+action relics are tactics now") and `test/tactics.test.js` (each converted card in the grammar, its grants from a
+tactic).
 
 ## 10. The occult: the world of exceptions
 
@@ -681,7 +740,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **1. Go again and the chain** (built) | go again as a rule; the plaque counts actions; the playbot records chain length; the Hour Without End and the Second Arm go again | a baseline of chain lengths per floor, expedition and build (section 6.2) |
 | **2. Tactics** (built) | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
 | **3. Rewards and shops** (built) | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
-| **4. The other action relics** | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
+| **4. The other action relics** (the conversion built, section 9.6) | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
 | **6. Drill and the occult** | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |

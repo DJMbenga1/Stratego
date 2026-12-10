@@ -196,7 +196,7 @@
     pincer: 0,              // an attacker with a friend just beyond the defender wins a tie (the Netmender’s Pincers)
     forcedMarch: 0,         // Forward! may move one piece twice (the Hobnailed Boots)
     conscription: 0,        // every third fall, a fallen 1 or 2 stands up again (the Draft Wheel)
-    vengeance: 0,           // a fallen 5, 6 or 7 lets a piece beside it move twice (the Fallen Officer’s Sword)
+    vengeance: 0,           // a fallen 5, 6 or 7 lets a piece beside it move twice (Take Up the Sword)
     // Roguelike pass 5: deception
     falseColors: 0,         // this side's traps wear disguises free of its count, and one may wear the Volume's face (the Wreckers’ False Light)
     counterintel: 0,        // once a fight a revealed piece and an unmoved hidden one within two squares go face down, maybe traded (the Informer’s Letters)
@@ -329,7 +329,7 @@
    * of moves, no ceiling of extra actions, no emergency guard; each source keeps only its own printed limits (twice a
    * fight, once a turn and the like). The horrors' turn keeps every limit below. */
   const uncapped = side => side === 'player';
-  /* The most moves a side may make in one turn: three, as ever, and one more for each copy of the Signaller’s Flags past the
+  /* The most moves a side may make in one turn: three, as ever, and one more for each copy of Chain of Command past the
    * first (a planned relic, docs/STACKING.md 7.8), never more than the side's living pieces, since each link needs an
    * unmoved piece. Yours: no limit. */
   function maxMoves(s, side) {
@@ -425,7 +425,7 @@
       uses: { player: {}, enemy: {} },    // uses[side][ruleId]: what each rule has left this fight (filled by startBattle)
       extra: { player: null, enemy: null }, // an extra move in this turn (Forward! and its kind): { armed | primed, lock, src, ... }
       movedThisTurn: { player: [], enemy: [] }, // the pieces that have moved in the turn being played
-      memo: { player: {}, enemy: {} },    // memo[side][ruleId]: what a rule keeps between events (fx.memo; public, e.g. The Fallen Officer’s Sword’s avengers)
+      memo: { player: {}, enemy: {} },    // memo[side][ruleId]: what a rule keeps between events (fx.memo; public, e.g. Take Up the Sword’s avengers)
       moves: { player: 0, enemy: 0 },     // turns each side has finished (the masters' twists count the horrors')
       strength: { player: 0, enemy: 0 },  // fielded movers' strength, counted at the fight's start (and as pieces enter)
       deployChoices: { player: [], enemy: [] },
@@ -1014,7 +1014,7 @@
       // A count a piece keeps for itself this fight (Fleet's runs again), in no view of the other side's; kept only if
       // the extra move armed in the same firing is granted.
       combatMark: (id, mark) => q('combatMark', id, mark),
-      // by: how many (one by default; the Travelling Snare adds a step a copy).
+      // by: how many (one by default; Travelling Snare adds a step a copy).
       count: (id, key, by) => q('count', id, key, by),
       // opts: { swap: false (a feint: both face down, nothing traded), known: [types none of eligible is], why }.
       trade: (aId, bId, eligible, opts) => q('trade', aId, bId, eligible, opts || {}),
@@ -1623,8 +1623,8 @@
     if (gm && !(extra && extra.gid) && GRANT_HOOKS.ceilingHit(s, side)) return 'the turn holds no more extra actions';
     if (!gm && extra?.ifEmpty && s.extra[side]) return 'another extra move is already armed';
     if (extra && extra.primed) return null;   // Forward!: the guard runs when the first move has been made
-    // Three moves a turn, or more with the Signaller’s Flags’ copies (maxMoves). An extra that counts itself down
-    // (extra.counted: the Fallen Officer’s Sword chain of two or more, docs/STACKING.md 7.8) is bounded by its own count instead.
+    // Three moves a turn, or more with Chain of Command’ copies (maxMoves). An extra that counts itself down
+    // (extra.counted: Take Up the Sword chain of two or more, docs/STACKING.md 7.8) is bounded by its own count instead.
     if (!(extra && extra.counted) && (s.movedThisTurn[side] || []).length >= maxMoves(s, side)) return 'three moves a turn at most';
     if (gm && !uncapped(side) && (s.movedThisTurn[side] || []).length >= EMERGENCY_MOVES) return 'the turn ran away';
     if (gm && uncapped(side) && SIM_GUARD.moves && (s.movedThisTurn[side] || []).length >= SIM_GUARD.moves) return 'the turn ran away';
@@ -1692,7 +1692,7 @@
       // An action taken (the action economy's second pass: the Asylum's Clinical Insight and Compulsion read it).
       if (s.phase === 'battle') fire(s, 'acted', { side, action: id, target, entries: outs }, 0);
       if (!endChecks(s, ev, side)) resolveArmyLoss(s, ev);
-      // Stay (the Storming Ladder) clears the step and, when no chain follows, passes the turn.
+      // Stay (Breakthrough) clears the step and, when no chain follows, passes the turn.
       // Combat rules (the queue, coord): an extra move refused (Stay, Broken Spring, Decline) hands on to the next queued
       // extra move, and under coordinated turns to the baseline's actions left; End turn (endsTurn) ends it at once.
       if (s.passTurn) {
@@ -2486,7 +2486,7 @@
     const ex = s.extra && s.extra[p.owner];
     const locked = ex && ex.armed && s.turn === p.owner;
     if (locked && (!lockAllows(s, p.owner, ex.lock, p.id) || (ex.noHidden && !p.revealed))) return out;
-    // The Storming Ladder steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
+    // Breakthrough steps one square and never attacks. A chained move may attack only a revealed piece, never the Volume.
     // A Strike (the action economy, js/grants.js) must attack.
     const rootX = locked && rootedHolds(s, p);
     if (locked && (ex.noAttack || ex.noVolume || ex.openTarget || ex.knownTarget || ex.oneStep || ex.attackOnly || ex.diagonalOnly || ex.targetId || rootX)) {
@@ -2693,8 +2693,8 @@
   }
 
   /* Extra moves the other side can still spend on this piece, this turn and the next (docs/ROGUELIKE.md 3.5): an
-   * armed or primed extra, Forward! uses left, and the kill-then-move rules (the Storming Ladder, the Signaller’s Flags).
-   * The Fallen Officer’s Sword’s waiting avenger counts too. Capped by the moves still allowed this turn plus a full next turn. */
+   * armed or primed extra, Forward! uses left, and the kill-then-move rules (Breakthrough, Chain of Command).
+   * Take Up the Sword’s waiting avenger counts too. Capped by the moves still allowed this turn plus a full next turn. */
   function reachOf(view, q) {
     if (!q || !view) return 0;
     const foe = opponent(q.owner);
@@ -2713,7 +2713,7 @@
     return Math.min(n, room);
   }
   /* Who on a side may move twice on its next turn, from public rules (the AI's two-step threat). The Hobnailed Boots with
-   * a Forward! left: any piece. The Fallen Officer’s Sword: the avengers. An armed extra locked to one piece: that piece. The Signaller’s
+   * a Forward! left: any piece. Take Up the Sword: the avengers. An armed extra locked to one piece: that piece. The Signaller’s
    * Flags move a different piece after a kill, counted by reachOf, not as one piece stepping twice. */
   function doubleMovers(view, side) {
     const m = (view && view.mods && view.mods[side]) || {};
@@ -3204,7 +3204,7 @@
           }
         }
         if (type === 'assassin') n += add('assassinOrder', mark?.assassinOrder || 0);
-        // The Uncleaned Bayonet: the bonus is each soldier's own (ledger.bayonets, by id), so another soldier's attack never
+        // Blood Up: the bonus is each soldier's own (ledger.bayonets, by id), so another soldier's attack never
         // takes it away (docs/ACTION_ECONOMY.md section 5); ledger.bayonet is the one-slot ledger of older saves.
         const bay = (ledger.bayonets && ledger.bayonets[p.id]) || (ledger.bayonet?.id === p.id ? ledger.bayonet.turn : null);
         if (mods.bloodOnBayonet && bay === s.turnCount && s.turn === p.owner) n += add('bloodOnBayonet', copies(mods, 'bloodOnBayonet'));
@@ -3705,7 +3705,7 @@
           const kk = fall(s, p, null, { cause: 'tide', attacked: false });
           fire(s, 'killed', Object.assign({ side: me, result: 'tide', from, to }, kk));
         } else {
-          // The Storming Ladder: a piece that steps stays face up (Shade's hiding of the kill does not keep).
+          // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
           if (spent && spent.src === 'breakthrough' && !p.revealed) reveal(s, p, 'rule');
           if (legal.layTrap) {
             const id = enterPiece(s, me, { type: 'mine', quirks: ['bellSnare'] }, { at: from, revealed: true });
@@ -4529,7 +4529,7 @@
       // The extra-move state (Forward! and its kind) and who has moved this turn: both sides watched it.
       extra: { player: extraFor('player'), enemy: extraFor('enemy') },
       movedThisTurn: { player: movedFor('player'), enemy: movedFor('enemy') },
-      // What the rules keep between events (the Fallen Officer’s Sword’s avengers) and how many turns each side has played: public.
+      // What the rules keep between events (Take Up the Sword’s avengers) and how many turns each side has played: public.
       // The action economy (js/grants.js): the other side's pending grants that only their holder sees (Fleet's run
       // again, the owner-only follow-ups) are left out of its list, and its count of grants this turn with them.
       memo: Object.fromEntries(['player', 'enemy'].map(sd => { const m = JSON.parse(JSON.stringify(s.memo?.[sd] || {})); if (sd !== side) { for (const key of PRIVATE_MEMO) delete m[key]; if (m.xQueue && Array.isArray(m.xQueue.list)) m.xQueue.list = m.xQueue.list.filter(x => !(x.src === 'fleet' || x.ownerOnly)); } return [sd, blindTo(sd) ? blindMemo(m) : m]; })),

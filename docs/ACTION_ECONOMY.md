@@ -588,7 +588,8 @@ Reveille Bugle, the Regimental Fife, the Snare-Setter's Flag, the Sabre Knot, th
 Pocket Pistol, the Cutler's Whetstone, the Giant's Tooth, the Rearguard's Flask, the Bandmaster's Metronome, the Gilded
 Finial, the Domino Box, the Double-Struck Medal, the Parade Mace and the Butcher's Bill. A new event, `turnBegun`, arms
 the attacks earned on the horrors' turn first thing on yours. Every relic that gives a move is `action: true` and
-weighs `C.ACTION_WEIGHT` (2) in every draw; the older ones left Floor III. `docs/COMBOS.md` holds the table, the honesty
+weighs `C.ACTION_WEIGHT` (2) in every draw; the older ones left Floor III (the weight retired in the engine rework's
+phase 4, when most of them became tactics: docs/ENGINE_REWORK.md section 9.6). `docs/COMBOS.md` holds the table, the honesty
 of the rank-reading triggers and the relics retired with the pass (six of the twelve brought back by the owner).
 
 ## 15. Pass 5: the two actions (`twoActions`, core)

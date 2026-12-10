@@ -329,7 +329,7 @@ test('affinity: one card a screen leans toward the tags you hold, x1.33 a tag, a
   run.relics = ['pallid_mask'];
   for (const u of run.army) u.quirks = [];
   // The Grand Army: tempo is its doctrine's, so the Hobnailed Boots (tempo) gains nothing from a tempo relic held.
-  run.relics.push('vengeance');   // tempo, elite
+  run.tactics = ['vengeance'];   // Take Up the Sword, a tactic (its tags count as a relic's): tempo, elite
   const held = Run.heldTags(run);
   assert.ok(!held.has('tempo'), 'tempo is the Grand Army’s own');
   assert.ok(held.has('elite') && held.has('deceive'));
@@ -347,11 +347,11 @@ test('affinity: one card a screen leans toward the tags you hold, x1.33 a tag, a
   assert.deepEqual(C.STARTS.burglars.tags, ['deceive']);
   // Seeded: with probe relics held, the affinity card of the lane deals probe commons more often than an even draw.
   const share = aff => {
-    const c = count(1500, s => { const r = fresh(s, 'grandarmy', 1); r.relics.push('grimoire', 'telescope'); const id = Run.relicDraw(r, 'lane', { rarity: 'common', affinity: aff }); return (C.RELICS[id].tags || []).indexOf('probe') >= 0 ? 'probe' : 'other'; });
-    return (c.probe || 0) / 1500;
+    const c = count(4000, s => { const r = fresh(s, 'grandarmy', 1); r.relics.push('grimoire', 'telescope'); const id = Run.relicDraw(r, 'lane', { rarity: 'common', affinity: aff }); return (C.RELICS[id].tags || []).indexOf('probe') >= 0 ? 'probe' : 'other'; });
+    return (c.probe || 0) / 4000;
   };
-  // Action relics weigh C.ACTION_WEIGHT in every draw, which thins every other share alike: the lean is read as a ratio.
-  assert.ok(share(true) > share(false) * 1.12, `${share(true)} against ${share(false)}`);
+  // The held relics' other tags (intel) lean some other commons too, so the probe commons' share grows by less than x1.33.
+  assert.ok(share(true) > share(false) * 1.08, `${share(true)} against ${share(false)}`);
 });
 
 /* ---------- Exclusions ---------- */
@@ -394,7 +394,8 @@ test('every relic has Works-with and Works-against lines, links that name real t
     for (const t of r.tags) assert.ok(TAGS.indexOf(t) >= 0, `${id}: tag ${t}`);
     for (const tok of [].concat(r.links.with, r.links.against)) {
       const [k, v] = tok.indexOf(':') > 0 ? tok.split(':') : ['r', tok];
-      const ok = k === 'r' ? !!C.RELICS[v] : k === 'q' ? !!C.QUIRKS[v] : k === 'u' ? !!C.NAMES.player[v] : k === 'p' ? !!C.STARTS[v] : false;
+      // A link may name a tactic (a relic that became one, docs/ENGINE_REWORK.md 9.1).
+      const ok = k === 'r' ? !!(C.RELICS[v] || C.TACTICS[v]) : k === 'q' ? !!C.QUIRKS[v] : k === 'u' ? !!C.NAMES.player[v] : k === 'p' ? !!C.STARTS[v] : false;
       assert.ok(ok, `${id}: link ${tok}`);
     }
   }

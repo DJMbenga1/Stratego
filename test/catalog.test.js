@@ -27,14 +27,16 @@ function fight(player, enemy, mods = {}) {
 test('catalog composition relics count only the locked lineup and double through Twin Glass', () => {
   const run = Run.newRun({ seed: 47, start: 'grandarmy' });
   run.act = 4;
+  // The People’s Army and Officers’ Call became tactics (docs/ENGINE_REWORK.md 9.1): the Twin Glass doubles relics only.
   for (const id of ['peoples_army', 'officers_commission', 'black_company', 'twin_glass']) Run.giveRelic(run, id);
+  assert.deepEqual(run.tactics.filter(id => id === 'peoples_army' || id === 'officers_commission'), ['peoples_army', 'officers_commission']);
   for (const type of ['runner', 'captain', 'assassin']) Run.addUnit(run, type);
   Run.setupFight(run, { id: 'catalog', kind: 'fight' });
   const originalHost = Run.hostFor(run);
   const preview = Run.previewGame(run).mods.player;
-  assert.equal(preview.commissionOrders, 2 * run.army.filter(u => u.type === 'captain').length);
+  assert.equal(preview.commissionOrders, run.army.filter(u => u.type === 'captain').length);
   assert.equal(preview.companyMasks, 2 * run.army.filter(u => u.type === 'assassin').length);
-  assert.equal(preview.peoplesSteps, 2 * Math.floor(run.army.filter(u => Engine.INFO[u.type].rank && Engine.INFO[u.type].rank <= 2).length / 3));
+  assert.equal(preview.peoplesSteps, Math.floor(run.army.filter(u => Engine.INFO[u.type].rank && Engine.INFO[u.type].rank <= 2).length / 3));
   assert.ok(Run.benchRemove(run, run.army.find(u => u.type === 'assassin').uid));
   assert.equal(Run.previewGame(run).mods.player.companyMasks, preview.companyMasks - 2);
   assert.deepEqual(Run.hostFor(run), originalHost);

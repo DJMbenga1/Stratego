@@ -221,7 +221,7 @@
     /* ---------- The Reaper's Ledger and the Marshal Below ---------- */
     // Horrors (not the Volume) fallen so far: the count a move or action of yours is measured from.
     const fallenFoes = (s, side) => s.pieces.filter(q => q.owner !== side && !q.alive && q.type !== 'banner').length;
-    defineGrant('reapersLedger', { type: 'command', origin: 'relic', what: 'another piece' });
+    defineGrant('reapersLedger', { type: 'command', origin: 'tactic', what: 'another piece' });
     defineGrant('marshalBelow', { type: 'command', origin: 'rule', what: 'another piece' });
     // The soldiers a Command may go to: any of yours that moves and has not moved this turn.
     // With the two actions (js/grants.js) any mover of yours but the one that set it off: none need be unmoved.

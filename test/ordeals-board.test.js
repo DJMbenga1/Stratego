@@ -168,9 +168,9 @@ test('the Drowning Vault: at turn 40 the rows before them go too; the Volume flo
   for (const [r] of g.eyes || []) assert.ok(r >= 2 && r <= inner);
 });
 
-test('the Drowning Vault: a Volume with its row ahead full floats to the nearest empty square; the Fallen Officer’s Sword does not answer the sea', () => {
+test('the Drowning Vault: a Volume with its row ahead full floats to the nearest empty square; Take Up the Sword does not answer the sea', () => {
   // 6x6, no water: the horrors' Volume on row 0 with its square ahead taken; one of yours, an officer, on row 5 with a
-  // piece beside it (the Fallen Officer’s Sword would arm it if anyone had killed the officer).
+  // piece beside it (Take Up the Sword would arm it if anyone had killed the officer).
   const s = K.position(
     [{ type: 'captain', r: 5, c: 2 }, { type: 'runner', r: 5, c: 3 }, { type: 'banner', r: 4, c: 0 }, { type: 'warlord', r: 3, c: 4 }],
     [{ type: 'banner', r: 0, c: 2 }, { type: 'mine', r: 1, c: 2 }, { type: 'seer', r: 0, c: 4 }, { type: 'warlord', r: 2, c: 0 }],
@@ -187,7 +187,7 @@ test('the Drowning Vault: a Volume with its row ahead full floats to the nearest
   assert.ok(vol.revealed && !vol.moved);
   const cap = s.pieces.find(p => p.owner === 'player' && p.type === 'captain');
   assert.ok(!cap.alive, 'your officer on the back row drowns');
-  assert.ok(!(s.memo.player.vengeance), 'no one to avenge: The Fallen Officer’s Sword does not arm');
+  assert.ok(!(s.memo.player.vengeance), 'no one to avenge: Take Up the Sword does not arm');
   assert.ok(!s.pieces.find(p => p.owner === 'enemy' && p.type === 'seer').alive);
 });
 

@@ -198,11 +198,11 @@
       },
     });
 
-    /* ---------- 2. The Signaller’s Flags ----------
+    /* ---------- 2. Chain of Command ----------
      * Was: a kill by attack arms a move by a soldier that has not moved, against a revealed horror only. Now: a Strike:
      * another soldier, revealed or not, must attack a revealed horror (never the Volume). js/rules.js chainExtra reads
      * the flag. */
-    revision('chainCommand', { relic: 'chain_of_command', name: 'The Signaller’s Flags: a strike',
+    revision('chainCommand', { relic: 'chain_of_command', name: 'Chain of Command: a strike',
       text: 'Three times a fight, when one of your pieces destroys a horror by attacking, a piece of yours gets a tactical action. Each copy adds three.' });
 
     /* ---------- 3. The Black Powder ----------
@@ -225,13 +225,13 @@
       } },
     });
 
-    /* ---------- 4. The Uncleaned Bayonet ----------
+    /* ---------- 4. Blood Up ----------
      * Was: the winner of an attack fights higher on its next attack this turn (one ledger a side: another soldier's
      * attack wiped it). Now the bonus is the soldier's own (fixed for everyone, js/rules.js) and, once a turn a copy,
      * the winner may strike again at once if a horror stands beside it. */
-    revision('bayonet', { relic: 'blood_on_bayonet', name: 'The Uncleaned Bayonet: strike again',
+    revision('bayonet', { relic: 'blood_on_bayonet', name: 'Blood Up: strike again',
       text: 'A piece that wins an attack fights one rank higher in its next attack this turn, and gets another tactical action if a horror stands beside it. Each copy adds one rank.' });
-    defineGrant('bayonet', { type: 'strike', origin: 'relic', what: 'the piece that won' });
+    defineGrant('bayonet', { type: 'strike', origin: 'tactic', what: 'the piece that won' });
     defineRule({
       id: 'xBayonet', mod: 'xf_bayonet',
       on: { afterMove(s, ctx, side, fx) {
@@ -245,11 +245,11 @@
       } },
     });
 
-    /* ---------- 5. General Ashby’s Whistle ----------
+    /* ---------- 5. Whistle Up ----------
      * Was: every third attack won gave back a spent Forward! (the Grand Army's alone). Now, for any expedition: every
      * third attack won gives one soldier that has not moved this turn an action at once (a move or an attack). It still
      * gives back a spent Forward! when there is one. */
-    revision('generalsWhistle', { relic: 'generals_whistle', name: 'General Ashby’s Whistle: a sounded order',
+    revision('generalsWhistle', { relic: 'generals_whistle', name: 'Whistle Up: a sounded order',
       text: 'Every third attack you win gives back a spent Forward!, and another piece of yours gets a tactical action. Each copy gives one more.' });
     defineRule({
       id: 'xWhistle', mod: 'xf_generalsWhistle',
@@ -266,17 +266,17 @@
       } },
     });
 
-    /* ---------- 6. The Pathfinder’s Tape ----------
+    /* ---------- 6. Through the Breach ----------
      * Was: a trap cleared arms a move by a soldier beside the one that cleared it. Now an Advance: that soldier moves,
      * then may attack. */
-    revision('theOpening', { relic: 'the_opening', name: 'The Pathfinder’s Tape: through the breach',
+    revision('theOpening', { relic: 'the_opening', name: 'Through the Breach: through the breach',
       text: 'When one of your pieces clears a trap, a piece beside it gets a maneuver, then a tactical action. Once a fight for each copy.' });
 
-    /* ---------- 7. The Curator’s Red Catalogue ----------
+    /* ---------- 7. Cross-Reference ----------
      * Was: every fourth horror revealed in combat banked a Forward!-like second move (taken before the turn's first).
      * Now: every third different horror identified (revealed by any means, or narrowed to one kind by what you know)
      * gives an action: Consult (X) at any point of your turn arms one move or attack by a soldier that has not moved. */
-    revision('redCatalogue', { relic: 'red_catalogue', name: 'The Curator’s Red Catalogue: entries taken',
+    revision('redCatalogue', { relic: 'red_catalogue', name: 'Cross-Reference: entries taken',
       text: 'Every third different horror you identify (seen, or narrowed to one kind by what you know) is an entry: at any point of your turn, spend one and a piece of yours gets a tactical action. Each copy adds one action an entry.' });
     const identified = (s, side, q) => (q.revealed && q.seen !== 'start') || (!q.revealed && (() => {
       const out = (s.facts && s.facts[side] && s.facts[side][q.id]) || [];
@@ -297,12 +297,12 @@
       return entries ? { ids: [], data: { kind: 'entry', n: entries }, seen: 'owner' } : undefined;
     }
 
-    /* ---------- 8. The Beaters’ Rattle ----------
+    /* ---------- 8. Mob ----------
      * Was: an attacker fought one rank higher against a horror with three or more of your pieces around it. Now: when
      * such a horror is destroyed, another of the soldiers around it may attack at once. Once a turn a copy. */
-    revision('killingField', { relic: 'killing_field', name: 'The Beaters’ Rattle: closing in',
+    revision('killingField', { relic: 'killing_field', name: 'Mob: closing in',
       text: 'When you destroy a horror with three or more of your pieces around it (the attacker counts), another of those pieces gets a tactical action. Each copy adds one.' });
-    defineGrant('killingField', { type: 'strike', origin: 'relic', what: 'a piece around the fallen horror' });
+    defineGrant('killingField', { type: 'strike', origin: 'tactic', what: 'a piece around the fallen horror' });
     defineRule({
       id: 'xKillingField', mod: 'xf_killingField',
       on: { afterMove(s, ctx, side, fx) {
@@ -317,12 +317,12 @@
       } },
     });
 
-    /* ---------- 9. The Column Drill-Book ----------
+    /* ---------- 9. Column ----------
      * Was: an attacker with a friend directly behind it fought one rank higher. Now: when such an attack wins, the
      * friend behind may follow: one move, no attack. Once a turn a copy. */
-    revision('spearhead', { relic: 'spearhead', name: 'The Column Drill-Book: the column follows',
+    revision('spearhead', { relic: 'spearhead', name: 'Column: the column follows',
       text: 'When one of your pieces wins an attack with a piece of yours directly behind it, that piece gets a maneuver to follow. Each copy adds one.' });
-    defineGrant('spearhead', { type: 'move', origin: 'relic', what: 'the piece behind the attacker' });
+    defineGrant('spearhead', { type: 'move', origin: 'tactic', what: 'the piece behind the attacker' });
     defineRule({
       id: 'xSpearhead', mod: 'xf_spearhead',
       on: { afterMove(s, ctx, side, fx) {
@@ -339,12 +339,12 @@
       } },
     });
 
-    /* ---------- 10. The Orderly’s Armband ----------
+    /* ---------- 10. Bodyguard ----------
      * Was: ranks 1-3 beside a friendly 6 or 7 revealed in combat fought one rank higher. Now: a rank 1-3 that moves
      * away from such an officer without attacking may take one more step. Once a turn a copy. */
-    revision('officersGuard', { relic: 'officers_guard', name: 'The Orderly’s Armband: sent forward',
+    revision('officersGuard', { relic: 'officers_guard', name: 'Bodyguard: sent forward',
       text: 'When one of your ranks 1–3 makes a move that does not attack from beside a 6 or 7 of yours revealed by an attack, it gets another maneuver. Each copy adds one.' });
-    defineGrant('officersGuard', { type: 'step', origin: 'relic', what: 'the rank 1–3 that moved' });
+    defineGrant('officersGuard', { type: 'step', origin: 'tactic', what: 'the rank 1–3 that moved' });
     defineRule({
       id: 'xOfficersGuard', mod: 'xf_officersGuard',
       on: { afterMove(s, ctx, side, fx) {
@@ -359,12 +359,12 @@
       } },
     });
 
-    /* ---------- 11. The Fourth’s Tankards ----------
+    /* ---------- 11. Shoulder to Shoulder ----------
      * Was: a rank 4 with two friendly rank 4s revealed in combat beside it fought one rank higher. Now: when a rank 4
      * wins an attack, another rank 4 within two squares may move or attack at once. Once a turn a copy. */
-    revision('fourthRegiment', { relic: 'fourth_regiment', name: 'The Fourth’s Tankards: the regiment answers',
+    revision('fourthRegiment', { relic: 'fourth_regiment', name: 'Shoulder to Shoulder: the regiment answers',
       text: 'When one of your rank 4s wins an attack, another rank 4 within two squares gets a tactical action. Each copy adds one.' });
-    defineGrant('fourthRegiment', { type: 'act', origin: 'relic', what: 'another rank 4 within two squares' });
+    defineGrant('fourthRegiment', { type: 'act', origin: 'tactic', what: 'another rank 4 within two squares' });
     defineRule({
       id: 'xFourthRegiment', mod: 'xf_fourthRegiment',
       on: { afterMove(s, ctx, side, fx) {
@@ -379,12 +379,12 @@
       } },
     });
 
-    /* ---------- 12. The Half-Signed Will ----------
+    /* ---------- 12. Close the Ranks ----------
      * Was: when your mover fell, the nearest friendly mover fought higher on its next attack. Now: it banks a Strike
      * (taken with Draw on your turn). A soldier holds at most one banked Will a copy. */
-    revision('lastWill', { relic: 'last_will', name: 'The Half-Signed Will: an errand for the fallen',
+    revision('lastWill', { relic: 'last_will', name: 'Close the Ranks: an errand for the fallen',
       text: 'When one of your pieces falls, the nearest piece of yours keeps a tactical action for later. It holds one for each copy.' });
-    defineGrant('lastWill', { type: 'strike', origin: 'relic', what: 'the piece nearest the fallen', banked: true });
+    defineGrant('lastWill', { type: 'strike', origin: 'tactic', what: 'the piece nearest the fallen', banked: true });
     defineRule({
       id: 'xLastWill', mod: 'xf_lastWill',
       on: { killed(s, ctx, side, fx) {
@@ -397,12 +397,12 @@
       } },
     });
 
-    /* ---------- 13. The Sergeant’s Roll-Call Board ----------
+    /* ---------- 13. Second Muster ----------
      * Was: the neighbour chosen when the first fresh reserve arrives fights higher on its next attack. Now it banks one
      * Strike a copy (taken with Draw). js/rules.js's secondMuster action reads the flag. */
-    revision('secondMuster', { relic: 'second_muster', name: 'The Sergeant’s Roll-Call Board: the new arrivals fall in',
+    revision('secondMuster', { relic: 'second_muster', name: 'Second Muster: the new arrivals fall in',
       text: 'When your first fresh reserve arrives each fight, choose a piece of yours beside it before another of yours falls. It keeps a tactical action for later. Each copy adds one.' });
-    defineGrant('secondMuster', { type: 'strike', origin: 'relic', what: 'the piece chosen beside the reserve', banked: true });
+    defineGrant('secondMuster', { type: 'strike', origin: 'tactic', what: 'the piece chosen beside the reserve', banked: true });
 
     /* ---------- 14. The Broken Spring ----------
      * Was: instead of an engine's full-steam roll-on, one steam went to another engine (the roll-on was lost). Now the
@@ -413,17 +413,17 @@
     /* ---------- 15. The Watchman's Chalk ----------
      * Was: the first friendly mover to enter a cleared trap's marked square fought higher on its next attack. Now it may
      * attack at once on entering (on your turn), or banks the attack (when it entered on the other side's). */
-    revision('watchChalk', { relic: 'watchmans_chalk', name: 'The Watchman’s Chalk: the marked door',
+    revision('watchChalk', { relic: 'watchmans_chalk', name: 'Chalk Mark: the marked door',
       text: 'When a horror clears one of your traps, its square is marked until another of your pieces falls. The first piece of yours to enter it gets a tactical action at once (kept for later, J, if it entered on the horrors’ turn). Each copy adds one.' });
-    defineGrant('watchChalk', { type: 'strike', origin: 'relic', what: 'the piece on the chalk mark' });
+    defineGrant('watchChalk', { type: 'strike', origin: 'tactic', what: 'the piece on the chalk mark' });
 
-    /* ---------- 16. A Leaf of Obadiah’s Grammar ----------
+    /* ---------- 16. Read Them All ----------
      * Was: while every surviving horror mover was revealed in combat, your pieces fought one rank higher. Now: while
      * every surviving horror mover is identified (seen, or narrowed to one kind by what you know), the first move of
      * each of your turns is followed by a move, no attack, by another soldier. Each copy adds one. */
-    revision('perfectReading', { relic: 'perfect_reading', name: 'A Leaf of Obadiah’s Grammar: the board laid bare',
+    revision('perfectReading', { relic: 'perfect_reading', name: 'Read Them All: the board laid bare',
       text: 'While every surviving horror that moves is identified (seen, or narrowed to one kind by what you know), the first move of each of your turns is followed by a move, no attack, by another piece. Each copy adds one.' });
-    defineGrant('perfectReading', { type: 'move', origin: 'relic', what: 'another piece', duringExtra: 'never' });
+    defineGrant('perfectReading', { type: 'move', origin: 'tactic', what: 'another piece', duringExtra: 'never' });
     const allRead = (s, side) => {
       const left = s.pieces.filter(q => q.owner === opponent(side) && q.alive && INFO[q.type] && INFO[q.type].mover);
       return left.length > 0 && left.every(q => identified(s, side, q));

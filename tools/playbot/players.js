@@ -873,7 +873,9 @@ function fieldLineup(run, cfg) {
  * mix of every rank). */
 function styleOf(units, relics, masks) {
   const n = units.length, has = t => units.filter(u => u.type === t).length;
-  const tags = t => (relics || []).filter(id => C.RELICS[id] && (C.RELICS[id].tags || []).some(x => t.indexOf(x) >= 0)).length;
+  // A relic's or a tactic's tags (the action relics became tactics in phase 4, docs/ENGINE_REWORK.md section 4).
+  const card = id => C.RELICS[id] || C.TACTICS[id];
+  const tags = t => (relics || []).filter(id => card(id) && (card(id).tags || []).some(x => t.indexOf(x) >= 0)).length;
   const officers = units.filter(u => INFO[u.type].rank >= 5).length;
   if (has('mine') >= 3) return 'fortress';
   if (n <= Run.CAP - 2 && officers >= 3) return 'elite';
@@ -1016,6 +1018,7 @@ function relicWorth(id, run) {
   const skip = DOCTRINE_TAGS[run.startId] || [];
   const held = new Set();
   for (const h of run.relics || []) if (h !== id && C.RELICS[h] && C.RELICS[h].tags) for (const t of C.RELICS[h].tags) if (skip.indexOf(t) < 0) held.add(t);
+  for (const h of run.tactics || []) for (const t of (C.TACTICS[h] && C.TACTICS[h].tags) || []) if (skip.indexOf(t) < 0) held.add(t);
   for (const u of run.army || []) for (const q of u.quirks || []) for (const t of (C.QUIRKS[q] && C.QUIRKS[q].tags) || []) if (skip.indexOf(t) < 0) held.add(t);
   v += Math.min(1.5, 0.5 * (R.tags || []).filter(t => held.has(t)).length);
   const links = R.links || {};
@@ -1035,7 +1038,7 @@ function relicWorth(id, run) {
 }
 /* A tactic (docs/ENGINE_REWORK.md section 4): its tags and rarity (tagWorth), half a point for each tag it shares with
  * what you hold (at most 1.5), the ranks its prerequisite reads (RELIC_NEEDS: 3 less with none, a quarter more for
- * each past the first), each copy held fading it by DUP_FADE.add. */
+ * each past the first, RELIC_SHORT less for each short of RELIC_MIN), each copy held fading it by DUP_FADE.add. */
 function tacticWorth(id, run) {
   const T = C.TACTICS[id];
   if (!T) return 0;
@@ -1046,7 +1049,12 @@ function tacticWorth(id, run) {
   for (const h of run.tactics || []) if (h !== id) for (const t of (C.TACTICS[h] && C.TACTICS[h].tags) || []) if (skip.indexOf(t) < 0) held.add(t);
   v += Math.min(1.5, 0.5 * (T.tags || []).filter(t => held.has(t)).length);
   const need = RELIC_NEEDS[id];
-  if (need) { const n = run.army.filter(u => need.indexOf(u.type) >= 0).length; v += n ? Math.min(1, 0.25 * (n - 1)) : -3; }
+  if (need) {
+    const n = run.army.filter(u => need.indexOf(u.type) >= 0).length;
+    v += n ? Math.min(1, 0.25 * (n - 1)) : -3;
+    const want = RELIC_MIN[id] || 0;
+    if (n && n < want) v -= RELIC_SHORT * (want - n);
+  }
   return v * Math.pow(DUP_FADE.add, C.relicCount(run.tactics || [], id));
 }
 function armyNeeds(run) {

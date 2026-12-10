@@ -116,9 +116,9 @@
     if (type === 'sapper' && MO.saltCircle) out.push(`Salt Circle: it alone takes ${yours ? 'their' : 'your'} ${yours ? 'Volume' : 'Lullaby'} on the circle’s first attack${MO.wardsHold ? ', and not even it, with St. Wren’s Candle Stubs' : ''}.`);
     if (type === 'sapper' && MS.prod) out.push(`Prodding Rod: instead of moving, it may prod ${yours ? 'a hidden horror' : 'a hidden piece of yours'} beside it: a trap is revealed, anything else is marked “not a trap”. It is revealed itself.`);
     if ((r === 1 || r === 2) && MS.conscription) out.push(`The Draft Wheel: every third piece of ${yours ? 'yours' : 'theirs'} that falls, the lowest-ranked fallen 1 or 2 stands up again, revealed, on ${yours ? 'your' : 'its'} back row.`);
-    if (r >= 5 && MS.vengeance) out.push(`The Fallen Officer’s Sword: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
-    if (MS.breakthrough) out.push(`The Storming Ladder: ${times(2 * (MS.breakthrough || 1)).toLowerCase()} a fight, after it destroys ${yours ? 'a horror' : 'a piece of yours'} by attacking, ${yours ? 'it gets a maneuver' : 'it may step one square'}, or stay.`);
-    if (MS.chain) out.push(`The Signaller’s Flags: when a piece of ${yours ? 'yours' : 'theirs'} destroys ${yours ? 'a horror' : 'a piece of yours'} by attacking, ${yours ? 'a piece of yours gets a tactical action' : 'another that has not moved may move at once, and may attack only a revealed piece, never the Lullaby'}.`);
+    if (r >= 5 && MS.vengeance) out.push(`Take Up the Sword: if it falls, one of ${yours ? 'your' : 'its'} pieces that stood beside it may move twice on ${yours ? 'your' : 'its'} next turn.`);
+    if (MS.breakthrough) out.push(`Breakthrough: ${times(2 * (MS.breakthrough || 1)).toLowerCase()} a fight, after it destroys ${yours ? 'a horror' : 'a piece of yours'} by attacking, ${yours ? 'it gets a maneuver' : 'it may step one square'}, or stay.`);
+    if (MS.chain) out.push(`Chain of Command: when a piece of ${yours ? 'yours' : 'theirs'} destroys ${yours ? 'a horror' : 'a piece of yours'} by attacking, ${yours ? 'a piece of yours gets a tactical action' : 'another that has not moved may move at once, and may attack only a revealed piece, never the Lullaby'}.`);
     if (!yours && MS.pinningFire) out.push('The Gatling Crank: with their pieces on two opposite sides of yours, that piece may only attack those two.');
     if (yours && MS.armyWithdraw) out.push(`The Regulars’ Manual: ${times(MS.armyWithdraw).toLowerCase()} a fight, shared, an attack that would lose draws back, unless a trap destroyed it.`);
     if (MS.counterintel) out.push(`The Informer’s Letters: once a fight, once it is revealed, it and an unmoved hidden piece of ${yours ? 'yours' : 'theirs'} within two squares may go face down, traded or not, unseen.`);
@@ -858,14 +858,6 @@
       tags: ["intel","engineer"], mods: { surveyorsChain: 1 }, text: "Once a fight, clearing a trap of theirs tells you whether a hidden horror beside it is rank 4 or higher. If there is nothing to learn, the use is kept.",
       stack: { kind: 'add', line: n => `Surveyor’s Chain x${n}: ${n} times a fight, clearing a trap of theirs tells you whether a hidden horror beside it is rank 4 or higher.` },
       works: "Sappers and rewards for clearing traps.", against: "Fights with few enemy traps or useful hidden neighbours.", links: { with: ["u:sapper","salvagers_pact","q:scavenger"], against: [] } },
-    empty_cartridge_box: { name: "The Empty Cartridge Box", lore: "There is room for one more cartridge. There always has been.", icon: 'r_empty_cartridge_box', action: true, rarity: 'common', price: 55,
-      tags: ["tempo","swarm"], mods: { emptyCartridge: 1 }, text: "The first rank 1 or 2 of yours to fall each fight gives another 1 or 2 of yours a maneuver on your next turn.",
-      stack: { kind: 'add', line: n => `The Empty Cartridge Box x${n}: the first ${n} of your 1s and 2s to fall each fight each give another 1 or 2 a maneuver on your next turn.` },
-      works: "Low-rank movers and armies that can exploit an extra step.", against: "Armies with few spare rank 1 or 2 movers.", links: { with: ["u:runner","u:assassin","conscription"], against: [] } },
-    second_muster: { name: "The Sergeant’s Roll-Call Board", lore: 'A board of names chalked for roll call. The first call counted the living; the second does not.', icon: 'r_second_muster', action: true, rarity: 'uncommon', price: 85,
-      tags: ["swarm","attrition"], mods: { secondMuster: 1 }, text: "When your first fresh reserve arrives each fight, choose a mover of yours beside it before another piece of yours falls. It fights one rank higher in its next attack.",
-      stack: { kind: 'add', line: n => `The Sergeant’s Roll-Call Board x${n}: the piece you choose beside your first fresh reserve keeps ${n} tactical action${n === 1 ? '' : 's'} for later.` },
-      works: "Fresh reserve recruits and adjacent friendly movers.", against: "Armies without a way to bring fresh reserves into battle.", links: { with: ["reserve_battalion","second_line","final_muster"], against: [] } },
     clerks_carbon: { name: "The Clerk’s Carbon", lore: "A duplicate of a requisition that nobody remembers writing.", icon: 'r_clerks_carbon', rarity: 'rare', floorMin: 3, price: 120,
       tags: ["intel","flank"], run: { clerksCarbon: 1 }, text: "Once a floor, when your striking 1 destroys a revealed horror above rank 1 by attacking, you are offered training for one piece after the fight, for 23 silver (half the tutor’s fee).",
       stack: { kind: 'add', line: n => `The Clerk’s Carbon x${n}: ${n} times a floor, at 23 silver each.` },
@@ -878,10 +870,6 @@
       party: 'works', tags: ["engineer","tempo"], mods: { brokenSpring: 1 }, text: "Instead of using an earned full-steam bonus move, you may transfer one steam to another engine of yours within two squares.",
       stack: { kind: 'add', line: n => `The Broken Spring x${n}: transfer one steam instead of a full-steam bonus move to an engine within ${1+n} squares.` },
       works: "Multiple steam engines and abilities that build steam.", against: "A lone engine or no available full-steam bonus move.", links: { with: ["p:works","q:flywheel"], against: [] } },
-    watchmans_chalk: { name: "The Watchman’s Chalk", lore: "A white mark on a door was once enough to keep the night outside.", icon: 'r_watchmans_chalk', action: true, rarity: 'common', price: 55,
-      tags: ["fort","flank"], mods: { watchChalk: 1 }, text: "When a horror clears your trap, its square is marked until another piece of yours falls. The first mover of yours to enter it fights one rank higher in its next attack.",
-      stack: { kind: 'add', line: n => `The Watchman’s Chalk x${n}: the first piece of yours to enter a cleared trap’s square gets ${n} tactical action${n === 1 ? '' : 's'}.` },
-      works: "Friendly traps and movers close enough to reclaim their squares.", against: "Armies with few traps or no nearby follow-up movers.", links: { with: ["u:mine","covered_pit","u:major"], against: [] } },
     // A standard rule (the flag wireSegments, approved by the owner 7 Dec 2026): offered while it is on, as in every descent.
     spare_spool: { name: 'The Spare Spool', lore: 'Every watchman carries a second coil, and a third for the nights that need it.', icon: 'r_spare_spool', rarity: 'uncommon', price: 85,
       party: 'watch', flag: 'wireSegments', tags: ['trap', 'fort'], mods: { wireSegments: 1 },
@@ -1054,24 +1042,9 @@
       stack: { kind: 'add', line: n => `The Key to Tallow Court x${n}: earn ${n} rare relic drafts for every three relics fenced.` },
       works: 'An expedition that can repeatedly meet its terms.', against: 'A route or army that rarely meets its terms.',
       links: { with: ['p:burglars'], against: [] } },
-    spearhead: { name: 'The Column Drill-Book', lore: 'A drill-book for the attack in column, thumbed soft at the page that puts a second man close behind the first.', icon: 'r_spearhead', action: true, rarity: 'uncommon', price: 85,
-      tags: ['fort', 'flank'], mods: { spearhead: 1 }, text: 'An attacker fights one rank higher when supported by a piece of yours directly behind it.',
-      stack: { kind: 'add', line: n => `The Column Drill-Book x${n}: the piece behind a winning attacker gets ${n} maneuver${n === 1 ? '' : 's'}.` },
-      works: 'Friendly pieces that fight together.', against: 'Enemies that split the formation.',
-      links: { with: ['u:major'], against: [] } },
     shield_wall: { name: 'A Capstone of the Sea-Wall', lore: 'A capstone from the town’s sea-wall, cut to lock against the stones on either side of it.', icon: 'r_shield_wall', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['fort', 'flank'], mods: { shieldWall: 1 }, text: 'A defender fights one rank higher in an unbroken line with pieces of yours on both sides.',
       stack: { kind: 'add', line: n => `A Capstone of the Sea-Wall x${n}: defenders in an unbroken line gain ${n} ranks.` },
-      works: 'Friendly pieces that fight together.', against: 'Enemies that split the formation.',
-      links: { with: ['u:captain'], against: [] } },
-    killing_field: { name: 'The Beaters’ Rattle', lore: 'A wooden rattle from the shooting grounds on the cape. The beaters swung it to close the ring.', icon: 'r_killing_field', action: true, rarity: 'uncommon', price: 85,
-      tags: ['fort', 'flank'], mods: { killingField: 1 }, text: 'Fight one rank higher when attacking a horror with three or more your pieces beside it.',
-      stack: { kind: 'add', line: n => `The Beaters’ Rattle x${n}: a horror destroyed with three of your pieces around it gives those pieces ${n} tactical action${n === 1 ? '' : 's'}.` },
-      works: 'Friendly pieces that fight together.', against: 'Enemies that split the formation.',
-      links: { with: ['u:runner'], against: [] } },
-    officers_guard: { name: 'The Orderly’s Armband', lore: 'A white armband worn by the post’s orderlies, who stood nearer their colonel than any other man.', icon: 'r_officers_guard', action: true, rarity: 'common', price: 55,
-      tags: ['fort', 'flank'], mods: { officersGuard: 1 }, text: 'Your ranks 1 to 3 fight one rank higher beside a 6 or 7 of yours that an attack has revealed.',
-      stack: { kind: 'add', line: n => `The Orderly’s Armband x${n}: a 1, 2 or 3 leaving your revealed 6 or 7 gets ${n} more maneuver${n === 1 ? '' : 's'}.` },
       works: 'Friendly pieces that fight together.', against: 'Enemies that split the formation.',
       links: { with: ['u:captain'], against: [] } },
     funeral_bell: { name: 'The Funeral Bell', lore: "A bell taken from the parish storehouse; it has no clapper.", icon: 'r_funeral_bell', action: true, rarity: 'uncommon', price: 85,
@@ -1079,22 +1052,6 @@
       stack: { kind: 'add', line: n => `The Funeral Bell x${n}: a piece beside a returning piece gets ${n} maneuver${n === 1 ? '' : 's'}.` },
       works: 'Formations that can use extra moves.', against: 'Blocked routes and scattered pieces.',
       links: { with: ['breakthrough'], against: [] } },
-    red_catalogue: { name: 'The Curator’s Red Catalogue', lore: 'An accession book with one entry for every resident of Wrenhaven.', icon: 'r_red_catalogue', action: true, rarity: 'uncommon', price: 85,
-      tags: ['intel'], mods: { redCatalogue: 1 }, text: 'Every fourth horror revealed by an attack banks an extra movement for a subsequent turn.',
-      stack: { kind: 'add', line: n => `The Curator’s Red Catalogue x${n}: each entry gives ${n} tactical action${n === 1 ? '' : 's'}.` },
-      works: 'Formations that can use extra moves.', against: 'Blocked routes and scattered pieces.',
-      links: { with: ['breakthrough'], against: [] } },
-    ruthless_pursuit: { name: 'The Hue-and-Cry Rattle', lore: 'A watchman’s rattle from before the town had a constable. At its sound every man in the lane went after the one who ran.', icon: 'r_ruthless_pursuit', action: true, rarity: 'common', price: 55,
-      tags: ['tempo'], mods: { ruthlessPursuit: 1 }, text: 'After a horror draws back from an attack, a piece of yours beside it gets a maneuver on your turn.',
-      stack: { kind: 'add', line: n => `The Hue-and-Cry Rattle x${n}: up to ${n} maneuver${n === 1 ? '' : 's'} for your pieces beside a horror that drew back.` },
-      works: 'Formations that can use extra moves.', against: 'Blocked routes and scattered pieces.',
-      links: { with: ['breakthrough'], against: [] } },
-    last_will: { name: 'The Half-Signed Will', lore: "The ink has dried, but the signature is still being written.", icon: 'r_last_will', action: true, rarity: 'uncommon', price: 85,
-      tags: ['attrition'], mods: { lastWill: 1 },
-      text: 'When a mover of yours falls, the nearest mover of yours still standing fights one rank higher in its next attack.',
-      stack: { kind: 'add', line: n => `The Half-Signed Will x${n}: the nearest piece holds up to ${n} kept tactical action${n === 1 ? '' : 's'}.` },
-      works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
-      links: { with: ['u:martyr'], against: [] } },
     martyrs_testament: { name: 'The Rally Drum', lore: 'A side drum, its head patched twice. Beaten after a hard win, it brought the youngest back into the line.', icon: 'r_martyrs_testament', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['attrition'], mods: { martyrsTestament: 1 },
       text: 'When a mover of yours destroys a higher printed rank, raise a fallen rank 1. Once a turn.',
@@ -1119,18 +1076,6 @@
       stack: { kind: 'add', line: n => `Inspector Hale’s Reward x${n}: ${10 * n} silver for each revealed horror destroyed.` },
       works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
       links: { with: ['u:seer'], against: [] } },
-    perfect_reading: { name: 'A Leaf of Obadiah’s Grammar', lore: 'A leaf cut from Obadiah’s grammar. Every word on it has been underlined once, in pencil.', icon: 'r_perfect_reading', action: true, rarity: 'rare', price: 120,
-      tags: ['intel'], mods: { perfectReading: 1 },
-      text: 'Your movers fight one rank higher while every horror still standing that moves is identified.',
-      stack: { kind: 'add', line: n => `A Leaf of Obadiah’s Grammar x${n}: your movers fight ${n} ranks higher when every horror that moves is identified.` },
-      works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
-      links: { with: ['u:seer'], against: [] } },
-    blood_on_bayonet: { name: 'The Uncleaned Bayonet', lore: 'A bayonet from the post’s rack, put away without cleaning and never taken down since.', icon: 'r_blood_on_bayonet', action: true, rarity: 'uncommon', price: 85,
-      tags: ['tempo'], mods: { bloodOnBayonet: 1 },
-      text: 'After winning an attack, that piece fights one rank higher in its next attack this turn.',
-      stack: { kind: 'add', line: n => `The Uncleaned Bayonet x${n}: a piece that wins an attack fights ${n} rank${n === 1 ? '' : 's'} higher in its next attack this turn, and gets another tactical action beside a horror.` },
-      works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
-      links: { with: ['breakthrough'], against: [] } },
     never_relent: { name: 'The Skirmisher’s Greatcoat', lore: 'A grey greatcoat that takes on the colour of whatever wall it stands against.', icon: 'r_never_relent', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['tempo'], mods: { neverRelent: 1 },
       text: 'After a piece wins two attacks in one turn, it becomes hidden again.',
@@ -1143,18 +1088,6 @@
       stack: { kind: 'add', line: n => `The Post’s Standing Orders x${n}: advance following movers after winning attacks, up to ${n} times a turn.` },
       works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
       links: { with: ['breakthrough'], against: [] } },
-    generals_whistle: { name: 'General Ashby’s Whistle', lore: 'The old post keeps its marching orders beside an empty display hook.', icon: 'r_generals_whistle', action: true, rarity: 'uncommon', price: 85,
-      tags: ['tempo'], mods: { generalsWhistle: 1 },
-      text: 'Every third attack of yours that wins gives back one spent Forward!.',
-      stack: { kind: 'add', line: n => `General Ashby’s Whistle x${n}: every third attack you win gives back a spent Forward! and gives ${n} tactical action${n === 1 ? '' : 's'} to other pieces.` },
-      works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
-      links: { with: ['forced_march'], against: [] } },
-    the_opening: { name: 'The Pathfinder’s Tape', lore: 'A roll of white tape for marking a cleared path, taken from a surveyor’s chain-box.', icon: 'r_the_opening', action: true, rarity: 'common', price: 55,
-      tags: ['tempo'], mods: { theOpening: 1 },
-      text: 'When your 3 clears a trap with its first move, another mover of yours beside it may take an extra move. Once a fight.',
-      stack: { kind: 'add', line: n => `The Pathfinder’s Tape x${n}: ${n} time${n === 1 ? '' : 's'} a fight, a piece beside the one that cleared a trap gets a maneuver, then a tactical action.` },
-      works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
-      links: { with: ['u:sapper'], against: [] } },
     reserve_battalion: { name: 'The Post’s Reserve Roll', lore: 'A muster roll of men held back from the line, each name ticked once, when he was sent for.', icon: 'r_reserve_battalion', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['swarm', 'attrition'], mods: { reserveBattalion: 1 },
       text: 'Whenever a mover of yours falls, send in a reserve mover. Once a fight. The first eligible reserve enters on an empty back-row square.',
@@ -1191,30 +1124,12 @@
       stack: { kind: 'add', line: n => `The Cape Hunt’s Game Book x${n}: a victory by destroying every horror that can move pays ${18 * n} more silver.` },
       works: 'Strong fighting lineups and attack chains.', against: 'Quick captures of the enemy Volume.',
       links: { with: ['breakthrough'], against: [] } },
-    peoples_army: { name: 'The Ropewalk Petition', lore: 'A petition from the men of Ropewalk Lane asking to serve, signed with more marks than names.', icon: 'r_peoples_army', action: true, rarity: 'uncommon', price: 85,
-      tags: ['swarm', 'flank'], mods: { peoplesArmy: 1 },
-      text: 'Each fight, your pieces get one maneuver for every three 1s and 2s of yours that start on the board.',
-      stack: { kind: 'add', line: n => `The Ropewalk Petition x${n}: ${n} maneuver${n === 1 ? '' : 's'} for every three 1s and 2s.` },
-      works: 'Low-ranked formations and mobile infantry.', against: 'Lineups heavy on officers.',
-      links: { with: ['u:runner', 'u:assassin'], against: [] } },
-    officers_commission: { name: 'Colonel Whitlock’s Commission', lore: 'A signature remains legible beneath forty years of sea stains.', icon: 'r_officers_commission', action: true, rarity: 'uncommon', price: 85,
-      tags: ['elite', 'tempo'], mods: { officersCommission: 1 },
-      text: 'Each rank 6 piece that starts on the board adds one use of Forward! a fight.',
-      stack: { kind: 'add', line: n => `Colonel Whitlock’s Commission x${n}: gain ${n} uses of Forward! per deployed rank 6.` },
-      works: 'Lineups with multiple captains and the Hobnailed Boots.', against: 'Lineups with few rank 6 pieces.',
-      links: { with: ['u:captain', 'forced_march'], against: [] } },
     black_company: { name: 'The Costumier’s Trunk', lore: 'A theatrical costumier’s trunk from Candle Street, hired out by the night with no questions about the work.', icon: 'r_black_company', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['deceive', 'flank'], mods: { blackCompany: 1 },
       text: 'Each striking 1 of yours that starts on the board adds one free disguise.',
       stack: { kind: 'add', line: n => `The Costumier’s Trunk x${n}: ${n} free disguises for each striking 1.` },
       works: 'Assassins, the Plaster Mask and disguise effects.', against: 'Lineups that leave assassins in reserve.',
       links: { with: ['u:assassin'], against: [] } },
-    fourth_regiment: { name: 'The Fourth’s Tankards', lore: 'Three pewter tankards engraved IV. The mess never filled them for fewer than three men.', icon: 'r_fourth_regiment', action: true, rarity: 'uncommon', price: 85,
-      tags: ['elite', 'fort'], mods: { fourthRegiment: 1 },
-      text: 'A rank 4 fights one rank higher while beside at least two other rank 4 of yours pieces revealed by an attack.',
-      stack: { kind: 'add', line: n => `The Fourth’s Tankards x${n}: a rank 4 that wins an attack gives another 4 within two squares ${n} tactical action${n === 1 ? '' : 's'}.` },
-      works: 'Rank 4 formations and Rallying.', against: 'Enemies that split up a formation.',
-      links: { with: ['u:major'], against: [] } },
     engineers_union: { name: 'The Engineers’ Union Token', lore: 'A brass membership token from the men who refused to dig the final shaft.', icon: 'r_engineers_union', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['engineer', 'fort'], mods: { engineersUnion: 1 },
       text: 'Each 3 of yours that starts on the board adds one Fortify use a fight: a 3 may spend it, instead of moving, to change the ground beside it.',
@@ -1403,7 +1318,7 @@
     forced_march:   { name: 'The Hobnailed Boots', lore: 'Boots resoled for the post’s long marches, the hobnails worn flat along one side.', icon: 'r_march', action: true, rarity: 'common', price: 60, tags: ['tempo'], party: 'grandarmy',
       stack: { kind: 'add', line: n => `The Hobnailed Boots x${n}: ${n} more Forward! a fight and ${2 * n} marches.` },
       text: 'One more Forward! a fight. Your Forward! may move the same piece twice if its first move is not an attack.',
-      works: 'The Netmender’s Pincers; the Fallen Officer’s Sword; a revealed 7 two squares from its prey.', against: 'A trap in the path: a piece that marches into one is lost all the same.',
+      works: 'The Netmender’s Pincers; Take Up the Sword; a revealed 7 two squares from its prey.', against: 'A trap in the path: a piece that marches into one is lost all the same.',
       howto: 'The Hobnailed Boots (the Grand Army; Q): one more Forward! a fight, and one piece may make both moves if its first does not attack: a maneuver, then another.',
       links: { with: ['pincer', 'vengeance'], against: [] },
       mods: { forward: 1, forcedMarch: 1 } },
@@ -1414,13 +1329,6 @@
       howto: 'The Draft Wheel: every third piece of yours that falls (the third, the sixth…), your lowest fallen 1 or 2 stands up again, face up, on your back row. Three falls pay for each rising.',
       links: { with: ['transmission', 'u:runner', 'u:martyr'], against: [] },
       mods: { conscription: 1 } },
-    vengeance:      { name: 'The Fallen Officer’s Sword', lore: 'An officer’s sword with its knot cut. Whoever stood beside him picks it up.', icon: 'r_vengeance', action: true, rarity: 'uncommon', price: 85, tags: ['tempo', 'elite'],
-      stack: { kind: 'custom', line: n => `The Fallen Officer’s Sword x${n}: when your 5, 6 or 7 falls, on your next turn a piece that stood beside it gets ${n} more tactical action${n === 1 ? '' : 's'} after it moves.` },
-      text: 'When one of your 5s, 6s or 7s is destroyed, on your next turn a piece of yours that stood beside it gets another tactical action after it moves. Two falling before that turn still give one piece one more.',
-      works: 'Officers that stand together; the Netmender’s Pincers; the Hobnailed Boots.', against: 'An officer that walks alone: with no piece of yours beside it, nobody avenges it.',
-      howto: 'The Fallen Officer’s Sword: when your 5, 6 or 7 falls, on your next turn a piece that stood beside it gets another tactical action after it moves.',
-      links: { with: ['pincer', 'forced_march'], against: [] },
-      mods: { vengeance: 1 } },
     /* Roguelike pass 7 (docs/ROGUELIKE.md 9, 24, 32, 33, 36). The Lowell Mill Bell and the Regulars’ Manual are Standing Orders:
      * one at a time. The officer cap in the Lowell Mill Bell’s old line is not a rule (no caps, 1 Dec 2026). */
     pinning_fire:   { name: 'The Gatling Crank', lore: 'The crank from the Gatling gun the post kept on its green. The gun was melted down; the crank was not.', icon: 'r_pin', rarity: 'common', price: 65, tags: ['flank', 'swarm'],
@@ -1434,20 +1342,6 @@
       howto: 'The Gatling Crank: a horror between two of your pieces, left and right or in front and behind, may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight. A side with two movers or fewer is spared.',
       links: { with: ['pincer', 'forced_march', 'u:martyr'], against: [] },
       mods: { pinningFire: 1 } },
-    breakthrough:   { name: 'The Storming Ladder', lore: 'A scaling ladder with its top rungs splintered. Whoever reached the top did not stop there.', icon: 'r_break', action: true, rarity: 'uncommon', price: 85, tags: ['tempo', 'elite'],
-      stack: { kind: 'add', line: n => `The Storming Ladder x${n}: ${countWord(2 * n)} times a fight, a piece that destroys a horror by attacking gets a maneuver.` },
-      text: 'Twice a fight, after your piece destroys a horror by attacking, it gets a maneuver, or it may stay (Z). A piece that moves on stays revealed.',
-      works: 'The Signaller’s Flags (the step comes first); the Netmender’s Pincers; a piece that should not stand where it struck.', against: 'Shade, which does not hide a piece that steps.',
-      howto: 'The Storming Ladder: twice a fight, a piece that destroys a horror by attacking gets a maneuver, or it may stay (Z). A piece that moves on stays revealed. Held twice, the maneuver may also be stood down (X).',
-      links: { with: ['chain_of_command', 'pincer'], against: ['q:shade'] },
-      mods: { breakthrough: 1 } },
-    chain_of_command: { name: 'The Signaller’s Flags', lore: 'A signaller’s flags, red and white, folded in their case. One wave, and the next man goes.', icon: 'r_chain', action: true, rarity: 'uncommon', price: 95, tags: ['tempo', 'flank'],
-      stack: { kind: 'add', line: n => `The Signaller’s Flags x${n}: ${countWord(3 * n)} times a fight, a horror destroyed by attacking gives a piece of yours a tactical action.` },
-      text: 'Three times a fight, when a piece of yours destroys a horror by attacking, another of your pieces that has not moved this turn may move at once. It may attack only a revealed horror, never a book.',
-      works: 'The Missing Courier’s Dispatch; Captured Orders; the Storming Ladder, which steps first.', against: 'A turn in which every other piece has already moved.',
-      howto: 'The Signaller’s Flags: three times a fight, a horror destroyed by attacking gives a piece of yours a tactical action. Your turn has no limit of actions.',
-      links: { with: ['breakthrough', 'last_dispatch', 'captured_orders'], against: [] },
-      mods: { chain: 1 } },
     human_wave:     { name: 'The Lowell Mill Bell', lore: 'A bell from the belfry of a Lowell mill. At its ring the whole street turns out.', icon: 'r_wave', rarity: 'rare', price: 110, tags: ['swarm'], order: true,
       stack: { kind: 'custom', max: 6, line: n => `The Lowell Mill Bell x${n}: two places beyond your usual line, open to your ${n + 1 >= 7 ? '1s through 7s' : n + 1 === 3 ? '1s, 2s and 3s' : n + 1 <= 2 ? '1s and 2s' : '1s through ' + (n + 1) + 's'}.` },
       text: 'Two places beyond your usual line. Every piece in those places is a 1 or a 2, never a trap.',
@@ -1458,7 +1352,7 @@
     professional_army: { name: 'The Regulars’ Manual', lore: 'A drill manual for regular troops, every page initialled by the same sergeant.', icon: 'r_army', rarity: 'uncommon', price: 80, tags: ['elite', 'attrition'], order: true,
       stack: { kind: 'add', line: n => `The Regulars’ Manual x${n}: field 10 or fewer, and ${countWord(3 * n)} times a fight a losing attack draws back.` },
       text: 'When you field 10 pieces or fewer besides your book, three times a fight a losing attack draws back instead, unless a trap destroyed it.',
-      works: 'The Storming Ladder; the Fallen Officer’s Sword; a small field of strong pieces.', against: 'A lineup of 11 or more: the draw-backs do not apply, and the lineup says so.',
+      works: 'Breakthrough; Take Up the Sword; a small field of strong pieces.', against: 'A lineup of 11 or more: the draw-backs do not apply, and the lineup says so.',
       howto: 'The Regulars’ Manual (a Standing Order): field 10 or fewer besides your Lullaby, and three times a fight a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing. Another Standing Order replaces this one.',
       links: { with: ['breakthrough', 'vengeance'], against: [] },
       mods: { professionalArmy: 1 } },
@@ -1656,12 +1550,6 @@
       works: 'The Order’s tide, raising the same soldiers again.', against: 'Fights in which nothing rises.',
       links: { with: ['p:order', 'borrowed_uniform'], against: [] } },
     // Batch C: traps and wire.
-    travelling_snare: { name: 'The Travelling Snare', lore: 'A poacher’s gin with a wheel welded to it. The keeper never found where it went.', icon: 'r_travelling_snare', action: true, rarity: 'uncommon', price: 85, flag: 'travellingSnare', needs: 'traps',
-      tags: ['trap', 'fort'], mods: { travellingSnare: 1 },
-      text: 'When one of your traps destroys a horror and stands, it may step one square once more this fight. A trap that already walks keeps a maneuver for later instead.',
-      stack: { kind: 'add', line: n => `The Travelling Snare x${n}: ${n} more step${n === 1 ? '' : 's'} (or kept maneuver${n === 1 ? '' : 's'}) each time.` },
-      works: 'Traps where horrors attack them.', against: 'An army without traps.',
-      links: { with: ['u:mine', 'covered_pit'], against: [] } },
     spool_black_wire: { name: 'Spool of Black Wire', lore: 'Telegraph wire, tarred black, enough to run from the Watch-house to the river.', icon: 'r_spool_black_wire', rarity: 'common', price: 55, flag: 'spoolBlackWire', party: 'watch', needs: 'wire',
       tags: ['trap', 'fort'], mods: { spoolBlackWire: 1 },
       text: 'Draw the Wire may be drawn twice more in each fight, to reconnect a cut wire or move a standing one.',
@@ -1890,12 +1778,6 @@
       stack: { kind: 'add', line: n => `Dead Man’s Wire x${n}: the first ${n} piece${n === 1 ? '' : 's'} to fall beside a trap in each fight.` },
       works: 'Traps in the line, close to the fighting.', against: 'Traps left at the back.',
       links: { with: [], against: [] } },
-    unbroken_line: { name: 'The Drill Sergeant’s Pace Stick', lore: 'A drill sergeant’s pace stick, brass-capped and notched for every man who closed the gap.', icon: 'r_unbroken_line', action: true, rarity: 'common', price: 55, flag: 'unbrokenLine', party: 'grandarmy',
-      tags: ['flank', 'tempo'], mods: { unbrokenLine: 1 },
-      text: 'The first time Steel draws a piece of yours back in each fight, one piece beside it keeps a maneuver for later (J): you choose which as you draw it.',
-      stack: { kind: 'add', line: n => `The Drill Sergeant’s Pace Stick x${n}: the first ${n} draw-back${n === 1 ? '' : 's'} by Steel in each fight.` },
-      works: 'Soldiers fighting side by side.', against: 'A thin, spread line.',
-      links: { with: ['p:grandarmy'], against: ['order_of_no_retreat'] } },
     nesting_instinct: { name: 'The Kennel’s Nesting Box', lore: 'A nesting box from the kennel yard, packed with shredded newspaper. Something was born in it, and then more.', icon: 'r_nesting_instinct', rarity: 'common', price: 55, flag: 'nestingInstinct', party: 'kennel',
       tags: ['swarm', 'tempo'], mods: { nestingInstinct: 1 },
       text: 'A dog that comes out from under a fallen dog keeps a tactical action for later (J), until your next turn ends.',
@@ -1908,18 +1790,6 @@
       stack: { kind: 'add', line: n => `The Flat-Noted Bugle x${n}: ${2 * n} ranks higher after a draw-back; the first ${n} in each fight keep a tactical action.` },
       works: 'Drawing back and coming again.', against: 'An army that never draws back.',
       links: { with: ['q:wary', 'cowards_medal'], against: ['order_of_no_retreat'] } },
-    locksmiths_hand: { name: 'The Locksmith’s Hand', lore: 'A burglar’s hand in plaster, cast at the gaol. Every finger is a pick of a different length.', icon: 'r_locksmiths_hand', action: true, rarity: 'uncommon', price: 85, flag: 'locksmithsHand', needs: 'traps',
-      tags: ['trap', 'tempo'], mods: { locksmithsHand: 1 },
-      text: 'Each step a trap of yours takes on your turn gives a piece of yours a tactical action (never a step made under it). Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Locksmith’s Hand x${n}: each step a trap of yours takes on your turn gives ${n} tactical action${n === 1 ? '' : 's'}.` },
-      works: 'Traps that step.', against: 'Traps that never move.',
-      links: { with: ['poachers_glove', 'dead_mans_wire'], against: [] } },
-    common_man: { name: 'The Unranked Ration Card', lore: 'A ration card stamped NO RANK. It fed more men than the officers’ mess ever did.', icon: 'r_common_man', action: true, rarity: 'uncommon', price: 85, flag: 'commonMan', needs: 'rank1',
-      tags: ['swarm', 'tempo'], mods: { commonMan: 1 },
-      text: 'As each fight starts, each rank 1 piece you field keeps a maneuver for later (J).',
-      stack: { kind: 'add', line: n => `The Unranked Ration Card x${n}: ${n} kept maneuver${n === 1 ? '' : 's'} for each rank 1.` },
-      works: 'Many rank 1 soldiers.', against: 'An army with no rank 1.',
-      links: { with: ['childrens_crusade'], against: [] } },
     black_communion: { name: 'The Black Glass Chalice', lore: 'A chalice of black glass. Whatever is poured into it comes out thicker.', icon: 'r_black_communion', rarity: 'uncommon', price: 85, flag: 'blackCommunion', needs: 'rites',
       tags: ['tempo'], mods: { blackCommunion: 1 },
       text: 'Each rite you read in a fight keeps a maneuver or a Recon for later (J) for one of your mutated pieces. The first in each fight may keep a tactical action instead.',
@@ -1932,12 +1802,6 @@
       stack: { kind: 'add', line: n => `The Gnawed Whistle x${n}: the first ${n} kill${n === 1 ? '' : 's'} each turn.` },
       works: 'Dogs hunting close together.', against: 'Dogs spread across the board.',
       links: { with: ['p:kennel'], against: [] } },
-    funeral_procession: { name: 'The Mourning Band', lore: 'A mourning band of black crape, pinned to an armband that has been passed down the ranks.', icon: 'r_funeral_procession', action: true, rarity: 'uncommon', price: 85, flag: 'funeralProcession',
-      tags: ['attrition', 'flank'], mods: { funeralProcession: 1 },
-      text: 'When a piece of yours falls, a piece beside its square keeps a maneuver for later (J, until your next turn ends). Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Mourning Band x${n}: ${n} time${n === 1 ? '' : 's'} a round.` },
-      works: 'Holding a line under attack.', against: 'Clean fights.',
-      links: { with: ['last_man_standing'], against: [] } },
     other_voice: { name: 'The Night-Ward Speaking Tube', lore: 'A speaking tube from the asylum’s night ward. Sometimes it answers before you speak.', icon: 'r_other_voice', action: true, rarity: 'uncommon', price: 85, flag: 'otherVoice',
       tags: ['tempo'], mods: { otherVoice: 1 },
       text: 'Once in each fight (key M), pay 6 sanity: a piece of yours gets a tactical action. Before your turn’s first move it follows that move.',
@@ -1945,30 +1809,6 @@
       stack: { kind: 'add', line: n => `The Night-Ward Speaking Tube x${n}: ${n} time${n === 1 ? '' : 's'} in each fight, 6 sanity each.` },
       works: 'A full purse of sanity.', against: 'Running low on sanity.',
       links: { with: ['crown_of_delirium'], against: [] } },
-    generals_last_order: { name: 'The General’s Sealed Envelope', lore: 'A sealed envelope, to be opened on the general’s death. The seal is broken; the page inside says only: Forward.', icon: 'r_generals_last_order', action: true, rarity: 'uncommon', price: 85, flag: 'generalsLastOrder', party: 'grandarmy',
-      tags: ['elite', 'attrition'], mods: { generalsLastOrder: 1 },
-      text: 'When your highest-ranked piece falls (no other of yours outranks it), every other piece keeps a maneuver for later (J) and fights two ranks higher in its next attack.',
-      stack: { kind: 'add', line: n => `The General’s Sealed Envelope x${n}: the first ${n} highest-ranked piece${n === 1 ? '' : 's'} to fall in each fight.` },
-      works: 'An officer leading from the front.', against: 'Officers kept safe at the back.',
-      links: { with: ['p:grandarmy', 'last_man_standing'], against: [] } },
-    surveyors_compass: { name: 'Surveyor’s Compass', lore: 'A brass compass whose needle points down. The navvies trust it more than any map.', icon: 'r_surveyors_compass', action: true, rarity: 'uncommon', price: 85, flag: 'surveyorsCompass', party: 'dig',
-      tags: ['tempo', 'engineer'], mods: { surveyorsCompass: 1 },
-      text: 'A piece coming out of a tunnel, a shaft or a burrow for the first time in each fight keeps a tactical action for later (J).',
-      stack: { kind: 'add', line: n => `Surveyor’s Compass x${n}: ${n} kept tactical action${n === 1 ? '' : 's'}.` },
-      works: 'Fighting from under the ground.', against: 'An army that keeps above it.',
-      links: { with: ['p:dig'], against: [] } },
-    living_perimeter: { name: 'The Watch’s Pole Lantern', lore: 'A watchman’s lantern on a pole, hung on a wire that hums when anything crosses it.', icon: 'r_living_perimeter', action: true, rarity: 'uncommon', price: 85, flag: 'livingPerimeter', party: 'watch', needs: 'wire',
-      tags: ['trap', 'fort'], mods: { livingPerimeter: 1 },
-      text: 'A horror the wire destroys gives each trap holding the stretch of wire that destroyed it a maneuver kept for later (J, until your next turn ends). Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Watch’s Pole Lantern x${n}: ${n} time${n === 1 ? '' : 's'} a round.` },
-      works: 'A wire across the horrors’ path.', against: 'No wire laid.',
-      links: { with: ['p:watch'], against: [] } },
-    moving_fortress: { name: 'The Siege Wheel', lore: 'A siege engine’s wheel, iron-shod, the spokes carved with the names of towns it took.', icon: 'r_moving_fortress', action: true, rarity: 'uncommon', price: 85, flag: 'movingFortress', party: 'watch', needs: 'traps',
-      tags: ['trap', 'fort'], mods: { movingFortress: 1 },
-      text: 'When a piece of yours steps, a trap beside the square it left keeps a maneuver for later (J, until your next turn ends). Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Siege Wheel x${n}: a trap beside the square a piece of yours left keeps ${n} maneuver${n === 1 ? '' : 's'}.` },
-      works: 'Traps kept beside your soldiers.', against: 'Traps left alone.',
-      links: { with: ['p:watch'], against: [] } },
     great_locomotive: { name: 'The Locomotive Builder’s Plate', lore: 'A builder’s plate from an engine that was never finished. It is warm to the touch.', icon: 'r_great_locomotive', rarity: 'legendary', price: 190, flag: 'greatLocomotive', party: 'works',
       tags: ['tempo', 'engineer'], mods: { greatLocomotive: 1 },
       text: 'On your turn (key R), while a train is coupled, its lead engine may take three steam from the engines behind it (the last first) for another tactical action of its own, as often as the steam allows.',
@@ -2318,7 +2158,7 @@
       text: 'Your burrow may be cut twice more in each fight: once the first two mouths are joined, two more make a second burrow of their own. A mouth leads only to the other mouth of its own burrow. Either side may step through.',
       stack: { kind: 'add', line: n => `The Undercroft Catalogue x${n}: ${n} more burrow${n === 1 ? '' : 's'}.` },
       works: 'Striking from two places under the floor.', against: 'A board too open to need a way round.',
-      links: { with: ['p:dig', 'surveyors_compass'], against: [] } },
+      links: { with: ['p:dig', 'into_gallery'], against: [] } },
     archaeologists_folly: { name: 'The Archaeologist’s Monograph', lore: 'A monograph proving the library stands on an older one. Its author went down to check.', icon: 'r_archaeologists_folly', rarity: 'legendary', price: 190, flag: 'archaeologistsFolly', party: 'dig',
       tags: ['engineer', 'attrition'], run: { archaeologistsFolly: 1 },
       text: 'Twice as many finds are buried in each fight. Each find you keep as you win costs 3 sanity; one that would leave you none is left in the spoil.',
@@ -2564,12 +2404,6 @@
       stack: { kind: 'add', line: n => `The Mindless Host x${n}: a mutated piece’s fall costs ${n} sanity less, never its mutations’ own prices nor the ordinary toll.` },
       works: 'Many mutated soldiers who fall.', against: 'Soldiers that never fall.',
       links: { with: ['flesh_remembers'], against: [] } },
-    perfect_specimen: { name: 'The Perfect Specimen', lore: 'A specimen jar with nothing in it, labelled in a careful hand: “Not yet.”', icon: 'r_perfect_specimen', action: true, rarity: 'rare', floorMin: 3, price: 120, needs: 'mutations',
-      tags: ['elite', 'tempo'], mods: { perfectSpecimen: 1 },
-      text: 'Each piece of yours with four mutations or more keeps a maneuver for later each fight.',
-      stack: { kind: 'add', line: n => `The Perfect Specimen x${n}: a piece of four mutations keeps ${n} maneuver${n === 1 ? '' : 's'} each fight.` },
-      works: 'One soldier altered many times.', against: 'Mutations spread one to a soldier.',
-      links: { with: ['black_anatomy', 'anatomists_notes'], against: [] } },
     // The minds' relics (the occult overhaul, Milestone 5; docs/OCCULT_OVERHAUL.md section 7): a clear head or a breaking one.
     ordered_mind: { name: 'The Ordered Mind', lore: 'A copybook of drill in a fair hand, every line ruled and every page kept.', icon: 'r_ordered_mind', rarity: 'rare', floorMin: 2, price: 120,
       tags: ['elite', 'tempo'], mods: { orderedMind: 1 },
@@ -2703,12 +2537,6 @@
       stack: { kind: 'add', line: n => `The Medal for Gallantry x${n}: each Heroic Defence restores ${2 * n} sanity and keeps a maneuver.` },
       works: 'Low ranks that hold well: walls, cover, abilities that defend.', against: 'An army that never defends.',
       links: { with: [], against: [] } },
-    reapers_ledger: { name: 'The Reaper’s Ledger', lore: 'A clerk’s ledger with two columns, and in the second only ticks.', icon: 'r_reapers_ledger', action: true, rarity: 'rare', price: 120,
-      tags: ['tempo', 'attrition'], mods: { reapersLedger: 1 },
-      text: 'When two or more horrors fall to one move or action of yours, another piece of yours gets a tactical action.',
-      stack: { kind: 'add', line: n => `The Reaper’s Ledger x${n}: ${n} Command${n === 1 ? '' : 's'} when two fall at a stroke.` },
-      works: 'Traps that take two, and clashes that end in both falling.', against: 'One clean kill at a time.',
-      links: { with: [], against: [] } },
     parley_flag: { name: 'The Parley Flag', lore: 'A white flag gone grey, folded small. Someone always answers it.', icon: 'r_parley_flag', rarity: 'rare', price: 120,
       tags: ['probe', 'intel'], mods: { parleyFlag: 1 },
       text: 'Once a fight, for no move or action: reveal one of your hidden pieces, then learn how a hidden horror beside it compares with it (above, level or below), as a Probe does.',
@@ -2801,8 +2629,8 @@
     /* ---------- The combo relics (js/combos.js, docs/COMBOS.md) ----------
      * The owner, 9 Dec 2026: "We want players to be able to combo, have huge turns where they move all of their pieces."
      * Sixteen of the eighteen became tactics (TACTICS below, docs/ENGINE_REWORK.md section 9.1); these two stay relics, the
-     * exceptions that act on every move or every kill. `action: true` marks a relic whose rule is an extra action: the
-     * draw weighs it up (C.ACTION_WEIGHT); `combo: true` one of these. */
+     * exceptions that act on every move or every kill. `action: true` marks a relic whose rule is an extra action (one of
+     * the few exceptions, docs/ENGINE_REWORK.md 9.1); `combo: true` one of these. */
     parade_mace: { name: 'The Parade Mace', lore: 'A silver-headed mace, spun and thrown at the head of the column. The whole regiment moves when it falls.', icon: 'r_parade_mace',
       rarity: 'legendary', price: 190, flag: 'paradeMace', combo: true, action: true, tags: ['tempo', 'swarm'], mods: { paradeMace: 1 },
       text: 'Every move you make is followed by a maneuver by another piece of yours. It goes on until you decline (Z).',
@@ -2921,8 +2749,117 @@
       lore: 'The Works’ engines are slow to wake, and slower to stop.',
       text: 'When an engine of yours at full steam destroys a horror by attacking: go again. Once a fight.',
       stack: { kind: 'add', line: n => `Open the Throttle x${n}: when an engine of yours at full steam destroys a horror by attacking, go again; ${n} times a fight.` } },
+    /* Phase 4 (docs/ENGINE_REWORK.md 9.1): the action relics that were a prerequisite and an extra action became tactics, their
+     * rules unchanged (each tactic's mods are its relic's). */
+    second_muster: { name: 'Second Muster', icon: 'r_second_muster', rarity: 'uncommon', tags: ["swarm","attrition"], mods: { secondMuster: 1 }, build: 'swarm',
+      lore: 'A board of names chalked for roll call. The first call counted the living; the second does not.',
+      text: 'When your first fresh reserve arrives in a fight: choose a piece beside it before another of yours falls; it keeps a tactical action for later (J).',
+      stack: { kind: 'add', line: n => `Second Muster x${n}: the piece you choose beside your first fresh reserve keeps ${n} tactical action${n === 1 ? '' : 's'} for later.` } },
+    watchmans_chalk: { name: 'Chalk Mark', icon: 'r_watchmans_chalk', rarity: 'common', tags: ["fort","flank"], mods: { watchChalk: 1 }, build: 'fortress',
+      lore: "A white mark on a door was once enough to keep the night outside.",
+      text: 'When a horror clears a trap of yours: its square is marked until another of yours falls, and the first piece of yours to enter it gets a tactical action (kept for later, J, if it entered on the horrors’ turn).',
+      stack: { kind: 'add', line: n => `Chalk Mark x${n}: the first piece of yours to enter a cleared trap’s square gets ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    spearhead: { name: 'Column', icon: 'r_spearhead', rarity: 'uncommon', tags: ['fort', 'flank'], mods: { spearhead: 1 }, build: 'engine',
+      lore: 'A drill-book for the attack in column, thumbed soft at the page that puts a second man close behind the first.',
+      text: 'When a piece of yours wins an attack with another of yours directly behind it: the one behind gets a maneuver to follow.',
+      stack: { kind: 'add', line: n => `Column x${n}: the piece behind a winning attacker gets ${n} maneuver${n === 1 ? '' : 's'}.` } },
+    killing_field: { name: 'Mob', icon: 'r_killing_field', rarity: 'uncommon', tags: ['fort', 'flank'], mods: { killingField: 1 }, build: 'swarm',
+      lore: 'A wooden rattle from the shooting grounds on the cape. The beaters swung it to close the ring.',
+      text: 'When a piece of yours destroys a horror with three or more of yours beside that horror (the attacker counts): another of them gets a tactical action.',
+      stack: { kind: 'add', line: n => `Mob x${n}: a horror destroyed with three of your pieces beside it gives those pieces ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    officers_guard: { name: 'Bodyguard', icon: 'r_officers_guard', rarity: 'common', tags: ['fort', 'flank'], mods: { officersGuard: 1 }, build: 'champion',
+      lore: 'A white armband worn by the post’s orderlies, who stood nearer their colonel than any other man.',
+      text: 'When your 1, 2 or 3 moves without attacking from beside a revealed 6 or 7 of yours: it gets a maneuver.',
+      stack: { kind: 'add', line: n => `Bodyguard x${n}: a 1, 2 or 3 leaving your revealed 6 or 7 gets ${n} maneuver${n === 1 ? '' : 's'}.` } },
+    red_catalogue: { name: 'Cross-Reference', icon: 'r_red_catalogue', rarity: 'uncommon', tags: ['intel'], mods: { redCatalogue: 1 }, build: 'engine',
+      lore: 'An accession book with one entry for every resident of Wrenhaven.',
+      text: 'When you know a third horror (revealed or learned), and every third after: you hold an entry; at any point of your turn, spend it and a piece gets a tactical action.',
+      stack: { kind: 'add', line: n => `Cross-Reference x${n}: each entry gives ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    last_will: { name: 'Close the Ranks', icon: 'r_last_will', rarity: 'uncommon', tags: ['attrition'], mods: { lastWill: 1 }, build: 'swarm',
+      lore: "The ink has dried, but the signature is still being written.",
+      text: 'When a piece of yours falls: the nearest piece of yours keeps a tactical action for later (J).',
+      stack: { kind: 'add', line: n => `Close the Ranks x${n}: when a piece of yours falls, the nearest piece of yours keeps a tactical action for later, holding up to ${n}.` } },
+    perfect_reading: { name: 'Read Them All', icon: 'r_perfect_reading', rarity: 'rare', tags: ['intel'], mods: { perfectReading: 1 }, build: 'engine',
+      lore: 'A leaf cut from Obadiah’s grammar. Every word on it has been underlined once, in pencil.',
+      text: 'When you make your turn’s first move and you know every horror that moves (revealed or learned): another piece gets a maneuver.',
+      stack: { kind: 'add', line: n => `Read Them All x${n}: your turn’s first move, with every horror that moves known, gives other pieces ${n} maneuver${n === 1 ? '' : 's'}.` } },
+    blood_on_bayonet: { name: 'Blood Up', icon: 'r_blood_on_bayonet', rarity: 'uncommon', tags: ['tempo'], mods: { bloodOnBayonet: 1 }, build: 'champion',
+      lore: 'A bayonet from the post’s rack, put away without cleaning and never taken down since.',
+      text: 'When a piece of yours wins an attack: it fights one rank higher in its next attack this turn, and gets a tactical action if a horror stands beside it.',
+      stack: { kind: 'add', line: n => `Blood Up x${n}: a piece that wins an attack fights ${n} rank${n === 1 ? '' : 's'} higher in its next attack this turn, and gets a tactical action beside a horror.` } },
+    generals_whistle: { name: 'Whistle Up', icon: 'r_generals_whistle', rarity: 'uncommon', tags: ['tempo'], mods: { generalsWhistle: 1 }, build: 'engine',
+      lore: 'The old post keeps its marching orders beside an empty display hook.',
+      text: 'When you win your third attack, and every third after: another piece gets a tactical action, and a spent Forward! comes back.',
+      stack: { kind: 'add', line: n => `Whistle Up x${n}: every third attack you win gives other pieces ${n} tactical action${n === 1 ? '' : 's'} and gives back a spent Forward!.` } },
+    the_opening: { name: 'Through the Breach', icon: 'r_the_opening', rarity: 'common', tags: ['tempo'], mods: { theOpening: 1 }, build: 'assassin',
+      lore: 'A roll of white tape for marking a cleared path, taken from a surveyor’s chain-box.',
+      text: 'When a piece of yours clears a trap: a piece beside it gets a maneuver, then a tactical action. Once a fight.',
+      stack: { kind: 'add', line: n => `Through the Breach x${n}: ${countWord(n)} times a fight, a piece beside the one that cleared a trap gets a maneuver, then a tactical action.` } },
+    peoples_army: { name: 'The People’s Army', icon: 'r_peoples_army', rarity: 'uncommon', tags: ['swarm', 'flank'], mods: { peoplesArmy: 1 }, build: 'swarm',
+      lore: 'A petition from the men of Ropewalk Lane asking to serve, signed with more marks than names.',
+      text: 'When a fight begins: you keep a maneuver for later (J) for every three of your 1s and 2s on the board.',
+      stack: { kind: 'add', line: n => `The People’s Army x${n}: ${n} kept maneuver${n === 1 ? '' : 's'} for every three 1s and 2s.` } },
+    officers_commission: { name: 'Officers’ Call', icon: 'r_officers_commission', rarity: 'uncommon', party: 'grandarmy', tags: ['elite', 'tempo'], mods: { officersCommission: 1 }, build: 'champion',
+      lore: 'A signature remains legible beneath forty years of sea stains.',
+      text: 'When a fight begins: one more use of Forward! (a tactical action) for each 6 of yours on the board.',
+      stack: { kind: 'add', line: n => `Officers’ Call x${n}: ${n} more use${n === 1 ? '' : 's'} of Forward! for each 6 of yours on the board.` } },
+    fourth_regiment: { name: 'Shoulder to Shoulder', icon: 'r_fourth_regiment', rarity: 'uncommon', tags: ['elite', 'fort'], mods: { fourthRegiment: 1 }, build: 'engine',
+      lore: 'Three pewter tankards engraved IV. The mess never filled them for fewer than three men.',
+      text: 'When your 4 wins an attack: another 4 within two squares gets a tactical action.',
+      stack: { kind: 'add', line: n => `Shoulder to Shoulder x${n}: a 4 that wins an attack gives another 4 within two squares ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    vengeance: { name: 'Take Up the Sword', icon: 'r_vengeance', rarity: 'uncommon', tags: ['tempo', 'elite'], mods: { vengeance: 1 }, build: 'champion',
+      lore: 'An officer’s sword with its knot cut. Whoever stood beside him picks it up.',
+      text: 'When your 5, 6 or 7 is destroyed: on your next turn, a piece that stood beside it gets a tactical action after it moves.',
+      stack: { kind: 'custom', line: n => `Take Up the Sword x${n}: when your 5, 6 or 7 falls, on your next turn a piece that stood beside it gets ${n} tactical action${n === 1 ? '' : 's'} after it moves.` } },
+    breakthrough: { name: 'Breakthrough', icon: 'r_break', rarity: 'uncommon', tags: ['tempo', 'elite'], mods: { breakthrough: 1 }, build: 'champion',
+      lore: 'A scaling ladder with its top rungs splintered. Whoever reached the top did not stop there.',
+      text: 'When a piece of yours destroys a horror by attacking: it gets a maneuver, or may stay (Z); a piece that moves on stays revealed. Twice a fight.',
+      stack: { kind: 'add', line: n => `Breakthrough x${n}: ${countWord(2 * n)} times a fight, a piece that destroys a horror by attacking gets a maneuver.` } },
+    chain_of_command: { name: 'Chain of Command', icon: 'r_chain', rarity: 'uncommon', tags: ['tempo', 'flank'], mods: { chain: 1 }, build: 'engine',
+      lore: 'A signaller’s flags, red and white, folded in their case. One wave, and the next man goes.',
+      text: 'When a piece of yours destroys a horror by attacking: a piece that has not moved gets a tactical action. Three times a fight.',
+      stack: { kind: 'add', line: n => `Chain of Command x${n}: ${countWord(3 * n)} times a fight, a horror destroyed by attacking gives a piece a tactical action.` } },
+    travelling_snare: { name: 'Travelling Snare', icon: 'r_travelling_snare', rarity: 'uncommon', flag: 'travellingSnare', needs: 'traps', tags: ['trap', 'fort'], mods: { travellingSnare: 1 }, build: 'fortress',
+      lore: 'A poacher’s gin with a wheel welded to it. The keeper never found where it went.',
+      text: 'When a trap of yours destroys a horror and stands: it may step one square more this fight (a trap that already walks keeps a maneuver for later instead).',
+      stack: { kind: 'add', line: n => `Travelling Snare x${n}: ${n} more step${n === 1 ? '' : 's'} (or kept maneuvers) each time.` } },
+    unbroken_line: { name: 'Unbroken Line', icon: 'r_unbroken_line', rarity: 'common', flag: 'unbrokenLine', party: 'grandarmy', tags: ['flank', 'tempo'], mods: { unbrokenLine: 1 }, build: 'fortress',
+      lore: 'A drill sergeant’s pace stick, brass-capped and notched for every man who closed the gap.',
+      text: 'When Steel draws a piece of yours back, the first time in a fight: a piece beside it keeps a maneuver for later (J); you choose which as you draw it.',
+      stack: { kind: 'add', line: n => `Unbroken Line x${n}: the first ${countWord(n)} times Steel draws a piece back in a fight, a piece beside it keeps a maneuver.` } },
+    locksmiths_hand: { name: 'Clockwork', icon: 'r_locksmiths_hand', rarity: 'uncommon', flag: 'locksmithsHand', needs: 'traps', tags: ['trap', 'tempo'], mods: { locksmithsHand: 1 }, build: 'fortress',
+      lore: 'A burglar’s hand in plaster, cast at the gaol. Every finger is a pick of a different length.',
+      text: 'When a trap of yours steps on your turn: a piece gets a tactical action (never for a step this gave).',
+      stack: { kind: 'add', line: n => `Clockwork x${n}: each step a trap of yours takes on your turn gives ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    common_man: { name: 'The Common Man', icon: 'r_common_man', rarity: 'uncommon', flag: 'commonMan', needs: 'rank1', tags: ['swarm', 'tempo'], mods: { commonMan: 1 }, build: 'swarm',
+      lore: 'A ration card stamped NO RANK. It fed more men than the officers’ mess ever did.',
+      text: 'When a fight begins: each of your 1s keeps a maneuver for later (J).',
+      stack: { kind: 'add', line: n => `The Common Man x${n}: ${n} kept maneuver${n === 1 ? '' : 's'} for each 1.` } },
+    generals_last_order: { name: 'Last Order', icon: 'r_generals_last_order', rarity: 'uncommon', flag: 'generalsLastOrder', party: 'grandarmy', tags: ['elite', 'attrition'], mods: { generalsLastOrder: 1 }, build: 'champion',
+      lore: 'A sealed envelope, to be opened on the general’s death. The seal is broken; the page inside says only: Forward.',
+      text: 'When your highest rank falls (no other of yours outranks it): every other piece keeps a maneuver for later (J) and fights two ranks higher in its next attack.',
+      stack: { kind: 'add', line: n => `Last Order x${n}: the first ${countWord(n)} of your highest ranks to fall in each fight.` } },
+    living_perimeter: { name: 'Live Wire', icon: 'r_living_perimeter', rarity: 'uncommon', flag: 'livingPerimeter', needs: 'wire', party: 'watch', tags: ['trap', 'fort'], mods: { livingPerimeter: 1 }, build: 'fortress',
+      lore: 'A watchman’s lantern on a pole, hung on a wire that hums when anything crosses it.',
+      text: 'When the wire destroys a horror: each trap holding that stretch of wire keeps a maneuver for later (J, until your next turn ends).',
+      stack: { kind: 'add', line: n => `Live Wire x${n}: each trap holding the stretch keeps ${n} maneuver${n === 1 ? '' : 's'}.` } },
+    moving_fortress: { name: 'Moving Fortress', icon: 'r_moving_fortress', rarity: 'uncommon', flag: 'movingFortress', needs: 'traps', party: 'watch', tags: ['trap', 'fort'], mods: { movingFortress: 1 }, build: 'fortress',
+      lore: 'A siege engine’s wheel, iron-shod, the spokes carved with the names of towns it took.',
+      text: 'When a piece of yours steps: a trap beside the square it left keeps a maneuver for later (J, until your next turn ends).',
+      stack: { kind: 'add', line: n => `Moving Fortress x${n}: a trap beside the square a piece of yours left keeps ${n} maneuver${n === 1 ? '' : 's'}.` } },
+    perfect_specimen: { name: 'Perfect Specimen', icon: 'r_perfect_specimen', rarity: 'rare', needs: 'mutations', floorMin: 3, tags: ['elite', 'tempo'], mods: { perfectSpecimen: 1 }, build: 'occultist',
+      lore: 'A specimen jar with nothing in it, labelled in a careful hand: “Not yet.”',
+      text: 'When a fight begins: each piece of yours with four mutations or more keeps a maneuver for later (J).',
+      stack: { kind: 'add', line: n => `Perfect Specimen x${n}: a piece of four mutations keeps ${n} maneuver${n === 1 ? '' : 's'} each fight.` } },
+    reapers_ledger: { name: 'Two at a Stroke', icon: 'r_reapers_ledger', rarity: 'rare', tags: ['tempo', 'attrition'], mods: { reapersLedger: 1 }, build: 'assassin',
+      lore: 'A clerk’s ledger with two columns, and in the second only ticks.',
+      text: 'When two or more horrors fall to one move or action of yours: another piece gets a tactical action.',
+      stack: { kind: 'add', line: n => `Two at a Stroke x${n}: ${n} tactical action${n === 1 ? '' : 's'} when two fall at a stroke.` } },
   };
   for (const [id, T] of Object.entries(TACTICS)) { T.id = id; T.tactic = true; T.action = true; T.combo = true; }
+  /* Relics that merged into a tactic already in the kit (docs/ENGINE_REWORK.md 9.1): a save or a card that holds one holds
+   * the tactic, a copy each. */
+  const MERGED_RELICS = { empty_cartridge_box: 'last_will', funeral_procession: 'last_will', ruthless_pursuit: 'seconds_card', surveyors_compass: 'into_gallery' };
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
    * Unpicker and the Mare; tomeWarded is kept for Salt Circle). */
@@ -2985,9 +2922,6 @@
   const factor = k => 2 ** Math.min(20, Math.max(0, k));
   // Each offer's weight is multiplied by STACK_FADE for every copy held (a relic, a provision, or an ability on the same piece).
   const STACK_FADE = 0.8;
-  // A relic whose rule is an extra action (`action: true`: the combo relics, docs/COMBOS.md, and the older ones that give
-  // moves) weighs this much in every relic draw, against 1 for the rest (the owner, 9 Dec 2026: "make them come earlier").
-  const ACTION_WEIGHT = 2;
   /* Tactics' rarities and each floor's odds for a tactic card (docs/ENGINE_REWORK.md section 4.4: rarity widens, it
    * doesn't inflate; no legendary tactics yet). An elite's card reads a row down, a master's two (a rarity up). */
   const TACTIC_RARITIES = ['common', 'uncommon', 'rare'];
@@ -3575,7 +3509,7 @@
     if (m.pincer) out.push('The Netmender’s Pincers: its attacking piece wins a tied fight when another of its pieces stands just beyond yours, in the line of the attack.');
     if (m.forcedMarch) out.push(`The Hobnailed Boots: ${times(m.forward || 1).toLowerCase()} a fight, two of its moves come in one turn, and one piece may make both if the first is not an attack.`);
     if (m.conscription) out.push(`The Draft Wheel: every third piece of its that falls, its lowest-ranked fallen 1 or 2 stands up again, revealed, on its back row.`);
-    if (m.vengeance) out.push(`The Fallen Officer’s Sword: when one of its 5s, 6s or 7s falls, one of its pieces that stood beside it may move twice on its next turn.`);
+    if (m.vengeance) out.push(`Take Up the Sword: when one of its 5s, 6s or 7s falls, one of its pieces that stood beside it may move twice on its next turn.`);
     if (m.capturedOrders) out.push(`Captured Orders: when it wins an attack, it learns which of your hidden pieces beside the fallen one outrank it.`);
     if (m.captainTies && m.warlordTies) out.push(`Its ${E('captain')} and its ${E('warlord')} win tied fights.`);
     else if (m.captainTies) out.push(`Its ${E('captain')} win tied fights.`);
@@ -4362,7 +4296,7 @@
       when: run => run.act >= 3 && run.army.filter(u => u.type === 'runner' || u.type === 'seer').length >= 2,
       text: "A dispatch bag has been hung from a nail in the stair. The envelope is addressed to Marrow’s successor. Inside is a list of the men who carried it, each signed for by the next.",
       options: [
-        { label: 'Break the seal', hint: 'Spend 35 silver and 8 sanity. Gain the Curator’s Red Catalogue.',
+        { label: 'Break the seal', hint: 'Spend 35 silver and 8 sanity. Gain the tactic Cross-Reference.',
           when: run => run.silver >= 35 && run.sanity > 8,
           apply: (run, R) => { R.silver(run, -35); R.sanity(run, -8); R.giveRelic(run, 'red_catalogue'); return 'The last courier has written directions in the margin. You know the hand from one of the cards upstairs.'; } },
         { label: 'Leave it for the next courier', hint: 'Recover 4 sanity.',
@@ -4598,7 +4532,7 @@
 };
   function glossaryEntries() {
     const byName = new Map(Object.entries(TERMS));
-    for (const book of [QUIRKS, RELICS, RITES, MUTATIONS, LORE, PACTS, BARGAINS])
+    for (const book of [QUIRKS, RELICS, TACTICS, RITES, MUTATIONS, LORE, PACTS, BARGAINS])
       for (const item of Object.values(book)) if (item.name && item.text && !byName.has(item.name)) byName.set(item.name, item.text);
     const aliases = { 'Colonel Vane’s Field Baton': 'field_baton', 'Mercy Ledger': 'mercy_ledger', 'Surveyor’s Pegs': 'surveyors_pegs',
       'The Lamplighter’s Spare Wick': 'spare_wick', 'Duelist’s Purse': 'duelists_purse', 'Counterseal': 'counterseal',
@@ -4606,7 +4540,7 @@
       'The Investigator’s Reward': 'investigators_reward', 'General Ashby’s Whistle': 'generals_whistle',
       'Letters of Credit': 'letters_of_credit', 'Colonel Whitlock’s Commission': 'officers_commission',
       'The Key-Shaped Casting Die': 'iron_foundry', 'The Engineers’ Union Token': 'engineers_union' };
-    for (const [name, id] of Object.entries(aliases)) if (RELICS[id]) byName.set(name, RELICS[id].text);
+    for (const [name, id] of Object.entries(aliases)) { const it = RELICS[id] || TACTICS[id]; if (it) byName.set(name, it.text); }
     return [...byName].sort((a, b) => b[0].length - a[0].length);
   }
   /* The action economy's flagged revisions (js/revisions.js, docs/ACTION_ECONOMY.md section 3): a run that holds a
@@ -4702,7 +4636,7 @@
       const T = TACTICS[id];
       if (!T) continue;
       const t = n > 1 && T.stack && T.stack.line ? { name: `${T.name} x${n}`, text: lineBody(T.stack.line(n)) } : T;
-      yours.push({ name: t.name, text: t.text, icon: T.icon, kind: 'tactic' });
+      yours.push({ name: t.name, text: t.text + relicState(id, g), icon: T.icon, kind: 'tactic' });
     }
     const files = g && g.mods && g.mods.player.caseFiles;
     if (files) yours.push({ name: 'Case files', text: `${Math.min(3, files)} hidden horror${Math.min(3, files) > 1 ? 's are' : ' is'} known from the first move.`, icon: 'i_eye', kind: 'track' });
@@ -4861,15 +4795,15 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { counterfeitObituary: 'The Mourner’s Duplicate Leaf', lullabyLegs: 'The Binder’s Fourth Clasp', seatThief: 'Wrenhaven Countermarch', surveyorsChain: "Surveyor’s Chain", emptyCartridge: "The Empty Cartridge Box", secondMuster: "The Sergeant’s Roll-Call Board", clerksCarbon: "The Clerk’s Carbon", tidePsalter: "Tide-stained Psalter", brokenSpring: "The Broken Spring", watchChalk: "The Watchman’s Chalk", unpostedLetter: "The Unposted Letter",  catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'The Pathfinder’s Tape', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Consult the Catalogue', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Old Post’s Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'The Hobnailed Boots', conscription: 'The Draft Wheel', vengeance: 'The Fallen Officer’s Sword', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'The Netmender’s Pincers', transmission: 'The Last Telegram', tripwire: 'The Gamekeeper’s Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'The Plaster Mask', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'The Informer’s Letters', falseColors: 'The Wreckers’ False Light', coveredPit: 'The Coal-Hole Cover', elasticDefense: 'The False-Bottomed Valise', shellGame: 'The Thimblerigger’s Cups', survey: 'The Pilot’s Sounding Lead', scoutReport: 'The Runner’s Field Notes', scout: 'The Runner’s Field Notes', lastDispatch: 'The Missing Courier’s Dispatch', dispatch: 'The Missing Courier’s Dispatch', spiritTrumpet: 'The Spirit Trumpet', turnedEye: 'The Masonry Lens', eyes: 'The Masonry Lens', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'The Gull Row Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'St. Wren’s Candle Stubs', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
+  const RULE_NAMES = { counterfeitObituary: 'The Mourner’s Duplicate Leaf', lullabyLegs: 'The Binder’s Fourth Clasp', seatThief: 'Wrenhaven Countermarch', surveyorsChain: "Surveyor’s Chain", emptyCartridge: "The Empty Cartridge Box", secondMuster: "Second Muster", clerksCarbon: "The Clerk’s Carbon", tidePsalter: "Tide-stained Psalter", brokenSpring: "The Broken Spring", watchChalk: "Chalk Mark", unpostedLetter: "The Unposted Letter",  catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'Through the Breach', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Cross-Reference', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Old Post’s Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'The Hobnailed Boots', conscription: 'The Draft Wheel', vengeance: 'Take Up the Sword', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'The Netmender’s Pincers', transmission: 'The Last Telegram', tripwire: 'The Gamekeeper’s Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'The Plaster Mask', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'The Informer’s Letters', falseColors: 'The Wreckers’ False Light', coveredPit: 'The Coal-Hole Cover', elasticDefense: 'The False-Bottomed Valise', shellGame: 'The Thimblerigger’s Cups', survey: 'The Pilot’s Sounding Lead', scoutReport: 'The Runner’s Field Notes', scout: 'The Runner’s Field Notes', lastDispatch: 'The Missing Courier’s Dispatch', dispatch: 'The Missing Courier’s Dispatch', spiritTrumpet: 'The Spirit Trumpet', turnedEye: 'The Masonry Lens', eyes: 'The Masonry Lens', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'The Gull Row Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'St. Wren’s Candle Stubs', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
   // The action economy (js/grants.js) and its flagged revisions (js/revisions.js).
   Object.assign(RULE_NAMES, { authorise: 'Authorise committal', declineCommittal: 'Decline committal' });
   Object.assign(RULE_NAMES, { grantFirst: 'Take another first', declineAll: 'Decline all', drawBanked: 'Draw a kept action', bank: 'A kept action',
-    xForcedMarch: 'The Hobnailed Boots', xBlackPowder: 'The Black Powder', xBayonet: 'The Uncleaned Bayonet', xWhistle: 'General Ashby’s Whistle',
-    xRedCatalogue: 'The Curator’s Red Catalogue', xKillingField: 'The Beaters’ Rattle', xSpearhead: 'The Column Drill-Book', xOfficersGuard: 'The Orderly’s Armband',
-    xFourthRegiment: 'The Fourth’s Tankards', xLastWill: 'The Half-Signed Will', xPerfectReading: 'A Leaf of Obadiah’s Grammar', generalsWhistle: 'General Ashby’s Whistle',
-    chain: RULE_NAMES.chain || 'The Signaller’s Flags', breakthrough: RULE_NAMES.breakthrough || 'The Storming Ladder', spearhead: 'The Column Drill-Book', killingField: 'The Beaters’ Rattle',
-    officersGuard: 'The Orderly’s Armband', fourthRegiment: 'The Fourth’s Tankards', lastWill: 'The Half-Signed Will', perfectReading: 'A Leaf of Obadiah’s Grammar', bayonet: 'The Uncleaned Bayonet' });
+    xForcedMarch: 'The Hobnailed Boots', xBlackPowder: 'The Black Powder', xBayonet: 'Blood Up', xWhistle: 'Whistle Up',
+    xRedCatalogue: 'Cross-Reference', xKillingField: 'Mob', xSpearhead: 'Column', xOfficersGuard: 'Bodyguard',
+    xFourthRegiment: 'Shoulder to Shoulder', xLastWill: 'Close the Ranks', xPerfectReading: 'Read Them All', generalsWhistle: 'Whistle Up',
+    chain: RULE_NAMES.chain || 'Chain of Command', breakthrough: RULE_NAMES.breakthrough || 'Breakthrough', spearhead: 'Column', killingField: 'Mob',
+    officersGuard: 'Bodyguard', fourthRegiment: 'Shoulder to Shoulder', lastWill: 'Close the Ranks', perfectReading: 'Read Them All', bayonet: 'Blood Up' });
   // The coach's one explanation of each rule, the first time it fires (tip('rule_' + id)). Side-neutral.
   for (const [id, rite] of Object.entries(RITES)) {
     RULE_NAMES[id] = rite.name;
@@ -4886,7 +4820,7 @@
   RULE_NAMES.nameFaces = BARGAINS.nameFaces.name;
   RULE_ICON.nameFaces = BARGAINS.nameFaces.icon;
   Object.assign(RULE_NAMES, {
-    pinningFire: 'The Gatling Crank', breakthrough: 'The Storming Ladder', chain: 'The Signaller’s Flags',
+    pinningFire: 'The Gatling Crank', breakthrough: 'Breakthrough', chain: 'Chain of Command',
     humanWave: 'The Lowell Mill Bell', professionalArmy: 'The Regulars’ Manual', armyWithdraw: 'The Regulars’ Manual', stay: 'Stay',
     seize: 'Seize', tidepool: 'Flood', buyoff: 'Buy', memory: 'Veterans’ memory', burrow: 'Burrow', couple: 'Couple', train: 'The train',
     falter: 'Morale', volley: 'Volley', smokedMirror: 'The Smoked Mirror', minersLamp: 'The Miner’s Lamp', curseTablet: 'The Lead Curse Tablet', cache: 'The cache', strongroom: 'The strongroom', scent: 'Scent',
@@ -4904,12 +4838,12 @@
     peoplesArmy: 'Step a mover of yours one square into an empty space without ending the turn.',
     gildedStandard: 'The Old Post’s Standard adds one fighting rank for each copy to each of your movers. Compare the adjusted ranks. Any tie goes to the horrors, even if your faction or an ability normally wins it.',
     pinningFire: 'The Gatling Crank: a piece with pieces of the other side on two opposite sides of it may only attack those two. A side that can do nothing else may pass. Two passes in a row end the fight, scored by each side’s share of opening strength still standing. A side with two movers or fewer is spared; at two copies only its last mover is, and at three nobody is. At four copies a pinned piece may not attack its pinners. Diagonal pairs pin from the second copy.',
-    breakthrough: 'The Storming Ladder: after a piece destroys a horror by attacking, it gets a maneuver, or stays. A piece that moves on stays revealed. Twice a fight at one copy, and twice that again for each copy. The Signaller’s Flags, if you hold it, comes after the step.',
-    chain: 'The Signaller’s Flags: when a piece destroys a horror by attacking, a piece of its side gets a tactical action. Three a fight at one copy; each copy adds three. Your turn has no limit of actions.',
+    breakthrough: 'Breakthrough: after a piece destroys a horror by attacking, it gets a maneuver, or stays. A piece that moves on stays revealed. Twice a fight at one copy, and twice that again for each copy. Chain of Command, if you hold it, comes after the step.',
+    chain: 'Chain of Command: when a piece destroys a horror by attacking, a piece of its side gets a tactical action. Three a fight at one copy; each copy adds three. Your turn has no limit of actions.',
     humanWave: 'The Lowell Mill Bell, a Standing Order: two places past your usual line, open to your 1s and 2s (and one rank higher for each copy past the first), never a trap. The two places stay two. Taking another Standing Order replaces this one.',
     professionalArmy: 'The Regulars’ Manual, a Standing Order: field 10 or fewer besides your book, and three times a fight (three more for each copy) a losing attack draws back, unless a trap destroyed the piece. At 11 or more it does nothing, and the lineup says so. Taking another Standing Order replaces this one.',
     armyWithdraw: 'The Regulars’ Manual: a losing attack draws back, from the pool the small field brought, unless a trap destroyed the piece. Both pieces are still revealed.',
-    stay: 'Stay (Z): the piece does not take the Storming Ladder’s step. The Signaller’s Flags’ move from that kill still comes, if it has one; then the turn goes on to any action it has left, or passes.',
+    stay: 'Stay (Z): the piece does not take Breakthrough’s step. Chain of Command’ move from that kill still comes, if it has one; then the turn goes on to any action it has left, or passes.',
     nameFaces: 'Name two faces: at the start of this master’s fight it learns two of your pieces for each copy, never your book, a disguised piece or a Lidless one. You see which. Each face it cannot take costs 10 sanity.',
     wake: 'A waking master stirs once half of its starting horrors are gone, rounded up. Traps count; its book does not. The counter shows how many more losses it takes. The wake changes its twists for the rest of the fight.',
     withdraw: 'Drawn back instead of lost. A seer (rank 2) can do that once a fight, and some abilities and relics give more draw-backs: both pieces are still revealed, so it can attack where you dare not send anyone else.',
@@ -4938,7 +4872,7 @@
     pincer: 'The Netmender’s Pincers: an attacker wins a tied fight when another of its side’s pieces stands on the square just beyond the defender, in the line of the attack. Hammer and anvil: slip a cheap piece behind a horror, then strike from the other side.',
     forcedMarch: 'The Hobnailed Boots: one more Forward! a fight, and a Forward! whose first move is not an attack may give its second move to the same piece: step up, then strike, with no reply between. Both sides see it.',
     conscription: 'The Draft Wheel: every third piece of a side’s that falls (the third, the sixth…), its lowest-ranked fallen 1 or 2 stands up again, revealed, on the empty square of its back row nearest where it fell. With the back row full, the rising waits for a later fall.',
-    vengeance: 'The Fallen Officer’s Sword: when a 5, 6 or 7 falls, one piece that stood beside it may move twice on its side’s next turn: its first move arms the second. The chance lapses when that turn ends, and two officers falling still give one.',
+    vengeance: 'Take Up the Sword: when a 5, 6 or 7 falls, one piece that stood beside it may move twice on its side’s next turn: its first move arms the second. The chance lapses when that turn ends, and two officers falling still give one.',
     counterintel: 'The Informer’s Letters (I): once a fight, free of the turn, a revealed piece and an unmoved hidden piece of its side within two squares go face down, and its holder chooses, unseen, whether they trade places. The other side knows only that the revealed rank is one of the two (both cards say so), and keeps everything else it knew of either. Neither may be a trap or their book.',
     falseColors: 'The Wreckers’ False Light: the holder’s traps wear disguises free of its count (G at placement), and one may wear its book’s face. Both sides know it, so every face its side shows as the fight starts may hide a trap: the pencil marks say “this face, or a trap”. Only a fight, a 3 or a count that does not add up breaks such a face.',
     coveredPit: 'The Coal-Hole Cover (I): once a fight, when a trap destroys an attacker, on its side’s next turn it may trade places, unseen, with an unmoved hidden piece beside it, or feint. The other side keeps only that a trap is still among the pieces round that square, and what it knew of all of them.',
@@ -4959,7 +4893,7 @@
     fleet: 'Fleet held twice or more: once a fight for each copy past the first, after a run of two squares or more that does not attack, the piece may run again at once. Stand down (X) refuses it.',
     twinGlass: 'The Twin Glass: every other relic its holder carries counts twice (two Glasses four times, three eight), the Copying Press among them. Twice the uses, twice the reach, twice the free draw-backs; a price paid for each use stays the same. It says so as each fight starts.',
     copyingPress: 'The Copying Press: every ability on its holder’s pieces counts twice (two Presses four times; under a Twin Glass, four times), as if each had learned it twice. The Marked curse is not copied. It says so as each fight starts.',
-    standDown: 'Stand down (X): an extra action that a stacked relic or ability gives (the Fallen Officer’s Sword held twice from its second extra action, Fleet’s run again) may be refused. The piece holds, and the turn goes on to any action it has left, or passes.',
+    standDown: 'Stand down (X): an extra action that a stacked relic or ability gives (Take Up the Sword held twice from its second extra action, Fleet’s run again) may be refused. The piece holds, and the turn goes on to any action it has left, or passes.',
     capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
     burrow: 'Burrow: instead of moving, a 3 opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed; the digging is one of the turn’s actions. The second mouth joins the two. A piece that steps into one comes out beside the other. Past a shelf, the way it was walking; from the stone, onto the board. Either side may. An Eye or a barricade cannot be a mouth. One mouth goes nowhere.',
   };
@@ -4973,11 +4907,11 @@
       seatThief: () => 'Wrenhaven Countermarch: the defender takes its attacker’s square.',
       surveyorsChain: (e, o, g) => 'Surveyor’s Chain: ' + (e.data.square && g ? String.fromCharCode(97 + e.data.square[1]) + (g.rows - e.data.square[0]) + ': ' : '') + (e.data.high ? 'rank 4 or higher.' : 'below rank 4.'),
       emptyCartridge: e => e.data.kind === 'bank' ? 'The Empty Cartridge Box: a maneuver is kept for the next turn.' : 'The Empty Cartridge Box: a piece made a maneuver.',
-      secondMuster: e => e.data.kind === 'ready' ? 'The Sergeant’s Roll-Call Board: a reserve has arrived; choose a neighbouring piece.' : 'The Sergeant’s Roll-Call Board: a piece gains '+e.data.rank+' rank for its next attack.',
+      secondMuster: e => e.data.kind === 'ready' ? 'Second Muster: a reserve has arrived; choose a neighbouring piece.' : 'Second Muster: a piece gains '+e.data.rank+' rank for its next attack.',
       clerksCarbon: () => 'The Clerk’s Carbon: discounted training unlocked if you win.',
       tidePsalter: e => 'Tide-stained Psalter: restored ' + (e.data.amount || 0) + ' sanity.',
       brokenSpring: () => 'The Broken Spring: one steam transferred instead of a bonus move.',
-      watchChalk: e => e.data.kind === 'mark' ? 'The Watchman’s Chalk: the cleared trap square is marked.' : 'The Watchman’s Chalk: a piece gains '+e.data.rank+' rank for its next attack.',
+      watchChalk: e => e.data.kind === 'mark' ? 'Chalk Mark: the cleared trap square is marked.' : 'Chalk Mark: a piece gains '+e.data.rank+' rank for its next attack.',
       unpostedLetter: (e, o, g) => 'The Unposted Letter: ' + (e.data.square && g ? String.fromCharCode(97 + e.data.square[1]) + (g.rows - e.data.square[0]) + ' ' : 'the hidden horror ') + (e.data.high ? 'outranks the withdrawn horror.' : 'does not outrank the withdrawn horror.'),
       redFuse: () => 'The Red Fuse: the 1 gets another tactical action.',
       blackPowder: () => 'The Black Powder: the 1s beside it fight higher in their next attack.',
@@ -4987,36 +4921,36 @@
       gildedBlade: e => `The Gilt-Collared Sword-Cane: ${e.data.amount || 0} silver.`,
       flywheel: () => 'Flywheel: the engine spent steam to step.',
       funeralBell: () => 'The Funeral Bell: a mover beside the returning piece gets a maneuver.',
-      redCatalogue: () => 'The Curator’s Red Catalogue: two different pieces of yours may move this turn.',
+      redCatalogue: () => 'Cross-Reference: two different pieces of yours may move this turn.',
       ruthlessPursuit: () => 'The Hue-and-Cry Rattle: a nearby mover made a maneuver.',
       catalogBattle: e => ({
-        lastWill: 'The Half-Signed Will: a mover of yours carries a fallen companion’s resolve.',
+        lastWill: 'Close the Ranks: a mover of yours carries a fallen companion’s resolve.',
         martyrsTestament: 'The Rally Drum: a fallen rank 1 stood up.',
         rollingAdvance: 'The Post’s Standing Orders: a supporting mover stepped forward.',
         neverRelent: 'The Skirmisher’s Greatcoat: the attacker went back into hiding.',
       })[e.data.kind] || 'An army progression rule took effect.',
-      theOpening: () => 'The Pathfinder’s Tape: a piece of yours beside the trap’s square gets a maneuver, then a tactical action.',
+      theOpening: () => 'Through the Breach: a piece of yours beside the trap’s square gets a maneuver, then a tactical action.',
       reservePayoff: () => 'A reserve mover entered on its back row.',
       hollowReturn: () => 'Hollow Return: the fallen piece stood up on its back row.',
       // The occult overhaul's mutations (js/occult.js).
       secondHeart: () => 'Second Heart: the fallen piece stood up again on its back row.',
       broodWithin: () => 'The Brood Within: a small thing of the brood crawls out.',
-      peoplesArmy: () => 'The Ropewalk Petition: a piece made a maneuver.',
+      peoplesArmy: () => 'The People’s Army: a piece made a maneuver.',
       // The action economy (js/grants.js, js/revisions.js).
       grantFirst: () => 'Another earned action is taken first.',
       declineAll: e => `Every earned action is passed up${e.data && e.data.n > 1 ? ` (${e.data.n})` : ''}.`,
       drawBanked: e => `A kept action is drawn: ${(RULE_NAMES[e.data && e.data.src] || 'a relic')}.`,
       xForcedMarch: () => 'The Hobnailed Boots: the piece may march on.',
       xBlackPowder: () => 'The Black Powder: another 1 gets a tactical action.',
-      xBayonet: () => 'The Uncleaned Bayonet: the piece may strike again.',
-      xWhistle: () => 'General Ashby’s Whistle: a piece that has not moved may act at once.',
-      xRedCatalogue: e => `The Curator’s Red Catalogue: ${e.data && e.data.n > 1 ? e.data.n + ' entries' : 'an entry'} taken.`,
-      xKillingField: () => 'The Beaters’ Rattle: another piece around the fallen horror may strike.',
-      xSpearhead: () => 'The Column Drill-Book: the piece behind may follow.',
-      xOfficersGuard: () => 'The Orderly’s Armband: the piece gets a maneuver.',
-      xFourthRegiment: () => 'The Fourth’s Tankards: another rank 4 may act at once.',
-      xLastWill: () => 'The Half-Signed Will: the nearest piece keeps a tactical action for later.',
-      xPerfectReading: () => 'A Leaf of Obadiah’s Grammar: another piece may move.',
+      xBayonet: () => 'Blood Up: the piece may strike again.',
+      xWhistle: () => 'Whistle Up: a piece that has not moved may act at once.',
+      xRedCatalogue: e => `Cross-Reference: ${e.data && e.data.n > 1 ? e.data.n + ' entries' : 'an entry'} taken.`,
+      xKillingField: () => 'Mob: another piece around the fallen horror may strike.',
+      xSpearhead: () => 'Column: the piece behind may follow.',
+      xOfficersGuard: () => 'Bodyguard: the piece gets a maneuver.',
+      xFourthRegiment: () => 'Shoulder to Shoulder: another rank 4 may act at once.',
+      xLastWill: () => 'Close the Ranks: the nearest piece keeps a tactical action for later.',
+      xPerfectReading: () => 'Read Them All: another piece may move.',
       lockstep: () => 'Lockstep: the 3 gets another tactical action.',
       secondCatalogue: () => 'The Second Catalogue reads the squares behind the fallen horror.',
       sellFace: e => e.data.short ? 'The master takes sanity for the face it could not find.' : 'The master collects the face it bought.',
@@ -5228,10 +5162,10 @@
     emptyFlesh: (e, o) => `Empty Flesh: ${yo(e, o)} revealed piece keeps a maneuver.`,
     theDeathless: (e, o) => `The Deathless: ${yo(e, o)} risen piece keeps a tactical action, for ${MUTATIONS.theDeathless.cost} sanity.`,
     hollowCarapace: (e, o) => `The Hollow Carapace: ${yo(e, o)} piece survives the trap.`,
-    perfectSpecimen: (e, o) => `The Perfect Specimen: ${yo(e, o)} altered pieces keep a maneuver.`,
+    perfectSpecimen: (e, o) => `Perfect Specimen: ${yo(e, o)} altered pieces keep a maneuver.`,
   });
   Object.assign(RULE_NAMES, { borrowedLimbs: 'Borrowed Limbs', borrowedSkin: 'Borrowed Skin', echoFlesh: 'Echo Flesh', unseenMouth: 'The Unseen Mouth', emptyFlesh: 'Empty Flesh',
-    theDeathless: 'The Deathless', hollowCarapace: 'The Hollow Carapace', blackAnatomy: 'The Black Anatomy', perfectSpecimen: 'The Perfect Specimen' });
+    theDeathless: 'The Deathless', hollowCarapace: 'The Hollow Carapace', blackAnatomy: 'The Black Anatomy', perfectSpecimen: 'Perfect Specimen' });
   // The Register's new flesh (js/occult.js). Every piece named is one the clash or the rule has shown.
   Object.assign(FIRED, {
     takenMantle: (e, o) => `The Taken Mantle: ${yo(e, o)} piece takes the rank of the ${e.data.rank} it destroyed, for the rest of the fight.`,
@@ -5254,8 +5188,8 @@
   FIRED.emergencyValve = (e, o) => `Emergency Valve: ${e.side === o ? 'your' : 'their'} engine vents its steam and draws back.`;
   FIRED.anyWithdraw = FIRED.sapperWithdraw = FIRED.wary = FIRED.planchette = FIRED.catalogue = FIRED.armyWithdraw = FIRED.withdraw;
   FIRED.pinningFire = (e, o) => e.side === o ? 'The Gatling Crank: a horror is held between two of your pieces.' : 'The Gatling Crank: one of your pieces is held between two of theirs.';
-  FIRED.breakthrough = (e, o) => e.side === o ? 'The Storming Ladder: your piece gets a maneuver, or stays.' : 'The Storming Ladder: their piece may step one square.';
-  FIRED.chain = (e, o) => e.side === o ? 'The Signaller’s Flags: another of your pieces may move.' : 'The Signaller’s Flags: another of their pieces may move.';
+  FIRED.breakthrough = (e, o) => e.side === o ? 'Breakthrough: your piece gets a maneuver, or stays.' : 'Breakthrough: their piece may step one square.';
+  FIRED.chain = (e, o) => e.side === o ? 'Chain of Command: another of your pieces may move.' : 'Chain of Command: another of their pieces may move.';
   FIRED.stay = (e, o) => e.data && e.data.chained ? (e.side === o ? 'Stay: the step is declined, and a piece of yours may still move.' : 'Stay: their step is declined.') : (e.side === o ? 'Stay: your piece holds.' : 'Stay: their piece holds.');
   // The ordeals (docs/ORDEALS.md): a gate that gives way (D-lapse), and the Turning Glass as it turns.
   const giveWayText = (verb, mine) => mine ? `The ${verb} gives way: none of your pieces could move, so this move is free of it. The horrors learn which of your hidden pieces could not move.`
@@ -5338,15 +5272,15 @@
   // A report line is one line of 100 characters at most: the first of its wordings that fits (a long relic name, a long
   // piece name), else the shortest.
   const oneLine = (...vs) => vs.find(v => v.length <= 100) || vs[vs.length - 1];
-  // The Fallen Officer’s Sword: kind 'vengeance' (an officer fell: e.ids [fallen, then the pieces beside it]) or 'avenge' (e.ids [avenger]).
+  // Take Up the Sword: kind 'vengeance' (an officer fell: e.ids [fallen, then the pieces beside it]) or 'avenge' (e.ids [avenger]).
   FIRED.vengeance = (e, o, g) => {
     const d = e.data || {}, mine = e.side === o;
-    if (d.kind === 'avenge') return mine ? `The Fallen Officer’s Sword: your ${seenName(g, e.ids[0], o)} gets another tactical action${d.chain ? ` (${d.left} more)` : ''}.` : `The Fallen Officer’s Sword: their ${seenName(g, e.ids[0], o)} moves again this turn.`;
+    if (d.kind === 'avenge') return mine ? `Take Up the Sword: your ${seenName(g, e.ids[0], o)} gets another tactical action${d.chain ? ` (${d.left} more)` : ''}.` : `Take Up the Sword: their ${seenName(g, e.ids[0], o)} moves again this turn.`;
     // The fullest wording that fits the one-line report: the count kept before the turn's wording.
     const fell = short(e.side, d.fell), nw = NUM_W[d.n] || d.n;
     const whos = d.n === 1 ? ['the piece', 'the one', 'one'] : [`one of the ${nw}`, `one of ${nw}`, 'one'];
     const ends = mine ? ['next turn'] : ['on their turn', 'next turn'];
-    return oneLine(...whos.flatMap(w => ends.map(t => `The Fallen Officer’s Sword: ${mine ? 'your' : 'their'} ${fell} falls; ${w} beside it may move twice ${t}.`)));
+    return oneLine(...whos.flatMap(w => ends.map(t => `Take Up the Sword: ${mine ? 'your' : 'their'} ${fell} falls; ${w} beside it may move twice ${t}.`)));
   };
   /* Prodding Rod: e.ids [prodder, target]; e.data { trap, by, sense }. The prodder is revealed, so both sides
    * may name it; the target is named only by its square. */
@@ -5394,7 +5328,7 @@
   // The revised catalog (js/catalog-relics.js): its rules' names, icons and report lines.
   Object.assign(RULE_NAMES, { twinGraves: 'Twin Graves', stalemateBell: 'The Town Common Bell', narrowDefeat: 'The Second-Prize Rosette', martyrsFinger: 'The Martyr’s Finger',
     greatLeveller: 'The Wrenhaven Spirit Level', cartographersEye: 'The Cartographer’s Eye', forgottenRegiment: 'The Drummer Boys’ Sticks', borrowedUniform: 'The Borrowed Uniform',
-    gospelOfRebirth: 'The Tide-Line Gospel', childrensCrusade: 'The Orphanage Banner', cowardsMedal: 'The Coward’s Medal', travellingSnare: 'The Travelling Snare',
+    gospelOfRebirth: 'The Tide-Line Gospel', childrensCrusade: 'The Orphanage Banner', cowardsMedal: 'The Coward’s Medal', travellingSnare: 'Travelling Snare',
     watchmansReel: 'The Watchman’s Reel' });
   Object.assign(RULE_ICON, { twinGraves: 'r_twin_graves', stalemateBell: 'r_stalemate_bell', narrowDefeat: 'r_narrow_defeat', martyrsFinger: 'r_martyrs_finger',
     greatLeveller: 'r_great_leveller', cartographersEye: 'r_cartographers_eye', forgottenRegiment: 'r_forgotten_regiment', borrowedUniform: 'r_borrowed_uniform',
@@ -5464,7 +5398,7 @@
     forgottenRegiment: e => `The Drummer Boys’ Sticks: restored ${e.data.sanity || 0} sanity.`,
     childrensCrusade: () => 'The Orphanage Banner: this piece learns an ability if the fight is won.',
     cowardsMedal: () => 'The Coward’s Medal: this fight counts toward the medal.',
-    travellingSnare: e => e.data.kind === 'kept' ? 'The Travelling Snare: the trap keeps a maneuver.' : `The Travelling Snare: the trap may step ${e.data.n > 1 ? e.data.n + ' more times' : 'once more'}.`,
+    travellingSnare: e => e.data.kind === 'kept' ? 'Travelling Snare: the trap keeps a maneuver.' : `Travelling Snare: the trap may step ${e.data.n > 1 ? e.data.n + ' more times' : 'once more'}.`,
     watchmansReel: () => 'The Watchman’s Reel: the wire may be drawn once more.',
     davidsStone: e => `The Slinger’s Pebble: ${e.data.n === 1 ? 'a hidden horror is' : (e.data.n || 0) + ' hidden horrors are'} revealed.`,
     pavlovsBell: () => 'The Miskatonic Handbell: the nearest hidden horror is revealed.',
@@ -5492,19 +5426,19 @@
     emptySheath: () => 'The Empty Sheath: your piece keeps a look (J).',
     poachersGlove: e => e.data.kind === 'kept' ? 'The Poacher’s Glove: the chosen trap keeps two maneuvers (J).' : 'The Poacher’s Glove: the chosen trap may step twice more.',
     deadMansWire: e => e.data.kind === 'kept' ? 'Dead Man’s Wire: the trap beside the fallen keeps two maneuvers (J).' : 'Dead Man’s Wire: the trap beside the fallen may step twice.',
-    unbrokenLine: () => 'The Drill Sergeant’s Pace Stick: a piece beside the one drawn back keeps a maneuver (J).',
+    unbrokenLine: () => 'Unbroken Line: a piece beside the one drawn back keeps a maneuver (J).',
     nestingInstinct: e => `The Kennel’s Nesting Box: ${e.ids.length === 1 ? 'the dog that came out keeps' : e.ids.length + ' dogs that came out keep'} an attack on a horror you know (J).`,
     falseRetreat: e => e.data.kind === 'strike' ? 'The Flat-Noted Bugle: your piece fights two ranks higher in its next attack, and keeps a tactical action (J).' : 'The Flat-Noted Bugle: your piece fights two ranks higher in its next attack.',
-    locksmithsHand: () => 'The Locksmith’s Hand: the trap’s step gives a piece of yours a tactical action.',
-    commonMan: e => `The Unranked Ration Card: ${e.data.n === 1 ? 'your rank 1 keeps' : (e.data.n || 0) + ' rank 1 pieces keep'} a maneuver (J).`,
+    locksmithsHand: () => 'Clockwork: the trap’s step gives a piece of yours a tactical action.',
+    commonMan: e => `The Common Man: ${e.data.n === 1 ? 'your rank 1 keeps' : (e.data.n || 0) + ' rank 1 pieces keep'} a maneuver (J).`,
     blackCommunion: e => e.data.kind === 'strike' ? 'The Black Glass Chalice: a mutated piece keeps a maneuver, a Recon or a tactical action (J).' : 'The Black Glass Chalice: a mutated piece keeps a maneuver or a Recon (J).',
     gnawedWhistle: () => 'The Gnawed Whistle: a dog near the kill keeps a maneuver (J).',
     funeralProcession: () => 'The Mourning Band: a piece beside the fallen keeps a maneuver (J).',
     otherVoice: (e, o) => e.side === o ? 'The Night-Ward Speaking Tube: a piece of yours gets a tactical action.' : 'The Night-Ward Speaking Tube: a piece of theirs gets a tactical action.',
-    generalsLastOrder: e => `The General’s Sealed Envelope: ${e.data.n === 1 ? 'your last piece keeps' : (e.data.n || 0) + ' pieces keep'} a maneuver (J) and fight${e.data.n === 1 ? 's' : ''} two ranks higher in the next clash.`,
+    generalsLastOrder: e => `Last Order: ${e.data.n === 1 ? 'your last piece keeps' : (e.data.n || 0) + ' pieces keep'} a maneuver (J) and fight${e.data.n === 1 ? 's' : ''} two ranks higher in the next clash.`,
     surveyorsCompass: () => 'Surveyor’s Compass: the piece out of the ground keeps a tactical action (J).',
-    livingPerimeter: e => `The Watch’s Pole Lantern: ${e.data.n === 1 ? 'the trap holding the wire keeps' : 'both traps holding the wire keep'} a maneuver (J).`,
-    movingFortress: () => 'The Siege Wheel: a trap beside the square your piece left keeps a maneuver (J).',
+    livingPerimeter: e => `Live Wire: ${e.data.n === 1 ? 'the trap holding the wire keeps' : 'both traps holding the wire keep'} a maneuver (J).`,
+    movingFortress: () => 'Moving Fortress: a trap beside the square your piece left keeps a maneuver (J).',
     greatLocomotive: (e, o) => e.side === o ? 'The Locomotive Builder’s Plate: the lead engine takes three steam for another tactical action.' : 'The Locomotive Builder’s Plate: their lead engine takes three steam for one more move or attack.',
     // Batch H.
     bloodTithe: e => chargeLine('The Garrison Collection Plate', e),
@@ -6063,7 +5997,7 @@
   /* The accessions in the fight (js/accessions.js; docs/ACCESSIONS.md): names, icons, tips and what each says. */
   Object.assign(RULE_NAMES, {
     shelfMark: 'The Curator’s Shelf-Mark', watchLamp: 'The Watchman’s Lamp', restorersThread: 'The Restorer’s Thread', followersGlass: 'The Follower’s Glass',
-    mothWick: 'The Moth-Mother’s Wick', soundingCane: 'The Sounding Cane', gallantryMedal: 'The Medal for Gallantry', reapersLedger: 'The Reaper’s Ledger',
+    mothWick: 'The Moth-Mother’s Wick', soundingCane: 'The Sounding Cane', gallantryMedal: 'The Medal for Gallantry', reapersLedger: 'Two at a Stroke',
     marshalBelow: 'The Marshal Below', parleyFlag: 'The Parley Flag', stackKey: 'The Stack Key', bookExchanges: 'The Book of Exchanges', mourningRing: 'The Mourning Ring',
     vigilsFrostGate: 'The Vigil’s Frost', climbersRopeWatch: 'The Climber’s Rope', spentDreamWatch: 'The Spent Dream',
     rentBook: 'The Lodger’s Rent-Book', rentBookEarned: 'The Lodger’s Rent-Book', bridle: 'The Mare’s Bridle', bridleEarned: 'The Mare’s Bridle',
@@ -6080,7 +6014,7 @@
   Object.assign(RULE_TIPS, {
     shelfMark: RELICS.curators_shelfmark.text, watchLamp: RELICS.watchmans_lamp.text, restorersThread: RELICS.restorers_thread.text,
     followersGlass: RELICS.followers_glass.text, mothWick: RELICS.mothmothers_wick.text, soundingCane: RELICS.sounding_cane.text,
-    gallantryMedal: RELICS.gallantry_medal.text, reapersLedger: RELICS.reapers_ledger.text, parleyFlag: RELICS.parley_flag.text,
+    gallantryMedal: RELICS.gallantry_medal.text, reapersLedger: TACTICS.reapers_ledger.text, parleyFlag: RELICS.parley_flag.text,
     stackKey: RELICS.stack_key.text, mourningRing: RELICS.mourning_ring.text, marshalBelow: PACTS.marshalBelow.text, bookExchanges: LORE.bookExchanges.text,
     rentBook: RELICS.lodgers_rentbook.text, bridle: RELICS.mares_bridle.text, bridleGate: RELICS.mares_bridle.text, needleGate: RELICS.unpickers_needle.text,
     twiceTold: RELICS.twice_told_tale.text,
@@ -6107,7 +6041,7 @@
         : `The Moth-Mother’s Wick: the ${nm(g, e.ids[0])} comes into the candlelight, and is revealed.`,
       soundingCane: () => 'The Sounding Cane: you may Probe this fight.',
       gallantryMedal: (e, o, g) => e.side === o ? `The Medal for Gallantry: your ${nm(g, e.ids[0])} held, and keeps a maneuver.` : `The Medal for Gallantry: their ${nm(g, e.ids[0])} held.`,
-      reapersLedger: (e, o) => e.side === o ? `The Reaper’s Ledger: ${countWord(e.data.n)} fell at a stroke. Another piece gets a tactical action.` : 'The Reaper’s Ledger: another of their pieces gets a tactical action.',
+      reapersLedger: (e, o) => e.side === o ? `Two at a Stroke: ${countWord(e.data.n)} fell at a stroke. Another piece gets a tactical action.` : 'Two at a Stroke: another of their pieces gets a tactical action.',
       marshalBelow: (e, o) => e.side === o ? 'The Marshal Below: your first kill. Another piece gets a tactical action.' : 'The Marshal Below: another of their pieces gets a tactical action.',
       parleyFlag: (e, o, g) => {
         const w = CMP[e.data && e.data.answer];
@@ -6208,7 +6142,7 @@
     warded_tome: { family: 'relic', id: 'warded_tome', deed: 'Win a fight in which one of their 1s fell to a trap of yours.', done: at('trapTookOne') },
     // Feats, information and setup.
     gallantry_medal: { family: 'relic', id: 'gallantry_medal', deed: 'Make three Heroic Defences in one descent.', done: at('heroic', 3) },
-    reapers_ledger: { family: 'relic', id: 'reapers_ledger', deed: 'Fell two horrors at a stroke.', done: at('stroke') },
+    reapers_ledger: { family: 'tactic', id: 'reapers_ledger', deed: 'Fell two horrors at a stroke.', done: at('stroke') },
     parley_flag: { family: 'relic', id: 'parley_flag', deed: 'Win a fight in which every piece you fielded was revealed.', done: at('allShown') },
     thinnedVeil: { family: 'rite', id: 'thinnedVeil', deed: 'Win a fight by the Breach within ten rounds.', done: at('breachTen') },
     // New flesh.
@@ -6278,6 +6212,7 @@
   function accessionRecord(A) {
     if (!A) return null;
     if (A.family === 'relic') return RELICS[A.id] || null;
+    if (A.family === 'tactic') return TACTICS[A.id] || null;
     if (A.family === 'rite') return RITES[A.id] || null;
     if (A.family === 'mutation') return MUTATIONS[A.id] || null;
     if (A.family === 'pact') return PACTS[A.id] || null;
@@ -6297,7 +6232,7 @@
 
   return {
     ACCESSIONS, accessionRecord, accessionName, accessionsDone, SKINS, SEAL_PARTIES, PARTY_WORD, VARIANTS, startOf, GILT_LORE,
-    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, TACTICS, TACTIC_RARITIES, TACTIC_ODDS, TACTIC_PRICE, RETIRED_RELICS, EVOLUTIONS, ACTION_WEIGHT, relicEffects,
+    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, TACTICS, MERGED_RELICS, TACTIC_RARITIES, TACTIC_ODDS, TACTIC_PRICE, RETIRED_RELICS, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, PACT_WHEN, DIG_FIND, READING, READING_ROOMS, changedPrice, WITNESS_PAGE, RITES, RITE_FORMS, RITE_FORM_NAMES, RITE_FORM_PRICE, riteOffered, MUTATION, MUTATIONS, mutationFits, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, listenerCharge, routedBy,

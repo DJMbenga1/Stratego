@@ -68,10 +68,6 @@
     tactic('doubleStruck', 'double_struck_medal', 'Follow Through', 'When a piece of yours takes an extra action: another piece gets a tactical action.');
     combo('paradeMace', 'parade_mace', 'The Parade Mace', 'Every move is followed by a maneuver by another piece.');
     combo('butchersBill', 'butchers_bill', 'The Butcher’s Bill', 'Every horror destroyed by attacking gives another piece a tactical action.');
-    // Not a relic: every relic whose rule gives a move weighs C.ACTION_WEIGHT in each draw (js/run.js relicDraw). A base
-    // rule like the rest; the classic rules (a test's comparison) draw as they did.
-    defineFlag('actionDraw', { group: 'combo', name: 'Action relics come more often',
-      text: 'Every relic that gives extra moves weighs twice as much in each relic draw.' });
 
     /* ---------- The grants they give (js/grants.js registry) ---------- */
     // A relay or a drum may set off its own next copy (each copy once a turn): two Batons pass the move on twice.

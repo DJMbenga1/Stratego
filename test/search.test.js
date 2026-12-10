@@ -157,7 +157,7 @@ test('18e: the search plays through an armed extra move, Forward!, a master waki
   assert.ok(n >= 40, `${n} horror moves`);
   // The classic rules (one move a turn, as written) and the combat rules (the player's turn played out first).
   for (const [label, combat] of RULESETS) {
-    // An armed extra move of the horrors (the Fallen Officer’s Sword avenger's, say): the search keeps to its lock.
+    // An armed extra move of the horrors (Take Up the Sword avenger's, say): the search keeps to its lock.
     const run = K.fightRun(1400, { floor: 4, combat });
     K.begin(run);
     const g = run.fight.game;

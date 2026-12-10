@@ -102,15 +102,15 @@
     }
     // The established sources (docs/ACTION_ECONOMY.md section 1), each with what it grants.
     defineGrant('forward', { type: 'command', origin: 'doctrine', what: 'a different piece' });
-    defineGrant('redCatalogue', { type: 'command', origin: 'relic', what: 'a different piece' });
-    defineGrant('breakthrough', { type: 'step', origin: 'relic', what: 'the piece that won' });
-    defineGrant('chain', { type: 'command', origin: 'relic', what: 'a piece that has not moved; only a revealed horror, never a book' });
-    defineGrant('vengeance', { type: 'act', origin: 'relic', what: 'the avenger', selfChain: true });
+    defineGrant('redCatalogue', { type: 'command', origin: 'tactic', what: 'a different piece' });
+    defineGrant('breakthrough', { type: 'step', origin: 'tactic', what: 'the piece that won' });
+    defineGrant('chain', { type: 'command', origin: 'tactic', what: 'a piece that has not moved; only a revealed horror, never a book' });
+    defineGrant('vengeance', { type: 'act', origin: 'tactic', what: 'the avenger', selfChain: true });
     defineGrant('steam', { type: 'act', origin: 'doctrine', what: 'the engine that rolled on' });
     defineGrant('marshalOrder', { type: 'command', origin: 'ability', what: 'a piece beside the marshal' });
     defineGrant('lockstep', { type: 'act', origin: 'ability', what: 'the 3' });
     defineGrant('fleet', { type: 'act', origin: 'ability', what: 'the runner' });
-    defineGrant('theOpening', { type: 'command', origin: 'relic', what: 'a piece beside the 3' });
+    defineGrant('theOpening', { type: 'command', origin: 'tactic', what: 'a piece beside the 3' });
     defineGrant('funeralBell', { type: 'step', origin: 'relic', what: 'a piece beside the returned piece' });
     defineGrant('redFuse', { type: 'act', origin: 'relic', what: 'the 1' });
     defineGrant('exploit', { type: 'step', origin: 'rule', what: 'another piece' });
@@ -119,11 +119,11 @@
     defineGrant('flywheel', { type: 'step', origin: 'ability', what: 'an engine with steam to spend', banked: true });
     defineGrant('specialistStep', { type: 'step', origin: 'ability', what: 'the Undertaker or the Living Mine', banked: true });
     defineGrant('ruthlessPursuit', { type: 'step', origin: 'relic', what: 'a piece beside the horror that drew back', banked: true });
-    defineGrant('peoplesArmy', { type: 'step', origin: 'relic', what: 'any piece', banked: true });
+    defineGrant('peoplesArmy', { type: 'step', origin: 'tactic', what: 'any piece', banked: true });
     defineGrant('emptyCartridge', { type: 'step', origin: 'relic', what: 'a rank 1 or 2', banked: true });
     defineGrant('rollingAdvance', { type: 'advance', origin: 'relic', what: 'the piece behind the winner', automatic: true });
     defineGrant('seatThief', { type: 'step', origin: 'ability', what: 'the defender that won', automatic: true });
-    defineGrant('generalsWhistle', { type: 'command', origin: 'relic', what: 'a Forward! use returned', resource: true });
+    defineGrant('generalsWhistle', { type: 'command', origin: 'tactic', what: 'a Forward! use returned', resource: true });
 
     /* ---------- The ceiling (the horrors' alone) ----------
      * With the grant system on, a horrors' turn may hold up to ACTION_CEILING moves (two actions and six extra, or one

@@ -1,8 +1,8 @@
 'use strict';
-/* Roguelike pass 2, tempo (docs/ROGUELIKE.md 5: The Hobnailed Boots, the Draft Wheel, the Fallen Officer’s Sword), and the pass's relic pool:
+/* Roguelike pass 2, tempo (docs/ROGUELIKE.md 5: The Hobnailed Boots, the Draft Wheel, Take Up the Sword), and the pass's relic pool:
  * the Service Revolver and the Salt Line retired, all nine new relics whole (icon, rarity, pool, Rules in force).
  * The Hobnailed Boots extends Forward! through s.extra (freeAfterStep: the lock lifts after a step that was not an attack);
- * the Draft Wheel stands a fallen 1 or 2 up again through fx.enter; the Fallen Officer’s Sword arms one avenger through fx.arm and the
+ * the Draft Wheel stands a fallen 1 or 2 up again through fx.enter; Take Up the Sword arms one avenger through fx.arm and the
  * arm guard, keeping its chance in s.memo, which both views hold. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -224,8 +224,8 @@ test('The Draft Wheel runs mirrored: a horror stands up on their back row, face 
   assert.match(C.firedText(f[0], 'player', s), /^The Draft Wheel: their fallen .+ stands up again, revealed, on b8\.$/);
 });
 
-/* ---------- The Fallen Officer’s Sword ---------- */
-test('The Fallen Officer’s Sword: your officer falls; on your next turn a piece that stood beside it moves twice, then the turn passes', () => {
+/* ---------- Take Up the Sword ---------- */
+test('Take Up the Sword: your officer falls; on your next turn a piece that stood beside it moves twice, then the turn passes', () => {
   // The Hive's... your Drum Major (5) at d3 with a runner and a Sergeant beside it; a Curator (6) takes it.
   const s = hand([['colonel', 5, 3], ['runner', 5, 2], ['major', 6, 3], ['banner', 7, 7], ['runner', 7, 0]],
     [['captain', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { vengeance: true } });
@@ -235,8 +235,8 @@ test('The Fallen Officer’s Sword: your officer falls; on your next turn a piec
   assert.equal(f.length, 1);
   assert.deepEqual(f[0].ids, ['p0', 'p1', 'p2']);
   assert.deepEqual(s.memo.player.vengeance, { among: ['p1', 'p2'], on: 0, fell: 'colonel' });
-  assert.equal(C.firedText(f[0], 'player', s), 'The Fallen Officer’s Sword: your Drum Major falls; one of two beside it may move twice next turn.');
-  assert.equal(C.firedText(f[0], 'enemy', s), 'The Fallen Officer’s Sword: their Drum Major falls; one of two beside it may move twice next turn.');
+  assert.equal(C.firedText(f[0], 'player', s), 'Take Up the Sword: your Drum Major falls; one of the two beside it may move twice next turn.');
+  assert.equal(C.firedText(f[0], 'enemy', s), 'Take Up the Sword: their Drum Major falls; one of the two beside it may move twice on their turn.');
   // Public: the horrors' view holds the chance, and their threat count reads it.
   assert.deepEqual(Engine.viewFor(s, 'enemy').memo.player.vengeance.among, ['p1', 'p2']);
   assert.deepEqual(Engine.doubleMovers(Engine.viewFor(s, 'enemy'), 'player').ids, ['p1', 'p2']);
@@ -248,13 +248,13 @@ test('The Fallen Officer’s Sword: your officer falls; on your next turn a piec
   assert.deepEqual(s.extra.player.lock, { only: 'p2' });
   assert.equal(Engine.movesFor(s, Engine.byId(s, 'p1')).length, 0, 'only the avenger moves again');
   assert.equal(s.memo.player.vengeance, undefined, 'one avenger');
-  assert.equal(C.firedText(av[0], 'player', s), 'The Fallen Officer’s Sword: your Orderly Sergeant gets another tactical action.');
-  assert.equal(C.firedText(av[0], 'enemy', s), 'The Fallen Officer’s Sword: their piece moves again this turn.', 'a hidden avenger is not named');
+  assert.equal(C.firedText(av[0], 'player', s), 'Take Up the Sword: your Orderly Sergeant gets another tactical action.');
+  assert.equal(C.firedText(av[0], 'enemy', s), 'Take Up the Sword: their piece moves again this turn.', 'a hidden avenger is not named');
   mv(s, 'p2', 5, 4);
   assert.equal(s.turn, 'enemy');
 });
 
-test('The Fallen Officer’s Sword lapses when a piece that was not beside the officer moves first, and waits a turn when the officer fell on yours', () => {
+test('Take Up the Sword lapses when a piece that was not beside the officer moves first, and waits a turn when the officer fell on yours', () => {
   let s = hand([['colonel', 5, 3], ['runner', 5, 2], ['banner', 7, 7], ['runner', 7, 0]], [['captain', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { vengeance: true } });
   s.turn = 'enemy';
   mv(s, 'e0', 5, 3);
@@ -274,7 +274,7 @@ test('The Fallen Officer’s Sword lapses when a piece that was not beside the o
   assert.equal(s.turn, 'player');
 });
 
-test('The Fallen Officer’s Sword does not stack, and runs mirrored for the horrors', () => {
+test('Take Up the Sword does not stack, and runs mirrored for the horrors', () => {
   // (The arm guard grants the second move only with a legal one: an avenger that has stepped can always step
   // back, and one that attacked and fell is gone, so the guard's refusal never shows here.)
   let s;
@@ -305,7 +305,7 @@ test('The Fallen Officer’s Sword does not stack, and runs mirrored for the hor
   }
 });
 
-test('The Fallen Officer’s Sword is not set off by a 4 or below, nor by an officer with nobody beside it', () => {
+test('Take Up the Sword is not set off by a 4 or below, nor by an officer with nobody beside it', () => {
   let s = hand([['major', 5, 3], ['runner', 5, 2], ['banner', 7, 7], ['runner', 7, 0]], [['captain', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { vengeance: true } });
   s.turn = 'enemy';
   assert.equal(fired(mv(s, 'e0', 5, 3), 'vengeance').length, 0);
@@ -316,7 +316,8 @@ test('The Fallen Officer’s Sword is not set off by a 4 or below, nor by an off
 });
 
 /* ---------- The pass's relics ---------- */
-const NINE = { transmission: 'common', tripwire: 'common', prodding_rod: 'common', soft_shoes: 'common', forced_march: 'common', pincer: 'common', conscription: 'common', vengeance: 'uncommon', captured_orders: 'uncommon' };
+// Take Up the Sword (vengeance) was the ninth; it became a tactic in phase 4 (docs/ENGINE_REWORK.md section 4) and is checked as one below.
+const NINE = { transmission: 'common', tripwire: 'common', prodding_rod: 'common', soft_shoes: 'common', forced_march: 'common', pincer: 'common', conscription: 'common', captured_orders: 'uncommon' };
 test('all nine relics of the pass: their own icon, the plan’s rarity, a rule in the registry, a coach tip, a How to play line, a FIRED sentence', () => {
   const S = sprites();
   for (const [id, rarity] of Object.entries(NINE)) {
@@ -333,20 +334,27 @@ test('all nine relics of the pass: their own icon, the plan’s rarity, a rule i
     assert.ok(C.FIRED[key] || key === 'softShoes' || key === 'pincer', key + ' FIRED sentence');
     assert.equal(C.RULE_ICON[key], r.icon);
   }
+  // Take Up the Sword, the ninth, is a tactic now: its rule, its tip, its name, its report line and its icon as before.
+  const T = C.TACTICS.vengeance;
+  assert.ok(T && T.rarity === 'uncommon' && S[T.icon], 'vengeance, a tactic');
+  assert.ok(C.RULE_TIPS.vengeance && C.FIRED.vengeance);
+  assert.equal(C.RULE_NAMES.vengeance, T.name);
+  assert.equal(C.RULE_ICON.vengeance, T.icon);
   const icons = Object.values(C.RELICS).map(r => r.icon);
   assert.equal(new Set(icons).size, icons.length, 'no two relics share art');
   // The tempo relics in the rules text, for both sides.
   const both = { player: TEMPO, enemy: TEMPO };
   assert.ok(C.rules('player', 'runner', both).some(l => /^The Draft Wheel/.test(l)));
-  assert.ok(C.rules('enemy', 'captain', both).some(l => /^The Fallen Officer’s Sword/.test(l)));
+  assert.ok(C.rules('enemy', 'captain', both).some(l => /^Take Up the Sword/.test(l)));
   const doc = C.doctrineLines(TEMPO).join(' ');
-  for (const n of ['The Hobnailed Boots:', 'The Draft Wheel:', 'The Fallen Officer’s Sword:']) assert.ok(doc.includes(n), n);
+  for (const n of ['The Hobnailed Boots:', 'The Draft Wheel:', 'Take Up the Sword:']) assert.ok(doc.includes(n), n);
 });
 
 test('the nine relics are in the reward and trader pools (the Hobnailed Boots for the Grand Army), and Rules in force lists each one held', () => {
   const run = Run.newRun({ seed: 11, start: 'grandarmy' });
   const pool = Run.relicPool(run);
   for (const id of Object.keys(NINE)) assert.ok(pool.includes(id), id + ' in the pool');
+  assert.ok(Run.tacticOpen(run, C.TACTICS.vengeance), 'Take Up the Sword is open to the tactic draw');
   // Dealt by the reward and the trader: over many draws every one turns up.
   const seen = new Set();
   for (let k = 0; k < 300; k++) {
@@ -446,7 +454,7 @@ test('never misleading: over 300 seeded fights with the three tempo rules on bot
   }
   assert.ok(tot.forcedMarch > 30, 'The Hobnailed Boots fired ' + tot.forcedMarch);
   assert.ok(tot.conscription > 100, 'The Draft Wheel fired ' + tot.conscription);
-  assert.ok(tot.vengeance > 50 && tot.avenge > 10, `The Fallen Officer’s Sword ${tot.vengeance}, avengers ${tot.avenge}`);
+  assert.ok(tot.vengeance > 50 && tot.avenge > 10, `Take Up the Sword ${tot.vengeance}, avengers ${tot.avenge}`);
 });
 
 test('100 fights with the tempo rules on both sides never throw, never chain too deep', () => {
@@ -489,7 +497,8 @@ test('the bot calls Forward! when a step and a strike win what one move cannot, 
   const run = { fight: { game: s } };
   const a = Players.makePlayer('smart', { samples: 2, depth: 2, width: 4 }).act(run, Engine.makeRng(1), []);
   assert.deepEqual(a.action, { id: 'forward', target: null });
-  for (const id of ['forced_march', 'conscription', 'vengeance']) assert.ok(Players.relicWorth(id) > 0, id);
+  for (const id of ['forced_march', 'conscription']) assert.ok(Players.relicWorth(id) > 0, id);
+  assert.ok(Players.tacticWorth('vengeance') > 0, 'vengeance, a tactic');
   const Sim = require('../tools/playbot/sim.js');
   let forwards = 0;
   for (let i = 0; i < 2; i++) {
@@ -502,7 +511,7 @@ test('the bot calls Forward! when a step and a strike win what one move cannot, 
 });
 
 /* ---------- Review fixes (pass 2) ---------- */
-test('The Fallen Officer’s Sword lists every piece beside the fallen officer, traps and the Volume too, so its public list tells no kind', () => {
+test('Take Up the Sword lists every piece beside the fallen officer, traps and the Volume too, so its public list tells no kind', () => {
   // Your Drum Major at f3 (5,2) has a trap at g3 (6,2), the Volume at f2 (5,1) and a runner at f4 (5,3) beside it.
   const s = hand([['colonel', 5, 2], ['mine', 6, 2], ['banner', 5, 1], ['runner', 5, 3], ['runner', 7, 7]],
     [['captain', 4, 2], ['banner', 0, 0], ['runner', 0, 7]], { player: { vengeance: true } }, { player: ARMY16, enemy: ARMY16 });
@@ -514,7 +523,7 @@ test('The Fallen Officer’s Sword lists every piece beside the fallen officer, 
   const v = Engine.viewFor(s, 'enemy');
   assert.deepEqual(v.memo.player.vengeance.among, ['p1', 'p2', 'p3']);
   assert.deepEqual(Engine.doubleMovers(v, 'player').ids, ['p1', 'p2', 'p3']);
-  assert.equal(C.firedText(f, 'enemy', s), 'The Fallen Officer’s Sword: their Drum Major falls; one of three beside it may move twice next turn.');
+  assert.equal(C.firedText(f, 'enemy', s), 'Take Up the Sword: their Drum Major falls; one of the three beside it may move twice on their turn.');
   // Only the runner can move; it is the avenger.
   const a = mv(s, 'p3', 6, 3);
   assert.equal(fired(a, 'vengeance').length, 1);

@@ -355,10 +355,9 @@ test('the fade: STACK_FADE is 0.8; a Lantern held twice is offered 0.64 as often
   const run = fresh(1, 'grandarmy', 2);
   run.relics.push('lantern', 'lantern');
   near(Run.relicWeight(run, 'lantern'), 0.64, 1e-9, 'its weight');
-  const N = 20000, c = {};
+  const N = 60000, c = {};   // 36 uncommons: enough draws that one relic's count is read within the tolerance
   for (let k = 0; k < N; k++) { const id = Run.relicDraw(run, 'trader', { rarity: 'uncommon' }); c[id] = (c[id] || 0) + 1; }
-  // An action relic weighs C.ACTION_WEIGHT (docs/COMBOS.md section 4): the Lantern is read against the others like it.
-  const others = Object.keys(c).filter(id => id !== 'lantern' && C.RELICS[id].rarity === 'uncommon' && !C.RELICS[id].action);
+  const others = Object.keys(c).filter(id => id !== 'lantern' && C.RELICS[id].rarity === 'uncommon');
   const avg = others.reduce((a, id) => a + c[id], 0) / others.length;
   near(c.lantern / avg, 0.64, 0.05, 'the Lantern held twice against an unheld uncommon');
 });
@@ -380,11 +379,11 @@ test('the fade reaches the rarity: a held legendary is offered 0.8 as often a co
   const legs = Object.keys(C.RELICS).filter(id => C.RELICS[id].rarity === 'legendary');
   assert.ok(legs.indexOf('shell_game') >= 0);
   // The odds as the draw reckons them: the card is kept at the rarity's share, then the Cups weigh 0.8 of the pool's
-  // weights; nothing held, they weigh their base over the pool's (an action relic's base is C.ACTION_WEIGHT).
+  // weights; nothing held, they weigh their base over the pool's (each relic's base is 1).
   const odds = held => {
     const r = fresh(1, 'grandarmy', 5);
     if (held) r.relics.push(held);
-    const pool = Run.relicPool(r, 'legendary'), base = id => C.RELICS[id].action ? C.ACTION_WEIGHT : 1;
+    const pool = Run.relicPool(r, 'legendary'), base = () => 1;
     const W = pool.reduce((a, id) => a + base(id), 0), w = pool.reduce((a, id) => a + Run.relicWeight(r, id, base(id)), 0);
     return (w / W) * (Run.relicWeight(r, 'shell_game', base('shell_game')) / w);
   };

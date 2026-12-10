@@ -406,7 +406,8 @@ test('rare Unknown rooms are gated independently and cannot repeat or enter the 
   }
 });
 
-test('rare offers show their prices, charge once and award the advertised existing relic', () => {
+test('rare offers show their prices, charge once and award the advertised existing relic or tactic', () => {
+  // Cross-Reference (red_catalogue) became a tactic in phase 4 (docs/ENGINE_REWORK.md section 4).
   for (const [event, relic, silver, sanity] of [
     ['unclaimedDispatch', 'red_catalogue', 35, 8],
     ['commissionLedger', 'officers_wager', 50, 6],
@@ -418,7 +419,7 @@ test('rare offers show their prices, charge once and award the advertised existi
     assert.ok(Run.eventChoose(run, 0));
     assert.equal(run.silver, 100 - silver);
     assert.equal(run.sanity, 20 - sanity);
-    assert.ok(run.relics.includes(relic));
+    assert.ok((C.TACTICS[relic] ? run.tactics : run.relics).includes(relic), relic);
     assert.equal(Run.eventChoose(run, 0), null);
     const other = Run.newRun({ seed: 5, start: 'kennel' });
     other.act = 4; other.pending = { id: event, outcome: null }; other.silver = 0; other.sanity = 3;

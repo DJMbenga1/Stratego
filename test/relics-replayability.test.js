@@ -105,7 +105,7 @@ test('New relic sprites are registered in the native palette and distinct',()=>{
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','js','art-icons.js'),'utf8'),root);
   const ids=['surveyors_chain','empty_cartridge_box','second_muster','clerks_carbon','tide_stained_psalter','broken_spring','watchmans_chalk','unposted_letter'];
   const silhouettes=new Set();
-  for(const id of ids){const rec=C.RELICS[id],s=root.FD.SpriteData[rec.icon];assert.ok(s,id);assert.equal(s.w,16);assert.equal(s.h,16);assert.equal(s.rows.length,16);assert.ok(s.rows.every(r=>r.length===16&&[...r].every(k=>k==='.'||s.pal[k])));assert.ok(s.rows.some(r=>/[^.]/.test(r)));silhouettes.add(s.rows.join(''));}
+  for(const id of ids){const rec=C.RELICS[id]||C.TACTICS[id]||{icon:'r_'+id},s=root.FD.SpriteData[rec.icon];assert.ok(s,id);assert.equal(s.w,16);assert.equal(s.h,16);assert.equal(s.rows.length,16);assert.ok(s.rows.every(r=>r.length===16&&[...r].every(k=>k==='.'||s.pal[k])));assert.ok(s.rows.some(r=>/[^.]/.test(r)));silhouettes.add(s.rows.join(''));}
   assert.equal(silhouettes.size,8);
 });
 

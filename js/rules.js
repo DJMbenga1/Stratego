@@ -28,7 +28,7 @@
      * Whistle, Burrow) is the tactical action, so it may open the turn, as in the classic rules, or follow the maneuver,
      * made by a piece that has not acted this turn. Without coord the classic test stands unchanged: no move made this
      * turn. Either way an extra move armed or primed comes first (canUse's !view.extra[side], as before).
-     * Forward! and the Curator’s Red Catalogue are no turn-using actions: each is a free primer whose follow-up arms after the
+     * Forward! and Cross-Reference are no turn-using actions: each is a free primer whose follow-up arms after the
      * turn's next move. They stay first-only (their own comments say why). The engine's useAction and canAction still ask
      * Engine.coordAllowsAction for every target; these tests keep what the targets offer to what that allows. */
     const coordOn = (v, side) => !!(v && v.mods && v.mods[side] && v.mods[side].coord) && typeof Engine.coordActs === 'function';
@@ -692,7 +692,7 @@
       },
     });
 
-    /* ---------- Tempo (docs/ROGUELIKE.md 5: The Hobnailed Boots, the Draft Wheel, the Fallen Officer’s Sword) ---------- */
+    /* ---------- Tempo (docs/ROGUELIKE.md 5: The Hobnailed Boots, the Draft Wheel, Take Up the Sword) ---------- */
 
     // The Hobnailed Boots (the Grand Army's relic): one more Forward! a fight (the relic's mods.forward), and Forward! may
     // move the same piece twice when its first move is not an attack (the action's freeAfterStep). Each step is one
@@ -796,7 +796,7 @@
     });
     Engine.CONSCRIPT_EVERY = CONSCRIPT_EVERY;
 
-    // The Fallen Officer’s Sword: when one of the holder's 5s, 6s or 7s is destroyed, on the holder's next turn one of its pieces that
+    // Take Up the Sword: when one of the holder's 5s, 6s or 7s is destroyed, on the holder's next turn one of its pieces that
     // stood beside it may move twice (one avenger; it does not stack: a second officer falling before then only adds
     // its neighbours to the same chance). Every living piece of the holder beside it is listed, traps and the Volume
     // too (one that cannot move simply never moves): the list and its count are public, and leaving out the ones
@@ -806,10 +806,10 @@
     const OFFICER = t => INFO[t].mover && INFO[t].rank >= 5;
     const vengeanceOf = (s, side) => (s.memo && s.memo[side] && s.memo[side].vengeance) || null;
     const liveTurn = (s, side) => ((s.moves && s.moves[side]) || 0) + (s.turn === side ? 1 : 0);
-    // Whether the Fallen Officer’s Sword arms an extra move after this move (afterMove's ctx): 'chain' for the next link of a counted
+    // Whether Take Up the Sword arms an extra move after this move (afterMove's ctx): 'chain' for the next link of a counted
     // chain, 'first' for the avenger's first move, else false. Fleet reads it too: both rules arm from the same
-    // afterMove, before either arm is applied, so Fleet stands aside when the Fallen Officer’s Sword’s move is owed (its run again
-    // waits for a later run, the Fallen Officer’s Sword move itself included).
+    // afterMove, before either arm is applied, so Fleet stands aside when Take Up the Sword’s move is owed (its run again
+    // waits for a later run, Take Up the Sword move itself included).
     const avengeArms = (s, ctx, side) => {
       const m = ctx.mover, x = ctx.extra;
       if (!m || ctx.side !== side || s.turn !== side) return false;
@@ -863,9 +863,9 @@
       },
     });
     /* The pieces of `side` that may move twice in its next turn by public rules (for the AI's threat count, which
-     * reads only a view): every piece while the Hobnailed Boots has a Forward! left, else the Fallen Officer’s Sword’s avengers. Returns
+     * reads only a view): every piece while the Hobnailed Boots has a Forward! left, else Take Up the Sword’s avengers. Returns
      * { all: bool, ids: [] }. */
-    // times (only when above two): how many moves such a piece may make in that turn (the Fallen Officer’s Sword’s chain held more than
+    // times (only when above two): how many moves such a piece may make in that turn (Take Up the Sword’s chain held more than
     // once: 1 + its copies, public; docs/STACKING.md 7.8). Without it, two.
     Engine.doubleMovers = (view, side) => {
       const m = view.mods && view.mods[side], u = view.uses && view.uses[side];
@@ -2178,7 +2178,7 @@
     });
 
     /* Does swapping the faces of a and b (two pieces of `side`) leave it a legal move? The holder knows its own
-     * pieces, so the view can try it. An extra move armed this turn (Forward!'s second, the Fallen Officer’s Sword’s) counts with its
+     * pieces, so the view can try it. An extra move armed this turn (Forward!'s second, Take Up the Sword’s) counts with its
      * lock: a swap between a turn's two moves must leave a move the lock allows, or the turn would have none (the
      * engine would pass it, but a swap is never offered that throws the armed move away). A side with a free piece
      * outside the pair keeps its moves (squares do not change, only faces). */
@@ -2230,7 +2230,7 @@
     // face, and a side with a free piece outside the pair keeps its moves.
     // Between a turn's two moves (an armed extra move), a trade never touches a piece that has moved this turn or one
     // the armed move's lock names: the locks and the turn's moves are kept by piece, and a trade moves faces, so it
-    // would let one rank move twice where the rule says a different piece (Forward!), or hand the Fallen Officer’s Sword’s second
+    // would let one rank move twice where the rule says a different piece (Forward!), or hand Take Up the Sword’s second
     // move to another rank (roguelike pass 5, review fixes).
     const lockIds = ex => {
       const l = ex && ex.lock;
@@ -2476,7 +2476,7 @@
       },
     });
 
-    // Stand down (X; docs/STACKING.md 7.8): an extra move granted by a stacked count (the Fallen Officer’s Sword chain from its second
+    // Stand down (X; docs/STACKING.md 7.8): an extra move granted by a stacked count (Take Up the Sword chain from its second
     // extra move on, Fleet's run again) is a "may": the side may refuse it, and the turn passes. At one copy of
     // everything no such extra move is armed, so the action is never offered and every armed move is made as ever.
     defineAction({
@@ -2488,14 +2488,14 @@
         s.extra[side] = null;
         // Fleet's run again is the holder's to know (its rule is seen by the owner, and no view of the other side's
         // shows a Fleet extra): standing it down is told to the holder only, and for the other side the turn simply
-        // passes, as after a single run. The Fallen Officer’s Sword chain is public, and so is refusing it.
+        // passes, as after a single run. Take Up the Sword chain is public, and so is refusing it.
         return src === 'fleet' ? { data: { kind: 'standDown', src }, seen: 'owner' } : { data: { kind: 'standDown', src } };
       },
     });
 
     /* ---------- Roguelike pass 7: mobility (docs/ROGUELIKE.md 9, 24, 36) ----------
-     * Pinning is Engine.pinOf (positions only). The Storming Ladder and the Signaller’s Flags arm an extra move after a kill
-     * by attacking. The Storming Ladder resolves first: the step, then the chain, and the step is one square or Stay (Z). */
+     * Pinning is Engine.pinOf (positions only). Breakthrough and Chain of Command arm an extra move after a kill
+     * by attacking. Breakthrough resolves first: the step, then the chain, and the step is one square or Stay (Z). */
     const emptyBeside = (s, p) => Engine.DIRS.some(([dr, dc]) => {
       const r = p.r + dr, c = p.c + dc;
       return Engine.inBounds(s, r, c) && !Engine.isLake(s, r, c) && !Engine.pieceAt(s, r, c);
@@ -2542,7 +2542,7 @@
         killed(s, ctx, side, fx) {
           const k = killerOf(ctx, side);
           if (!k || !((s.uses[side] || {}).chain > 0)) return;
-          // The Storming Ladder takes this kill's extra move; the chain is armed after the step, or when the piece stays. With the
+          // Breakthrough takes this kill's extra move; the chain is armed after the step, or when the piece stays. With the
           // grants flag the chain is armed now and waits behind the step on the pending list.
           if (!Engine.grantsOn(s, side) && ((s.uses[side] || {}).breakthrough || 0) > 0 && emptyBeside(s, k)) return;
           fx.spend(side, 'chain');
@@ -2559,7 +2559,7 @@
         },
       },
     });
-    // Stay (Z): decline the Storming Ladder’s step. A chain that was waiting on that kill still comes.
+    // Stay (Z): decline Breakthrough’s step. A chain that was waiting on that kill still comes.
     defineAction({
       id: 'stay', key: 'Z', kind: 'free',
       held: () => false,

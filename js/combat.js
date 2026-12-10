@@ -44,7 +44,7 @@
      * by two different pieces, in either order. A first move that does not attack is counted as the maneuver, which
      * leaves the tactical action (strictly the wider of the two) for the second. A turn-using action (Prod, Survey,
      * Fortify, Swap) counts as one baseline action: Swap as the maneuver, the rest as the tactical action.
-     * Extra moves from relics, doctrines and the rules (Forward!, the Fallen Officer’s Sword, the Storming Ladder, Steam...) are not baseline
+     * Extra moves from relics, doctrines and the rules (Forward!, Take Up the Sword, Breakthrough, Steam...) are not baseline
      * actions: a move made under an armed extra spends the extra and leaves the baseline as it was, and refusing or
      * losing one (Stand down, Stay, Broken Spring, Decline, a lapse) leaves the baseline's actions as they were too
      * (js/engine.js, useAction). Under an ordeal's gate the second action is a move the gate allows; the gates give way

@@ -1167,14 +1167,14 @@
     }
 
     // The opponent's pieces that may move twice in its next turn by public rules (the Hobnailed Boots with a Forward!
-    // left; the Fallen Officer’s Sword’s avengers): from two squares off, by an empty square between, they step and strike.
+    // left; Take Up the Sword’s avengers): from two squares off, by an empty square between, they step and strike.
     // Combat rules (coord): a public relic that gives another piece of theirs an extra action after an ordinary move, or
     // begins their turn with one (extraTwice, Forward! aside), lets that piece take the turn's own action after it, so
     // any piece of theirs may step and strike; the Skirmishers' Side Drum lets their 1s and 2s alone (lowTwo).
     const dbl0 = Engine.doubleMovers ? Engine.doubleMovers(view, opp) : { all: false, ids: [] };
     const dbl = !dbl0.all && extraTwice(view, opp, oppAlive, true) ? Object.assign({}, dbl0, { all: true }) : dbl0;
     const lowTwo = !dbl.all && drumTwice(view, opp);
-    // The Fallen Officer’s Sword chain (docs/STACKING.md 7.8) lets its avenger make dbl.times moves: from further off, it walks to an
+    // Take Up the Sword chain (docs/STACKING.md 7.8) lets its avenger make dbl.times moves: from further off, it walks to an
     // empty square beside the target with the moves before its last, and strikes (a reach by steps, lakes and pieces
     // aside, from the view alone).
     const times = dbl.times || 2;

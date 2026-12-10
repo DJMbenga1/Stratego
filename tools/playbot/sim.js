@@ -386,7 +386,7 @@ function fielding(t, run) {
   t.sevens = units.filter(u => u.type === 'warlord').length;
   const b = f.host ? Run.hostBudget(run, uids) : null;
   if (b) { t.S = b.S; t.H = b.H; t.met = b.met; t.bound = b.bound; }
-  t.style = styleOf(units, run.relics, t.masks);
+  t.style = styleOf(units, run.relics.concat(run.tactics || []), t.masks);
   t.lineupTypes = units.map(u => u.type + ((u.quirks || []).length ? '+' + u.quirks.join('+') : ''));
 }
 

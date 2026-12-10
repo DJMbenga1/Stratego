@@ -2,7 +2,7 @@
 /* Roguelike pass 2, the bot stage (docs/ROGUELIKE.md 9): the playtest bot (tools/playbot) values the nine relics by
  * their tags and by what its army feeds them, weighs Prodding Rod's prods and Forward! (the Hobnailed Boots) in its search,
  * sets its trap forward and baits it for the Gamekeeper’s Tripwire (and the run keeps that trap fielded), looks at the hammer-and-anvil step for the Netmender’s Pincers, keeps officers paired for
- * the Fallen Officer’s Sword, and records every illegal choice (none is expected). */
+ * Take Up the Sword, and records every illegal choice (none is expected). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Engine = require('../js/engine.js');
@@ -36,7 +36,9 @@ function hand(player, enemy, mods) {
 // Changed in roguelike pass 4's bot stage: the tag scorer counts a relic's best tag in full and a quarter of each
 // other, and a run's worth reads the card's Works with and Works against lines too (test/rewardbot.test.js).
 test('every tagged relic is worth what its tags promise, with no hand value', () => {
-  for (const id of NINE) {
+  // Take Up the Sword (vengeance) is a tactic since phase 4: worth its tags as a tactic.
+  assert.ok(C.TACTICS.vengeance.tags.length && Players.tacticWorth('vengeance') === Players.tagWorth('vengeance'));
+  for (const id of NINE.filter(id => C.RELICS[id])) {
     assert.ok(C.RELICS[id].tags && C.RELICS[id].tags.length, id + ' has tags');
     assert.equal(Players.RELIC_WORTH[id], Players.tagWorth(id), id);
     assert.ok(Players.relicWorth(id) >= 4 && Players.relicWorth(id) <= 8, id + ' ' + Players.relicWorth(id));
@@ -55,12 +57,13 @@ test('a relic is worth less to an army that cannot feed its rule, and more besid
   // Captured Orders shares "intel" with the Last Telegram and names it on its Works with line: a point more.
   const co = Players.relicWorth('captured_orders', run);
   assert.equal(Players.relicWorth('captured_orders', Object.assign({}, run, { relics: run.relics.concat(['transmission']) })), co + 1);
-  // A doctrine's own tags add nothing: The Fallen Officer’s Sword (tempo, elite) beside Soft Shoes (deceive, tempo) adds half a point
+  // A doctrine's own tags add nothing: Take Up the Sword (tempo, elite) beside Soft Shoes (deceive, tempo) adds half a point
   // to the Dig, none to the Grand Army, whose Forward! is already tempo.
   const ga = Run.newRun({ seed: 3, start: 'grandarmy' });
   const shoes = r => Players.relicWorth('soft_shoes', r);
-  assert.equal(shoes(Object.assign({}, run, { relics: ['vengeance'] })), shoes(Object.assign({}, run, { relics: [] })) + 0.5);
-  assert.equal(shoes(Object.assign({}, ga, { relics: ['vengeance'] })), shoes(Object.assign({}, ga, { relics: [] })));
+  // (A tactic's tags count as a relic's do.)
+  assert.equal(shoes(Object.assign({}, run, { relics: [], tactics: ['vengeance'] })), shoes(Object.assign({}, run, { relics: [], tactics: [] })) + 0.5);
+  assert.equal(shoes(Object.assign({}, ga, { relics: [], tactics: ['vengeance'] })), shoes(Object.assign({}, ga, { relics: [], tactics: [] })));
   // The affinity is capped (and so are the links).
   const many = Object.assign({}, run, { relics: ['transmission', 'captured_orders', 'tripwire', 'prodding_rod', 'vengeance'] });
   assert.ok(Players.relicWorth('captured_orders', many) - Players.relicWorth('captured_orders', Object.assign({}, run, { relics: [] })) <= 3);
@@ -168,7 +171,7 @@ test('a prod is a candidate of the search: played out on the same worlds, and ch
   assert.ok(Engine.useAction(s, 'player', 'prod', a.action.target));
 });
 
-/* ---------- The Netmender’s Pincers and the Fallen Officer’s Sword in the search's eyes ---------- */
+/* ---------- The Netmender’s Pincers and Take Up the Sword in the search's eyes ---------- */
 test('the search looks at the step that closes a hammer and anvil round a horror', () => {
   // A known horror runner (2) on row 3; your runner (2) below it can be the hammer, and your seer's step to the
   // square above it makes the anvil.
@@ -187,7 +190,7 @@ test('the search looks at the step that closes a hammer and anvil round a horror
   assert.ok(Players.evaluate(u, {}) > Players.evaluate(w, {}));
 });
 
-test('with the Fallen Officer’s Sword an officer with a mover beside it is worth a little more', () => {
+test('with Take Up the Sword an officer with a mover beside it is worth a little more', () => {
   const pair = mods => hand([['colonel', 6, 3], ['runner', 6, 4], ['banner', 7, 7]], [['runner', 1, 1], ['banner', 0, 0]], mods);
   const apart = mods => hand([['colonel', 6, 3], ['runner', 6, 6], ['banner', 7, 7]], [['runner', 1, 1], ['banner', 0, 0]], mods);
   const V = { player: { vengeance: true } };

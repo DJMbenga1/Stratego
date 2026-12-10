@@ -283,14 +283,14 @@ test('The Unpriced Auction Catalogue: a relic sold to the fence offers relics on
   assert.ok(Run.sell(run, common));
   assert.equal(run.catalogQueue.length, 0);
   // Two copies: two cards for one sale.
-  const two = descent(['black_auction', 'black_auction', 'spearhead']);
+  const two = descent(['black_auction', 'black_auction', 'price_of_knowledge']);
   Run.openShop(two);
-  assert.ok(Run.sell(two, 'spearhead'));
+  assert.ok(Run.sell(two, 'price_of_knowledge'));
   assert.equal(two.catalogQueue.length, 2);
   // Without it, a sale is only silver.
-  const plain = descent(['spearhead']);
+  const plain = descent(['price_of_knowledge']);
   Run.openShop(plain);
-  assert.ok(Run.sell(plain, 'spearhead'));
+  assert.ok(Run.sell(plain, 'price_of_knowledge'));
   assert.ok(!(plain.catalogQueue && plain.catalogQueue.length));
 });
 
@@ -406,8 +406,8 @@ function heldOff(flags) {
   for (const k of ['crookedContract', 'blackAuction', 'priceOfLoyalty']) assert.ok(!fx.run[k], k);
   off.silver = 500;
   Run.openShop(off);
-  off.relics.push('spearhead');
-  assert.ok(Run.sell(off, 'spearhead'));
+  off.relics.push('iron_resolve');
+  assert.ok(Run.sell(off, 'iron_resolve'));
   assert.ok(!(off.catalogQueue && off.catalogQueue.length));
   Run.catalogDevelop(off, ending(off, [{ id: 'e3', owner: 'player', borrowed: true, wasOwner: 'enemy', alive: true, type: 'major', quirks: [] }]), true, summary());
   assert.ok(!(off.catalogQueue && off.catalogQueue.length));

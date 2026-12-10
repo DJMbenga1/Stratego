@@ -125,12 +125,12 @@
     defineGrant('echoFlesh', { type: 'recon', origin: 'mutation', what: 'the piece nearest a fallen Echo Flesh', banked: true });
     defineGrant('emptyFlesh', { type: 'step', origin: 'mutation', what: 'the piece with Empty Flesh', banked: true });
     defineGrant('theDeathless', { type: 'move', origin: 'mutation', what: 'the risen Deathless piece', banked: true, price: 3 });
-    defineGrant('perfectSpecimen', { type: 'move', origin: 'relic', what: 'a piece of four mutations or more', banked: true });
+    defineGrant('perfectSpecimen', { type: 'move', origin: 'tactic', what: 'a piece of four mutations or more', banked: true });
     const PRICE = { theDeathless: 3 };
     const mover = q => !!(q && q.type && INFO[q.type] && INFO[q.type].mover);
     const around = (s, r, c) => [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]]
       .map(([dr, dc]) => Engine.pieceAt(s, r + dr, c + dc)).filter(Boolean);
-    // The distinct mutations a soldier holds (the Black Anatomy, the Perfect Specimen, the Joined Flesh read it).
+    // The distinct mutations a soldier holds (the Black Anatomy, Perfect Specimen, the Joined Flesh read it).
     const mutationsOf = p => {
       const ids = Engine.MUTATION_IDS || [], out = [];
       for (const q of (p && p.quirks) || []) if (ids.indexOf(q) >= 0 && out.indexOf(q) < 0) out.push(q);
@@ -282,7 +282,7 @@
       id: 'blackAnatomy', seen: 'all',
       growth(s, p, foe, offense, mods) { return offense ? Math.floor(mutationsOf(p) / 2) * Engine.copies(mods, 'blackAnatomy') : 0; },
     });
-    /* The Perfect Specimen (a relic): as a fight starts, each soldier of four distinct mutations or more keeps a move,
+    /* Perfect Specimen (a relic): as a fight starts, each soldier of four distinct mutations or more keeps a move,
      * no attack, a copy (a Rooted soldier never takes it; a resting Stone Bones waits). */
     defineRule({
       id: 'perfectSpecimen', seen: 'all',

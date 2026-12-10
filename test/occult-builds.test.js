@@ -269,7 +269,9 @@ test('the Joined Flesh: a rank higher beside another mutated soldier, a rank low
 
 /* ---------- The relics and the lore ---------- */
 test('the mutation relics: printed, priced, a pixel icon each, and each declares how copies stack', () => {
-  for (const id of RELICS) {
+  // The Perfect Specimen became a tactic in phase 4 (docs/ENGINE_REWORK.md section 4): from Floor III, for mutations.
+  assert.ok(C.TACTICS.perfect_specimen.floorMin === 3 && C.TACTICS.perfect_specimen.needs === 'mutations');
+  for (const id of RELICS.filter(id => id !== 'perfect_specimen')) {
     const R = C.RELICS[id];
     assert.ok(R && R.name && R.lore && R.text && R.price && ['uncommon', 'rare'].includes(R.rarity), id);
     assert.ok(!R.flag, id + ' is the game’s, no flag');

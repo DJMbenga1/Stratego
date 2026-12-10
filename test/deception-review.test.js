@@ -91,7 +91,7 @@ test('between Forward!’s two moves a trade never touches the piece that moved,
   assert.deepEqual(targets(s, 'player').filter(t => t.a === 'p0' || t.b === 'p0'), [], 'neither the trade nor its feint');
   assert.equal(Engine.useAction(s, 'player', 'trade', Engine.tradeTarget('counterintel', 'p0', 'p1', true)), null);
   assert.equal(Engine.byId(s, 'p1').type, 'major');
-  // The Fallen Officer’s Sword’s second move is locked to its avenger: the avenger is never traded while it is armed.
+  // Take Up the Sword’s second move is locked to its avenger: the avenger is never traded while it is armed.
   const v = hand([['captain', 5, 3], ['major', 6, 3], ['colonel', 6, 4], ['banner', 7, 0], ['seer', 7, 6]],
     [['major', 0, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { counterintel: true } });
   showP(v, 'p0');

@@ -483,7 +483,7 @@ test('Marked x2: the piece starts revealed with its abilities shown to the other
 });
 
 /* ---------- Stage 6: extra moves ---------- */
-test('The Fallen Officer’s Sword x3: the avenger moves four times (past three a turn), may stand down from its second extra move, and one copy is as ever; both sides', () => {
+test('Take Up the Sword x3: the avenger moves four times (past three a turn), may stand down from its second extra move, and one copy is as ever; both sides', () => {
   both([['captain', 4, 0], ['major', 5, 0], ['banner', 7, 7], ['runner', 7, 3]], [['warlord', 3, 0], ['banner', 0, 7], ['major', 0, 3]], { player: { vengeance: 3 } }, (s, me, them, P, E) => {
     turnTo(s, them);
     moveTo(s, E + '0', byId(s, P + '0').r, 0);   // their 7 takes the 6; the 4 beside it may avenge
@@ -525,7 +525,7 @@ test('extra moves are bounded: the horrors\' maxMoves stays within three plus th
   assert.ok(Engine.ACTIONS.standDown.canUse(v, 'player'));
   const a = AI.chooseAction(v, { rng: Engine.makeRng(3) });
   if (a) assert.equal(a.id, 'standDown');
-  // A whole fight with the Fallen Officer’s Sword and Fleet at MANY on both sides ends, and nothing throws.
+  // A whole fight with Take Up the Sword and Fleet at MANY on both sides ends, and nothing throws.
   const g = Engine.createGame(Object.assign({}, Engine.BOARDS.f2a, { armies: { player: { warlord: 1, captain: 1, colonel: 1, major: 2, runner: 2, mine: 1, banner: 1 }, enemy: { warlord: 1, captain: 1, colonel: 1, major: 2, runner: 2, mine: 1, banner: 1 } },
     mods: { player: { vengeance: Engine.MANY }, enemy: { vengeance: Engine.MANY } }, seed: 99 }));
   Engine.placeArmy(g, 'enemy', AI.chooseSetup(g, 'enemy', Engine.makeRng(1)));
