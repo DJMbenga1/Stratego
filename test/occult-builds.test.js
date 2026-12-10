@@ -75,7 +75,7 @@ test('the ten mutations of Milestone 3: printed, priced, a pixel icon each, one 
   }
 });
 
-test('Borrowed Limbs: after its first move that is not an attack, one step more without attacking, which shows it; once a fight', () => {
+test('Borrowed Limbs: after its first move of a turn that is not an attack, one step more without attacking, which shows it; once a turn (the occult audit)', () => {
   const s = hand([['major', 5, 2, Object.assign(Q('borrowedLimbs'), hidden)]], [['colonel', 0, 2]]);
   go(s, 'p0', 4, 2);
   const x = armed(s);
@@ -86,7 +86,7 @@ test('Borrowed Limbs: after its first move that is not an attack, one step more 
   assert.ok(Engine.byId(s, 'p0').revealed, 'the borrowed step shows it');
   endTurn(s);
   go(s, 'p0', 3, 3);
-  assert.ok(!armed(s), 'once a fight');
+  assert.equal(armed(s) && armed(s).src, 'borrowedLimbs', 'again on the next turn (once a fight before the occult audit)');
   const t = hand([['major', 4, 2, Q('borrowedLimbs')]], [['runner', 3, 2], ['colonel', 0, 2]]);
   go(t, 'p0', 3, 2);
   assert.ok(!armed(t), 'never after an attack');
@@ -198,14 +198,18 @@ test('Impossible Anatomy: no 1, Dynamite or Giant-killer strikes it down; the ra
   assert.equal(Run.tollParts(run, 'captain', ['impossibleAnatomy']).mutation, C.MUTATION.grief + C.MUTATIONS.impossibleAnatomy.grief);
 });
 
-test('Empty Flesh never wears a disguise, and once a fight, shown by the horrors, it keeps a free step for a turn', () => {
+test('Empty Flesh never wears a disguise, and each time the horrors show it, it keeps a tactical action for a turn (the occult audit)', () => {
   const s = hand([['major', 4, 2, Object.assign(Q('emptyFlesh'), hidden)]], [['colonel', 0, 2]]);
   assert.ok(Engine.unmaskable(s, Engine.byId(s, 'p0')), 'no face on it');
   s.turn = 'enemy';
   Engine.withEvent(s, {}, () => Engine.reveal(s, Engine.byId(s, 'p0'), 'rule'));
   const kept = bank(s).filter(b => b.src === 'emptyFlesh');
   assert.equal(kept.length, 1);
-  assert.ok(kept[0].free && kept[0].until === 0);
+  assert.ok(kept[0].type === 'act' && !kept[0].free && kept[0].until === 0, 'a tactical action');
+  // Hidden again and shown again: another (each time, no longer once a fight).
+  Engine.byId(s, 'p0').revealed = false;
+  Engine.withEvent(s, {}, () => Engine.reveal(s, Engine.byId(s, 'p0'), 'rule'));
+  assert.equal(bank(s).filter(b => b.src === 'emptyFlesh').length, 2, 'each time');
   // It lasts the player's next turn, and no longer.
   s.turn = 'player';
   assert.ok(Engine.ACTIONS.drawBanked.canUse(Engine.viewFor(s, 'player'), 'player'));

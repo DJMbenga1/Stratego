@@ -891,9 +891,10 @@
     mutation('paleHungerAdvance', { name: 'Pale Hunger: the hunt goes on', text: 'Once a fight, after the attack of a piece with Pale Hunger destroys a hidden horror, it gets a maneuver, then a tactical action.' },
       { type: 'advance', what: 'the piece with Pale Hunger' });
     // The rites that buy an action (one flag: riteActions; js/content.js RITES, priced per reading in sanity).
-    defineFlag('riteActions', { group: 'rite', name: 'Rites that buy actions', text: 'Three rites join the Tide-Book and the Reading Room: The Hastened Step (a piece keeps a maneuver), The Drawn Blade (a piece keeps a tactical action), The Opened Eye (a piece keeps a Recon). Each reading costs its sanity.' });
+    defineFlag('riteActions', { group: 'rite', name: 'Rites that buy actions', text: 'Three rites join the Tide-Book and the Reading Room: The Hastened Step (a piece keeps two maneuvers), The Drawn Blade (a piece keeps two tactical actions), The Opened Eye (a piece keeps two Recons). Each reading costs its sanity.' });
     defineGrant('riteActions', { type: 'act', origin: 'rite', what: 'the piece the rite names', banked: true });
-    EXPANSIONS.actionRites = { hastenedStep: { type: 'step', free: true }, drawnBlade: { type: 'strike', attackOnly: true, optional: true, standDown: true }, openedEye: { type: 'recon' } };
+    // Two of each (the occult audit, docs/OCCULT_AUDIT.md: one was a tenth of a common tactic's fight): a counted entry, n.
+    EXPANSIONS.actionRites = { hastenedStep: { type: 'step', free: true, n: 2 }, drawnBlade: { type: 'strike', attackOnly: true, optional: true, standDown: true, n: 2 }, openedEye: { type: 'recon', n: 2 } };
     defineRule({
       id: 'xMutations', always: true, seen: 'all',
       on: {

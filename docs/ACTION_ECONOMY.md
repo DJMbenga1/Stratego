@@ -522,7 +522,7 @@ stays hidden from the other side.
 | `manyJointedStrike` | mutation | any | Many-jointed: the diagonal Strike | Once a fight, after a Many-jointed soldier moves without attacking, it may attack one square diagonally at once. |
 | `lidlessWatch` | mutation | any | Lidless: the unblinking eye | Once a fight, when a Lidless soldier ends a move beside a hidden horror, it keeps a Recon for later in the fight. |
 | `paleHungerAdvance` | mutation | any | Pale Hunger: the hunt goes on | Once a fight, after the attack of a soldier with Pale Hunger destroys a hidden horror, it may step one square and then attack. |
-| `riteActions` | rite | any | Rites that buy actions | Three rites join the Tide-Book and the Reading Room: The Hastened Step (a soldier keeps a free step), The Drawn Blade (a soldier keeps an attack), The Opened Eye (a soldier keeps a Recon). Each reading costs its sanity. |
+| `riteActions` | rite | any | Rites that buy actions | Three rites join the Tide-Book and the Reading Room: The Hastened Step (a soldier keeps a free step), The Drawn Blade (a soldier keeps an attack), The Opened Eye (a soldier keeps a Recon). Each reading costs its sanity. Two of each since the occult audit (docs/OCCULT_AUDIT.md). |
 | `complementDraw` | reward | any | The complement draw | The trader’s second common relic and the Dig’s second find lean toward relics of a kind you do not hold yet (another dimension of power). The other cards are drawn as before. |
 | `horrorGrants` | horrors | any | The horrors earn actions | In an elite or master fight the strongest horror fights with Relentless, and a master’s next keeps an attack for later (Readied Blade). Their earned actions wait their turn as yours do, and they draw what they keep. |
 

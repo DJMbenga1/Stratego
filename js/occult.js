@@ -123,7 +123,7 @@
     /* ---------- Milestone 3: the rest of the catalogue (docs/OCCULT_OVERHAUL.md section 5) ---------- */
     defineGrant('borrowedLimbs', { type: 'step', origin: 'mutation', what: 'the piece with Borrowed Limbs' });
     defineGrant('echoFlesh', { type: 'recon', origin: 'mutation', what: 'the piece nearest a fallen Echo Flesh', banked: true });
-    defineGrant('emptyFlesh', { type: 'step', origin: 'mutation', what: 'the piece with Empty Flesh', banked: true });
+    defineGrant('emptyFlesh', { type: 'act', origin: 'mutation', what: 'the piece with Empty Flesh', banked: true });
     defineGrant('theDeathless', { type: 'move', origin: 'mutation', what: 'the risen Deathless piece', banked: true, price: 3 });
     defineGrant('perfectSpecimen', { type: 'move', origin: 'tactic', what: 'a piece of four mutations or more', banked: true });
     const PRICE = { theDeathless: 3 };
@@ -138,8 +138,9 @@
     };
     const memoOf = (s, side) => (s.memo && s.memo[side]) || {};
 
-    /* Borrowed Limbs: once a fight, after its first move that is not an attack (the turn's own move), one square more,
-     * no attack; taking it shows the soldier (an act that spends its face: a Lidless one too). */
+    /* Borrowed Limbs: once a turn (once a fight before the occult audit, docs/OCCULT_AUDIT.md), after its first move of
+     * the turn that is not an attack (the turn's own move), one square more, no attack; taking it shows the soldier (an
+     * act that spends its face: a Lidless one too). */
     defineRule({
       id: 'borrowedLimbs', always: true, seen: 'all',
       on: {
@@ -150,7 +151,7 @@
             if (!p.revealed) fx.reveal(p.id, 'act');
             return { ids: [p.id], data: { kind: 'limbsShown' } };
           }
-          if (ctx.attack || ctx.extra || count(s, side, pid('borrowedLimbs', p)).fight >= 1 || blocked(s, side, 'borrowedLimbs', ctx)) return;
+          if (ctx.attack || ctx.extra || count(s, side, pid('borrowedLimbs', p)).turn >= 1 || blocked(s, side, 'borrowedLimbs', ctx)) return;
           fx.arm(side, { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'borrowedLimbs', type: 'step', standDown: true, optional: true });
           counted(s, side, pid('borrowedLimbs', p), fx);
           return { ids: [p.id], data: { kind: 'borrowedLimbs' } };
@@ -205,8 +206,9 @@
       },
     });
 
-    /* The Unseen Mouth: it starts face up (as Pale Hunger does: Lidless never hides it), and once a fight, when its
-     * attack destroys a horror of rank 5 or higher that its side had identified, the run returns its sanity. */
+    /* The Unseen Mouth: it starts face up (as Pale Hunger does: Lidless never hides it), and each time its attack
+     * destroys a horror of rank 5 or higher that its side had identified, the run returns its sanity (once a fight
+     * before the occult audit, docs/OCCULT_AUDIT.md). */
     defineRule({
       id: 'unseenMouth', always: true, seen: 'all',
       on: {
@@ -219,7 +221,7 @@
         attackResolved(s, ctx, side, fx) {
           const p = ctx.attacker, foe = ctx.defender;
           if (ctx.side !== side || !p || p.owner !== side || ctx.result !== 'attacker' || !foe || !mover(foe) || INFO[foe.type].rank < 5) return;
-          if (!held(s, p, 'unseenMouth') || count(s, side, pid('unseenMouth', p)).fight >= 1) return;
+          if (!held(s, p, 'unseenMouth')) return;
           // Known before the blow: shown, or narrowed to one kind by its side's marks (the attack itself shows it after).
           const marks = (s.facts && s.facts[side] && s.facts[side][foe.id]) || [];
           const known = ctx.defWasRevealed || Engine.TYPES.filter(t => marks.indexOf(t) < 0).length === 1;
@@ -230,9 +232,9 @@
       },
     });
 
-    /* Empty Flesh: never a disguise (noMask); once a fight, when the horrors (on their turn) or the house (an Eye, a
-     * twist, the tide) show it, it keeps a free step for this turn of yours or the next (b.until: the last of its side's
-     * turns it lasts, read by bankOf). */
+    /* Empty Flesh: never a disguise (noMask); each time the horrors (on their turn) or the house (an Eye, a twist, the
+     * tide) show it, it keeps a tactical action for this turn of yours or the next (b.until: the last of its side's turns
+     * it lasts, read by bankOf). Once a fight and a free step before the occult audit (docs/OCCULT_AUDIT.md). */
     defineRule({
       id: 'emptyFlesh', always: true, seen: 'all', each: 'piece',
       noMask: (s, p) => held(s, p, 'emptyFlesh'),
@@ -241,9 +243,8 @@
           const p = ctx.piece;
           if (!p || p.owner !== side || !p.alive || p.r < 0 || s.phase !== 'battle' || !held(s, p, 'emptyFlesh')) return;
           if (!(s.turn !== side || ['eye', 'twist', 'tide'].indexOf(ctx.cause) >= 0) || ['start', 'paleHunger'].indexOf(ctx.cause) >= 0) return;
-          if (count(s, side, pid('emptyFlesh', p)).fight >= 1) return;
           const until = ((s.moves && s.moves[side]) || 0) + (s.turn === side ? 1 : 0);
-          fx.memo(side, 'bank', bankOf(s, side).concat([{ src: 'emptyFlesh', type: 'step', by: p.id, free: true, until }]));
+          fx.memo(side, 'bank', bankOf(s, side).concat([{ src: 'emptyFlesh', type: 'act', by: p.id, until }]));
           counted(s, side, pid('emptyFlesh', p), fx);
           return { ids: [p.id], data: { kind: 'emptyFlesh' } };
         },

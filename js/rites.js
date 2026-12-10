@@ -26,7 +26,7 @@
       ['borrowedStep', 'move', 'the piece the rite named'], ['stolenSecond', 'act', 'the piece the rite named'],
       ['borrowedEye', 'recon', 'the piece the rite named'], ['teethBeneath', 'step', 'the trap the rite named'],
       ['namelessPursuit', 'advance', 'the piece the rite showed'], ['hourWithoutEnd', 'again', 'any pieces'],
-      ['procession', 'step', 'a piece that stood up again'], ['unfinishedGesture', 'strike', 'the piece whose attack won'],
+      ['procession', 'act', 'a piece that stood up again'], ['unfinishedGesture', 'strike', 'the piece whose attack won'],
       ['trueName', 'move', 'the surviving attacker'], ['clearedAisle', 'step', 'a 3'], ['misplacedBook', 'step', 'the piece beside your book'],
       ['exchangedFaces', 'recon', 'any piece'], ['lateHour', 'step', 'any piece'],
       ['openVein', 'move', 'a piece with a mutation'], ['geometryTeeth', 'step', 'the trap that destroyed a horror'],
@@ -196,8 +196,8 @@
         apply(s, side, t, fx) {
           const p = Engine.byId(s, t.piece);
           if (!p || !onBoard(s, side).includes(p)) return null;
-          keep(s, side, fx, [{ src: 'stolenSecond', type: 'act', by: p.id, n: 2 }]);
-          return { ids: [p.id], data: { kept: 'act', n: 2 } };
+          keep(s, side, fx, [{ src: 'stolenSecond', type: 'act', by: p.id, n: 3 }]);
+          return { ids: [p.id], data: { kept: 'act', n: 3 } };
         },
       },
       /* The Echoed Order (docs/ENGINE_REWORK.md 10.2, phase 6b): a tactic of the reader's named, and for the rest of the
@@ -215,7 +215,8 @@
         },
       },
       unfinishedGesture: {
-        targets: (v, side) => named('unfinishedGesture', onBoard(v, side).filter(p => !(memoOf(v, side).gesture || {})[p.id])),
+        // gesture[id]: true while it waits on the piece's next attack; this turn's count of moves while it goes on.
+        targets: (v, side) => named('unfinishedGesture', onBoard(v, side).filter(p => { const G = (memoOf(v, side).gesture || {})[p.id]; return !(G === true || G === movesOf(v, side)); })),
         apply(s, side, t, fx) {
           const p = Engine.byId(s, t.piece);
           if (!p || !onBoard(s, side).includes(p)) return null;
@@ -223,14 +224,14 @@
           return { ids: [p.id], data: {} };
         },
       },
-      // The Borrowed Eye: two Recons, each at a different horror (b.eye: drawing one bars its horror to the other).
+      // The Borrowed Eye: three Recons, each at a different horror (b.eye: drawing one bars its horror to the others).
       borrowedEye: {
         targets: (v, side) => named('borrowedEye', onBoard(v, side)),
         apply(s, side, t, fx) {
           const p = Engine.byId(s, t.piece);
           if (!p || !onBoard(s, side).includes(p)) return null;
           const eye = 'eye' + movesOf(s, side) + ':' + p.id + ':' + rawBank(s, side).length;
-          keep(s, side, fx, [{ src: 'borrowedEye', type: 'recon', by: p.id, eye }, { src: 'borrowedEye', type: 'recon', by: p.id, eye }]);
+          keep(s, side, fx, [0, 1, 2].map(() => ({ src: 'borrowedEye', type: 'recon', by: p.id, eye })));
           return { ids: [p.id], data: { kept: 'recon' } };
         },
       },
@@ -278,7 +279,8 @@
           return { ids: [], data: { kind: 'again', src: 'hourWithoutEnd' } };
         },
       },
-      // The Nameless Pursuit: the soldier is shown as it is named, and keeps a move and then an attack.
+      // The Nameless Pursuit: the soldier is shown as it is named, and keeps a move and then an attack; for the rest of the
+      // fight each horror it destroys by attacking gives it a tactical action (memo pursuit, read by riteResolved below).
       namelessPursuit: {
         targets: (v, side) => named('namelessPursuit', onBoard(v, side)),
         apply(s, side, t, fx) {
@@ -286,6 +288,7 @@
           if (!p || !onBoard(s, side).includes(p)) return null;
           fx.reveal(p.id, 'act');
           keep(s, side, fx, [{ src: 'namelessPursuit', type: 'advance', by: p.id, noAttack: true, then: { attackOnly: true, type: 'strike', optional: true, standDown: true } }]);
+          fx.memo(side, 'pursuit', Object.assign({}, memoOf(s, side).pursuit || {}, { [p.id]: true }));
           return { ids: [p.id], data: { kept: 'advance' } };
         },
       },
@@ -420,13 +423,24 @@
               out.push({ rule: 'trueName', ids: [p.id], data: { kind: 'form', form: m.trueNameTier }, seen: 'all' });
             }
           }
-          if (m.gesture && m.gesture[p.id]) {
-            const g = Object.assign({}, m.gesture); delete g[p.id];
-            fx.memo(side, 'gesture', g);
-            if (ctx.result === 'attacker' && p.alive) {
+          /* The Unfinished Gesture goes on while it wins (the occult audit): its first win marks this turn (gesture[id] =
+           * the count of moves) and each win this turn after it gives another tactical action; a loss, or a turn gone by
+           * (the action declined), ends it. */
+          const G = m.gesture && m.gesture[p.id];
+          if (G === true || typeof G === 'number') {
+            const g = Object.assign({}, m.gesture), going = G !== true, now = movesOf(s, side);
+            if (going && G !== now) delete g[p.id];
+            else if (ctx.result === 'attacker' && p.alive) {
+              g[p.id] = now;
               fx.arm(side, { lock: { only: p.id }, attackOnly: true, src: 'unfinishedGesture', type: 'strike', optional: true, standDown: true });
-              out.push({ rule: 'unfinishedGesture', ids: [p.id], data: { kind: 'again' }, seen: 'all' });
-            }
+              out.push({ rule: 'unfinishedGesture', ids: [p.id], data: { kind: going ? 'on' : 'again' }, seen: 'all' });
+            } else delete g[p.id];
+            fx.memo(side, 'gesture', g);
+          }
+          // The Nameless Pursuit hunts for the rest of the fight: each horror its piece destroys by attacking, an action.
+          if (m.pursuit && m.pursuit[p.id] && ctx.result === 'attacker' && p.alive && foe && foe.owner !== side) {
+            fx.arm(side, { lock: { only: p.id }, attackOnly: true, src: 'namelessPursuit', type: 'strike', optional: true, standDown: true });
+            out.push({ rule: 'namelessPursuit', ids: [p.id], data: { kind: 'on' }, seen: 'all' });
           }
           return out.length ? out : undefined;
         },
@@ -442,7 +456,7 @@
         },
       },
     });
-    // The Procession of the Dead: each soldier of the side that stands up again this turn keeps a free step for it.
+    // The Procession of the Dead: each soldier of the side that stands up again this turn keeps a tactical action for it.
     defineRule({
       id: 'processionWalks', always: true, seen: 'all', each: 'piece',
       on: {
@@ -451,7 +465,7 @@
           if (!p || p.owner !== side || s.phase !== 'battle' || m.procession == null || m.procession !== movesOf(s, side) || s.turn !== side) return;
           if (!mover(p) || (m.processed || []).indexOf(p.id) >= 0) return;
           fx.memo(side, 'processed', (m.processed || []).concat([p.id]));
-          keep(s, side, fx, [{ src: 'procession', type: 'step', free: true, by: p.id, until: movesOf(s, side) }]);
+          keep(s, side, fx, [{ src: 'procession', type: 'act', by: p.id, until: movesOf(s, side) }]);
           return { ids: [p.id], data: { kind: 'walks' } };
         },
       },

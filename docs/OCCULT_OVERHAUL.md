@@ -149,10 +149,10 @@ ledger). Flesh only, one copy each, power and drawback printed together, a 12x12
 | Borrowed Skin | once a fight, after its attack destroys a horror that moves, it is hidden again wearing that horror's rank | the disguise torn off (any reveal, a fight) costs 2 sanity | 10 |
 | Echo Flesh | its first fall in a fight tells whether each hidden horror around it outranks it, and the nearest soldier within 2 keeps a Recon | its fall costs 1 sanity more | 10 |
 | Rooted Flesh | after a turn of yours in which it did not move, it defends one rank higher until it moves | nothing but its own move shifts it; it takes no extra move but an attack | 10 |
-| The Unseen Mouth | once a fight, its attack destroying an identified horror of rank 5 or higher recovers 3 sanity | starts every fight face up | 10 |
+| The Unseen Mouth | each time its attack destroys an identified horror of rank 5 or higher, 3 sanity back (once a fight before the occult audit, docs/OCCULT_AUDIT.md) | starts every fight face up | 10 |
 | Impossible Anatomy | only a higher rank destroys it: a 1 striking first, the Giant-killer and the Dynamite fail (a tie is a tie) | its fall costs 3 sanity more; rank 4 or higher only | 12 |
-| Borrowed Limbs | after its first move of a fight that is not an attack, one step more, no attack | that step shows it | 10 |
-| Empty Flesh | once a fight, shown by the horrors or the house, it keeps a free step for this turn or your next | it never wears a disguise | 10 |
+| Borrowed Limbs | after its first move of each turn that is not an attack, one step more, no attack (once a fight before the occult audit) | that step shows it | 10 |
+| Empty Flesh | each time it is shown by the horrors or the house, it keeps a tactical action for this turn or your next (a free step once a fight before the occult audit) | it never wears a disguise | 10 |
 | The Deathless | once a fight, stood up again by anything of yours, it keeps a move that may attack (3 sanity to draw) | it never rises by itself; its fall costs 1 sanity more | 12 |
 | The Hollow Carapace | the first trap in a fight that would destroy it leaves it standing where it stood (the trap stands) | attacks one rank lower | 10 |
 | The Joined Flesh | fights one rank higher beside another mutated soldier of yours | one rank lower with none beside it | 10 |
@@ -253,15 +253,15 @@ from Floor III (`C.RITES[id].floorMin`, read by the Reading Room, the rite draft
 | The Teeth Beneath | ordinary | 3 / 3 | a trap keeps two free steps |
 | The Final Offering | developed | 4 / 3 | a soldier given up (its fall paid as any); another's next attack is higher by its rank |
 | The Summoning | developed | 4 / 5 | a soldier of the roster not in the fight enters face down on the back row (an entry: the Barracks Door shuts it out) |
-| The Stolen Second | developed | 5 / 5 | a piece keeps two tactical actions (grown in phase 6b) |
+| The Stolen Second | developed | 5 / 5 | a piece keeps three tactical actions (two in phase 6b, three in the occult audit, docs/OCCULT_AUDIT.md) |
 | The Echoed Order | developed | 5 / 5 | name a tactic you hold: this turn each action it gives is given twice; read again on it, once more (phase 6b) |
-| The Unfinished Gesture | developed | 4 / 4 | when the soldier's next attack wins, it may attack again at once |
-| The Borrowed Eye | developed | 4 / 4 | a soldier keeps two Recons, each at a different horror |
-| The Procession of the Dead | developed | 4 / 4 | this turn, each soldier that stands up again keeps a free step for the turn |
+| The Unfinished Gesture | developed | 4 / 4 | when the soldier's next attack wins, it may attack again at once, and goes on while it wins (the occult audit) |
+| The Borrowed Eye | developed | 4 / 4 | a soldier keeps three Recons, each at a different horror (two before the occult audit) |
+| The Procession of the Dead | developed | 4 / 4 | this turn, each soldier that stands up again keeps a tactical action for the turn (a free step before the occult audit) |
 | The Circle of Ash | developed | 4 / 5 | a soldier and its friends beside it are warded to the end of your next turn: no 1 striking first destroys one, and no martyr takes one with it |
 | The Unholy Muster | forbidden | 8 / 10 | up to three fallen soldiers with a mutation stand up again, the highest first |
 | The Hour Without End | forbidden | 7 / 8 | this turn, a move without attacking and an Act, each for any soldier (each one choice for all) |
-| The Nameless Pursuit | forbidden | 6 / 6 | a soldier is shown and keeps an Advance: a move, then an attack |
+| The Nameless Pursuit | forbidden | 6 / 6 | a soldier is shown and keeps an Advance: a move, then an attack; for the rest of the fight each horror it destroys by attacking gives it a tactical action (the occult audit) |
 | The Unnatural Host | forbidden | 6 / 6 | two shown 1s for this fight only (no roster, no toll, no reward; the Barracks Door shuts them out) |
 
 **The classification** (the brief's section 13; `C.RITES[id].cls`): when it is read (battle or deployment), whether it

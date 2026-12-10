@@ -249,36 +249,46 @@ test('the Summoning: a soldier of the roster not fielded enters on your back row
   assert.deepEqual(riteTs(shut, 'summoning'), []);
 });
 
-test('the Stolen Second keeps an Act; the Unfinished Gesture attacks again after a won attack', () => {
+test('the Stolen Second keeps three tactical actions; the Unfinished Gesture attacks again after a won attack, and goes on while it wins', () => {
   const s = hand([['major', 4, 2]], [['seer', 0, 2]]);
   read(s, { id: 'stolenSecond', piece: 'p0' });
-  assert.ok(bank(s).some(b => b.src === 'stolenSecond' && b.type === 'act' && b.by === 'p0' && b.n === 2), 'two tactical actions (phase 6b)');
+  assert.ok(bank(s).some(b => b.src === 'stolenSecond' && b.type === 'act' && b.by === 'p0' && b.n === 3), 'three tactical actions (the occult audit)');
   const g = hand([['warlord', 4, 2]], [['runner', 3, 2], ['seer', 2, 2], ['colonel', 0, 2]]);
   read(g, { id: 'unfinishedGesture', piece: 'p0' });
   const ev = go(g, 'p0', 3, 2);
   assert.equal(ev.attack.result, 'attacker');
   const x = armed(g);
   assert.ok(x && x.attackOnly && x.lock.only === 'p0', 'an attack again, at once');
-  assert.ok(fired(ev, 'unfinishedGesture').length);
-  assert.ok(!(g.memo.player.gesture || {}).p0, 'once');
+  assert.deepEqual(fired(ev, 'unfinishedGesture').map(e => e.data.kind), ['again']);
+  assert.equal(g.memo.player.gesture.p0, g.moves.player, 'it goes on this turn');
+  const ev2 = go(g, 'p0', 2, 2);
+  assert.equal(ev2.attack.result, 'attacker');
+  assert.deepEqual(fired(ev2, 'unfinishedGesture').map(e => e.data.kind), ['on'], 'it won again: another');
+  // A loss ends it.
+  const h = hand([['major', 4, 2]], [['runner', 3, 2], ['warlord', 2, 2], ['colonel', 0, 2]]);
+  read(h, { id: 'unfinishedGesture', piece: 'p0' });
+  go(h, 'p0', 3, 2);
+  assert.equal(go(h, 'p0', 2, 2).attack.result, 'defender');
+  assert.ok(!(h.memo.player.gesture || {}).p0, 'ended by the loss');
 });
 
-test('the Borrowed Eye keeps two Recons, each at a different horror', () => {
+test('the Borrowed Eye keeps three Recons, each at a different horror', () => {
   const s = hand([['major', 3, 2]], [['runner', 2, 2, hidden], ['seer', 3, 3, hidden], ['colonel', 0, 2]]);
   read(s, { id: 'borrowedEye', piece: 'p0' });
-  assert.equal(bank(s).filter(b => b.src === 'borrowedEye').length, 2);
+  assert.equal(bank(s).filter(b => b.src === 'borrowedEye').length, 3);
   draw(s, t => t.src === 'borrowedEye' && t.at === 'e0');
   const left = draws(s).filter(t => t.src === 'borrowedEye');
-  assert.deepEqual(left.map(t => t.at), ['e1'], 'the second Recon is for another horror');
+  assert.deepEqual([...new Set(left.map(t => t.at))], ['e1'], 'the others are for another horror');
+  assert.equal(bank(s).filter(b => b.src === 'borrowedEye').length, 2, 'two left');
 });
 
-test('the Procession of the Dead: a soldier risen this turn keeps a free step', () => {
+test('the Procession of the Dead: a soldier risen this turn keeps a tactical action (the occult audit)', () => {
   const s = hand([['major', 4, 2], ['captain', 3, 3, dead]], [['seer', 0, 2]]);
   read(s, { id: 'procession' });
   read(s, { id: 'emptyGrave', piece: 'p1' });
   const kept = bank(s).filter(b => b.src === 'procession');
   assert.equal(kept.length, 1);
-  assert.ok(kept[0].free && kept[0].by === 'p1' && kept[0].until === 0);
+  assert.ok(kept[0].type === 'act' && !kept[0].free && kept[0].by === 'p1' && kept[0].until === 0);
 });
 
 test('the Circle of Ash wards a soldier and its friends beside it from a 1’s strike and a martyr’s revenge, to the end of your next turn', () => {

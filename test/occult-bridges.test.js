@@ -51,16 +51,16 @@ test('the Borrowed Step: the named piece and every other of its rank on the boar
   assert.notEqual(C.RITES.borrowedStep.text, C.RITES.hastenedStep.text, 'no longer the Hastened Step’s rule');
 });
 
-test('the Stolen Second: two tactical actions kept, drawn one at a time', () => {
+test('the Stolen Second: three tactical actions kept (two in phase 6b, three in the occult audit), drawn one at a time', () => {
   const s = hand([['major', 5, 2], ['banner', 6, 6]], [['warlord', 0, 5], ['banner', 0, 0]]);
   read(s, { id: 'stolenSecond', piece: 'p0' });
   const kept = bank(s).filter(b => b.src === 'stolenSecond');
   assert.equal(kept.length, 1, 'one entry for the soldier');
-  assert.equal(kept[0].n, 2);
+  assert.equal(kept[0].n, 3);
   assert.notEqual(C.RITES.stolenSecond.text, C.RITES.drawnBlade.text, 'no longer the Drawn Blade’s rule');
   const t = drawFor(s).find(x => x.src === 'stolenSecond');
   assert.ok(Engine.useAction(s, 'player', 'drawBanked', t));
-  assert.equal(bank(s).filter(b => b.src === 'stolenSecond')[0].n, 1, 'one left');
+  assert.equal(bank(s).filter(b => b.src === 'stolenSecond')[0].n, 2, 'two left');
 });
 
 test('the Echoed Order: a tactic named gives each action it arms twice this turn; read again, once more; not next turn', () => {
