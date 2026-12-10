@@ -236,9 +236,11 @@ test('relicDraw falls back through empty tiers: down first, then up, then nothin
 test('the rarity odds of the Relic lane follow the table by floor', () => {
   const count = act => { const n = {}; for (let s = 1; s <= 600; s++) { const r = fresh(s, 'grandarmy', act); const id = Run.relicDraw(r, 'lane'); n[rarity(id)] = (n[rarity(id)] || 0) + 1; } return n; };
   const one = count(1), five = count(5);
-  assert.ok(one.common / 600 > 0.6, JSON.stringify(one));
+  // No commons since the relic audit: Floor I deals uncommons alone; deeper floors deal fewer of them.
+  assert.ok(!one.common && !five.common, 'no commons');
+  assert.ok(one.uncommon / 600 > 0.95, JSON.stringify(one));
   assert.ok(!one.legendary);
-  assert.ok(five.common / 600 < one.common / 600 - 0.12, JSON.stringify(five));
+  assert.ok(five.uncommon / 600 < one.uncommon / 600 - 0.12, JSON.stringify(five));
 });
 
 test('the Floor VI master gives no screen: the descent is won, and the score screen counts your rules', () => {

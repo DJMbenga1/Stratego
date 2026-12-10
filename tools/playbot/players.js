@@ -78,7 +78,11 @@ function evaluate(s, cfg) {
   // The Lantern held n times: the first n draw-backs a fight are free (docs/STACKING.md 8.1).
   const lbFree = lb ? Math.max(1, Engine.copies(pm, 'lanternBack')) : 1;
   if (lb && lb.used > lbFree) v -= (cfg.lanternPrice != null ? cfg.lanternPrice : 0.8) * (lb.used - lbFree);
-  if (pm && (pm.prod || pm.pincer || pm.vengeance)) {
+  // The Netmender’s Pincers: a horror with two or more of yours beside it fights two ranks lower (once a horror).
+  if (pm && pm.pincer) for (const q of s.pieces) {
+    if (q.alive && q.owner === 'enemy' && q.r >= 0 && INFO[q.type] && INFO[q.type].mover && Engine.pinnedBy(s, q) >= 2) v += (cfg.pincerWeight != null ? cfg.pincerWeight : 0.15) * pieceValue(q.type, 'enemy', s);
+  }
+  if (pm && (pm.prod || pm.vengeance)) {
     const prodLeft = pm.prod && Engine.usesLeft(s, 'player', 'prod') > 0;
     for (const p of s.pieces) {
       if (!p.alive || p.owner !== 'player' || !INFO[p.type].mover) continue;
@@ -95,7 +99,6 @@ function evaluate(s, cfg) {
         if (!q || q.owner !== 'enemy') continue;
         // A trap found by the prod is still a clear waiting to be made, so prodding does not throw the term away.
         if (canProd && q.type === 'mine') { v += cfg.prodWeight != null ? cfg.prodWeight : 0.5; break; }
-        if (pm.pincer && INFO[q.type].mover && INFO[q.type].rank === INFO[p.type].rank && Engine.pincerAnvil(s, p, q)) v += (cfg.pincerWeight != null ? cfg.pincerWeight : 0.15) * pieceValue(q.type, 'enemy', s);
       }
       // The Fallen Officer’s Sword: an officer (a 5, 6 or 7) with a mover of yours beside it is avenged if it falls.
       if (pm.vengeance && INFO[p.type].rank >= 5 && Engine.DIRS.some(([dr, dc]) => {
@@ -396,33 +399,27 @@ function steelEstimate(g, view, belief, m) {
   return o && o.win != null ? o.win : 1;
 }
 
-/* The Netmender’s Pincers (docs/ROGUELIKE.md 5): the step that closes a hammer and anvil round a horror. A move that ends beside a
- * hidden or known horror with another of yours on the far side of it, in line, is worth looking at when that other
- * piece (or the one moving) may tie it: the chance the horror is of its rank is at least 0.2. The best
- * two by that chance join the search's candidates (the one-ply scores never plan the anvil). */
+/* The Netmender’s Pincers as candidates of the search: a move (not an attack) that leaves a horror with two or more of
+ * your pieces beside it, so it fights two ranks lower, is worth looking at. The best two by how many close round it
+ * join the search's candidates (the one-ply scores never plan the closing). */
 function pincerApproach(view, belief, scored) {
   if (!view.mods.player.pincer) return [];
   const at = (r, c) => Engine.inBounds(view, r, c) && Engine.pieceAt(view, r, c);
-  const rankOf = p => INFO[p.type] ? INFO[p.type].rank : -1;
-  const tieChance = (q, rank) => {
-    const d = q.revealed ? { [q.type]: 1 } : Deduce.distOf(belief, q);
-    let pr = 0; for (const t in d) if (INFO[t] && INFO[t].mover && INFO[t].rank === rank) pr += d[t];
-    return pr;
-  };
   const out = [];
   for (const x of scored) {
     if (x.m.attack) continue;
     const p = view.pieces.find(q => q.id === x.m.pieceId);
+    if (!p) continue;
     let best = 0;
     for (const [dr, dc] of Engine.DIRS) {
       const q = at(x.m.r + dr, x.m.c + dc);
-      if (!q || q.owner !== 'enemy' || !q.alive) continue;
-      const f = at(q.r + dr, q.c + dc);
-      if (!f || f.owner !== 'player' || f.id === p.id || !INFO[f.type].mover) continue;
-      // Either piece may be the hammer: the one that moved, or the friend already beyond.
-      best = Math.max(best, tieChance(q, rankOf(p)), tieChance(q, rankOf(f)));
+      if (!q || q.owner !== 'enemy' || !q.alive || (q.revealed && INFO[q.type] && !INFO[q.type].mover)) continue;
+      // The others of yours beside it (the moving piece not counted where it stood), and the moving piece.
+      const was = Math.abs(p.r - q.r) + Math.abs(p.c - q.c) === 1 ? 1 : 0;
+      const k = Engine.pinnedBy(view, q) - was + 1;
+      if (k >= 2) best = Math.max(best, k);
     }
-    if (best >= 0.2) out.push({ x, best });
+    if (best) out.push({ x, best });
   }
   return out.sort((a, b) => b.best - a.best).slice(0, 2).map(o => o.x);
 }

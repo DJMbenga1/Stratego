@@ -52,7 +52,16 @@
     const livingOf = (s, side) => s.pieces.filter(p => p.owner === side && p.alive).length;
     /* ---------- The bank ---------- */
     // A banked grant may last only to a turn of its side's (b.until: Empty Flesh's step, js/occult.js).
-    const bankOf = (v, side) => ((v.memo && v.memo[side] && v.memo[side].bank) || []).filter(b => { const p = Engine.byId(v, b.by); return p && p.alive && p.owner === side && (b.until == null || ((v.moves && v.moves[side]) || 0) <= b.until); });
+    /* The Field Service Pocket Book (phase 5c): a tactic's kept maneuver is read as a kept tactical action, its soldier's
+     * move armed when drawn (the bank keeps what was written; each reader sees the book's reading). */
+    const asBook = (v, side, b) => {
+      if (!b.free || b.type !== 'step' || !Engine.bookTurns || !Engine.bookTurns(v, side, b)) return b;
+      const out = Object.assign({}, b, { type: 'move', optional: true, standDown: true, book: true });
+      delete out.free; delete out.to; delete out.toward;
+      return out;
+    };
+    const bankOf = (v, side) => ((v.memo && v.memo[side] && v.memo[side].bank) || []).filter(b => { const p = Engine.byId(v, b.by); return p && p.alive && p.owner === side && (b.until == null || ((v.moves && v.moves[side]) || 0) <= b.until); })
+      .map(b => asBook(v, side, b));
     const banked = (s, side, g) => bankOf(s, side).concat([g]);
     // Drawing a kept grant removes it, and with it any other of its group (one choice kept for two soldiers). A counted
     // entry (n copies of one kept action, as an ability held many times keeps them at the fight's start) gives up one;
@@ -349,10 +358,10 @@
       id: 'xOfficersGuard', mod: 'xf_officersGuard',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover, m = s.mods[side];
-        if (ctx.side !== side || !m.officersGuard || ctx.attack || !mover(p) || INFO[p.type].rank > 3 || !ctx.from || blocked(s, side, 'officersGuard', ctx)) return;
+        if (ctx.side !== side || !m.officersGuard || ctx.attack || !mover(p) || !Engine.rankNamed(s, side, INFO[p.type].rank, 1, 3) || !ctx.from || blocked(s, side, 'officersGuard', ctx)) return;
         if (perTurn(s, side, 'officersGuard', C(m, 'officersGuard'))) return;
         const from = { r: ctx.from[0], c: ctx.from[1] };
-        if (!beside(s, from, side).some(q => q.revealed && q.seen === 'fight' && INFO[q.type].rank >= 6)) return;
+        if (!beside(s, from, side).some(q => q.revealed && q.seen === 'fight' && Engine.rankNamed(s, side, INFO[q.type].rank, 6, 7))) return;
         armEach(s, side, fx, C(m, 'officersGuard'), { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'officersGuard', type: 'step', standDown: true, optional: true });
         counted(s, side, 'officersGuard', fx);
         return { ids: [p.id], data: { kind: 'step' } };
@@ -369,9 +378,9 @@
       id: 'xFourthRegiment', mod: 'xf_fourthRegiment',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover, m = s.mods[side];
-        if (ctx.side !== side || !m.fourthRegiment || ctx.attackResult !== 'attacker' || !p.alive || INFO[p.type].rank !== 4 || blocked(s, side, 'fourthRegiment', ctx)) return;
+        if (ctx.side !== side || !m.fourthRegiment || ctx.attackResult !== 'attacker' || !p.alive || !Engine.rankNamed(s, side, INFO[p.type].rank, 4) || blocked(s, side, 'fourthRegiment', ctx)) return;
         if (perTurn(s, side, 'fourthRegiment', C(m, 'fourthRegiment'))) return;
-        const near = mine(s, side).filter(q => q.id !== p.id && mover(q) && INFO[q.type].rank === 4 && dist(p, q) <= 2).map(q => q.id);
+        const near = mine(s, side).filter(q => q.id !== p.id && mover(q) && Engine.rankNamed(s, side, INFO[q.type].rank, 4) && dist(p, q) <= 2).map(q => q.id);
         if (!near.length) return;
         armEach(s, side, fx, C(m, 'fourthRegiment'), { lock: { among: near }, src: 'fourthRegiment', type: 'act', ownerOnly: true, standDown: true, optional: true });
         counted(s, side, 'fourthRegiment', fx);

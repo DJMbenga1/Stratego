@@ -133,28 +133,20 @@ test('the Unquiet Champion: while Shaken, three mutations or more defend two ran
   assert.equal(fight(hand([['major', 4, 2, Q('gills', 'lidless', 'secondHeart')]], [['colonel', 3, 2], ['seer', 0, 2]], { unquietChampion: 1 }, SHAKEN), 'p0', 'e0'), 'defender', 'never in attack');
 });
 
-test('the Ordered Mind: while Lucid, an officer’s first won attack leaves an act for a soldier beside it, once a fight a copy', () => {
-  const s = hand([['major', 4, 2], ['sapper', 3, 3], ['runner', 5, 0]], [['runner', 3, 2], ['seer', 0, 2], ['sapper', 1, 3]], { orderedMind: 1 }, LUCID);
+test('the Ordered Mind: while Lucid, your officers (4 or higher) fight a rank higher a copy, attacking or attacked; nothing else', () => {
+  // The relic audit's rework (docs/RELIC_AUDIT.md): its kept action went (a tactic's work); a rank for the officers came.
+  const att = (sanity, me, foe, n = 1) => fight(hand([[me, 4, 2]], [[foe, 3, 2], ['seer', 0, 2]], { orderedMind: n }, sanity), 'p0', 'e0');
+  assert.equal(att(LUCID, 'major', 'colonel'), 'both', 'a 4 attacks as a 5: a tie');
+  assert.equal(att(LUCID, 'major', 'colonel', 2), 'attacker', 'two copies: as a 6');
+  assert.equal(att(STEADY, 'major', 'colonel'), 'defender', 'Steady: no rank');
+  assert.equal(att(LUCID, 'sapper', 'major'), 'defender', 'a 3 is no officer');
+  const def = sanity => { const s = hand([['major', 4, 2]], [['colonel', 3, 2], ['seer', 0, 2]], { orderedMind: 1 }, sanity); s.turn = 'enemy'; return fight(s, 'e0', 'p0'); };
+  assert.equal(def(LUCID), 'both', 'in defence too');
+  assert.equal(def(STEADY), 'attacker');
+  // It keeps no action.
+  const s = hand([['major', 4, 2], ['sapper', 3, 3]], [['runner', 3, 2], ['seer', 0, 2]], { orderedMind: 1 }, LUCID);
   go(s, 'p0', 3, 2);
-  const kept = bank(s, 'orderedMind');
-  assert.equal(kept.length, 1);
-  assert.ok(kept[0].type === 'act' && kept[0].by === 'p1', 'the sapper beside it keeps an act');
-  // Once a fight: the next won attack keeps nothing.
-  s.turn = 'player'; s.extra.player = null;
-  go(s, 'p0', 2, 2);
-  s.turn = 'player'; s.extra.player = null;
-  assert.equal(bank(s, 'orderedMind').length, 1);
-  // Not Lucid, a 3's win, or no friend beside: nothing.
-  const steady = hand([['major', 4, 2], ['sapper', 3, 3]], [['runner', 3, 2], ['seer', 0, 2]], { orderedMind: 1 }, STEADY);
-  go(steady, 'p0', 3, 2);
-  assert.equal(bank(steady, 'orderedMind').length, 0, 'Steady');
-  const three = hand([['sapper', 4, 2], ['sapper', 3, 3]], [['runner', 3, 2], ['seer', 0, 2]], { orderedMind: 1 }, LUCID);
-  go(three, 'p0', 3, 2);
-  assert.equal(bank(three, 'orderedMind').length, 0, 'a 3 is no officer');
-  const alone = hand([['major', 4, 2]], [['runner', 3, 2], ['seer', 0, 2]], { orderedMind: 1 }, LUCID);
-  go(alone, 'p0', 3, 2);
-  assert.equal(bank(alone, 'orderedMind').length, 0, 'no friend beside');
-  assert.equal(alone.memo.player.orderedMind || 0, 0, 'and it spends nothing');
+  assert.equal(bank(s, 'orderedMind').length, 0);
 });
 
 /* ---------- The fight's start (js/run.js) ---------- */

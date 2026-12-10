@@ -72,7 +72,7 @@
     const its = yours ? 'your' : 'its';
     const r = I.rank;
     const light = MS.lightFeet && (r === 1 || type === 'sapper');
-    out.push(I.far ? 'Moves any distance in a straight line, and can attack at the end of the run.' : dog || light || (r === 1 && MS.softShoes) ? 'Moves one or two squares in a line: up, down, left or right.' : 'Moves one square: up, down, left or right.');
+    out.push(I.far || (r === 1 && MS.softShoes) ? 'Moves any distance in a straight line, and can attack at the end of the run.' : dog || light ? 'Moves one or two squares in a line: up, down, left or right.' : 'Moves one square: up, down, left or right.');
     const below = r > 1 ? (r === 2 ? 'rank 1' : `ranks ${r - 1} and below`) : null;
     const tieRule = M => M.tiesWin || (type === 'warlord' && M.warlordTies) || (type === 'captain' && M.captainTies);
     const winsTies = tieRule(MS), losesTies = tieRule(MO);
@@ -88,6 +88,10 @@
     else out.push(`${below ? `Beats ${below}. ` : ''}${tie} Loses to ${r === TOP - 1 ? `a ${TOP}` : `rank ${r + 1} and above`}.`);
     if (type === 'warlord') out.push(MS.engineFive ? `${yours ? 'A machine: n' : 'N'}o 1 can destroy it, by attacking it or by falling to it. It moves only on odd-numbered turns, unless nothing of ${yours ? 'yours' : 'theirs'} but a ${yours ? Engine.TOP_RANK : name('enemy', 'warlord')} can move.` : `But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
     if (MS.engines && MS.engines.indexOf(type) >= 0 && type !== 'warlord') out.push(`${yours ? 'An engine: n' : 'N'}o 1 can destroy it, and a martyr does not take it down. It moves only on odd-numbered turns, unless nothing else of ${yours ? 'yours' : 'theirs'} can move.`);
+    // The Steel Gorget (phase 5c): its holder's 7, and a rank lower with each more copy, falls to no 1 striking first.
+    if (MS.steelGorget && I.mover && r >= 8 - Engine.copies(MS, 'steelGorget') && r > 1) out.push(`The Steel Gorget: no 1 striking first destroys it; only a higher rank can.`);
+    if (type === 'assassin' && MO.steelGorget) out.push(`The Steel Gorget: it cannot destroy ${yours ? 'their' : 'your'} ${Engine.copies(MO, 'steelGorget') > 1 ? `pieces of rank ${8 - Math.min(6, Engine.copies(MO, 'steelGorget'))} or higher` : N('warlord')} by striking first.`);
+    if (MO.ironShutters && I.mover) out.push(`The Iron Shutters: when it attacks ${yours ? 'a horror' : 'a piece of yours'}, it is revealed before the clash and fights ${Engine.copies(MO, 'ironShutters') > 1 ? Engine.copies(MO, 'ironShutters') + ' ranks' : 'one rank'} lower.`);
     if (type === 'captain' && MO.assassinKillsCaptain) out.push(`But ${articleOf(N('assassin'))} ${N('assassin')} that attacks it first destroys it.`);
     if (type === 'assassin') out.push(MO.engineFive ? `It cannot hurt ${yours ? 'their' : 'your'} ${N('warlord')}: there is no eye to put out.` : `Attacking first, it destroys the ${N('warlord')}.`);
     if (type === 'assassin' && MS.assassinKillsCaptain) out.push(`Attacking first, it destroys ${articleOf(N('captain'))} ${N('captain')} too.`);
@@ -106,9 +110,8 @@
     if (yours && MS.underdogs && (r === 1 || r === 2)) out.push('Underdogs: attacking a horror that another of your pieces already stands beside, it fights as one rank higher.');
     if (!yours && MP.holdDown && I.mover) out.push('Held down: with two or more of your pieces beside it, it cannot step away; it may still attack.');
     if (type === 'sapper' && yours && MS.demolish) out.push(`Pick and shovel: ${MS.demolish === 1 ? 'once' : MS.demolish === 2 ? 'twice' : MS.demolish + ' times'} a fight, instead of moving, it may knock down a square of shelving, water or rock beside it, for the fight. It is revealed itself.`);
-    if (MS.pincer && !standardOverrides) out.push(`The Netmender’s Pincers: wins a tied fight it starts when another of ${yours ? 'your pieces' : 'its pieces'} stands just beyond the ${yours ? 'horror' : 'piece'} it attacks, in the line of the attack.`);
-    if (MO.pincer && !standardOverrides) out.push(`Loses a tied fight to ${yours ? 'a horror' : 'a piece of yours'} that attacks it with another of ${yours ? 'its' : 'yours'} standing just beyond it, in the line of the attack (the Netmender’s Pincers).`);
-    if (r === 1 && MS.softShoes) out.push(`Soft Shoes: its two squares cross an empty square, and it can attack at the end. A two-square move marks it only as a runner or a 1.`);
+    if (MO.pincer && I.mover) out.push(`The Netmender’s Pincers: with two or more ${yours ? 'horrors' : 'pieces of yours'} beside it, it fights ${2 * Engine.copies(MO, 'pincer')} ranks lower.`);
+    if (r === 1 && MS.softShoes) out.push(`Soft Shoes: it moves as a runner does. A run marks it only as a runner or a 1.`);
     if (type === 'sapper' && MS.survey) out.push(`Prodding Rod: once a fight, instead of moving, it may survey: ${yours ? 'you learn' : 'the horrors learn'} how many traps stand in each of ${yours ? 'their' : 'your'} two rows. It is revealed itself.`);
     if (type === 'runner' && MS.scoutReport) out.push(`The Runner’s Field Notes: for each one fielded, ${yours ? 'you pick a hidden horror in their' : 'they pick a hidden piece in your'} front row at placement, and learn as the fight starts whether it is rank 4 or higher.`);
     if (type === 'runner' && MS.lastDispatch) out.push(`The Runner’s Field Notes: when it falls, on ${yours ? 'your' : 'their'} next turn ${yours ? 'you' : 'they'} may reveal a hidden ${yours ? 'horror' : 'piece of yours'} within two squares of where it fell${yours ? `, for ${SANITY.dispatch} sanity` : ''} (not its killer, not ${yours ? 'their' : 'your'} back row).`);
@@ -946,11 +949,12 @@
       stack: { kind: 'add', line: n => `The Funeral Bell x${n}: a piece beside a returning piece gets ${n} maneuver${n === 1 ? '' : 's'}.` },
       works: 'Formations that can use extra moves.', against: 'Blocked routes and scattered pieces.',
       links: { with: ['breakthrough'], against: [] } },
-    investigators_reward: { name: 'Inspector Hale’s Reward', lore: 'An unclaimed envelope from the watch’s oldest unsolved disappearance.', icon: 'r_investigators_reward', rarity: 'rare', floorMin: 3, price: 120,
-      tags: ['intel'], mods: { investigatorsReward: 1 },
-      text: 'Each horror already revealed that you destroy by attacking pays 10 silver when you win the fight.',
-      stack: { kind: 'add', line: n => `Inspector Hale’s Reward x${n}: ${10 * n} silver for each revealed horror destroyed.` },
-      works: 'Lineups that can set up its combat trigger.', against: 'Opponents that deny its combat trigger.',
+    investigators_reward: { name: 'Inspector Hale’s Reward', lore: 'An unclaimed envelope from the watch’s oldest unsolved disappearance.', icon: 'r_investigators_reward', rarity: 'rare', price: 120,
+      tags: ['intel', 'attrition'], mods: { investigatorsReward: 1 },
+      text: 'Each horror you destroy pays 5 silver, and 10 if it was revealed before it fell. Paid as you win the fight.',
+      howto: 'Inspector Hale’s Reward: every horror you destroy pays, by any means: your attack, their attack that fails, a trap of yours, a rule. A horror revealed before it fell pays 10 silver, a hidden one 5. Their book pays nothing. The silver is paid as you win the fight, and lost with it.',
+      stack: { kind: 'add', line: n => `Inspector Hale’s Reward x${n}: ${5 * n} silver for each horror you destroy, ${10 * n} if it was revealed before it fell.` },
+      works: 'Armies that destroy many horrors, and learn them first.', against: 'Fights lost after the killing.',
       links: { with: ['u:seer'], against: [] } },
     never_relent: { name: 'The Skirmisher’s Greatcoat', lore: 'A grey greatcoat that takes on the colour of whatever wall it stands against.', icon: 'r_never_relent', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['tempo'], mods: { neverRelent: 1 },
@@ -960,8 +964,9 @@
       links: { with: ['forced_march'], against: [] } },
     reserve_battalion: { name: 'The Post’s Reserve Roll', lore: 'A muster roll of men held back from the line, each name ticked once, when he was sent for.', icon: 'r_reserve_battalion', rarity: 'rare', floorMin: 3, price: 120,
       tags: ['swarm', 'attrition'], mods: { reserveBattalion: 1 },
-      text: 'Whenever a mover of yours falls, send in a reserve mover. Once a fight. The first eligible reserve enters on an empty back-row square.',
-      stack: { kind: 'add', line: n => `The Post’s Reserve Roll x${n}: up to ${n} reserve arrivals a fight when a mover of yours falls.` },
+      text: 'Whenever a mover of yours falls, the first reserve mover you hold enters on an empty square of your back row.',
+      howto: 'The Post’s Reserve Roll: your reserve is the movers of your army not fielded. Whenever a mover of yours falls, the first of them enters on an empty square of your back row, near where it fell, every time, with no limit a fight.',
+      stack: { kind: 'add', line: n => `The Post’s Reserve Roll x${n}: ${n} reserve movers enter whenever a mover of yours falls.` },
       works: 'A roster with spare movers on the bench.', against: 'An empty bench or a blocked back row.',
       links: { with: ['u:runner'], against: [] } },
     iron_foundry: { name: 'The Key-Shaped Casting Die', lore: 'A casting die from the Works, engraved with the shape of an unknown key.', icon: 'r_iron_foundry', rarity: 'rare', floorMin: 3, price: 120,
@@ -1069,10 +1074,10 @@
       links: { with: ['captured_orders', 'dynamite', 'u:mine'], against: [] },
       mods: { tripwire: 1, listeningWire: 1 } },
     captured_orders: { name: 'Captured Orders', lore: "The post’s orders for a patrol that is not in the muster roll.", icon: 'r_orders', rarity: 'uncommon', price: 85, tags: ['intel', 'elite'],
-      stack: { kind: 'custom', max: 14, line: n => `Captured Orders x${n}: when your attack destroys a horror, you learn which hidden horrors within ${countWord(n)} squares of it outrank it.` },
-      text: 'When your piece wins an attack on a horror that has a rank, you learn for each hidden horror beside the square it fell on whether it outranks it.',
-      works: 'Attacking into a crowd; the Gamekeeper’s Tripwire; the Quarrymen’s Dynamite.', against: 'Lone horrors: with none hidden beside the fallen one, nothing is learned.',
-      howto: 'Captured Orders: when your attack destroys a horror, you learn which hidden horrors beside it outrank it.',
+      stack: { kind: 'custom', max: 14, line: n => `Captured Orders x${n}: when a horror falls to your attack, or one of yours to theirs, you learn which hidden horrors within ${countWord(n)} squares of it outrank the piece that fell.` },
+      text: 'When a horror falls to your attack, or one of yours falls to theirs, you learn for each hidden horror beside the square whether it outranks the piece that fell.',
+      works: 'Attacking into a crowd; the Gamekeeper’s Tripwire; the Quarrymen’s Dynamite.', against: 'Lone horrors: with none hidden beside the square, nothing is learned.',
+      howto: 'Captured Orders: when your attack destroys a horror, or their attack destroys a piece of yours, you learn which hidden horrors beside that square outrank the piece that fell. A trade or a trap’s kill tells nothing.',
       links: { with: ['silver_dagger'], against: [] },
       mods: { capturedOrders: 1 } },
     prodding_rod:   { name: 'Prodding Rod', lore: 'A surveyor’s iron rod, for sounding a floor before a man trusts his weight to it.', icon: 'r_rod', rarity: 'uncommon', price: 85, tags: ['engineer', 'probe', 'trap'],
@@ -1082,19 +1087,19 @@
       howto: 'Prodding Rod: instead of moving, your 3 prods a hidden horror beside it, as often as you like. A trap is revealed; anything else is marked “not a trap”. Once a fight it may instead survey (Y): count the traps among the hidden horrors of their front row and of their back row. Each prod or count is one of your turn’s actions (the first or the second, by a piece that has not acted) and reveals your 3.',
       links: { with: ['lantern', 'p:dig', 'u:sapper', 'q:sense'], against: [] },
       mods: { prod: 1, survey: 1 } },
-    soft_shoes:     { name: 'Soft Shoes', lore: "Found walled up beside the old service stair.", icon: 'r_shoes', rarity: 'common', price: 55, tags: ['deceive', 'tempo'],
-      stack: { kind: 'custom', max: 6, line: n => `Soft Shoes x${n}: your 1s may move up to ${countWord(n + 1)} squares in a straight line. A move of up to ${countWord(n + 1)} squares then marks "a runner or a 1".` },
-      text: 'Your 1s may move two squares in a straight line across an empty square. The horrors know it: a piece of yours that moved two squares may be a 1 or a runner.',
-      works: 'The 1 that hunts the 7; the Quarrymen’s Dynamite; martyrs sent deep.', against: 'Light-footed 1s, which move two squares already.',
-      howto: 'Soft Shoes: your 1s may move two squares in a line. A two-square move then marks “a runner or a 1”; a longer run still marks a runner.',
-      links: { with: ['silver_dagger', 'u:assassin', 'u:martyr'], against: ['q:quick'] },
+    soft_shoes:     { name: 'Soft Shoes', lore: "Found walled up beside the old service stair.", icon: 'r_shoes', rarity: 'uncommon', price: 85, tags: ['deceive', 'tempo'],
+      stack: { kind: 'custom', max: 1, line: n => `Soft Shoes x${n}: your 1s move as runners do; a run marks it a runner or a 1. More copies add nothing.` },
+      text: 'Your 1s move as runners do. The horrors know it: a piece of yours that ran may be a 1.',
+      works: 'The 1 that hunts the 7; the Quarrymen’s Dynamite; martyrs sent deep.', against: 'Runners of theirs that block the lines.',
+      howto: 'Soft Shoes: your 1s move as runners do, any distance in a straight line across empty squares, and may attack at the end of the run. A run of yours then marks “a runner or a 1” in their pencil marks.',
+      links: { with: ['silver_dagger', 'u:assassin', 'u:martyr'], against: [] },
       mods: { softShoes: 1 } },
-    pincer:         { name: 'The Netmender’s Pincers', lore: 'A smith’s pincers from Netmender’s Yard. What one jaw cannot hold, the other does.', icon: 'r_pincer', rarity: 'common', price: 60, tags: ['flank', 'swarm'],
-      stack: { kind: 'custom', max: 6, line: n => `The Netmender’s Pincers x${n}: your attacker wins a tie when another of your pieces stands up to ${countWord(n)} squares beyond the horror, in the line of the attack, with nothing between.` },
-      text: 'Your attacking piece wins a tied fight if another of your pieces stands on the square just beyond the horror, in the line of the attack.',
-      works: 'Runners slipped behind the horror line; the Dig’s tunnels; the Kennel’s dogs.', against: 'The Cannon-Bronze Star and the Grand Army’s formation, which already win many of the same ties.',
-      howto: 'The Netmender’s Pincers: your attacker wins a tie when another of your pieces stands just beyond the horror, in the line of the attack.',
-      links: { with: ['p:dig', 'p:kennel'], against: ['iron_resolve', 'p:grandarmy'] },
+    pincer:         { name: 'The Netmender’s Pincers', lore: 'A smith’s pincers from Netmender’s Yard. What one jaw cannot hold, the other does.', icon: 'r_pincer', rarity: 'uncommon', price: 85, tags: ['flank', 'swarm'],
+      stack: { kind: 'add', line: n => `The Netmender’s Pincers x${n}: a horror with two or more of your pieces beside it fights ${2 * n} ranks lower.` },
+      text: 'A horror with two or more of your pieces beside it fights two ranks lower.',
+      works: 'Swarms that close round a horror; the Kennel’s dogs; the Dig’s tunnels.', against: 'Horrors that strike from afar, their runners.',
+      howto: 'The Netmender’s Pincers: a horror with two or more of your pieces beside its square fights two ranks lower, whether it attacks or is attacked. The piece that attacks it counts when it stands beside it.',
+      links: { with: ['p:dig', 'p:kennel'], against: [] },
       mods: { pincer: 1 } },
     forced_march:   { name: 'The Hobnailed Boots', lore: 'Boots resoled for the post’s long marches, the hobnails worn flat along one side.', icon: 'r_march', action: true, rarity: 'uncommon', price: 85, tags: ['tempo'], party: 'grandarmy',
       stack: { kind: 'add', line: n => `The Hobnailed Boots x${n}: ${n} more Forward! a fight and ${2 * n} marches.` },
@@ -1176,6 +1181,57 @@
       howto: 'The Spirit Trumpet: once a turn, on your turn, choose a hidden horror beside one of your pieces. It is revealed, and the trumpet takes no move or action.',
       links: { with: ['q:exploitation'], against: [] },
       mods: { spiritTrumpet: 1 } },
+    /* The audit's new relics (docs/RELIC_AUDIT.md, docs/ENGINE_REWORK.md 9.4, phase 5c): rules to build a descent around,
+     * for the builds the audit left thin. Each is read where it acts (js/rules.js, the comment above ironShutters). */
+    field_service_book: { name: 'The Field Service Pocket Book', lore: 'A pocket book of field service issued in 1866, its margins full of pencilled orders. Every drill in it ends at the charge.', icon: 'r_field_service_book', rarity: 'rare', price: 120, tags: ['tempo'],
+      stack: { kind: 'custom', max: 1, line: n => `The Field Service Pocket Book x${n}: your tactics that give a maneuver give a tactical action instead. More copies add nothing.` },
+      text: 'Your tactics that give a maneuver give a tactical action instead.',
+      works: 'Tactics that give maneuvers: Relay, the Common Man’s and the People’s Army’s kept maneuvers.', against: 'A row of tactics that give tactical actions already.',
+      howto: 'The Field Service Pocket Book: every maneuver one of your tactics gives, at once or kept for later (J), is a tactical action instead: the piece may attack. A maneuver that leads into an attack, and one that moves a piece on by itself, keep their shape.',
+      links: { with: ['brevet_ribbon', 'echoing_order_book'], against: [] },
+      mods: { fieldServiceBook: 1 } },
+    third_bell:     { name: 'The Third Bell', lore: 'The chapel’s third bell was cast for a victory and rung only once. Whoever hears it is not yet done.', icon: 'r_third_bell', rarity: 'legendary', price: 190, tags: ['tempo'],
+      stack: { kind: 'add', line: n => `The Third Bell x${n}: each go again of yours gives ${countWord(2 * (n + 1))} actions, not two: a maneuver and a tactical action, ${times(n + 1)}.` },
+      text: 'Each go again of yours gives four actions, not two: a maneuver and a tactical action, twice.',
+      works: 'Whatever makes you go again: the Hour Without End, the Second Arm, Open the Throttle.', against: 'A descent with nothing that goes again.',
+      howto: 'The Third Bell: whenever you go again, you take two pairs of actions instead of one, each pair a maneuver and a tactical action by two different pieces, by any pieces. What the go again costs is paid once.',
+      links: { with: [], against: [] },
+      mods: { thirdBell: 1 } },
+    brevet_ribbon:  { name: 'The Brevet Ribbon', lore: 'A brevet: the rank without the pay. It was pinned on a corporal who led the line when the line had no one else, and never taken back.', icon: 'r_brevet_ribbon', rarity: 'rare', price: 120, tags: ['tempo'],
+      stack: { kind: 'add', line: n => `The Brevet Ribbon x${n}: a tactic that names a rank also takes the ${n === 1 ? 'rank' : `${countWord(n)} ranks`} either side of it.` },
+      text: 'A tactic that names a rank also takes the ranks either side of it: a 3’s tactic takes a 2, a 3 or a 4.',
+      works: 'Tactics that name a rank: Press the Attack, Rally to the Colours, Skirmish Line, Cut and Run, the Common Man.', against: 'Tactics that name no rank.',
+      howto: 'The Brevet Ribbon: every tactic of yours that names a rank (your 5; your 1 or 2; your 6 or 7) also takes the rank just below and the rank just above the ranks it names, for what it asks and for what it gives. A tactic’s “a lower rank” stays as it is.',
+      links: { with: ['field_service_book'], against: [] },
+      mods: { brevetRibbon: 1 } },
+    echoing_order_book: { name: 'The Echoing Order-Book', lore: 'An order-book whose last page repeats the first, word for word. The clerks who copied it said they heard it read aloud.', icon: 'r_echoing_order_book', rarity: 'legendary', price: 190, tags: ['tempo'],
+      stack: { kind: 'custom', max: 1, line: n => `The Echoing Order-Book x${n}: a tactic’s own action may set it off again. More copies add nothing.` },
+      text: 'A tactic’s own action may set it off again.',
+      works: 'Tactics whose action meets their own prerequisite: Relay, Skirmish Line, Rally to the Colours.', against: 'Tactics that fire once a fight.',
+      howto: 'The Echoing Order-Book: an action a tactic gave may meet that same tactic’s prerequisite, and the tactic gives its action again. Only a true loop stops it: a tactic giving again from a board it already gave from this turn.',
+      links: { with: ['field_service_book'], against: [] },
+      mods: { echoingOrderBook: 1 } },
+    champions_spurs: { name: 'The Champion’s Spurs', lore: 'Silver spurs from a cavalry officer’s boots, one rowel missing. He was first through every gate, and the last back.', icon: 'r_champions_spurs', rarity: 'rare', price: 120, tags: ['elite', 'tempo'],
+      stack: { kind: 'add', line: n => `The Champion’s Spurs x${n}: your ${n === 1 ? 'highest rank' : `highest ${countWord(n)} ranks`} may take both of your turn’s actions.` },
+      text: 'Your highest rank may take both of your turn’s actions.',
+      works: 'One great piece: a 7 that walks through their lines; the Steel Gorget.', against: 'A swarm of equals.',
+      howto: 'The Champion’s Spurs: a piece of your highest rank on the board may take both of a turn’s actions, its maneuver and its tactical action in either order (and both of each pair a go again gives). Each copy takes the next rank down too.',
+      links: { with: ['steel_gorget'], against: [] },
+      mods: { championsSpurs: 1 } },
+    steel_gorget:   { name: 'The Steel Gorget', lore: 'A gorget of polished steel, the last armour an officer wore. A thin blade turned on it once, and he lived to show the mark.', icon: 'r_steel_gorget', rarity: 'uncommon', price: 85, tags: ['elite'],
+      stack: { kind: 'custom', max: 6, line: n => `The Steel Gorget x${n}: no 1 striking first destroys ${n === 1 ? 'your 7' : `your pieces of rank ${Math.max(2, 8 - n)} or higher`}.` },
+      text: 'Your 7 is never destroyed by a 1 striking first.',
+      works: 'A 7 sent forward; the Champion’s Spurs.', against: 'Giant-killers, traps and martyrs, which it does not stop.',
+      howto: 'The Steel Gorget: a horror’s 1 that attacks your 7 does not strike it down; the ranks decide as they stand, and the 1 falls. Each more copy guards the next rank down. A Giant-killer, a trap and a piece that takes its killer down are as ever.',
+      links: { with: ['champions_spurs'], against: [] },
+      mods: { steelGorget: 1 } },
+    iron_shutters:  { name: 'The Iron Shutters', lore: 'Iron shutters from the old customs house, bolted from the inside. What knocks is seen before the door is opened.', icon: 'r_iron_shutters', rarity: 'rare', price: 120, tags: ['fort'],
+      stack: { kind: 'add', line: n => `The Iron Shutters x${n}: every horror that attacks a piece of yours is revealed before the clash, and fights ${n === 1 ? 'one rank' : `${countWord(n)} ranks`} lower in it.` },
+      text: 'Every horror that attacks a piece of yours is revealed before the clash, and fights one rank lower in it.',
+      works: 'A line that waits to be attacked; Inspector Hale’s Reward, which pays more for a revealed horror.', against: 'Horrors that will not attack.',
+      howto: 'The Iron Shutters: when a horror attacks one of your pieces, it is revealed before the clash, and it fights one rank lower in that clash. Each more copy, a rank lower.',
+      links: { with: ['investigators_reward'], against: [] },
+      mods: { ironShutters: 1 } },
     /* The stacking pass (docs/STACKING.md 5): the two doublers. Each counts as 2 to its effective count, computed as
      * 2 ** min(20, k) and clamped to Engine.MANY (relicEffects). The Glass never counts itself or another Glass; the Press
      * is a relic, so the Glass counts it; the Press never copies a curse (Engine.setUndoubled). Neither doubles the
@@ -1239,11 +1295,12 @@
       links: { with: ['p:order'], against: [] } },
     // Batch C: traps and wire.
     // Batch D: identification and what it pays.
-    notes_dissection: { name: 'The Dissection Notebook', lore: 'An anatomist’s notebook. The drawings grow steadier toward the end, the hand less so.', icon: 'r_notes_dissection', rarity: 'common', price: 55, flag: 'notesDissection',
-      tags: ['intel'], mods: { notesDissection: 1 },
-      text: 'Every third horror you identify in a fight (revealed, or narrowed to one kind by your marks) restores 3 sanity.',
-      stack: { kind: 'add', line: n => `The Dissection Notebook x${n}: ${3 * n} sanity every third.` },
-      works: 'Scouting and pencil marks.', against: 'An army that fights what it cannot see.',
+    notes_dissection: { name: 'The Dissection Notebook', lore: 'An anatomist’s notebook. The drawings grow steadier toward the end, the hand less so.', icon: 'r_notes_dissection', rarity: 'rare', price: 120, flag: 'notesDissection',
+      tags: ['intel', 'attrition'], mods: { notesDissection: 1 },
+      text: 'Each horror you destroy restores 1 sanity, and each you identify 1 more.',
+      howto: 'The Dissection Notebook: every horror you destroy, by any means, restores 1 sanity at once; every horror you identify (revealed in the fight, or narrowed to one kind by your marks) restores 1 more, once a fight each. A horror you destroy in a clash is both: 2.',
+      stack: { kind: 'add', line: n => `The Dissection Notebook x${n}: ${n} sanity for each horror you destroy, and ${n} more for each you identify.` },
+      works: 'Armies that learn and destroy many horrors.', against: 'A fight won without a clash.',
       links: { with: ['investigators_reward'], against: [] } },
     empty_catalogue: { name: 'The Blank Accession Book', lore: 'Every entry is blank but the heading. Whatever is written there grows smaller.', icon: 'r_empty_catalogue', rarity: 'rare', floorMin: 3, price: 120, flag: 'emptyCatalogue',
       tags: ['intel', 'attrition'], mods: { emptyCatalogue: 1 },
@@ -1384,8 +1441,9 @@
       links: { with: [], against: [] } },
     black_testament: { name: 'The Oilcloth Will', lore: 'A will bound in black oilcloth. It names no heirs; it simply lists who is left.', icon: 'r_black_testament', rarity: 'legendary', price: 190, flag: 'blackTestament',
       tags: ['attrition'], run: { blackTestament: 1 },
-      text: 'The first piece of yours down as a won fight ends, each floor, passes each of its abilities (once each) to a piece standing that can take it. The fallen keeps its own.',
-      stack: { kind: 'add', line: n => `The Oilcloth Will x${n}: ${n} piece${n === 1 ? '' : 's'} a floor.` },
+      text: 'Every piece of yours that falls in a won fight teaches one of its abilities to a piece standing that can take it. The fallen keeps its own.',
+      howto: 'The Oilcloth Will: when you win a fight, every piece of yours that fell in it teaches one of its abilities (drawn of those a standing piece can take) to a standing piece, spreading them among the living. The fallen keeps its own. A lost fight teaches nothing.',
+      stack: { kind: 'add', line: n => `The Oilcloth Will x${n}: every piece of yours that falls in a won fight teaches ${countWord(n)} of its abilities.` },
       works: 'Soldiers with many abilities in the front line.', against: 'Fights won without a fall.',
       links: { with: [], against: [] } },
     // Batch G2 (docs/RELIC_CATALOG.md): the run's economy and what comes into your hands. A relic "taken" is one you
@@ -1461,9 +1519,10 @@
     // Batch H2: the fallen that rise, the reserve given up, the copy, the champion and the relic in the flesh.
     empty_uniform: { name: 'The Empty Uniform', lore: 'A greatcoat that stands up by itself in the barracks at night, buttoned to the throat.', icon: 'r_empty_uniform', rarity: 'rare', floorMin: 3, price: 120, flag: 'emptyUniform',
       tags: ['attrition'], mods: { emptyUniform: 1 },
-      text: 'The first piece of yours beaten by exactly one rank in each fight comes back, revealed and with its abilities, on an empty square of your back row. With none empty, it comes back when one is, until your next turn ends.',
-      stack: { kind: 'add', line: n => `The Empty Uniform x${n}: the first ${n} beaten by one rank in each fight.` },
-      works: 'Close fights.', against: 'Fights lost by far.',
+      text: 'The first piece of yours to fall in each fight comes back, revealed, with its abilities, on an empty square of your back row.',
+      howto: 'The Empty Uniform: the first piece of yours to fall in each fight, by any cause, comes back revealed on an empty square of your back row, its abilities kept. With no square empty, it comes back when one is, until your next turn ends.',
+      stack: { kind: 'add', line: n => `The Empty Uniform x${n}: the first ${n} pieces of yours to fall in each fight come back.` },
+      works: 'Opening with your best piece.', against: 'A full back row.',
       links: { with: [], against: [] } },
     mirror_battalion: { name: 'The Officers’ Pier Glass', lore: 'A tall pier glass from the officers’ mess. The regiment in it is always one man larger.', icon: 'r_mirror_battalion', rarity: 'legendary', price: 190, flag: 'mirrorBattalion',
       tags: ['elite'], mods: { mirrorBattalion: 1 },
@@ -1509,7 +1568,7 @@
     // shovel knocks down; a "find" is one of the Dig's buried finds, hidden in the shelving as each fight begins.
     endless_pick: { name: 'The Navvy’s Pick', lore: 'A navvy’s pick, its haft worn to the shape of a hand. The head never needs sharpening.', icon: 'r_endless_pick', rarity: 'uncommon', price: 85, flag: 'endlessPick', party: 'dig',
       tags: ['engineer', 'tempo'], mods: { endlessPick: 1, buriedHoard: 1 },
-      text: 'Every square you dig out pays 8 silver, and every second different one gives back a use of Pick and shovel. Each buried find you uncover restores 3 sanity.', run: { surveyorsJournal: 1 },
+      text: 'Every square you dig out pays 8 silver, and every second gives back a use of Pick and shovel. Each find you uncover restores 3 sanity.', run: { surveyorsJournal: 1 },
       stack: { kind: 'add', line: n => `The Navvy’s Pick x${n}: ${8 * n} silver a square, ${n} uses back, and ${3 * n} sanity a find.` },
       works: 'A Dig that digs.', against: 'A fight with one square worth digging.',
       links: { with: ['p:dig'], against: [] } },
@@ -1549,8 +1608,8 @@
     // is one the Hymn sings away or a Martyr of yours fallen in its own attack; a horror "drowned" stepped onto your flood.
     drowned_rosary: { name: 'The Drowned Rosary', lore: 'Pearl beads strung on fishing line, found wound round a wrist in the shallows. It is always wet.', icon: 'r_drowned_rosary', rarity: 'uncommon', price: 85, flag: 'drownedRosary', party: 'order',
       tags: ['attrition'], mods: { drownedRosary: 1, blackEstuary: 1 },
-      text: 'The second rising of a piece of yours in each fight, and every horror drowned in your flood, gives back a use of Raise you spent. With none spent, it waits for the next one spent.',
-      stack: { kind: 'add', line: n => `The Drowned Rosary x${n}: the second rising and every drowning give back ${n} uses of Raise.` },
+      text: 'Every second rising of a piece of yours, and every horror drowned in your flood, gives back a use of Raise you spent. With none spent, it waits for the next one spent.',
+      stack: { kind: 'add', line: n => `The Drowned Rosary x${n}: every second rising and every drowning give back ${n} use${n === 1 ? '' : 's'} of Raise.` },
       works: 'Raising early and often.', against: 'Fights won with nothing fallen.',
       links: { with: ['p:order', 'gospel_returned', 'two_deaths'], against: [] } },
     gospel_returned: { name: 'The Seawater Gospel', lore: 'A gospel whose last chapter was added in seawater. The ink still moves when it is read.', icon: 'r_gospel_returned', rarity: 'rare', floorMin: 3, price: 120, flag: 'gospelReturned', party: 'order',
@@ -1569,8 +1628,8 @@
     // assassination is your assassin's won attack on a horror above rank 1 (as for the Red Fuse).
     crooked_purse: { name: 'The Crooked Purse', lore: 'A purse with two necks. Whatever goes in one comes half out of the other.', icon: 'r_crooked_purse', rarity: 'uncommon', price: 85, flag: 'crookedPurse', party: 'burglars',
       tags: ['deceive'], mods: { crookedPurse: 1 },
-      text: 'The first horror destroyed by a horror you bribed, in each fight, gives back half that bribe in silver.',
-      stack: { kind: 'add', line: n => `The Crooked Purse x${n}: the first ${n} horrors so destroyed in each fight.` },
+      text: 'Each horror destroyed by a horror you bribed gives back half that bribe in silver.',
+      stack: { kind: 'add', line: n => `The Crooked Purse x${n}: each horror destroyed by a horror you bribed gives back ${n === 1 ? 'half' : n === 2 ? 'all' : `${n} halves`} of that bribe in silver.` },
       works: 'Bribing a horror that fights.', against: 'Bribes that never meet a horror.',
       links: { with: ['p:burglars'], against: [] } },
     black_auction: { name: 'The Unpriced Auction Catalogue', lore: 'A catalogue of lots with no prices and no addresses, delivered by a boy who will not give his name.', icon: 'r_black_auction', rarity: 'rare', floorMin: 3, price: 120, flag: 'blackAuction', party: 'burglars',
@@ -1676,9 +1735,10 @@
       links: { with: ['anatomists_notes'], against: [] } },
     // The minds' relics (the occult overhaul, Milestone 5; docs/OCCULT_OVERHAUL.md section 7): a clear head or a breaking one.
     ordered_mind: { name: 'The Ordered Mind', lore: 'A copybook of drill in a fair hand, every line ruled and every page kept.', icon: 'r_ordered_mind', rarity: 'rare', floorMin: 2, price: 120,
-      tags: ['elite', 'tempo'], mods: { orderedMind: 1 },
-      text: 'While Lucid, the first time each fight an officer of yours (4 or higher) wins an attack, a piece beside it keeps a tactical action for later.',
-      stack: { kind: 'add', line: n => `The Ordered Mind x${n}: while Lucid, the first ${n} officers’ won attacks each fight each leave a kept tactical action beside them.` },
+      tags: ['elite'], mods: { orderedMind: 1 },
+      text: 'While you are Lucid, your pieces of rank 4 or higher fight one rank higher.',
+      howto: 'The Ordered Mind: while you are Lucid, every piece of yours of rank 4 or higher fights one rank higher, attacking or attacked.',
+      stack: { kind: 'add', line: n => `The Ordered Mind x${n}: while you are Lucid, your pieces of rank 4 or higher fight ${n} rank${n === 1 ? '' : 's'} higher.` },
       works: 'A clear head, and officers who lead from the front.', against: 'A mind already slipping.',
       links: { with: ['notes_dissection'], against: ['broken_seal'] } },
     broken_seal: { name: 'The Broken Seal', lore: 'A wax seal cracked across, still on its ribbon. The letter is gone.', icon: 'r_broken_seal', rarity: 'rare', floorMin: 2, price: 120, needs: 'mutations',
@@ -2704,10 +2764,14 @@
   /* The elite's table (the owner, 9 Dec 2026: elites and masters "weighted toward higher rarity"): between the ordinary
    * table, which a relic win and the Antiquary deal by, and the master's. It opens no rarity the ordinary table closes
    * on a floor; it only weighs the open ones higher. */
+  /* Relics have no commons since the relic audit (docs/RELIC_AUDIT.md, phase 5c): each table's common weight went to
+   * the uncommons, and the elite's and the master's took a little more rare from Floor II, so they still lean higher
+   * than a relic win's on every floor that opens a rare (the legendary weights are as they were). The common column
+   * stays, at 0, so a common card (a test's, a future one) is a hard limit like any other closed rarity. */
   const ECONOMY_ODDS = {
-    ordinary: [[80, 20, 0, 0], [65, 30, 5, 0], [50, 37, 12, 1], [40, 40, 18, 2], [30, 42, 24, 4], [20, 42, 32, 6]],
-    elite: [[60, 40, 0, 0], [45, 45, 10, 0], [32, 45, 20, 3], [25, 43, 26, 6], [17, 39, 35, 9], [10, 34, 41, 15]],
-    master: [[45, 55, 0, 0], [30, 60, 10, 0], [15, 50, 30, 5], [10, 45, 35, 10], [5, 35, 45, 15], [0, 25, 50, 25]],
+    ordinary: [[0, 100, 0, 0], [0, 95, 5, 0], [0, 87, 12, 1], [0, 80, 18, 2], [0, 72, 24, 4], [0, 62, 32, 6]],
+    elite: [[0, 100, 0, 0], [0, 80, 20, 0], [0, 72, 25, 3], [0, 64, 30, 6], [0, 52, 39, 9], [0, 40, 45, 15]],
+    master: [[0, 100, 0, 0], [0, 75, 25, 0], [0, 60, 33, 7], [0, 50, 38, 12], [0, 38, 45, 17], [0, 25, 50, 25]],
   };
   /* The economy's screens: a relic win's, an elite's and a master's relic choice (take one of three, or silver), the
    * Antiquary's shelf by floor (five, six from Floor IV), and the curio: from Floor II, one unknown encounter in six
@@ -2807,12 +2871,12 @@
     if (m.transmission) out.push(`The Last Telegram: when one of its 2s falls to a piece of yours, it learns which of your hidden pieces beside your piece outrank it.`);
     if (m.tripwire) out.push(`The Gamekeeper’s Tripwire: when one of its traps destroys a piece of yours, it learns which of your hidden pieces beside that piece’s square are rank 4 or higher.`);
     if (m.prod) out.push(`Prodding Rod: instead of moving, one of its ${E('sapper')} prods a hidden piece of yours beside it: a trap is revealed, anything else is marked “not a trap”. The prodder is revealed.`);
-    if (m.softShoes) out.push(`Soft Shoes: its ${list1(Engine.TYPES.filter(t => Engine.INFO[t].mover && Engine.INFO[t].rank === 1).map(E))} may move two squares in a line. A two-square move of its marks a runner or a 1.`);
-    if (m.pincer) out.push('The Netmender’s Pincers: its attacking piece wins a tied fight when another of its pieces stands just beyond yours, in the line of the attack.');
+    if (m.softShoes) out.push(`Soft Shoes: its ${list1(Engine.TYPES.filter(t => Engine.INFO[t].mover && Engine.INFO[t].rank === 1).map(E))} move as runners do. A run of its marks a runner or a 1.`);
+    if (m.pincer) out.push(`The Netmender’s Pincers: a piece of yours with two or more of its pieces beside it fights ${2 * Engine.copies(m, 'pincer')} ranks lower.`);
     if (m.forcedMarch) out.push(`The Hobnailed Boots: ${times(m.forward || 1).toLowerCase()} a fight, two of its moves come in one turn, and one piece may make both if the first is not an attack.`);
     if (m.conscription) out.push(`The Draft Wheel: every second piece of its that falls, its lowest-ranked fallen 1 or 2 stands up again, revealed, on its back row.`);
     if (m.vengeance) out.push(`Take Up the Sword: when one of its 5s, 6s or 7s falls, one of its pieces that stood beside it may move twice on its next turn.`);
-    if (m.capturedOrders) out.push(`Captured Orders: when it wins an attack, it learns which of your hidden pieces beside the fallen one outrank it.`);
+    if (m.capturedOrders) out.push(`Captured Orders: when its attack destroys a piece of yours, or yours destroys one of its, it learns which of your hidden pieces beside the square outrank the one that fell.`);
     if (m.captainTies && m.warlordTies) out.push(`Its ${E('captain')} and its ${E('warlord')} win tied fights.`);
     else if (m.captainTies) out.push(`Its ${E('captain')} win tied fights.`);
     else if (m.warlordTies) out.push(`Its ${E('warlord')} win tied fights.`);
@@ -2836,7 +2900,7 @@
     if (m.fortify) out.push(`Engineer’s Kit: once a fight, instead of moving, one of its ${plural('enemy', 'sapper')} raises a barricade beside it, or clears shelving, water or a barricade.`);
     if (m.saltCircle) out.push(`Salt Circle: once a fight, the first piece of yours to attack its book is destroyed, unless it is a 3${m.wardsHold ? ' (not even a 3)' : ''}.`);
     if (m.walkingWards) out.push(`The Gull Row Wards: its ${plural('enemy', 'mine')} move as runners do, never attacking. Any horror that has moved may be one.`);
-    if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies || m.pincer) out.push('If your piece wins ties too, the tie stands: both fall.');
+    if (m.tiesWin || m.formation || m.pack || m.captainTies || m.warlordTies) out.push('If your piece wins ties too, the tie stands: both fall.');
     return out;
   }
   /* Which horror kinds a doctrine changes, for marking the Ranks ladder. */
@@ -3993,7 +4057,7 @@
       .sort((a, b) => ((REPORT_RANK[a[0].kind] ?? 2) - (REPORT_RANK[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   }
   // What each rule's firing tells, for the order of the report.
-  const FIRED_KIND = { surveyorsChain: 'fact', unpostedLetter: 'fact', lockstep: 'other', groundreader: 'fact', forwardTraps: 'reveal',  wake: 'other', nameFaces: 'reveal', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', signaller: 'fact', warden: 'fact', bellSnare: 'fact', cartographer: 'fact', recruiter: 'other', bodyguard: 'other', mason: 'other', decoy: 'reveal', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', spiritTrumpet: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
+  const FIRED_KIND = { ironShutters: 'reveal', surveyorsChain: 'fact', unpostedLetter: 'fact', lockstep: 'other', groundreader: 'fact', forwardTraps: 'reveal',  wake: 'other', nameFaces: 'reveal', forcedMarch: 'other', conscription: 'other', vengeance: 'other', prod: 'reveal', transmission: 'fact', tripwire: 'fact', capturedOrders: 'fact', signaller: 'fact', warden: 'fact', bellSnare: 'fact', cartographer: 'fact', recruiter: 'other', bodyguard: 'other', mason: 'other', decoy: 'reveal', withdraw: 'reveal', anyWithdraw: 'reveal', sapperWithdraw: 'reveal', planchette: 'reveal', catalogue: 'reveal', lanternBack: 'reveal', maskDebt: 'reveal', wary: 'reveal', marked: 'reveal', exposeOne: 'reveal', caseFiles: 'reveal', shade: 'fact', sleight: 'fact', forward: 'other', raise: 'other', steel: 'reveal', shaken: 'reveal', counterintel: 'fact', falseColors: 'reveal', coveredPit: 'fact', elasticDefense: 'fact', shellGame: 'fact', survey: 'fact', scoutReport: 'fact', lastDispatch: 'reveal', spiritTrumpet: 'reveal', turnedEye: 'reveal', fortify: 'other', saltCircle: 'reveal', walkingWards: 'other', barbed: 'reveal', litCorners: 'fact', fleet: 'other', standDown: 'other', twinGlass: 'other', copyingPress: 'other', frost: 'fact', pinning: 'fact', turningGlass: 'other', wearyFeet: 'fact', noRetreat: 'fact', undertow: 'fact', rider: 'other', oldHabits: 'reveal', familyLikeness: 'reveal', candles: 'reveal', seenIsSpent: 'other', stare: 'other', fear: 'reveal', movingDay: 'other', firstStitch: 'other', glutton: 'other', skinForSkin: 'other', ebb: 'other', pretender: 'other', drowningVault: 'other', turncoats: 'other' };
   // The Missing Courier’s Dispatch readied by a fall (data.kind 'ready') tells nothing yet; its reveal (kind 'dispatch') leads.
   const firedKind = e => (e.data && (e.data.tooDeep || e.data.refused || e.data.kind === 'ready')) ? 'other' : FIRED_KIND[e.rule] || 'other';
   // The icon a firing carries when no relic of the holder's is behind it.
@@ -4004,7 +4068,7 @@
     lay: 'act_lay', demolish: 'act_demolish', shaft: 'act_shaft',
     sleight: 'act_sleight', jemmy: 'act_jemmy', raise: 'act_raise', hymn: 'act_hymn',
     whistle: 'act_whistle', restraint: 'act_restraint', overhaul: 'act_overhaul', drawWire: 'act_drawWire', layLine: 'act_layLine', authorise: 'act_restraint', declineCommittal: 'act_restraint',
-    wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', spiritTrumpet: 'r_spirit_trumpet', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', treatment: 'i_sanity', kennel: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press', frost: 'o_frost', pinning: 'o_pinning', lookingGlass: 'o_lookingGlass', turningGlass: 'o_turningGlass', outOfPlace: 'o_outOfPlace', wearyFeet: 'o_wearyFeet', oldHabits: 'o_oldHabits', brand: 'o_brand', firstStitch: 'o_firstStitch', skinForSkin: 'o_skinForSkin', glutton: 'o_glutton', movingDay: 'o_movingDay', wetPowder: 'o_wetPowder', noRetreat: 'o_noRetreat', closeQuarters: 'o_closeQuarters', pretender: 'o_pretender', heavyCoat: 'o_heavyCoat', undertow: 'o_undertow', ebb: 'o_ebb', lesserHand: 'o_lesserHand', candles: 'o_candles', familyLikeness: 'o_familyLikeness', seenIsSpent: 'o_seenIsSpent', rider: 'o_rider', drowningVault: 'o_drowningVault',     turncoats: 'o_turncoats', stare: 'i_stare', fear: 'i_fear', signaller: 'r_transmission', warden: 'r_tripwire', bellSnare: 'pp_watch_mine', dropGrate: 'pp_watch_grate', decoy: 'r_colors', recruiter: 'r_conscript', cartographer: 'r_survey', mason: 'r_kit', bodyguard: 'r_elastic' };
+    wake: 'i_wake', forcedMarch: 'r_march', conscription: 'r_conscript', vengeance: 'r_vengeance', prod: 'r_rod', softShoes: 'r_shoes', pincer: 'r_pincer', ironShutters: 'r_iron_shutters', transmission: 'r_transmission', tripwire: 'r_tripwire', capturedOrders: 'r_orders', anyWithdraw: 'r_lantern', lanternBack: 'r_lantern', planchette: 'r_telescope', catalogue: 'r_tome', maskDebt: 'r_mask', exposeOne: 'r_page', caseFiles: 'i_eye', shade: 'i_star', wary: 'i_star', marked: 'i_seen', shaken: 'i_seen', counterintel: 'r_counter', falseColors: 'r_colors', coveredPit: 'r_pit', elasticDefense: 'r_elastic', shellGame: 'r_shell', survey: 'r_survey', scoutReport: 'r_report', scout: 'r_report', lastDispatch: 'r_dispatch', dispatch: 'r_dispatch', spiritTrumpet: 'r_spirit_trumpet', turnedEye: 'r_eye', eyes: 'r_eye', fortify: 'r_kit', saltCircle: 'r_salt', walkingWards: 'r_wards', treatment: 'i_sanity', kennel: 'i_star', steam: 'i_gear', mob: 'i_skull', committal: 'i_seen', offerings: 'i_rite', drowned: 'i_rite', barbed: 'i_star', litCorners: 'r_candle', fleet: 'i_star', standDown: 'i_star', twinGlass: 'r_twinglass', copyingPress: 'r_press', frost: 'o_frost', pinning: 'o_pinning', lookingGlass: 'o_lookingGlass', turningGlass: 'o_turningGlass', outOfPlace: 'o_outOfPlace', wearyFeet: 'o_wearyFeet', oldHabits: 'o_oldHabits', brand: 'o_brand', firstStitch: 'o_firstStitch', skinForSkin: 'o_skinForSkin', glutton: 'o_glutton', movingDay: 'o_movingDay', wetPowder: 'o_wetPowder', noRetreat: 'o_noRetreat', closeQuarters: 'o_closeQuarters', pretender: 'o_pretender', heavyCoat: 'o_heavyCoat', undertow: 'o_undertow', ebb: 'o_ebb', lesserHand: 'o_lesserHand', candles: 'o_candles', familyLikeness: 'o_familyLikeness', seenIsSpent: 'o_seenIsSpent', rider: 'o_rider', drowningVault: 'o_drowningVault',     turncoats: 'o_turncoats', stare: 'i_stare', fear: 'i_fear', signaller: 'r_transmission', warden: 'r_tripwire', bellSnare: 'pp_watch_mine', dropGrate: 'pp_watch_grate', decoy: 'r_colors', recruiter: 'r_conscript', cartographer: 'r_survey', mason: 'r_kit', bodyguard: 'r_elastic' };
   /* A firing's icon: the relic of the holder's that carries the rule (by its mod), else the rule's own. */
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
@@ -4030,8 +4094,8 @@
   /* What decided a clash beyond rank (Engine.explain's `by`), one rules-first sentence each, as `observer` reads
    * it. ctx = { attSide, result, attType, defType, observer, relics, startId, bossId }. The tie rules belong to the side that won,
    * the exceptions to the attacker, the protections to the defender. */
-  const BY_OWNER = { lesserHand: 'att', brand: 'def', wetPowder: 'def', underdogs: 'att', backstab: 'att', support: 'att', exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def', saltCircle: 'def', strongroom: 'def' };
-  const BY_TIE = ['hold', 'barnacled', 'formation', 'rally', 'pack', 'pincer', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
+  const BY_OWNER = { lesserHand: 'att', brand: 'def', wetPowder: 'def', underdogs: 'att', backstab: 'att', support: 'att', exception: 'att', slayer: 'att', sense: 'att', assassinKillsCaptain: 'att', iron: 'def', steelGorget: 'def', ironShutters: 'def', tomeWarded: 'def', wardsHold: 'def', barbed: 'def', engineFive: 'def', saltCircle: 'def', strongroom: 'def' };
+  const BY_TIE = ['hold', 'barnacled', 'formation', 'rally', 'pack', 'steady', 'tiesWin', 'captainTies', 'warlordTies'];
   function clashBy(by, ctx) {
     ctx = ctx || {};
     const def = ctx.attSide === 'player' ? 'enemy' : 'player';
@@ -4059,7 +4123,6 @@
         formation: () => `${named('Formation')}: ${w} piece with a friend beside it won the tie.`,
         rally: () => `Rallying: ${w} piece beside a Rallying piece won the tie.`,
         combatGrowth: () => 'Temporary rank bonuses decided the clash.',
-        pincer: () => `${named('The Netmender’s Pincers')}: ${w} piece won the tie, with a friend just beyond the piece it fought.`,
         pack: () => `${named('The pack')}: ${w} dog beside another dog won the tie.`,
         steady: () => `Steady: ${w} piece won the tie.`,
         tiesWin: () => `${named('Ties win')}: ${w} piece won the tie.`,
@@ -4070,6 +4133,8 @@
         grudge: () => `Grudge: the piece that fell took its killer down with it.`,
         barbed: () => ctx.result === 'defender' || ctx.result === 'withdrew' ? `Barbed: a barb of ${w} trap held; the piece that cleared it fell, and the trap stands.` : `Barbed: ${w} trap took the 3 down with it.`,
         engineFive: () => `${named('The Walking Engine')}: ${w} 7 has no eye for a 1 to put out.`,
+        steelGorget: () => `${named('The Steel Gorget')}: no 1 striking first destroys ${w} ${rk(ctx.defType) || 7}.`,
+        ironShutters: () => `${named('The Iron Shutters')}: the horror that attacked ${w} piece was revealed and fought a rank lower.`,
         tomeWarded: () => `${named('Warded book')}: the 1 is stopped dead at ${w} book.`,
         wardsHold: () => `${named('St. Wren’s Candle Stubs')}: ${w} trap holds against the 3.`,
         strongroom: () => `${named('The strongroom')}: two revealed traps guard ${w} ${side === 'player' ? 'Lullaby' : 'Volume'}; the attacker falls.`,
@@ -4099,7 +4164,7 @@
    * it: FIRED[rule](entry, observer, g). g (the game) names the pieces, which every entry only names when the
    * observer has seen them; at most 100 characters, so it fits the one-line report. firedText adds the one line
    * every rule shares ("chained too deep"). */
-  const RULE_NAMES = { counterfeitObituary: 'The Mourner’s Duplicate Leaf', lullabyLegs: 'The Binder’s Fourth Clasp', seatThief: 'Wrenhaven Countermarch', surveyorsChain: "Surveyor’s Chain", emptyCartridge: "The Empty Cartridge Box", secondMuster: "Second Muster", clerksCarbon: "The Clerk’s Carbon", tidePsalter: "Tide-stained Psalter", brokenSpring: "The Broken Spring", watchChalk: "Chalk Mark", unpostedLetter: "The Unposted Letter",  catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'Through the Breach', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Cross-Reference', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Old Post’s Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'The Hobnailed Boots', conscription: 'The Draft Wheel', vengeance: 'Take Up the Sword', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'The Netmender’s Pincers', transmission: 'The Last Telegram', tripwire: 'The Gamekeeper’s Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'The Plaster Mask', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'The Informer’s Letters', falseColors: 'The Wreckers’ False Light', coveredPit: 'The Coal-Hole Cover', elasticDefense: 'The False-Bottomed Valise', shellGame: 'The Thimblerigger’s Cups', survey: 'Prodding Rod', scoutReport: 'The Runner’s Field Notes', scout: 'The Runner’s Field Notes', lastDispatch: 'The Runner’s Field Notes', dispatch: 'The Runner’s Field Notes', spiritTrumpet: 'The Spirit Trumpet', turnedEye: 'The Masonry Lens', eyes: 'The Masonry Lens', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'The Gull Row Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'St. Wren’s Candle Stubs', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
+  const RULE_NAMES = { counterfeitObituary: 'The Mourner’s Duplicate Leaf', lullabyLegs: 'The Binder’s Fourth Clasp', seatThief: 'Wrenhaven Countermarch', surveyorsChain: "Surveyor’s Chain", emptyCartridge: "The Empty Cartridge Box", secondMuster: "Second Muster", clerksCarbon: "The Clerk’s Carbon", tidePsalter: "Tide-stained Psalter", brokenSpring: "The Broken Spring", watchChalk: "Chalk Mark", unpostedLetter: "The Unposted Letter",  catalogBattle: 'Catalog effects', reservePayoff: 'Reserve arrivals', hollowReturn: 'Hollow Return', theOpening: 'Through the Breach', funeralBell: 'The Funeral Bell', redFuse: 'The Red Fuse', blackPowder: 'The Black Powder', marshalOrder: 'Marshal’s Order', specialistStep: 'Specialist step', flywheel: 'Flywheel', redCatalogue: 'Cross-Reference', ruthlessPursuit: 'Pursue', combatGrowth: 'Combat rank bonus', peoplesArmy: 'Reposition', lockstep: 'Lockstep', gildedStandard: 'The Old Post’s Standard', forwardTraps: 'Surveyor’s Pegs', groundreader: 'Groundreader', duelPurse: 'Duelist’s Purse', retreatHeal: 'Mercy Ledger', scavenger: 'Scavenger',  wake: 'It wakes', forcedMarch: 'The Hobnailed Boots', conscription: 'The Draft Wheel', vengeance: 'Take Up the Sword', prod: 'Prodding Rod', softShoes: 'Soft Shoes', pincer: 'The Netmender’s Pincers', ironShutters: 'The Iron Shutters', steelGorget: 'The Steel Gorget', transmission: 'The Last Telegram', tripwire: 'The Gamekeeper’s Tripwire', capturedOrders: 'Captured Orders', withdraw: 'Draw back', anyWithdraw: 'Draw back', sapperWithdraw: 'Draw back', planchette: 'Planchette', catalogue: 'Annotated Catalogue', lanternBack: 'Bull’s-eye Lantern', maskDebt: 'The Plaster Mask', wary: 'Wary', shade: 'Shade', marked: 'Marked', exposeOne: 'The Leaf', caseFiles: 'Case files', forward: 'Forward!', sleight: 'Sleight', raise: 'Raise', steel: 'Steel', shaken: 'Shaken', trade: 'A trade', counterintel: 'The Informer’s Letters', falseColors: 'The Wreckers’ False Light', coveredPit: 'The Coal-Hole Cover', elasticDefense: 'The False-Bottomed Valise', shellGame: 'The Thimblerigger’s Cups', survey: 'Prodding Rod', scoutReport: 'The Runner’s Field Notes', scout: 'The Runner’s Field Notes', lastDispatch: 'The Runner’s Field Notes', dispatch: 'The Runner’s Field Notes', spiritTrumpet: 'The Spirit Trumpet', turnedEye: 'The Masonry Lens', eyes: 'The Masonry Lens', fortify: 'Engineer’s Kit', saltCircle: 'Salt Circle', walkingWards: 'The Gull Row Wards', demolish: 'Pick and shovel', shaft: 'The Shaft', jemmy: 'The Jemmy', hymn: 'The Hymn', whistle: 'The Whistle', restraint: 'The Restraint', treatment: 'Treatment', overhaul: 'Overhaul', drawWire: 'Draw the Wire', layLine: 'The line advances', kennel: 'The kennel', lightFeet: 'Light feet', underdogs: 'Underdogs', orders: 'Orders of the day', lay: 'Laying the walls', steam: 'Full steam', mob: 'The Mob', committal: 'Committal', offerings: 'Offerings', drowned: 'Drowned', backstab: 'Backstab', barbed: 'Barbed', litCorners: 'St. Wren’s Candle Stubs', fleet: 'Fleet', standDown: 'Stand down', twinGlass: 'The Twin Glass', copyingPress: 'The Copying Press', frost: 'The Frost', pinning: 'The Pinning', lookingGlass: 'The Looking-Glass', turningGlass: 'The Turning Glass', outOfPlace: 'Out of Place', wearyFeet: 'Weary Feet', oldHabits: 'Old Habits', brand: 'The Brand', firstStitch: 'The First Stitch', skinForSkin: 'Skin for Skin', glutton: 'The Glutton', movingDay: 'Moving Day', wetPowder: 'Wet Powder', noRetreat: 'No Retreat', closeQuarters: 'Close Quarters', pretender: 'The Pretender', heavyCoat: 'The Heavy Coat', undertow: 'The Undertow', ebb: 'The Ebb', lesserHand: 'The Lesser Hand', candles: 'Candles for the Dead', familyLikeness: 'Family Likeness', seenIsSpent: 'Seen Is Spent', rider: 'The Rider', drowningVault: 'The Drowning Vault', turncoats: 'Turncoats', stare: 'The stare', fear: 'Fear' };
   // The action economy (js/grants.js) and its flagged revisions (js/revisions.js).
   Object.assign(RULE_NAMES, { authorise: 'Authorise committal', declineCommittal: 'Decline committal' });
   Object.assign(RULE_NAMES, { grantFirst: 'Take another first', declineAll: 'Decline all', drawBanked: 'Draw a kept action', bank: 'A kept action',
@@ -4171,8 +4236,10 @@
     transmission: 'The Last Telegram: a 2 that falls to a ranked piece sends word of the pieces round its killer: each hidden one beside it outranks the killer, or does not. It never names a piece, it is always true, and it stays on each piece’s card, with a badge on the board (≥5: rank 5 or higher). Every time a 2 falls so.',
     tripwire: 'The Gamekeeper’s Tripwire: a trap that destroys an attacker tells which hidden pieces beside the attacker’s square are rank 4 or higher. A 3 clears a trap without setting the wire off. What it told stays on each piece’s card, with a badge on the board. Every time a trap kills so.',
     prod: 'Prodding Rod: instead of moving, a 3 (or a piece with Forgery-sense) prods a hidden piece beside it. A trap is turned revealed; anything else is marked “not a trap” on its card. The prodder is revealed, and the prod is one of the turn’s actions (the first or the second, by a piece that has not acted). As often as you like: each prod is an action and a face revealed.',
-    softShoes: 'Soft Shoes: the holder’s 1s may move two squares in a straight line across an empty square. Both sides know it, so a two-square move marks “a runner or a 1” in the pencil marks; a longer run still marks a runner.',
-    pincer: 'The Netmender’s Pincers: an attacker wins a tied fight when another of its side’s pieces stands on the square just beyond the defender, in the line of the attack. Hammer and anvil: slip a cheap piece behind a horror, then strike from the other side.',
+    ironShutters: 'The Iron Shutters: a horror that attacks a piece of the holder’s is revealed before the clash and fights one rank lower in it, a rank lower a copy.',
+    steelGorget: 'The Steel Gorget: no 1 striking first destroys the holder’s 7 (and with each more copy, the next rank down); the ranks decide as they stand.',
+    softShoes: 'Soft Shoes: the holder’s 1s move as runners do, any distance in a straight line across empty squares, and may attack at the end. Both sides know it, so a run marks “a runner or a 1” in the pencil marks.',
+    pincer: 'The Netmender’s Pincers: a horror with two or more of the holder’s pieces beside it fights two ranks lower, two more for each copy, whether it attacks or is attacked. Close round a horror, then strike.',
     forcedMarch: 'The Hobnailed Boots: one more Forward! a fight, and a Forward! whose first move is not an attack may give its second move to the same piece: step up, then strike, with no reply between. Both sides see it.',
     conscription: 'The Draft Wheel: every second piece of a side’s that falls (the second, the fourth…), its lowest-ranked fallen 1 or 2 stands up again, revealed, on the empty square of its back row nearest where it fell. With the back row full, the rising waits for a later fall.',
     vengeance: 'Take Up the Sword: when a 5, 6 or 7 falls, one piece that stood beside it may move twice on its side’s next turn: its first move arms the second. The chance lapses when that turn ends, and two officers falling still give one.',
@@ -4197,7 +4264,7 @@
     twinGlass: 'The Twin Glass: every other relic its holder carries counts twice (two Glasses four times, three eight), the Copying Press among them. Twice the uses, twice the reach, twice the free draw-backs; a price paid for each use stays the same. It says so as each fight starts.',
     copyingPress: 'The Copying Press: every ability on its holder’s pieces counts twice (two Presses four times; under a Twin Glass, four times), as if each had learned it twice. The Marked curse is not copied. It says so as each fight starts.',
     standDown: 'Stand down (X): an extra action that a stacked relic or ability gives (Take Up the Sword held twice from its second extra action, Fleet’s run again) may be refused. The piece holds, and the turn goes on to any action it has left, or passes.',
-    capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it.',
+    capturedOrders: 'Captured Orders: an attack that wins reads the line round the fallen piece, theirs or yours: each hidden piece beside it outranks the fallen one, or does not. A trade or a trap’s kill tells nothing. What it told stays on each card, with a badge on the board. Every won attack reads it, on either side.',
     burrow: 'Burrow: instead of moving, a 3 opens a mouth on shelving or water beside it, or in the stone around the board, and is revealed; the digging is one of the turn’s actions. The second mouth joins the two. A piece that steps into one comes out beside the other. Past a shelf, the way it was walking; from the stone, onto the board. Either side may. An Eye or a barricade cannot be a mouth. One mouth goes nowhere.',
   };
   const FIRED = (() => {
@@ -4233,6 +4300,8 @@
         neverRelent: 'The Skirmisher’s Greatcoat: the attacker went back into hiding.',
       })[e.data.kind] || 'An army progression rule took effect.',
       theOpening: () => 'Through the Breach: a piece of yours beside the trap’s square gets a maneuver, then a tactical action.',
+      ironShutters: e => `The Iron Shutters: ${e.side === 'player' ? 'the horror that attacks' : 'your piece that attacks'} is revealed before the clash.`,
+      investigatorsReward: e => `Inspector Hale’s Reward: ${e.data.silver} silver for a horror destroyed${e.data.revealed ? ', revealed before it fell' : ''}, paid as you win.`,
       reservePayoff: () => 'A reserve mover entered on its back row.',
       hollowReturn: () => 'Hollow Return: the fallen piece stood up on its back row.',
       // The occult overhaul's mutations (js/occult.js).
@@ -4302,7 +4371,7 @@
       headlessHost: e => e.data.kind === 'headlessWin' ? 'The Headless Host: every horror of their highest rank has fallen.' : 'The Headless Host: when every horror of their highest rank has fallen, you win as their turn ends.',
       finalChapter: e => e.data.kind === 'form' ? 'The Final Chapter: the rite is read one form higher.' : 'The Final Chapter returns 2 sanity.',
       bookUnchanged: e => `The Book of the Unchanged: +${e.data.back} sanity.`,
-      orderedMind: () => 'The Ordered Mind: a piece beside the officer keeps an act.',
+      orderedMind: () => 'The Ordered Mind: your officer fights one rank higher.',
       clearFlame: e => `The Clear Flame: your ${e.ids.length === 1 ? '2 keeps' : '2s each keep'} ${e.data.n > 1 ? e.data.n + ' Recons' : 'a Recon'}.`,
       circleBelow: e => `The Circle Below: a trap of yours keeps ${e.data.n > 1 ? e.data.n + ' maneuvers' : 'a maneuver'}.`,
       whisperingDark: () => 'The Whispering Dark: your pieces with a mutation keep a maneuver.',
@@ -4599,16 +4668,18 @@
   const NUM_W = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
   function compareText(e, o) {
     const d = e.data, nW = NUM_W[d.n] || String(d.n), holder = e.side === o;
-    const refSide = e.side === 'player' ? 'enemy' : 'player';
+    // The piece compared with is the other side's (it fell to the holder, or killed the holder's 2), or the holder's own
+    // (d.own: Captured Orders, a piece of the holder's that fell to their attack).
+    const refSide = d.own ? e.side : e.side === 'player' ? 'enemy' : 'player';
     const outranks = d.rank != null && d.at === d.rank + 1;
     const yes = one => (outranks ? (one ? 'outranks it' : 'outrank it') : `${one ? 'is' : 'are'} rank ${d.at} or higher`);
     const refName = short(refSide, d.ref) + (d.rank != null && !['tripwire', 'bellSnare'].includes(e.rule) ? ` (${d.rank})` : '');
-    const ref = e.rule === 'transmission' ? `the ${refName}` : `the fallen ${refName}`;
+    const ref = e.rule === 'transmission' ? `the ${refName}` : d.own ? `your fallen ${refName}` : `the fallen ${refName}`;
     const N = RULE_NAMES[e.rule];
     // Held more than once, a comparison reaches further (docs/STACKING.md 7.6): "within 3 squares of", not "beside".
     const beside = d.radius > 1 ? `within ${d.radius} of` : 'beside';
     if (!holder) {
-      const theirRef = 'your ' + refName;   // their own piece, the one that fell or killed: no more need be said
+      const theirRef = (d.own ? 'their fallen ' : 'your ') + refName;   // the piece that fell or killed: no more need be said
       return d.n === 1 ? oneLine(`${N}: they learn if your piece ${beside} ${theirRef} ${yes(true)}.`, `${N}: they learn if your piece ${beside} ${theirRef} ${yes(true).replace('rank ', '')}.`)
         : oneLine(`${N}: they learn which of the ${d.n} ${beside} ${theirRef} ${yes(false)}.`, `${N}: they learn which of ${d.n} ${beside} ${theirRef} ${yes(false).replace('rank ', '')}.`);
     }
@@ -4616,7 +4687,7 @@
     // "one of the three horrors beside the Hive (5) outranks it": how many stand above the line, never which.
     const no1 = outranks ? 'does not outrank it' : `is not rank ${d.at} or higher`;
     // A long name drops "fallen", then the word for the pieces, then "rank" (the line stays one line).
-    const near = ref.replace('the fallen ', 'the '), says = s => s.replace('rank ', '');
+    const near = ref.replace('the fallen ', 'the ').replace('your fallen ', 'your '), says = s => s.replace('rank ', '');
     if (d.n === 1) return oneLine(`${N}: the ${them} ${beside} ${ref} ${d.hi ? yes(true) : no1}.`, `${N}: the ${them} ${beside} ${near} ${d.hi ? yes(true) : no1}.`,
       `${N}: the ${them} ${beside} ${near} ${says(d.hi ? yes(true) : no1)}.`);
     const head = d.hi === d.n ? (d.n === 2 ? `both ${them}s` : `all ${nW} ${them}s`)
@@ -4772,7 +4843,7 @@
     twoDeaths: (e, o) => e.side === o ? 'The Twice-Signed Certificate: your piece comes back, revealed. Its next death is a death.' : 'The Twice-Signed Certificate: their piece comes back, revealed.',
     saltAltar: e => e.data.kind === 'halved' ? `The Salt-Stained Altar: the rite costs half (${e.data.cost} sanity).` : (e.data.kind === 'hymn' ? 'The Salt-Stained Altar: the one sung away is given up; your next rite costs half.' : 'The Salt-Stained Altar: your Martyr is given up; your next rite costs half.'),
     blackEstuary: e => e.data.kind === 'owed' ? 'The Drowned Rosary: a horror drowned; a use of Raise comes back when you next spend one.' : 'The Drowned Rosary: a horror drowned; a use of Raise comes back.',
-    drownedRosary: e => e.data.kind === 'owed' ? 'The Drowned Rosary: a second rising; a use of Raise comes back when you next spend one.' : 'The Drowned Rosary: a use of Raise comes back.',
+    drownedRosary: e => e.data.kind === 'owed' ? `The Drowned Rosary: a second rising; ${(e.data.n || 1) === 1 ? 'a use' : e.data.n + ' uses'} of Raise come${(e.data.n || 1) === 1 ? 's' : ''} back when you next spend one.` : `The Drowned Rosary: ${(e.data.n || 1) === 1 ? 'a use' : e.data.n + ' uses'} of Raise come${(e.data.n || 1) === 1 ? 's' : ''} back.`,
     gospelReturned: e => `The Seawater Gospel: your piece rises ${QUIRKS[e.data.q] ? 'with ' + QUIRKS[e.data.q].name : 'changed'}, for this fight.`,
     fleshOfMany: e => `The Many-Named Anatomy Chart: the one sung away takes ${e.data.n === 1 ? 'an ability' : (e.data.n || 0) + ' abilities'} of the other, for this fight.`,
     drownedKingdom: (e, o) => `The Breakwater Crown: ${e.side === o ? 'your' : 'their'} flood takes ${(e.data.at || []).length} more square${(e.data.at || []).length === 1 ? '' : 's'}.`,

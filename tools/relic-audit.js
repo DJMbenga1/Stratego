@@ -140,7 +140,11 @@ L.push('  save; a merged relic held in a save becomes the relic it merged into (
 L.push('  relics\' mods; the numbers and rarities change; the evolutions of a retired base go with it, and the Book of Cowards');
 L.push('  becomes a relic of its own. A retired relic\'s rule stays in the engine where a master\'s doctrine or a test still');
 L.push('  uses it; the accessions of the retired relics leave the Register.');
-L.push('- **Part 5c** (new rules): the reworks marked **rule**, and the seven new relics.');
+L.push('- **Part 5c** (new rules, built): the reworks marked **rule** (the Pincers, Soft Shoes, the Ordered Mind, the Empty');
+L.push('  Uniform, the Oilcloth Will, the Reserve Roll, Captured Orders, the Dissection Notebook, Hale\'s Reward) and the counts the');
+L.push('  owner\'s rule of no caps lifted (the Crooked Purse, the Navvy\'s Pick, the Drowned Rosary); the seven new relics, each');
+L.push('  read where it acts (js/rules.js, above `ironShutters`; `test/new-relics.test.js`), the Brevet Ribbon through');
+L.push('  `Engine.rankNamed`, which every tactic that names a rank asks.');
 L.push('');
 const accRetired = Object.values(C.ACCESSIONS || {}).filter(x => x.family === 'relic' && A[x.id] && (A[x.id][0] === 'retire' || A[x.id][0] === 'merge'));
 if (accRetired.length) {

@@ -654,6 +654,29 @@ the relics as the audit found them, so the page stays as decided). The retired r
 nothing; the ten rules the audit rewrites (the Reward, the Notebook, the Pincers, the Soft Shoes, the Empty Uniform, the
 Reserve Roll, the Oilcloth Will, Captured Orders, the Ordered Mind, the Crooked Purse) keep their old rule until 5c.
 
+**5c, built 10 Dec 2026.** The rules the audit rewrote: Inspector Hale's Reward pays 5 silver for every horror you
+destroy, however it falls, 10 for one revealed before it fell, and nothing a fight caps (it fires once a piece:
+`each: 'piece'`, and every fall carries `wasRevealed`); the Dissection Notebook restores a sanity a horror destroyed and
+one a horror identified; the Netmender's Pincers make a horror with two or more of your pieces beside it fight two
+ranks lower (a rank rule in `growth`, the AI and the odds reading it alike; `Engine.pinnedBy`); Soft Shoes make your 1s
+runners; the Empty Uniform brings back the first fallen soldiers by any cause; the Post's Reserve Roll sends a reserve
+for every fall, no limit a fight; the Oilcloth Will gives every fall of a won fight's lessons to a standing heir;
+Captured Orders compares the horrors near every mover that falls in an attack, yours as well as theirs; the Ordered Mind
+is a rank (your 4s and up fight one higher while Lucid). The owner's rule of no caps lifted three counts: the Crooked
+Purse pays on every bribe, the Navvy's Pick counts every dig, the Drowned Rosary gives a use back every second rising.
+
+The seven new relics of section 9.4 are each read where they act (a comment above `ironShutters` in js/rules.js names
+the places; `test/new-relics.test.js`): **the Field Service Pocket Book** turns a tactic's maneuver into a tactical
+action, the kept ones too (js/grants.js `asTwo`, `Engine.bookTurns`; js/revisions.js `bankOf` reads a kept maneuver of
+a tactic's as a kept tactical action); **the Third Bell** adds a pair to every go again a copy, its own source so no
+price is paid twice (js/combat.js `goAgain`); **the Brevet Ribbon** widens every tactic that names a rank by a rank
+each side a copy, through `Engine.rankNamed` (fourteen tactics ask it); **the Echoing Order-Book** lets a tactic's own
+action set it off again (js/grants.js `grantBlocked`; the loop breaker still holds); **the Champion's Spurs** let the
+pieces of your highest rank take both actions of a pair, a rank more a copy (js/combat.js `coordLimit`); **the Steel
+Gorget** stops a 1's strike on your 7, a rank lower a copy (js/engine.js `decide`, beside the Circle of Ash); **the
+Iron Shutters** reveal an attacking horror before the clash and make it fight a rank lower, a rank more a copy. None
+gives an action of its own. The playbot reads the new Pincers (`tools/playbot/players.js`).
+
 ## 10. The occult: the world of exceptions
 
 ### 10.1 Three verbs
@@ -794,7 +817,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **2. Tactics** (built) | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
 | **3. Rewards and shops** (built) | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** (built: section 9.6, and section 4.5's tactics) | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
-| **5. The relic audit** (5a decided, 5b built: section 9.7, docs/RELIC_AUDIT.md) | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
+| **5. The relic audit** (5a decided, 5b and 5c built: section 9.7, docs/RELIC_AUDIT.md) | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
 | **6. Drill and the occult** | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
 

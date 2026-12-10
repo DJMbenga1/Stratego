@@ -159,7 +159,7 @@ const purse = (mods, bribes, extra) => {
   return s;
 };
 
-test('The Crooked Purse: the first horror destroyed by a bribed horror gives back half that bribe; once a copy, never for nothing', () => {
+test('The Crooked Purse: every horror destroyed by a bribed horror gives back half that bribe, a copy each; never for nothing', () => {
   const s = purse();
   const ev = mine(s, 'p0', 3, 2);
   const f = fired(ev, 'crookedPurse');
@@ -168,11 +168,11 @@ test('The Crooked Purse: the first horror destroyed by a bribed horror gives bac
   assert.equal(Engine.firedFor(ev, 'enemy').filter(e => e.rule === 'crookedPurse').length, 0);
   const seen = Engine.viewFor(s, 'enemy').memo.player;
   assert.ok(seen.bribes === undefined && seen.crookedPurse === undefined, 'the price and the count are yours');
-  assert.equal(fired(mine(s, 'p0', 2, 2), 'crookedPurse').length, 0, 'one copy, one refund');
-  // Two copies: two.
+  // The relic audit's rework: every kill pays, not the first of the fight.
+  assert.deepEqual(fired(mine(s, 'p0', 2, 2), 'crookedPurse').map(e => e.data.silver), [20], 'the second kill pays too');
+  // Two copies: the whole bribe back, each kill.
   const two = purse({ crookedPurse: 2 });
-  mine(two, 'p0', 3, 2);
-  assert.equal(fired(mine(two, 'p0', 2, 2), 'crookedPurse').length, 1);
+  assert.deepEqual(fired(mine(two, 'p0', 3, 2), 'crookedPurse').map(e => e.data.silver), [40]);
   // A bribe with no price written down gives nothing back; nor does a kill by a soldier of your own.
   assert.equal(fired(mine(purse({}, {}), 'p0', 3, 2), 'crookedPurse').length, 0);
   const own = purse();

@@ -55,7 +55,7 @@
     catalog('davidsStone', 'davids_stone', 'The Slinger’s Pebble', 'The first of yours beaten by three ranks or more in each fight reveals two hidden horrors near it.', 'D');
     catalog('pavlovsBell', 'pavlovs_bell', 'The Miskatonic Handbell', 'Each trap’s first kill reveals the nearest hidden horror mover, the first two in each fight.', 'D');
     catalog('allSeeingCoin', 'all_seeing_coin', 'The Eye-Struck Penny', 'Every third horror identified pays 6 silver, at most 18 a fight.', 'D');
-    catalog('notesDissection', 'notes_dissection', 'The Dissection Notebook', 'Every third horror identified restores 3 sanity.', 'D');
+    catalog('notesDissection', 'notes_dissection', 'The Dissection Notebook', 'Each horror you destroy restores 1 sanity, and each you identify 1 more.', 'D');
     catalog('priceOfKnowledge', 'price_of_knowledge', 'The Overdue Notice', 'Each horror identified pays 5 silver and costs 1 sanity more.', 'D');
     catalog('theWitness', 'the_witness', 'The Unsigned Statement', 'A piece whose attack reveals a hidden horror fights two ranks higher against it for the rest of the fight.', 'D');
     catalog('emptyCatalogue', 'empty_catalogue', 'The Blank Accession Book', 'Each horror identified fights one rank lower for the rest of the fight.', 'D');
@@ -146,7 +146,7 @@
     catalog('doorThatCloses', 'door_closes', 'The Barracks Door', 'Every mover you field takes one more ability for the fight; no reserve or reinforcement enters.', 'H');
     catalog('contractOfSilence', 'contract_silence', 'The Inkless Contract', 'The horrors learn nothing from your movement, and you take no look.', 'H');
     // Batch H2: the fallen that rise, the reserve given up, the copy, the champion and the relic in the flesh.
-    catalog('emptyUniform', 'empty_uniform', 'The Empty Uniform', 'The first piece of yours beaten by exactly one rank in each fight comes back on your back row, revealed.', 'H2');
+    catalog('emptyUniform', 'empty_uniform', 'The Empty Uniform', 'The first piece of yours to fall in each fight comes back on your back row, revealed.', 'H2');
     catalog('cursedExchange', 'cursed_exchange', 'The Pawnbroker’s Ticket', 'Give up a reserve piece of equal or higher rank for good to raise a fallen piece, once in each fight.', 'H2');
     catalog('laughingSaint', 'laughing_saint', 'The Laughing Saint', 'Once in the descent, a loss that would take your last sanity takes the piece you offered instead, and gives 5.', 'H2');
     catalog('mirrorBattalion', 'mirror_battalion', 'The Officers’ Pier Glass', 'Choose a piece as you arrange: a copy of it joins the fight.', 'H2');
@@ -170,13 +170,13 @@
     // Batch I4: the faction relics of the Order of the Quiet Tide (its sacrifices, floods and risings).
     catalog('saltAltar', 'salt_altar', 'The Salt-Stained Altar', 'The first piece you give up in each fight halves the next rite you read.', 'I4');
     catalog('blackEstuary', 'black_estuary', 'The Inked Tide Chart', 'The first horror drowned in your flood in each fight gives back a use of Raise.', 'I4');
-    catalog('drownedRosary', 'drowned_rosary', 'The Drowned Rosary', 'The second rising of a piece of yours in each fight gives back a use of Raise.', 'I4');
+    catalog('drownedRosary', 'drowned_rosary', 'The Drowned Rosary', 'Every second rising of a piece of yours gives back a use of Raise.', 'I4');
     catalog('gospelReturned', 'gospel_returned', 'The Seawater Gospel', 'A piece rising for the first time in a fight takes a mutation; win a clash and stand, and it keeps it.', 'I4');
     catalog('fleshOfMany', 'flesh_of_many', 'The Many-Named Anatomy Chart', 'The one the Hymn sings away takes the other’s abilities too, for the fight.', 'I4');
     catalog('drownedKingdom', 'drowned_kingdom', 'The Breakwater Crown', 'Each horror drowned in your flood floods the empty squares beside it.', 'I4');
     // Batch I3: the faction relics of the Burglars' crew.
     catalog('bostonCallingCard', 'boston_calling_card', 'The Boston Calling Card', 'The first backstab or attack in a disguise that wins in each fight gives back a disguise to put on in the fight.', 'I3');
-    catalog('crookedPurse', 'crooked_purse', 'The Crooked Purse', 'The first horror destroyed by one you bribed in each fight gives back half the bribe.', 'I3');
+    catalog('crookedPurse', 'crooked_purse', 'The Crooked Purse', 'Each horror destroyed by one you bribed gives back half the bribe.', 'I3');
     catalog('crookedContract', 'crooked_contract', 'The Two-Handed Bill of Sale', 'A relic bought takes a quarter off the next recruit; a recruit bought, off the next relic.', 'I3');
     catalog('blackAuction', 'black_auction', 'The Unpriced Auction Catalogue', 'A relic sold to the fence offers a relic one rarity lower, never to be sold.', 'I3');
     catalog('stolenInheritance', 'stolen_inheritance', 'The Stolen Signet', 'The first time in each fight your striking 1 destroys a revealed horror, it learns one of that horror’s abilities.', 'I3');
@@ -519,9 +519,24 @@
         return amount ? { amount, entry: { ids: [], data: { silver: amount } } } : null;
       })),
     });
+    /* The Dissection Notebook (the relic audit's rework, docs/RELIC_AUDIT.md): each horror the side destroys restores 1
+     * sanity a copy, and each it identifies 1 more (a horror destroyed in a clash is identified too: 2). Paid at once. */
     defineRule({
-      id: 'notesDissection', seen: 'owner',
-      on: onIdent((s, side, fx) => everyThird(s, side, fx, 'notesDissection', thirds => ({ amount: thirds, entry: { ids: [], data: { sanity: 3 * thirds * n(s, side, 'notesDissection') } } }))),
+      id: 'notesDissection', seen: 'owner', each: 'piece',
+      on: Object.assign(onIdent((s, side, fx) => {
+        const fresh = freshIds(s, side, 'notesDissection');
+        if (!fresh.length) return;
+        const old = memoOf(s, side).notesDissection || { ids: [] };
+        fx.memo(side, 'notesDissection', { ids: old.ids.concat(fresh) });
+        return { ids: [], data: { sanity: fresh.length * n(s, side, 'notesDissection'), identified: fresh.length } };
+      }), {
+        killed(s, ctx, side) {
+          const p = ctx.piece, killer = ctx.killer;
+          if (s.phase !== 'battle' || !p || p.owner === side || p.type === 'banner' || ctx.cause === 'hymn') return;
+          if (killer && killer.owner !== side) return;
+          return { ids: [p.id], data: { sanity: n(s, side, 'notesDissection'), destroyed: 1 } };
+        },
+      }),
     });
     defineRule({
       id: 'priceOfKnowledge', seen: 'owner',
@@ -1150,7 +1165,7 @@
       id: 'commonMan', seen: 'owner',
       on: { fightStart(s, ctx, side, fx) {
         const k = n(s, side, 'commonMan');
-        const ones = s.pieces.filter(q => q.owner === side && q.alive && !q.piled && rankOfType(q.type) === 1);
+        const ones = s.pieces.filter(q => q.owner === side && q.alive && !q.piled && Engine.INFO[q.type] && Engine.INFO[q.type].mover && Engine.rankNamed(s, side, rankOfType(q.type), 1));
         keep(s, side, fx, ones.map(q => Object.assign({ src: 'commonMan', type: 'step', by: q.id, free: true }, k > 1 ? { n: k } : {})));
         if (ones.length) return { ids: ones.map(q => q.id), data: { kind: 'step', n: ones.length } };
       } },
@@ -1462,9 +1477,9 @@
      * unit never rises by these. Each rises by its own id (js/engine.js enter), so the Barracks Door never shuts it. */
     const permanent = p => !!(p && p.unit && !p.temp && isMover(p));
     const backFree = (s, side) => Engine.entryFree(s, side).filter(q => q.r === Engine.backRow(s, side));
-    // The Empty Uniform: the first of yours a copy in each fight beaten by exactly one rank (an ordinary defeat, the
-    // ranks deciding it) comes back shown on an empty square of your back row, its abilities kept. With no square, it is
-    // owed until your next turn ends (memo.uniformOwed, yours alone) and comes back when a square is free.
+    // The Empty Uniform (the relic audit's rework): the first soldier of yours to fall in each fight (a soldier a copy),
+    // by any cause, comes back shown on an empty square of your back row, its abilities kept. With no square, it is owed
+    // until your next turn ends (memo.uniformOwed, yours alone) and comes back when a square is free.
     function uniformBack(s, side, fx, id) {
       const sq = backFree(s, side)[0];
       if (!sq) return null;
@@ -1472,19 +1487,12 @@
       return { ids: [id], data: { kind: 'back' } };
     }
     defineRule({
-      id: 'emptyUniform', seen: 'all',
+      id: 'emptyUniform', seen: 'all', each: 'piece',
       on: {
-        // The clash is read before its fallen are taken off: the soldier beaten by one rank is marked, and comes back
-        // as it falls (a draw-back or a rescue leaves it standing, and the mark lapses with the clash).
-        attackResolved(s, ctx, side, fx) {
-          const c = clashOf(ctx, side);
-          const mark = lostBy(c, 1) && ctx.result !== 'withdrew' && permanent(c.me) && (memoOf(s, side).emptyUniform || 0) < n(s, side, 'emptyUniform');
-          fx.memo(side, 'uniformMark', mark ? c.me.id : null);
-        },
         killed(s, ctx, side, fx) {
           const p = ctx.piece, m = memoOf(s, side);
-          if (!p || p.owner !== side || !m.uniformMark || m.uniformMark !== p.id) return;
-          fx.memo(side, 'uniformMark', null);
+          if (!p || p.owner !== side || s.phase !== 'battle' || !permanent(p) || ctx.cause === 'hymn') return;
+          if ((m.emptyUniform || 0) >= n(s, side, 'emptyUniform')) return;
           fx.memo(side, 'emptyUniform', (m.emptyUniform || 0) + 1);
           const back = uniformBack(s, side, fx, p.id);
           if (back) return back;
@@ -1662,13 +1670,13 @@
         return { ids: [ctx.target.by], data: { silver: Math.min(Engine.MANY, 8 * n(s, side, 'buriedHoard')), at } };
       } },
     });
-    // The Navvy’s Pick: every second different square dug out gives back a use of Pick and shovel a copy, never past what
-    // the fight gave (the one just spent is always there to give back).
+    // The Navvy’s Pick (the relic audit's rework): every second square dug out (the second, the fourth…) gives back a use
+    // of Pick and shovel a copy, never past what the fight gave (the one just spent is always there to give back).
     defineRule({
       id: 'endlessPick', seen: 'owner',
       on: { acted(s, ctx, side, fx) {
         const at = dugSquare(ctx, side), m = memoOf(s, side).endlessPick || { sq: [] };
-        if (!at || s.phase !== 'battle' || counted(m.sq, at)) return;
+        if (!at || s.phase !== 'battle') return;
         const sq = m.sq.concat([at]);
         fx.memo(side, 'endlessPick', { sq });
         if (sq.length % 2) return;
@@ -1772,18 +1780,18 @@
         return { rule: 'bostonCallingCard', ids: [t.at], data: { kind: 'face', face: t.face } };
       },
     });
-    /* The Crooked Purse: the first horror destroyed by a horror you bribed, in each fight (a copy each), pays back half
-     * that bribe's price (memo.bribes, by the bought piece: written by the run as the bribe is paid, yours alone). A
-     * bribe the run did not pay for (none recorded) gives nothing back. */
+    /* The Crooked Purse (the relic audit's rework): every horror destroyed by a horror you bribed pays back half that
+     * bribe's price, a copy each (memo.bribes, by the bought piece: written by the run as the bribe is paid, yours
+     * alone); no limit a fight. A bribe the run did not pay for (none recorded) gives nothing back. */
     defineRule({
-      id: 'crookedPurse', seen: 'owner',
+      id: 'crookedPurse', seen: 'owner', each: 'piece',
       on: { killed(s, ctx, side, fx) {
         const k = ctx.killer, v = ctx.piece, m = memoOf(s, side);
         if (!k || !v || k.owner !== side || !k.borrowed || v.owner === side) return;
-        const paid = (m.bribes && m.bribes[k.id]) || 0, used = m.crookedPurse || 0;
-        if (!(paid > 0) || used >= n(s, side, 'crookedPurse')) return;
-        fx.memo(side, 'crookedPurse', used + 1);
-        return { ids: [k.id], data: { kind: 'refund', silver: Math.floor(paid / 2) } };
+        const paid = (m.bribes && m.bribes[k.id]) || 0;
+        if (!(paid > 0)) return;
+        fx.memo(side, 'crookedPurse', (m.crookedPurse || 0) + 1);
+        return { ids: [k.id], data: { kind: 'refund', silver: Math.floor(paid / 2) * n(s, side, 'crookedPurse') } };
       } },
     });
     /* The Stolen Signet: the first assassinations in each fight (a copy each) of a horror already shown (an assassin
@@ -1874,9 +1882,9 @@
       afterMove: (s, ctx, side, fx) => tellNews(s, side, fx, rule),
       turnEnd: (s, ctx, side, fx) => tellNews(s, side, fx, rule),
     });
-    /* The Drowned Rosary: every second soldier of yours to rise in a fight, the first `copies` times, gives back a use of
-     * Raise (or owes it). A soldier raised again counts again: the gift is bounded by the copies, never by the risings,
-     * so no raising pays for itself without end. */
+    /* The Drowned Rosary (the relic audit's rework): every second soldier of yours to rise in a fight (the second, the
+     * fourth…) gives back a use of Raise a copy (or owes it). A soldier raised again counts again. Two risings give back
+     * at most one Raise a copy, so no raising pays for itself without end. */
     defineRule({
       id: 'drownedRosary', seen: 'owner',
       rises(s, p) {
@@ -1884,14 +1892,17 @@
         const side = p.owner, m = s.memo[side] || (s.memo[side] = {});
         const r = Object.assign({ risen: 0, paid: 0 }, m.drownedRosary);
         r.risen++;
-        if (r.risen % 2 === 0 && r.paid < n(s, side, 'drownedRosary')) {
-          r.paid++;
-          if (raiseGap(s, side) > 0) {
-            s.uses[side].raise = (s.uses[side].raise || 0) + 1;
-            orderNews(s, side, { rule: 'drownedRosary', ids: [p.id], data: { kind: 'given', n: 1 } });
-          } else {
-            m.rosaryOwed = (m.rosaryOwed || 0) + 1;
-            orderNews(s, side, { rule: 'drownedRosary', ids: [p.id], data: { kind: 'owed', n: 1 } });
+        if (r.risen % 2 === 0) {
+          const k = n(s, side, 'drownedRosary');
+          r.paid += k;
+          const now = Math.max(0, Math.min(k, raiseGap(s, side)));
+          if (now) {
+            s.uses[side].raise = (s.uses[side].raise || 0) + now;
+            orderNews(s, side, { rule: 'drownedRosary', ids: [p.id], data: { kind: 'given', n: now } });
+          }
+          if (k > now) {
+            m.rosaryOwed = (m.rosaryOwed || 0) + k - now;
+            orderNews(s, side, { rule: 'drownedRosary', ids: [p.id], data: { kind: 'owed', n: k - now } });
           }
         }
         m.drownedRosary = r;

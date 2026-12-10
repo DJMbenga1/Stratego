@@ -442,15 +442,21 @@ function record(t, g, ev, known, label) {
     const k = e.rule + '|' + e.side;
     t.fired[k] = (t.fired[k] || 0) + 1;
   }
-  // Rules that bend a move or a clash without a firing of their own: a tie the Netmender’s Pincers won (named in the clash), and a
-  // 1's two-square move under Soft Shoes. Counted here so the rule tables see them.
+  // Rules that bend a move or a clash without a firing of their own: a clash with a horror the Netmender’s Pincers held
+  // (two or more of the attacker's side beside the horror), and a 1's run under Soft Shoes. Counted here so the rule
+  // tables see them.
   const bump = k => { t.fired[k] = (t.fired[k] || 0) + 1; };
-  if (ev.attack && (ev.attack.by || []).indexOf('pincer') >= 0) bump('pincer|' + ev.side);
+  if (ev.attack && ev.from && ev.to && g.mods[ev.side] && g.mods[ev.side].pincer) {
+    const [r, c] = ev.to, near = (q, a, b) => Math.abs(q.r - a) + Math.abs(q.c - b) === 1;
+    const k = (Math.abs(ev.from[0] - r) + Math.abs(ev.from[1] - c) === 1 ? 1 : 0) +
+      g.pieces.filter(q => q.alive && q.owner === ev.side && q.r >= 0 && !(q.r === r && q.c === c) && near(q, r, c) && !(q.r === ev.from[0] && q.c === ev.from[1])).length;
+    if (k >= 2) bump('pincer|' + ev.side);
+  }
   // The Gull Row Wards: a trap's one-square step (its runs fire as the rule itself).
   if (ev.from && ev.to && ev.type === 'mine' && !ev.attack && g.mods[ev.side] && g.mods[ev.side].walkingWards && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) === 1) bump('walkingWards|' + ev.side);
   // Trap moves by either walking rule (the Pedlar’s Barrow, the Gull Row Wards), for the fort line.
   if (ev.from && ev.to && ev.type === 'mine' && !ev.attack) t.trapMoves = (t.trapMoves || 0) + 1;
-  if (ev.from && ev.to && ev.type && INFO[ev.type] && INFO[ev.type].rank === 1 && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) === 2 &&
+  if (ev.from && ev.to && ev.type && INFO[ev.type] && INFO[ev.type].rank === 1 && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) >= 2 &&
       !ev.tunnel && g.mods[ev.side] && g.mods[ev.side].softShoes) bump('softShoes|' + ev.side);
   const causeOf = ev.revealCause || {};
   const reveals = ev.allReveals || ev.reveals || [];

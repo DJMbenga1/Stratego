@@ -316,8 +316,8 @@ test('Take Up the Sword is not set off by a 4 or below, nor by an officer with n
 /* ---------- The pass's relics ---------- */
 // Take Up the Sword (vengeance) was the ninth; it became a tactic in phase 4 (docs/ENGINE_REWORK.md section 4) and is checked as one below.
 // The pass's relics as the relic audit left them (docs/RELIC_AUDIT.md): the Last Telegram merged into Captured Orders, and
-// four commons became uncommons (the Soft Shoes and the Pincers become uncommons with their new rules).
-const NINE = { tripwire: 'uncommon', prodding_rod: 'uncommon', soft_shoes: 'common', forced_march: 'uncommon', pincer: 'common', conscription: 'uncommon', captured_orders: 'uncommon' };
+// the commons became uncommons (the Soft Shoes and the Pincers with their new rules, part 5c).
+const NINE = { tripwire: 'uncommon', prodding_rod: 'uncommon', soft_shoes: 'uncommon', forced_march: 'uncommon', pincer: 'uncommon', conscription: 'uncommon', captured_orders: 'uncommon' };
 test('all nine relics of the pass: their own icon, the plan’s rarity, a rule in the registry, a coach tip, a How to play line, a FIRED sentence', () => {
   const S = sprites();
   for (const [id, rarity] of Object.entries(NINE)) {

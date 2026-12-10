@@ -45,7 +45,8 @@ const COUNTED = { red_fuse: ['redFuse', 0], collective_delusion: ['collectiveDel
   // The Informer’s Letters: twice a fight a copy since the relic audit. The Prodding Rod: its prod has no count, and the
   // survey it took from the Pilot’s Sounding Lead is once a fight.
   counterintelligence: ['counterintel', 2], prodding_rod: ['survey', 1] };
-const CARD_COUNT = new Set(['reserve_battalion']);
+// The Post’s Reserve Roll has no count since the relic audit: a reserve for every fall.
+const CARD_COUNT = new Set([]);
 // These passive triggers record each successful effect in per-fight memo.
 const MEMO_COUNT = new Set(['counterfeit_obituary']);
 // A once-a-fight action whose relic's own rule gives the use as the fight starts: the Sounding Cane's Probe (the Probe

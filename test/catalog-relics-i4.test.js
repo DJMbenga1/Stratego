@@ -188,7 +188,7 @@ test('The Breakwater Crown: each different horror drowned floods the empty squar
 /* ---------- The risings: the Drowned Rosary and the Seawater Gospel ---------- */
 const RISE = () => [['major', 4, 2, { unit: 'u1' }], ['sapper', 4, 3, { unit: 'u2' }], ['colonel', 4, 0, { unit: 'u3' }], ['banner', 5, 5]];
 const RISE_FOES = () => [['captain', 0, 3], ['banner', 0, 0]];
-test('The Drowned Rosary: every second rising gives back a spent use of Raise, the first time in each fight a copy; a soldier risen twice counts twice', () => {
+test('The Drowned Rosary: every second rising gives back a spent use of Raise, a copy each; a soldier risen twice counts twice', () => {
   const s = hand(RISE(), RISE_FOES(), { player: { drownedRosary: 1, raise: 3 } });
   down(s, 'p0', 'p1', 'p2');
   const a = act(s, 'raise', 'p0');
@@ -197,20 +197,21 @@ test('The Drowned Rosary: every second rising gives back a spent use of Raise, t
   const b = act(s, 'raise', 'p1');
   assert.deepEqual(fired(b, 'drownedRosary').map(e => e.data.kind), ['given']);
   assert.equal(s.uses.player.raise, 2, 'the second Raise came back');
-  // One copy: the fourth rising (the same soldier risen again counts) gives nothing more.
+  // The relic audit's rework: the fourth rising (the same soldier risen again counts) gives back again; the third does not.
   const c = act(s, 'raise', 'p2');
+  assert.equal(sum([c]), 0);
   down(s, 'p0');
   const d = act(s, 'raise', 'p0');
-  assert.equal(sum([c, d]), 0);
+  assert.equal(sum([d]), 1);
   assert.equal(s.memo.player.drownedRosary.risen, 4);
-  // Two copies: the second and the fourth (p0 twice).
+  // Two copies: two uses back at the second and at the fourth (p0 twice), never past what was spent.
   const t = hand(RISE(), RISE_FOES(), { player: { drownedRosary: 2, raise: 4 } });
   down(t, 'p0', 'p1');
   const evs = [act(t, 'raise', 'p0'), act(t, 'raise', 'p1')];
+  assert.equal(t.uses.player.raise, 4, 'two spent, two back');
   down(t, 'p0', 'p1');
   evs.push(act(t, 'raise', 'p0'), act(t, 'raise', 'p1'));
-  assert.equal(sum(evs), 2);
-  assert.equal(t.uses.player.raise, 2, 'four spent, two back');
+  assert.equal(t.uses.player.raise, 4, 'four spent, four back');
   // A rising by another rule (no Raise spent) owes the use, paid back with the next Raise.
   const u = hand(RISE(), RISE_FOES(), { player: { drownedRosary: 1, raise: 1 } });
   down(u, 'p0', 'p1');

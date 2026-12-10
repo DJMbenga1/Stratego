@@ -6,8 +6,7 @@
  * move ends, never from a mark set earlier: healing and spending again cannot refresh what was spent (each rule's
  * once-a-fight count is in memo). The horrors have no purse: every mind rule is the player's side's alone.
  *
- * Here: the Hollow Throne (a pact) and the Broken Seal and the Unquiet Champion (relics) as ranks, and the Ordered Mind
- * (a relic) as an action kept. What the run does as a fight begins or ends (the Borrowed Regiment, the Dark Assembly,
+ * Here: the Hollow Throne (a pact) and the Broken Seal, the Unquiet Champion and the Ordered Mind (relics) as ranks. What the run does as a fight begins or ends (the Borrowed Regiment, the Dark Assembly,
  * the Circle Below, the Clear Flame, the Whispering Dark, the Debt of Blood, the Last Thought) is in js/run.js. */
 (function (root, factory) {
   const install = factory();
@@ -47,24 +46,12 @@
       id: 'unquietChampion', seen: 'all',
       growth: (s, p, foe, offense, mods) => (!offense && p.owner === 'player' && mover(p) && mutations(p) >= 3 && Engine.mindShaken(s) ? 2 * Engine.copies(mods, 'unquietChampion') : 0),
     });
-    // The Ordered Mind (a relic): while Lucid as the move ends, the first won attack of an officer's each fight (a copy
-    // each) leaves an Act for a soldier beside it where it stands (one choice for all of them). An officer with no friend
-    // beside it spends nothing.
+    // The Ordered Mind (a relic; the relic audit's rework): while Lucid, an officer of yours (4 or higher) fights a rank
+    // higher a copy, in attack and defence. (Its kept action went with the audit: a tactic's work. The grant source stays
+    // registered above, so a save that kept one may still draw it.)
     defineRule({
-      id: 'orderedMind', seen: 'owner',
-      on: {
-        afterMove(s, ctx, side, fx) {
-          const p = ctx.mover, m = memoOf(s, side);
-          if (side !== 'player' || ctx.side !== side || !ctx.attack || ctx.attackResult !== 'attacker' || !p || !p.alive || p.r == null || p.r < 0) return;
-          if (!officer(p) || !Engine.mindLucid(s) || (m.orderedMind || 0) >= Engine.copies(s.mods[side], 'orderedMind')) return;
-          const near = Engine.DIRS.map(([dr, dc]) => Engine.pieceAt(s, p.r + dr, p.c + dc)).filter(q => q && q.owner === side && q.alive && mover(q));
-          if (!near.length) return;
-          const n = (m.orderedMind || 0) + 1;
-          fx.memo(side, 'orderedMind', n);
-          fx.memo(side, 'bank', (m.bank || []).concat(near.map(q => ({ src: 'orderedMind', type: 'act', by: q.id, group: 'ordered' + n }))));
-          return { ids: [p.id].concat(near.map(q => q.id)), data: { kind: 'kept' } };
-        },
-      },
+      id: 'orderedMind', seen: 'all',
+      growth: (s, p, foe, offense, mods, type) => (p.owner === 'player' && mover(p) && officer(p, type) && Engine.mindLucid(s) ? Engine.copies(mods, 'orderedMind') : 0),
     });
 
     Engine.MINDS = true;

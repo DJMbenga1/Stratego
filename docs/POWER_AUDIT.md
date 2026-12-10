@@ -10,13 +10,13 @@ section 3); "convertible" a rank that could become an action, not built.
 
 | Dimension | Relics | Abilities | Mutations | Rites |
 | --- | --- | --- | --- | --- |
-| printed rank | 28 | 0 | 0 | 0 |
-| effective strength | 5 | 57 | 9 | 16 |
+| printed rank | 30 | 0 | 0 | 0 |
+| effective strength | 5 | 56 | 9 | 16 |
 | horizontal development | 0 | 0 | 0 | 0 |
 | army size | 13 | 2 | 1 | 0 |
-| action generation | 17 | 26 | 2 | 4 |
-| information | 29 | 32 | 10 | 7 |
-| battlefield control | 26 | 5 | 0 | 3 |
+| action generation | 21 | 26 | 2 | 4 |
+| information | 29 | 33 | 10 | 7 |
+| battlefield control | 27 | 5 | 0 | 3 |
 | mobility | 0 | 4 | 1 | 1 |
 | survivability | 17 | 5 | 3 | 2 |
 | economy | 6 | 2 | 0 | 0 |
@@ -33,7 +33,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Colours of the Old Regiment | effective strength | printed rank | preserve | – |  |
 | Crane’s Duelist’s Purse | effective strength | survivability | preserve | – |  |
 | Engineer’s Kit | battlefield control | information | preserve | – |  |
-| Inspector Hale’s Reward | information | economy | preserve | – |  |
+| Inspector Hale’s Reward | information | survivability | preserve | – |  |
 | Laudanum | economy | – | preserve | – |  |
 | Leaf of the Forty-first Volume | information | – | preserve | – |  |
 | Prodding Rod | battlefield control | information | preserve | – |  |
@@ -54,25 +54,29 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Book of Cowards | information | printed rank | preserve | – |  |
 | The Breakwater Crown | battlefield control | – | preserve | – |  |
 | The Breeding Cage | army size | survivability | preserve | – |  |
+| The Brevet Ribbon | action generation | – | preserve | – |  |
 | The Broken Seal | printed rank | effective strength | preserve | – |  |
 | The Broken Spring | battlefield control | action generation | migrate | `brokenSpring` | Cost the roll-on it paid for (contradictory). Flagged: transfer and still roll on. |
 | The Butcher’s Bill | action generation | survivability | preserve | – |  |
 | The Cannon-Bronze Star | printed rank | – | preserve | – |  |
 | The Cartographer’s Eye | information | battlefield control | preserve | – |  |
+| The Champion’s Spurs | printed rank | action generation | preserve | – |  |
 | The Colonel’s Will | printed rank | information | preserve | – |  |
 | The Copying Press | printed rank | horizontal development | preserve | – | Doubles every ability: tested against the grant ceilings (test/revisions.test.js). |
 | The Coupling Pin | battlefield control | action generation | preserve | – |  |
 | The Crooked Purse | information | economy | preserve | – |  |
 | The Dark Assembly | army size | survivability | preserve | – |  |
-| The Dissection Notebook | information | – | preserve | – |  |
+| The Dissection Notebook | information | survivability | preserve | – |  |
 | The Dormitory Key | printed rank | effective strength | preserve | – |  |
 | The Draft Wheel | survivability | army size | preserve | – |  |
 | The Drowned Rosary | survivability | – | preserve | – |  |
+| The Echoing Order-Book | action generation | – | preserve | – |  |
 | The Empty Uniform | survivability | information | preserve | – |  |
 | The Engineer’s Iron Mantlet | battlefield control | effective strength | preserve | – |  |
 | The Engineer’s Wheeled Gabion | battlefield control | action generation | preserve | – |  |
 | The False-Bottomed Valise | information | battlefield control | preserve | – |  |
 | The Fever Ward Bell | battlefield control | army size | preserve | – |  |
+| The Field Service Pocket Book | action generation | – | preserve | – |  |
 | The Flesh Remembers | printed rank | army size | preserve | – |  |
 | The Foundry Plan | battlefield control | army size | preserve | – |  |
 | The Funeral Bell | survivability | – | preserve | – |  |
@@ -88,6 +92,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Hobnailed Boots | action generation | – | migrate | `forcedMarch` | Rode on Forward!'s lock. Flagged: a march of its own, the same soldier, no attack. |
 | The Informer’s Letters | information | mobility | preserve | – |  |
 | The Inkless Contract | information | mobility | preserve | – |  |
+| The Iron Shutters | battlefield control | information | preserve | – |  |
 | The Key-Shaped Casting Die | battlefield control | information | preserve | – |  |
 | The Lead Curse Tablet | printed rank | effective strength | preserve | – |  |
 | The Leather Restraints | action generation | information | preserve | – |  |
@@ -111,7 +116,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Officers’ Pier Glass | printed rank | information | preserve | – |  |
 | The Oilcloth Will | survivability | horizontal development | preserve | – |  |
 | The Old Post’s Standard | printed rank | survivability | preserve | – |  |
-| The Ordered Mind | printed rank | action generation | preserve | – |  |
+| The Ordered Mind | printed rank | effective strength | preserve | – |  |
 | The Paper-Crowned Strongbox | printed rank | economy | preserve | – |  |
 | The Parade Mace | action generation | army size | preserve | – |  |
 | The Paste Crown | printed rank | information | preserve | – |  |
@@ -145,9 +150,11 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Spring-Latched Firebox | battlefield control | action generation | preserve | – |  |
 | The Spring-Loaded Valve | battlefield control | action generation | preserve | – |  |
 | The Stairwell Pendulum | action generation | effective strength | preserve | – |  |
+| The Steel Gorget | printed rank | – | preserve | – |  |
 | The Struck-Through Roll | printed rank | army size | preserve | – |  |
 | The Subscribers’ Book | action generation | economy | preserve | – |  |
 | The Thimblerigger’s Cups | information | effective strength | preserve | – |  |
+| The Third Bell | action generation | – | preserve | – |  |
 | The Tide-Line Gospel | survivability | effective strength | preserve | – |  |
 | The Tooth-Lidded Box | printed rank | information | preserve | – |  |
 | The Treasurer’s Scales | printed rank | economy | preserve | – |  |
@@ -274,7 +281,7 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Shade | effective strength | – | preserve | – | Information denial. |
 | Shoring | effective strength | battlefield control | preserve | `shoring` |  |
 | Signal Bell | information | – | preserve | `signalBell` |  |
-| Signaller | effective strength | – | migrate | `signaller` | Flagged (Signaller: the last signal): As well: when it is destroyed, the piece nearest it keeps a Recon for later. |
+| Signaller | information | battlefield control | migrate | `signaller` | Flagged (Signaller: the last signal): As well: when it is destroyed, the piece nearest it keeps a Recon for later. |
 | Specimen Notes | effective strength | – | preserve | `specimenNotes` |  |
 | Standard Bearer | information | effective strength | migrate | `standardBearer` | A rank to attackers beside the revealed bearer. Flagged (Standard Bearer: the rally): While its abilities are revealed, once a turn, when a piece beside it wins an attack, another piece beside it gets a tactical action. Each copy adds one a turn. |
 | Steady | effective strength | – | preserve | – | Survivability. |

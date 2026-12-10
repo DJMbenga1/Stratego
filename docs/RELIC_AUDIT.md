@@ -121,7 +121,7 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Two Extra Mess Tins (`forbidden_muster`) | rare | keep | Two more pieces in every fight, for sanity. |
 | The Wrenhaven Spirit Level (`great_leveller`) | rare | keep | Two ranks apart is a tie: with the Star, your pieces beat ranks two above them. |
 | The Draft Wheel (`conscription`) | common | rework, uncommon (number) | The fallen 1s and 2s stand again: a swarm’s relic, made an uncommon, by twos. **Card:** Every second piece of yours that falls (the second, the fourth, the sixth…), your lowest-ranked fallen 1 or 2 stands up again, revealed, on the empty square of your back row nearest where it fell. |
-| The Netmender’s Pincers (`pincer`) | common | rework, uncommon (rule) | Section 9.4’s swarm draft takes the Pincers’ place: a horror surrounded is a horror weakened. **Card:** A horror with two or more of your pieces beside it fights two ranks lower. |
+| The Netmender’s Pincers (`pincer`) | uncommon | rework (rule) | Section 9.4’s swarm draft takes the Pincers’ place: a horror surrounded is a horror weakened. **Card:** A horror with two or more of your pieces beside it fights two ranks lower. |
 
 ### Fortress
 
@@ -156,7 +156,7 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Paste Crown (`false_king`) | legendary | keep | A 1 crowned as a 7 that still strikes. |
 | The Red Fuse (`red_fuse`) | rare | keep | The Dynamite’s evolution. |
 | The Quarrymen’s Dynamite (`silver_dagger`) | common | rework, uncommon | Section 9.4’s assassin draft is already its rule; an uncommon now. **Card:** Your rank 1 that destroys the 7 by striking first also destroys a 6 the same way. |
-| Soft Shoes (`soft_shoes`) | common | rework, uncommon (rule) | Section 9.4’s draft: your 1s run. **Card:** Your 1s move as runners do. The horrors know it: a piece of yours that ran may be a 1. |
+| Soft Shoes (`soft_shoes`) | uncommon | rework (rule) | Section 9.4’s draft: your 1s run. **Card:** Your 1s move as runners do. The horrors know it: a piece of yours that ran may be a 1. |
 
 ### Occultist
 
@@ -244,7 +244,7 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | --- | --- | --- | --- |
 | The Paper-Crowned Strongbox (`kings_ransom`) | rare | keep | 300 silver now for the fights’ silver: a choice that shapes the descent. |
 | The Treasurer’s Scales (`unholy_treasury`) | legendary | keep | Pays the trader in sanity: a legendary that turns the purse inside out. |
-| The Dissection Notebook (`notes_dissection`) | common | rework, rare (rule) | Kept by the owner for the Order; the sanity trickles merge into it at the owner’s measure. **Card:** Each horror you destroy restores 1 sanity, and each you identify 1 more. |
+| The Dissection Notebook (`notes_dissection`) | rare | rework (rule) | Kept by the owner for the Order; the sanity trickles merge into it at the owner’s measure. **Card:** Each horror you destroy restores 1 sanity, and each you identify 1 more. |
 | Inspector Hale’s Reward (`investigators_reward`) | rare | rework (rule) | The owner’s measure (section 9.3): every horror pays. The silver trickles merge into it. **Card:** Each horror you destroy pays 5 silver, and 10 if it was revealed before it fell. Paid as you win the fight. |
 | The Burial Club Card (`burial_club_card`) | common | merge into Inspector Hale’s Reward | 4 silver a fall: section 9.3 names it short. |
 | The Cape Hunt’s Game Book (`grand_hunt`) | rare | merge into Inspector Hale’s Reward | 18 silver behind a narrow win. |
@@ -472,7 +472,11 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
   relics' mods; the numbers and rarities change; the evolutions of a retired base go with it, and the Book of Cowards
   becomes a relic of its own. A retired relic's rule stays in the engine where a master's doctrine or a test still
   uses it; the accessions of the retired relics leave the Register.
-- **Part 5c** (new rules): the reworks marked **rule**, and the seven new relics.
+- **Part 5c** (new rules, built): the reworks marked **rule** (the Pincers, Soft Shoes, the Ordered Mind, the Empty
+  Uniform, the Oilcloth Will, the Reserve Roll, Captured Orders, the Dissection Notebook, Hale's Reward) and the counts the
+  owner's rule of no caps lifted (the Crooked Purse, the Navvy's Pick, the Drowned Rosary); the seven new relics, each
+  read where it acts (js/rules.js, above `ironShutters`; `test/new-relics.test.js`), the Brevet Ribbon through
+  `Engine.rankNamed`, which every tactic that names a rank asks.
 
 ## Asked
 

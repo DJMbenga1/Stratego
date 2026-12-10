@@ -348,7 +348,7 @@ test('a retired relic held in a save is paid back at its price', () => {
   assert.ok(back.relics.indexOf('letters_of_credit') < 0);
 });
 
-test('the six relics the owner brought back are dealt again, and Inspector Hale’s Reward pays 10 silver', () => {
+test('the six relics the owner brought back are dealt again, and Inspector Hale’s Reward pays for every horror destroyed', () => {
   for (const id of ['notes_dissection', 'benefactor', 'gilded_blade', 'investigators_reward']) {
     assert.ok(C.RELICS[id], id);
     assert.equal(C.RETIRED_RELICS[id], undefined, id);
@@ -356,15 +356,29 @@ test('the six relics the owner brought back are dealt again, and Inspector Hale�
   // Two of the six merged in the relic audit (docs/RELIC_AUDIT.md): the Coin into the Reward, the Charter into the Benefactor.
   assert.equal(C.RELIC_MERGES.all_seeing_coin, 'investigators_reward');
   assert.equal(C.RELIC_MERGES.mercenary_charter, 'benefactor');
-  assert.match(C.RELICS.investigators_reward.text, /10 silver/);
+  // The audit's rework (5c): 5 silver a horror destroyed, 10 if it was revealed before it fell, by any means.
+  assert.match(C.RELICS.investigators_reward.text, /5 silver, and 10 if it was revealed/);
   for (const n of [1, 2]) {
     // A revealed horror runner destroyed by attacking: 10 silver a copy, paid when the fight is won.
     const s = hand([['colonel', 3, 2]], [['runner', 2, 2], ['banner', 0, 5]], { investigatorsReward: n });
-    go(s, 'p0', 2, 2);
-    assert.equal(s.memo.player.catalogBattle.silver, 10 * n, n + ' copies');
+    const ev = go(s, 'p0', 2, 2);
+    assert.equal(s.memo.player.haleReward, 10 * n, n + ' copies');
+    assert.deepEqual(fired(ev, 'investigatorsReward').map(e => e.data), [{ silver: 10 * n, revealed: true }]);
   }
-  // A hidden horror destroyed pays nothing.
+  // A hidden horror destroyed pays 5.
   const t = hand([['colonel', 3, 2]], [['runner', 2, 2, { revealed: false, seen: null }], ['banner', 0, 5]], { investigatorsReward: 1 });
   go(t, 'p0', 2, 2);
-  assert.ok(!(t.memo.player.catalogBattle && t.memo.player.catalogBattle.silver));
+  assert.equal(t.memo.player.haleReward, 5);
+  // A horror that attacks and falls pays too (hidden as it struck: 5); a piece of yours that falls pays nothing.
+  const u = hand([['colonel', 3, 2], ['assassin', 5, 5]], [['runner', 2, 2, { revealed: false, seen: null }], ['major', 5, 4], ['banner', 0, 5]], { investigatorsReward: 1 });
+  u.turn = 'enemy';
+  go(u, 'e0', 3, 2);
+  assert.equal(u.memo.player.haleReward, 5);
+  u.turn = 'enemy';
+  go(u, 'e1', 5, 5);
+  assert.equal(u.memo.player.haleReward, 5, 'your fall pays nothing');
+  // Their book is no horror.
+  const v = hand([['colonel', 1, 5]], [['banner', 0, 5]], { investigatorsReward: 1 });
+  go(v, 'p0', 0, 5);
+  assert.ok(!v.memo.player.haleReward);
 });

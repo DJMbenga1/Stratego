@@ -173,7 +173,10 @@ test('an elite\'s relics lean higher than a relic win\'s: the elite\'s table ope
     T.elite[f].forEach((w, i) => {
       assert.equal(w > 0, T.ordinary[f][i] > 0, `Floor ${f + 1}: the elite's table opens what the ordinary opens`);
     });
-    assert.ok(T.elite[f][0] < T.ordinary[f][0] && T.elite[f][0] > T.master[f][0], `Floor ${f + 1}: fewer commons than the ordinary, more than the master's`);
+    // No commons (the relic audit): from Floor II, the floor that opens a rare, fewer uncommons than the ordinary, more
+    // than the master's; Floor I deals uncommons alone at every table.
+    assert.equal(T.ordinary[f][0] + T.elite[f][0] + T.master[f][0], 0, `Floor ${f + 1}: no commons`);
+    if (f > 0) assert.ok(T.elite[f][1] < T.ordinary[f][1] && T.elite[f][1] > T.master[f][1], `Floor ${f + 1}: fewer uncommons than the ordinary, more than the master's`);
   }
   // Dealt: over many seeds an elite's cards stand above an ordinary win's relic on the same floor.
   const rank = id => C.RARITIES.indexOf(rarity(id));

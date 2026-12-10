@@ -192,8 +192,16 @@
     tripwire: 0,            // a trap's kill compares the hidden pieces beside the attacker's square with rank 4 (the Gamekeeper’s Tripwire)
     capturedOrders: 0,      // a won attack compares the hidden pieces beside the fallen one (Captured Orders)
     prod: 0,                // instead of moving, a 3 prods a hidden piece beside it (Prodding Rod)
-    softShoes: 0,           // the 1s step two squares in a line (Soft Shoes)
-    pincer: 0,              // an attacker with a friend just beyond the defender wins a tie (the Netmender’s Pincers)
+    softShoes: 0,           // the 1s move as runners do (Soft Shoes)
+    pincer: 0,              // a horror with two or more of the holder's pieces beside it fights two ranks lower (the Netmender’s Pincers)
+    // The audit's new relics (phase 5c).
+    fieldServiceBook: 0,    // the holder's tactics give a tactical action where they gave a maneuver
+    thirdBell: 0,           // each go again of the holder's gives another pair of actions a copy
+    brevetRibbon: 0,        // a tactic that names a rank also takes the ranks either side of it
+    echoingOrderBook: 0,    // a tactic's own action may set it off again
+    championsSpurs: 0,      // the holder's highest rank may take both actions of a pair
+    steelGorget: 0,         // the holder's 7 falls to no 1 striking first
+    ironShutters: 0,        // a horror that attacks the holder's piece is revealed first and fights a rank lower
     forcedMarch: 0,         // Forward! may move one piece twice (the Hobnailed Boots)
     conscription: 0,        // every third fall, a fallen 1 or 2 stands up again (the Draft Wheel)
     vengeance: 0,           // a fallen 5, 6 or 7 lets a piece beside it move twice (Take Up the Sword)
@@ -296,6 +304,13 @@
     if (typeof v === 'number') return v > 0 ? (v >= MANY || !isFinite(v) ? MANY : v) : 0;
     return v ? 1 : 0;
   }
+  /* The Brevet Ribbon (a relic, phase 5c): a tactic that names ranks lo to hi also takes the ranks either side of them,
+   * one more on each side a copy (never below a 1). Every tactic that names a rank of the side's asks through it. */
+  function ranksNamed(mods, rank, lo, hi) {
+    const w = copies(mods, 'brevetRibbon');
+    return rank >= Math.max(1, lo - w) && rank <= (hi == null ? lo : hi) + w;
+  }
+  const rankNamed = (s, side, rank, lo, hi) => ranksNamed(s && s.mods && s.mods[side], rank, lo, hi);
   // Abilities never doubled by the Copying Press: the curses (content.js sets them from QUIRKS[q].curse at load).
   const UNDOUBLED = new Set();
   function setUndoubled(list) { UNDOUBLED.clear(); for (const q of list || []) UNDOUBLED.add(q); }
@@ -1184,8 +1199,9 @@
       else if (k === 'slay') {
         const p = byId(s, a), kl = b ? byId(s, b) : null;
         if (p && p.alive) {
+          const wasRevealed = p.revealed;
           if (!p.revealed) { reveal(s, p, 'rule', depth + 1); checkMaskContradictions(s, ev.notes); }
-          const kk = fall(s, p, kl, { cause: c || 'rule' });
+          const kk = fall(s, p, kl, { cause: c || 'rule', wasRevealed });
           if (kl) credit(s, kl, p);
           fire(s, 'killed', Object.assign({ side: kl ? kl.owner : opponent(p.owner) }, kk), depth + 1);
           if (s.phase === 'battle') endChecks(s, null, kl ? kl.owner : opponent(p.owner));
@@ -1233,8 +1249,9 @@
     }
     for (const p of here.filter(x => x.type !== 'banner')) {
       if (!p.alive) continue;
+      const wasRevealed = p.revealed;
       if (!p.revealed) reveal(s, p, 'rule', depth + 1);
-      const kk = fall(s, p, null, { cause: 'drown' });
+      const kk = fall(s, p, null, { cause: 'drown', wasRevealed });
       out.drowned.push(p.id);
       fire(s, 'killed', Object.assign({ side: opponent(p.owner) }, kk), depth + 1);
     }
@@ -2936,6 +2953,10 @@
     // The Circle of Ash (a rite): a warded piece is never struck down by a 1 striking first (the exception, the
     // Dynamite); the ranks decide as they stand. A Giant-killer, a trap and a plain higher rank are as ever.
     if (o.defAsh && strikeWon && r === 'attacker' && att === 'assassin' && dMover && ra <= rd) { set(ra < rd ? 'defender' : 'both', 'circleOfAsh'); strikeWon = false; }
+    // The Steel Gorget (a relic, phase 5c): the holder's 7 is never struck down by a 1 striking first (the exception, the
+    // Dynamite), and each more copy guards the next rank down; the ranks decide as they stand.
+    const G = copies(dm, 'steelGorget');
+    if (G > 0 && strikeWon && r === 'attacker' && att === 'assassin' && dMover && INFO[def].rank >= 8 - G && ra <= rd) { set(ra < rd ? 'defender' : 'both', 'steelGorget'); strikeWon = false; }
     // Ironclad (7.3): a lower rank's strike destroys it only at a level above its copies; a higher rank must outrank it
     // by its copies, and by fewer it ties. An Ironclad attacker that a piece outranks by fewer than its copies ties too.
     const Id = dN.iron || 0, Ia = aN.iron || 0;
@@ -3329,6 +3350,24 @@
         if (counts.entrenched && friends >= 2) n += add('entrenched', counts.entrenched);
         if (colours && (INFO[type]?.rank || 0) <= 3) n += add('regimentalColours', colours);
       }
+      // The Netmender's Pincers (the relic audit's rework): a mover with two or more of the other side's pieces beside
+      // its square fights two ranks lower, two more a copy, when that side holds the Pincers. Its foe in this clash
+      // counts where it stands (or would stand, hyp); squares are public, so every view agrees. A hidden piece in a view
+      // (no type) counts as a mover: decide reads a defender's growth only against a mover, so the odds on each
+      // candidate come out as the engine's.
+      const om = s.mods && s.mods[opponent(p.owner)];
+      if (om && om.pincer && (INFO[type] ? INFO[type].mover : true)) {
+        const [r, c] = (offense ? hyp.attAt : hyp.defAt) || [p.r, p.c];
+        const foe = offense ? def : att, fat = foe ? ((offense ? hyp.defAt : hyp.attAt) || [foe.r, foe.c]) : null;
+        let k = foe && foe.owner !== p.owner && foe.id !== hyp.gone && Math.abs(fat[0] - r) + Math.abs(fat[1] - c) === 1 ? 1 : 0;
+        for (const [dr, dc] of DIRS) {
+          const q = pieceAt(s, r + dr, c + dc);
+          if (q && q.alive && q.owner !== p.owner && q.id !== hyp.gone && (!foe || q.id !== foe.id)) k++;
+        }
+        if (k >= 2) n += add('pincer', -2 * copies(om, 'pincer'));
+      }
+      // The Iron Shutters (phase 5c): a mover that attacks the holder's piece fights a rank lower, a rank more a copy.
+      if (offense && om && om.ironShutters && (INFO[type] ? INFO[type].mover : true)) n += add('ironShutters', -copies(om, 'ironShutters'));
       return n;
     };
     return {
@@ -3533,8 +3572,9 @@
   }
   function springWire(s, p, from, to, ev, depth = 0) {
     ev.fired.push({ rule: 'drawWire', side: opponent(p.owner), ids: [p.id], data: { kind: 'wireKill', at: to }, seen: 'all' });
+    const wasRevealed = p.revealed;
     if (!p.revealed) reveal(s, p, 'act');
-    const kill = fall(s, p, null, { cause: 'wire', attacked: false });
+    const kill = fall(s, p, null, { cause: 'wire', attacked: false, wasRevealed });
     fire(s, 'killed', Object.assign({ side: p.owner, result: 'wire', from, to }, kill), depth);
   }
   function clearWatchWireIfAnchor(s, p) {
@@ -3701,8 +3741,9 @@
           springWire(s, p, from, to, ev);
         } else if (pool && pool.owner !== me) {
           s.pools = s.pools.filter(x => x !== pool);
+          const wasRevealed = p.revealed;
           if (!p.revealed) reveal(s, p, 'fight');
-          const kk = fall(s, p, null, { cause: 'tide', attacked: false });
+          const kk = fall(s, p, null, { cause: 'tide', attacked: false, wasRevealed });
           fire(s, 'killed', Object.assign({ side: me, result: 'tide', from, to }, kk));
         } else {
           // Breakthrough: a piece that steps stays face up (Shade's hiding of the kill does not keep).
@@ -3724,6 +3765,10 @@
         let defender = q;
         const body = bodyguardSwap(s, p, q, ev);
         if (body) defender = body.defender;
+        // The Iron Shutters (phase 5c): a hidden piece that attacks the holder's is revealed before the clash.
+        if (s.mods[defender.owner] && s.mods[defender.owner].ironShutters && defender.owner !== me && !p.revealed && INFO[p.type].mover && RULES.ironShutters) {
+          if (reveal(s, p, 'shutters')) ev.fired.push(entryOf(RULES.ironShutters, defender.owner, { ids: [p.id], data: { kind: 'shutters' }, seen: 'all' }));
+        }
         const namedFight = named && !defender.revealed && defender.type !== 'banner';
         const traced = !!(PRESENT && PRESENT.has(s)), trace = traced ? [] : null;
         // A tunnel or burrow attack (the Dig's Subterranean Hunter reads it, js/expansions.js).
@@ -3738,6 +3783,7 @@
         if (p.steam) p.steam = 0;
         if (namedFight) delete s.memo[me].trueName;
         let result = fx.result;
+        const attWasRevealed = p.revealed;   // as it struck (Inspector Hale's Reward pays more for a horror revealed before it fell)
         ev.attack = { defenderId: defender.id, defType: defender.type, defWasRevealed: defender.revealed, defMask: defender.mask, result, by: fx.by, bodyguard: body ? body.guard.id : null };
         // A backstab is recorded only when one was struck (the saved fight and its record are as they were without it).
         if (s.mods[me].backstab && INFO[p.type].mover && behind(s, p, defender, {})) ev.attack.backstab = true;
@@ -3796,7 +3842,8 @@
           fallen.push(fall(s, p, defender, { attacked: false }), fall(s, defender, p, { attacked: true }));
           if (defender.under && defender.under.length) peelUnder(s, defender);
         }
-        for (const k of fallen) fire(s, 'killed', Object.assign({ side: me, result, from, to, hiddenDefender: !ev.attack.defWasRevealed && defender.id }, k));
+        for (const k of fallen) fire(s, 'killed', Object.assign({ side: me, result, from, to, hiddenDefender: !ev.attack.defWasRevealed && defender.id,
+          wasRevealed: k.piece === defender ? !!ev.attack.defWasRevealed : attWasRevealed }, k));
       }
       }
       if (!ev.attack && p.steam) p.steam = 0;
@@ -4617,7 +4664,7 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
-    MANY, copies, quirkCount, quirkN, uncapped, chainNow, chainBest, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
+    MANY, copies, rankNamed, ranksNamed, quirkCount, quirkN, uncapped, chainNow, chainBest, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, PIECE_MODS, barAction, actionBarred, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     PRIVATE_MEMO, PUBLIC_MARKS, GRANT_HOOKS, IDENTITY_FIELDS, grantMode, EMERGENCY_MOVES, SIM_GUARD, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,

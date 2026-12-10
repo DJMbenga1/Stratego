@@ -94,7 +94,8 @@ test('The Victory Banquet Menu: a win teaches a standing soldier; resting restor
   assert.equal(run.sanity, 10);
 });
 
-test('The Oilcloth Will: the first soldier down passes each of its abilities once to the soldiers standing', () => {
+test('The Oilcloth Will: every soldier that falls in a won fight teaches one of its abilities, every fight; the fallen keeps its own', () => {
+  // The relic audit's rework (docs/RELIC_AUDIT.md): every fall, not the first of the floor; one ability a copy.
   const run = descent(['black_testament']);
   const [a, b, c] = movers(run);
   a.quirks = ['steady', 'quick'];
@@ -102,11 +103,26 @@ test('The Oilcloth Will: the first soldier down passes each of its abilities onc
   const s = summary();
   Run.catalogDevelop(run, ending(run, [b, c], [a]), true, s);
   assert.deepEqual(a.quirks, ['steady', 'quick'], 'the fallen keeps its own');
-  const passed = b.quirks.concat(c.quirks).sort();
-  assert.ok(passed.length >= 1 && passed.every(q => q === 'steady' || q === 'quick'));
+  const passed = b.quirks.concat(c.quirks);
+  assert.equal(passed.length, 1, 'one ability a fall');
+  assert.ok(passed.every(q => q === 'steady' || q === 'quick'));
   assert.ok(s.quirks.every(x => x.by === 'blackTestament'));
+  // The next won fight teaches again (no limit a floor).
   Run.catalogDevelop(run, ending(run, [b, c], [a]), true, summary());
-  assert.equal(b.quirks.concat(c.quirks).length, passed.length, 'once a floor');
+  assert.equal(b.quirks.concat(c.quirks).length, 2, 'every fight');
+  // Two copies: two abilities a fall; two falls teach twice each.
+  const run2 = descent(['black_testament', 'black_testament']);
+  const [d, e, f, g] = movers(run2);
+  d.quirks = ['steady', 'quick']; e.quirks = ['steady', 'quick'];
+  f.quirks = []; g.quirks = [];
+  Run.catalogDevelop(run2, ending(run2, [f, g], [d, e]), true, summary());
+  assert.equal(f.quirks.concat(g.quirks).length, 4);
+  // A lost fight teaches nothing.
+  const run3 = descent(['black_testament']);
+  const [h, k] = movers(run3);
+  h.quirks = ['steady']; k.quirks = [];
+  Run.catalogDevelop(run3, ending(run3, [k], [h]), false, summary());
+  assert.deepEqual(k.quirks, []);
 });
 
 test('batch G: a save keeps every count the run holds', () => {

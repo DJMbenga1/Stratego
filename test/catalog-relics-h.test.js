@@ -230,7 +230,7 @@ test('batch H2: every relic has its flag, icon, stack line and mod defaults, and
   }
 });
 
-test('The Empty Uniform: beaten by exactly one rank, the soldier comes back shown on the back row, once a copy', () => {
+test('The Empty Uniform: the first soldier to fall in a fight, by any cause, comes back shown on the back row, once a copy', () => {
   const s = hand([['colonel', 4, 2, unitOf()], ['major', 4, 0, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['colonel', 3, 0], ['banner', 0, 0]], { player: { emptyUniform: 1 } });
   const ev = mine(s, 'p0', 3, 2);
   assert.equal(ev.attack.result, 'defender');
@@ -241,10 +241,15 @@ test('The Empty Uniform: beaten by exactly one rank, the soldier comes back show
   // The second, in the same fight: a death.
   assert.equal(fired(mine(s, 'p1', 3, 0), 'emptyUniform').length, 0);
   assert.ok(!Engine.byId(s, 'p1').alive);
-  // Beaten by two: no uniform.
+  // Beaten by two: it comes back all the same (the relic audit's rework: any fall, not a near miss).
   const t = hand([['major', 4, 2, unitOf()], ['major', 4, 0, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { emptyUniform: 1 } });
   mine(t, 'p0', 3, 2);
-  assert.ok(!Engine.byId(t, 'p0').alive);
+  assert.ok(Engine.byId(t, 'p0').alive);
+  // Two copies: the first two to fall.
+  const w = hand([['major', 4, 2, unitOf()], ['major', 4, 0, unitOf()], ['banner', 5, 5]], [['captain', 3, 2], ['colonel', 3, 0], ['banner', 0, 0]], { player: { emptyUniform: 2 } });
+  mine(w, 'p0', 3, 2);
+  mine(w, 'p1', 3, 0);
+  assert.ok(Engine.byId(w, 'p0').alive && Engine.byId(w, 'p1').alive);
   // No unit (no roster soldier): nothing.
   const u = hand([['colonel', 4, 2], ['major', 4, 0], ['banner', 5, 5]], [['captain', 3, 2], ['banner', 0, 0]], { player: { emptyUniform: 1 } });
   mine(u, 'p0', 3, 2);

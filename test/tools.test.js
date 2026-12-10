@@ -1,7 +1,8 @@
 'use strict';
 /* Roguelike pass 2, the tools (docs/ROGUELIKE.md 5: Prodding Rod, Soft Shoes, the Netmender’s Pincers). Prodding Rod is a turn-using
  * action (Engine.ACTIONS.prod, Engine.prodOne); Soft Shoes a movement rule Deduce reads through opts.farTypes; the Netmender’s Pincers
- * a positional tie rule in the shared fightQuirks, so the odds, the AI and the engine agree. */
+ * (the relic audit's rework) a rank in the fight's growth, read from the squares beside the horror, so the odds, the AI
+ * and the engine agree. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -182,11 +183,11 @@ test('Prodding Rod in a run: a prodded trap costs the sighting’s sanity and is
 });
 
 /* ---------- Soft Shoes ---------- */
-test('Soft Shoes: your 1s may move two squares in a line across an empty square, and attack at the end; nothing else changes', () => {
+test('Soft Shoes: your 1s move as runners do, any distance in a line across empty squares, and attack at the end; nothing else changes', () => {
   const pieces = [['assassin', 6, 3], ['martyr', 6, 6], ['sapper', 6, 0], ['banner', 7, 7]];
   const foes = [['major', 4, 6], ['banner', 0, 0], ['runner', 0, 7]];
   let s = hand(pieces, foes, { player: { softShoes: true } });
-  assert.deepEqual(moveSet(s, Engine.byId(s, 'p0')), ['4,3', '5,3', '6,1', '6,2', '6,4', '6,5', '7,3']);
+  assert.deepEqual(moveSet(s, Engine.byId(s, 'p0')), ['0,3', '1,3', '2,3', '3,3', '4,3', '5,3', '6,1', '6,2', '6,4', '6,5', '7,3'], 'the whole open column, as a runner');
   assert.deepEqual(moveSet(s, Engine.byId(s, 'p1')), ['4,6x', '5,6', '6,4', '6,5', '6,7', '7,6'], 'the martyr strikes two squares off, over an empty square');
   assert.deepEqual(moveSet(s, Engine.byId(s, 'p2')), ['5,0', '6,1', '7,0'], 'a 3 still steps one square');
   // A piece in between stops it: no jumping.
@@ -198,13 +199,13 @@ test('Soft Shoes: your 1s may move two squares in a line across an empty square,
   // The view computes the same moves (the rule is public), for either side holding it.
   s = hand(pieces, foes, { player: { softShoes: true }, enemy: { softShoes: true } });
   for (const side of ['player', 'enemy']) assert.equal(Engine.legalMoves(Engine.viewFor(s, side), side).length, Engine.legalMoves(s, side).length);
-  assert.equal(Engine.stepReach(s.mods.player, 'assassin'), 2);
+  assert.equal(Engine.stepReach(s.mods.player, 'assassin'), 99);
   assert.equal(Engine.stepReach(s.mods.player, 'sapper'), 1);
-  assert.deepEqual(Engine.farTypes(s.mods.player), { assassin: 2, martyr: 2 });
+  assert.deepEqual(Engine.farTypes(s.mods.player), { assassin: 99, martyr: 99 });
   assert.deepEqual(Engine.farTypes({}), {});
 });
 
-test('Soft Shoes: the pencil marks stay exact for both sides: two squares is "a runner or a 1", three is a runner', () => {
+test('Soft Shoes: the pencil marks stay exact for both sides: a run of any length is "a runner or a 1"', () => {
   for (const [side, opp] of [['player', 'enemy'], ['enemy', 'player']]) {
     const mine = [['assassin', 6, 3], ['runner', 6, 0], ['major', 7, 0], ['banner', 7, 7]];
     const theirs = [['major', 1, 3], ['banner', 0, 0], ['runner', 0, 7]];
@@ -212,18 +213,21 @@ test('Soft Shoes: the pencil marks stay exact for both sides: two squares is "a 
     const one = s.pieces.find(p => p.owner === side && p.type === 'assassin'), run = s.pieces.find(p => p.owner === side && p.type === 'runner');
     s.turn = side;
     const dir = side === 'player' ? -1 : 1;
-    Engine.applyMove(s, { pieceId: one.id, r: one.r + 2 * dir, c: one.c });
-    assert.equal(one.far, 2); assert.equal(one.movedFar, true);
+    Engine.applyMove(s, { pieceId: one.id, r: one.r + 3 * dir, c: one.c });
+    assert.equal(one.far, 3); assert.equal(one.movedFar, true);
+    let d = Deduce.ofView(Engine.viewFor(s, opp));
+    assert.equal(d.relaxed, false, side);
+    assert.deepEqual(d.pieces[one.id].cands.slice().sort(), ['assassin', 'runner'], 'a three-square run by the 1 is "a runner or a 1"');
     s.turn = side; s.movedThisTurn = { player: [], enemy: [] };
     Engine.applyMove(s, { pieceId: run.id, r: run.r + 3 * dir, c: run.c });
-    const d = Deduce.ofView(Engine.viewFor(s, opp));
+    d = Deduce.ofView(Engine.viewFor(s, opp));
     assert.equal(d.relaxed, false, side);
-    assert.deepEqual(d.pieces[one.id].cands.slice().sort(), ['assassin'], 'with the runner shown by its long run, the two-square mover is the 1');
-    assert.deepEqual(d.pieces[run.id].cands, ['runner']);
-    // Before the runner's run, a two-square move left both open.
+    assert.deepEqual(d.pieces[one.id].cands.slice().sort(), ['assassin', 'runner']);
+    assert.deepEqual(d.pieces[run.id].cands.slice().sort(), ['assassin', 'runner'], 'the runner’s own run marks the same pair');
+    // Once the runner is known, the other runner-or-1 is the 1.
     const v = Engine.viewFor(s, opp);
-    v.pieces.find(p => p.id === run.id).movedFar = false; v.pieces.find(p => p.id === run.id).far = 1;
-    assert.deepEqual(Deduce.ofView(v).pieces[one.id].cands.slice().sort(), ['assassin', 'runner']);
+    Object.assign(v.pieces.find(p => p.id === run.id), { revealed: true, type: 'runner', seen: 'fight' });
+    assert.deepEqual(Deduce.ofView(v).pieces[one.id].cands, ['assassin']);
   }
   // Without the rule the same move is a bluff that the marks must relax to explain.
   const t = hand([['assassin', 6, 3, ['quick']], ['major', 7, 0], ['banner', 7, 7]], [['major', 1, 3], ['banner', 0, 0], ['runner', 0, 7]]);
@@ -246,43 +250,50 @@ test('Soft Shoes: a disguise as a 1 survives a two-square move; one as a 4 does 
   assert.equal(Engine.byId(s, 'p1').mask, null);
 });
 
-test('Soft Shoes: the horrors’ AI counts a 1 two squares off as a threat to its 7', () => {
-  // Your revealed 1 at g4; the AI's 7 may step to g6 (two squares from it, g5 empty) or stay clear.
+test('Soft Shoes: the horrors’ AI counts a 1 that can run up the column as a threat to its 7', () => {
+  // Your revealed 1 at g4 (4,6); the AI's 7 at g7 (1,6), the squares between empty. With the shoes the 1 runs up the
+  // column and strikes, so the 7 leaves the column; without them it is not in reach, and staying costs nothing.
   const make = shoes => {
     const s = hand([['assassin', 4, 6], ['major', 7, 0], ['banner', 7, 7]], [['warlord', 1, 6], ['banner', 0, 0], ['runner', 0, 7]], { player: { softShoes: shoes } });
     Engine.reveal(s, Engine.byId(s, 'p0'), 'fight');
     s.turn = 'enemy';
     const sc = AI.scoreMoves(Engine.viewFor(s, 'enemy'), { noise: false });
-    return sc.find(x => x.m.pieceId === 'e0' && x.m.r === 2 && x.m.c === 6).s;
+    const at = (r, c) => sc.find(x => x.m.pieceId === 'e0' && x.m.r === r && x.m.c === c).s;
+    return at(1, 5) - at(2, 6);
   };
-  assert.ok(make(true) < make(false) - 1, 'stepping into the 1’s two-square reach costs the 7');
+  assert.ok(make(true) > make(false) + 1, 'off the column beats staying on it, only with the shoes');
 });
 
 /* ---------- The Netmender’s Pincers ---------- */
-test('The Netmender’s Pincers: your attacker wins a tie with another of your pieces on the square just beyond the horror, in the line', () => {
-  // Your 4 at d3 attacks the Sitter (4) at d4; your runner stands at d5, beyond it.
-  let s = hand([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true } });
-  let ev = Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 });
-  assert.equal(ev.attack.result, 'attacker');
-  assert.deepEqual(ev.attack.by, ['pincer']);
-  assert.deepEqual(C.clashBy(ev.attack.by, { attSide: 'player', result: 'attacker', observer: 'player', relics: ['pincer'] }),
-    ['The Netmender’s Pincers: your piece won the tie, with a friend just beyond the piece it fought.']);
-  // A friend beside the horror, not beyond it, is no anvil.
-  s = hand([['major', 5, 3], ['runner', 4, 4], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true } });
-  assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 }).attack.result, 'both');
+test('The Netmender’s Pincers: a horror with two or more of your pieces beside it fights two ranks lower, two more a copy', () => {
+  const E = [['banner', 0, 0], ['runner', 0, 7]];
+  const fight = (mine, horror, mods, mv, turn) => {
+    const s = hand(mine, [horror, ...E], mods);
+    if (turn) s.turn = turn;
+    return Engine.applyMove(s, mv).attack;
+  };
+  // Your 4 at d3 attacks the Sitter (4) at d4 with your runner beyond it: two of yours beside it, so it fights as a 2.
+  let a = fight([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], ['major', 4, 3], { player: { pincer: true } }, { pieceId: 'p0', r: 4, c: 3 });
+  assert.equal(a.result, 'attacker');
+  assert.deepEqual(a.by, ['combatGrowth']);
+  // Any square beside counts, not only the one beyond.
+  assert.equal(fight([['major', 5, 3], ['runner', 4, 4], ['banner', 7, 7]], ['major', 4, 3], { player: { pincer: true } }, { pieceId: 'p0', r: 4, c: 3 }).result, 'attacker');
+  // The attacker alone beside it is one: the tie stands.
+  assert.equal(fight([['major', 5, 3], ['runner', 6, 6], ['banner', 7, 7]], ['major', 4, 3], { player: { pincer: true } }, { pieceId: 'p0', r: 4, c: 3 }).result, 'both');
   // Without the relic, the tie stands.
-  s = hand([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]]);
-  assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 }).attack.result, 'both');
-  // Only an attacker: a horror that attacks into your hammer and anvil still ties.
-  s = hand([['major', 4, 3], ['runner', 2, 3], ['banner', 7, 7]], [['major', 3, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true } });
-  s.turn = 'enemy';
-  assert.equal(Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 3 }).attack.result, 'both');
-  // A runner striking from far down the line: the square beyond the horror, in the same line.
-  s = hand([['runner', 7, 3], ['runner', 2, 3], ['banner', 7, 7]], [['runner', 3, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true } });
-  assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 }).attack.result, 'attacker');
-  // Where both sides win ties, the tie stands: both fall.
-  s = hand([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true }, enemy: { tiesWin: true } });
-  assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 4, c: 3 }).attack.result, 'both');
+  assert.equal(fight([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], ['major', 4, 3], {}, { pieceId: 'p0', r: 4, c: 3 }).result, 'both');
+  // A horror that attacks into two of yours fights lower too.
+  assert.equal(fight([['major', 4, 3], ['runner', 2, 3], ['banner', 7, 7]], ['major', 3, 3], { player: { pincer: true } }, { pieceId: 'e0', r: 4, c: 3 }, 'enemy').result, 'defender');
+  // A runner striking from far down the line is not beside the horror: it counts only where it stands.
+  assert.equal(fight([['runner', 7, 3], ['runner', 2, 3], ['banner', 7, 7]], ['runner', 3, 3], { player: { pincer: true } }, { pieceId: 'p0', r: 3, c: 3 }).result, 'both');
+  assert.equal(fight([['runner', 7, 3], ['runner', 2, 3], ['major', 3, 4], ['banner', 7, 7]], ['runner', 3, 3], { player: { pincer: true } }, { pieceId: 'p0', r: 3, c: 3 }).result, 'attacker');
+  // Two ranks a copy: their 6 fights your 4 as a 4 (a tie), and as a 2 with two copies.
+  assert.equal(fight([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], ['captain', 4, 3], { player: { pincer: true } }, { pieceId: 'p0', r: 4, c: 3 }).result, 'both');
+  assert.equal(fight([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], ['captain', 4, 3], { player: { pincer: 2 } }, { pieceId: 'p0', r: 4, c: 3 }).result, 'attacker');
+  // Only a mover: a trap is not pinned.
+  assert.equal(fight([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], ['mine', 4, 3], { player: { pincer: true } }, { pieceId: 'p0', r: 4, c: 3 }).result, 'defender');
+  // A rank lower is a rank lower, whatever wins ties: their 5 against your 4 is a 3.
+  assert.equal(fight([['major', 5, 3], ['runner', 3, 3], ['banner', 7, 7]], ['colonel', 4, 3], { player: { pincer: true }, enemy: { tiesWin: true } }, { pieceId: 'p0', r: 4, c: 3 }).result, 'attacker');
 });
 
 test('The Netmender’s Pincers runs mirrored, and the odds on any view count it as the engine does', () => {
@@ -290,26 +301,28 @@ test('The Netmender’s Pincers runs mirrored, and the odds on any view count it
   s.turn = 'enemy';
   // The AI's estimate for its own Sitter against your known 4 is a sure win; your odds on its attack agree.
   Engine.reveal(s, Engine.byId(s, 'p0'), 'fight'); Engine.reveal(s, Engine.byId(s, 'e0'), 'fight');
+  assert.equal(Engine.pinnedBy(s, Engine.byId(s, 'p0')), 2);
   assert.equal(AI.estimate(Engine.viewFor(s, 'enemy'), 'e0', 'p0'), 1);
   const vp = Engine.viewFor(s, 'player');
-  const o = Deduce.attackOdds('major', { major: 1 }, Engine.fightOpts(vp, 'e0', 'p0'));
-  assert.equal(o.win, 1);
+  const fo = Engine.fightOpts(vp, 'e0', 'p0');
+  assert.equal(fo.defGrowth, -2);
+  assert.equal(Deduce.attackOdds('major', { major: 1 }, fo).win, 1);
   const ev = Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 3 });
   assert.equal(ev.attack.result, 'attacker');
-  assert.deepEqual(C.clashBy(ev.attack.by, { attSide: 'enemy', result: 'attacker', observer: 'player', relics: [] }),
-    ['The Netmender’s Pincers: their piece won the tie, with a friend just beyond the piece it fought.']);
-  assert.ok(Engine.pincerAnvil);
+  assert.deepEqual(ev.attack.by, ['combatGrowth']);
 });
 
 test('The Netmender’s Pincers, from the AI’s look ahead: a hypothetical square and a piece taken off the board are read right', () => {
   const s = hand([['major', 6, 3], ['runner', 3, 3], ['banner', 7, 7]], [['major', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { pincer: true } });
   const v = Engine.viewFor(s, 'enemy');
-  // Your 4, if it stood on d3 (5,3), would have the runner beyond the Sitter.
-  assert.ok(Engine.fightOpts(v, 'p0', 'e0', { attAt: [5, 3] }).attQuirks.includes('steady'));
-  // The anvil gone from the board: no Netmender’s Pincers.
-  assert.ok(!Engine.fightOpts(v, 'p0', 'e0', { attAt: [5, 3], gone: 'p1' }).attQuirks.includes('steady'));
-  // From the side (diagonal or not in line), no Netmender’s Pincers.
-  assert.ok(!Engine.fightOpts(v, 'p0', 'e0', { attAt: [5, 2] }).attQuirks.includes('steady'));
+  // Where it stands, your 4 is not beside the Sitter: one of yours beside it.
+  assert.equal(Engine.fightOpts(v, 'p0', 'e0').defGrowth, 0);
+  // Your 4, if it stood on d3 (5,3), would be the second beside it.
+  assert.equal(Engine.fightOpts(v, 'p0', 'e0', { attAt: [5, 3] }).defGrowth, -2);
+  // The runner gone from the board: one beside, no Pincers.
+  assert.equal(Engine.fightOpts(v, 'p0', 'e0', { attAt: [5, 3], gone: 'p1' }).defGrowth, 0);
+  // From a square not beside it, the 4 does not count.
+  assert.equal(Engine.fightOpts(v, 'p0', 'e0', { attAt: [5, 2] }).defGrowth, 0);
 });
 
 /* ---------- Content and art ---------- */
@@ -394,9 +407,12 @@ function playTools(seed, check) {
       if (!moves.length) break;
       const att = moves.filter(m => m.attack), pool = att.length && rng() < 0.6 ? att : moves;
       const m = plies % 6 === 0 ? AI.chooseMove(Engine.viewFor(s, side), { rng }) : pool[Math.floor(rng() * pool.length)];
+      // A clash where the Pincers bite: the horror (whichever side attacks) has two or more of the holder's beside it.
+      const mp = Engine.byId(s, m.pieceId), foe = m.attack && Engine.byId(s, m.attack);
+      if (foe && s.mods[side].pincer && INFO[foe.type].mover && Engine.pinnedBy(s, foe) + (Math.abs(mp.r - foe.r) + Math.abs(mp.c - foe.c) === 1 ? 0 : 1) >= 2) pincers++;
+      else if (foe && s.mods[foe.owner].pincer && INFO[mp.type].mover && Engine.pinnedBy(s, mp) >= 2) pincers++;
       ev = Engine.applyMove(s, m);
-      if (ev.far && !ev.attack && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) === 2 && INFO[ev.type].rank === 1) twos++;
-      if (ev.attack && ev.attack.by.includes('pincer')) pincers++;
+      if (ev.far && Math.abs(ev.to[0] - ev.from[0]) + Math.abs(ev.to[1] - ev.from[1]) >= 2 && INFO[ev.type].rank === 1) twos++;
     }
     if (ev.fired.some(e => e.data.tooDeep)) return { bad: 'chained too deep' };
     bad = check(s);
@@ -405,8 +421,8 @@ function playTools(seed, check) {
 }
 
 test('never misleading: over 300 seeded fights with the three tools on both sides, no fact lies and your marks never relax', () => {
-  // 300 fights always, then up to 150 more only until enough ties are pincered (the horrors' own choices, every sixth
-  // ply, decide the stream: their doubt of a disguise's face, 9 Dec 2026, left the 300 with 4).
+  // 300 fights always, then up to 150 more only until enough clashes are pinned (the horrors' own choices, every sixth
+  // ply, decide the stream).
   let prods = 0, twos = 0, pincers = 0;
   for (let g = 0; g < 450 && (g < 300 || pincers <= 5); g++) {
     const r = playTools(7300 + g, s => {
@@ -421,8 +437,8 @@ test('never misleading: over 300 seeded fights with the three tools on both side
     prods += r.prods; twos += r.twos; pincers += r.pincers;
   }
   assert.ok(prods > 100, 'prods ' + prods);
-  assert.ok(twos > 50, 'two-square moves by 1s ' + twos);
-  assert.ok(pincers > 5, 'pincered ties ' + pincers);
+  assert.ok(twos > 50, 'runs by 1s ' + twos);
+  assert.ok(pincers > 5, 'pinned clashes ' + pincers);
 });
 
 test('the view and the engine agree on legal moves and on the Netmender’s Pincers’ odds, every turn of 40 fights with the tools', () => {
@@ -499,20 +515,19 @@ test('Soft Shoes with the Kennel: a runner in the Assassin’s face keeps it on 
   assert.equal(Engine.byId(t, 'p0').mask, null);
 });
 
-test('The Netmender’s Pincers’ note on the attack card shows only where the engine gives the tie to you: not against a horror that wins ties too', () => {
+test('The Netmender’s Pincers’ note on the attack card counts the pieces beside the horror as the engine does', () => {
   // Your 4 at e4 (4,3) attacks the Sitter at d4 (3,3); your other 4 stands beyond it at c4 (2,3); a second horror
-  // stands beside the defender. Against a master whose doctrine wins ties (formation), the tie stands: both fall.
+  // stands beside the defender. Two of yours beside it: it fights as a 2, whatever its doctrine does with ties.
   const mk = enemyMods => hand([['major', 4, 3], ['major', 2, 3], ['banner', 7, 7]], [['major', 3, 3], ['runner', 3, 2], ['banner', 0, 0], ['seer', 0, 7]],
     { player: { pincer: true }, enemy: enemyMods });
-  let s = mk({ formation: true });
-  const v = Engine.viewFor(s, 'player');
-  assert.ok(Engine.pincerAnvil(v, Engine.byId(v, 'p0'), Engine.byId(v, 'e0')), 'the anvil stands');
-  assert.equal(Engine.pincerWins(v, Engine.byId(v, 'p0'), Engine.byId(v, 'e0'), 'major'), false, 'no note: the horror wins ties too');
+  for (const em of [{ formation: true }, {}]) {
+    const s = mk(em), v = Engine.viewFor(s, 'player');
+    assert.equal(Engine.pinnedBy(v, Engine.byId(v, 'e0')), 2, 'the note: 2 of yours beside it');
+    assert.equal(Engine.fightOpts(v, 'p0', 'e0').defGrowth, -2);
+    assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 }).attack.result, 'attacker');
+  }
+  // With your other 4 gone, one beside it: no note, and the tie stands.
+  const s = mk({}); Engine.byId(s, 'p1').alive = false;
+  assert.equal(Engine.pinnedBy(Engine.viewFor(s, 'player'), Engine.byId(s, 'e0')), 1);
   assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 }).attack.result, 'both');
-  // Without the horror's tie rule the note shows, and the engine agrees.
-  s = mk({});
-  const w = Engine.viewFor(s, 'player');
-  assert.equal(Engine.pincerWins(w, Engine.byId(w, 'p0'), Engine.byId(w, 'e0'), 'major'), true);
-  assert.equal(Engine.pincerWins(w, Engine.byId(w, 'p0'), Engine.byId(w, 'e0'), 'colonel'), false, 'no tie with another rank');
-  assert.equal(Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 }).attack.result, 'attacker');
 });

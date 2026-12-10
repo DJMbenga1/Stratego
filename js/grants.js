@@ -171,12 +171,18 @@
       if (extra.attackOnly) return 'tactical';
       return KIND_OF[t] || 'tactical';
     }
+    /* The Field Service Pocket Book (docs/RELIC_AUDIT.md, phase 5c): a tactic's maneuver is a tactical action instead.
+     * An advance and a two-part grant (then) keep their shape: what they give is the move they name. */
+    const tacticSrc = src => (GRANT_SOURCES[src] || {}).origin === 'tactic';
+    const bookTurns = (s, side, extra) => !!(s.mods && s.mods[side] && s.mods[side].fieldServiceBook && extra && tacticSrc(extra.src) &&
+      !extra.then && (extra.type || (GRANT_SOURCES[extra.src] || {}).type) !== 'advance');
     function asTwo(s, side, extra) {
       if (!extra || !twoOn(s, side)) return extra;
       // Forward!'s primed second move: shaped as it is armed (its after, a kept grant drawn early, with it).
       if (extra.primed) return extra.after ? Object.assign({}, extra, { after: asTwo(s, side, extra.after) }) : extra;
-      const k = kindOf(extra);
+      let k = kindOf(extra);
       if (k !== 'maneuver' && k !== 'tactical') return extra;
+      if (k === 'maneuver' && bookTurns(s, side, extra)) k = 'tactical';
       const out = Object.assign({}, extra);
       for (const f of NOT_KIND) delete out[f];
       out.type = k;
@@ -216,6 +222,7 @@
     /* ---------- The engine's hooks ---------- */
     const H = Engine.GRANT_HOOKS;
     H.shape = asTwo;
+    Engine.bookTurns = bookTurns;
     H.looped = looped;
     H.markLoop = markLoop;
     H.on = grantsOn;
@@ -251,7 +258,9 @@
         if (P.duringExtra === 'never') return true;
         // selfChain 'classic': it sets itself off in the classic rules only (with the two actions each copy gives one
         // action each time it fires instead: the Relay Baton, the Side Drum).
-        if (x.src === src && !(P.selfChain === true || (P.selfChain === 'classic' && !twoOn(s, side)))) return true;
+        // The Echoing Order-Book (phase 5c): a tactic's own action may set it off again (the loop breaker still holds).
+        if (x.src === src && !(P.selfChain === true || (P.selfChain === 'classic' && !twoOn(s, side))) &&
+          !(P.origin === 'tactic' && s.mods && s.mods[side] && s.mods[side].echoingOrderBook)) return true;
       }
       if (!Engine.uncapped(side) && (grantLog(s, side).src[src] || 0) >= SOURCE_CEILING) return true;
       return ceilingHit(s, side);

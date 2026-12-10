@@ -2697,11 +2697,11 @@
     if (run.army.some(u => u.quirks.includes('wakeStep') || u.quirks.includes('livingMine'))) pmods.specialistStep = true;
     if (pmods.steam && run.army.some(u => u.quirks.includes('flywheel'))) pmods.hasFlywheel = true;
     if (pmods.peoplesArmy) {
-      const infantry = units.filter(u => INFO[u.type].mover && INFO[u.type].rank <= 2).length;
+      const infantry = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, INFO[u.type].rank, 1, 2)).length;
       pmods.peoplesSteps = Math.min(Engine.MANY, pmods.peoplesArmy * Math.floor(infantry / 3));
     }
     if (pmods.officersCommission) {
-      const officers = units.filter(u => INFO[u.type].rank === 6).length;
+      const officers = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, INFO[u.type].rank, 6)).length;
       pmods.commissionOrders = Math.min(Engine.MANY, pmods.officersCommission * officers);
       pmods.forward = Math.min(Engine.MANY, Engine.copies(pmods, 'forward') + pmods.commissionOrders);
     }
@@ -3778,21 +3778,22 @@
     }
     // The Victory Banquet Menu: a standing soldier learns an ability, a copy each.
     if (fx.feastOfVictory) for (let i = 0; i < fx.feastOfVictory; i++) learnRandom(run, pick(standing), 'feast_of_victory', summary);
-    // The Oilcloth Will: the first soldier down as a won fight ends, once a floor a copy, passes each ability it holds
-    // (once each) to a standing soldier that can take it. It keeps its own.
-    if (fx.blackTestament) for (const u of fallen) {
-      const m = floorUse('testament', fx.blackTestament);
-      if (!m) break;
-      const qs = ordinaryOf(run, u), heirs = standing.filter(v => v !== u), mult = abilityMultOf(run), got = new Map();
-      if (!qs.length || !heirs.length) continue;
-      m.n++;
-      for (const q of qs) {
-        const can = heirs.filter(v => !gainWhy(v.type, v.quirks, q, mult)).sort((a, b) => (got.get(a) || 0) - (got.get(b) || 0));
-        if (!can.length) continue;
-        const v = can[0];
-        v.quirks.push(q);
-        got.set(v, (got.get(v) || 0) + 1);
-        summary.quirks.push({ name: roleName(v), type: v.type, quirk: q, by: 'blackTestament' });
+    // The Oilcloth Will (the relic audit's rework): every soldier of yours that fell in a won fight teaches one of its
+    // abilities, a copy each (drawn of those a standing soldier can take), to the standing soldier that has learned
+    // least from it so far. The fallen keeps its own.
+    if (fx.blackTestament) {
+      const heirs = standing.slice(), mult = abilityMultOf(run), got = new Map();
+      for (const u of fallen) {
+        const qs = ordinaryOf(run, u).filter(q => heirs.some(v => v !== u && !gainWhy(v.type, v.quirks, q, mult)));
+        for (let i = 0; i < fx.blackTestament && qs.length; i++) {
+          const q = qs.splice(Math.floor(rand(run) * qs.length), 1)[0];
+          const can = heirs.filter(v => v !== u && !gainWhy(v.type, v.quirks, q, mult)).sort((a, b) => (got.get(a) || 0) - (got.get(b) || 0));
+          if (!can.length) continue;
+          const v = can[0];
+          v.quirks.push(q);
+          got.set(v, (got.get(v) || 0) + 1);
+          summary.quirks.push({ name: roleName(v), type: v.type, quirk: q, by: 'blackTestament' });
+        }
       }
     }
     // The Broken Colour-Staff (the Grand Army, batch I1): the first veteran (five kills or more) down as a won fight ends,
@@ -5488,11 +5489,11 @@
       // The Fence's Daybook (the Burglars' page): 10 silver more a copy.
       const daybook = 10 * loreCount(run, 'fencesDaybook');
       if (daybook) summary.daybook = daybook;
-      summary.silver = total + flawless + hunt + credit + edge + daybook + (summary.muster || 0) + (g.memo.player?.catalogBattle?.silver || 0) + (g.memo.player?.cutpurse || 0);
+      summary.silver = total + flawless + hunt + credit + edge + daybook + (summary.muster || 0) + (g.memo.player?.haleReward || 0) + (g.memo.player?.cutpurse || 0);
       // Paid as one purse, part by part, so the end card's reckoning can name each (its sum is summary.silver).
       for (const [src, n] of [['win', base], ['silverPerWin', perWin], ['pact:hungryShelf', shelf], ['perfectExpedition', flawless], ['grandHunt', hunt],
         ['victoryCredit', credit], ['edgeOfMadness', edge], ['lore:fencesDaybook', daybook], ['musterRoll', summary.muster || 0],
-        ['catalogBattle', g.memo.player?.catalogBattle?.silver || 0], ['cutpurse', g.memo.player?.cutpurse || 0]]) if (n) silver(run, n, src);
+        ['investigatorsReward', g.memo.player?.haleReward || 0], ['cutpurse', g.memo.player?.cutpurse || 0]]) if (n) silver(run, n, src);
       // A master's fall gives back C.SANITY.bossWin, or bossSleep when it is destroyed before its wake fired (docs/SANITY.md
       // 6.4); a master with no wake gives bossWin. The roll call (5.2) and Laudanum, which pays only on a roll call, below.
       let heal = f.kind === 'boss' ? (f.wake && !g.awake ? C.SANITY.bossSleep : C.SANITY.bossWin) : 0;

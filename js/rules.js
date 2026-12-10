@@ -587,21 +587,22 @@
     defineRule({ id: 'mason', quirk: 'mason' });
     defineRule({ id: 'bodyguard', quirk: 'bodyguard', seen: 'all' });
 
-    // Captured Orders: when your piece wins an attack on a horror that has a rank, you learn for
-    // each hidden horror beside the square it fell on whether it outranks it. A trap's kill, a draw-back, a tie
-    // or a piece that takes its killer with it (both fall) does not fire it.
+    // Captured Orders (the relic audit's rework, the Last Telegram merged in): when a horror falls to your attack, or a
+    // piece of yours falls to theirs, you learn for each hidden horror beside the square whether it outranks the piece
+    // that fell. A trap's kill, a draw-back, a tie or a piece that takes its killer with it (both fall) does not fire it.
     defineRule({
-      id: 'capturedOrders', seen: 'all',
+      id: 'capturedOrders', seen: 'all', each: 'piece',
       on: {
         killed(s, ctx, side, fx) {
           const p = ctx.piece, k = ctx.killer;
-          if (p.owner === side || !k || k.owner !== side || !ctx.attacked || ctx.result !== 'attacker') return;
-          if (!INFO[p.type].mover) return;
+          if (!k || !ctx.attacked || ctx.result !== 'attacker' || !INFO[p.type].mover || !INFO[k.type].mover) return;
+          const own = p.owner === side;
+          if (own ? k.owner === side : k.owner !== side) return;
           const at = lineAbove(INFO[p.type].rank);
           if (at == null) return;
-          const rad = radiusOf(s, side, 'capturedOrders'), list = hiddenWithin(s, p.owner, p.r, p.c, rad, [p.id]);
+          const rad = radiusOf(s, side, 'capturedOrders'), list = hiddenWithin(s, opponent(side), p.r, p.c, rad, [p.id, k.id]);
           if (!list.length) return;
-          return compare(s, side, list, at, p, fx, rad > 1 ? { radius: rad } : null);
+          return compare(s, side, list, at, p, fx, Object.assign(own ? { own: true } : {}, rad > 1 ? { radius: rad } : null));
         },
       },
     });
@@ -609,53 +610,30 @@
 
     /* ---------- The tools (docs/ROGUELIKE.md 5: Prodding Rod, Soft Shoes, the Netmender’s Pincers) ---------- */
 
-    // Soft Shoes: the holder's 1s may move two squares in a straight line across an empty square (and attack at the
-    // end, as every two-square step does). Public: Deduce reads Engine.farTypes, so a two-square move by the
-    // holder's side marks "a runner or a 1", and a longer one still marks a runner.
-    // With n copies a 1 steps up to 1 + n squares (docs/STACKING.md 8.1); the board's edge bounds it.
-    defineRule({ id: 'softShoes', seen: 'all', moves: { span: m => 1 + Math.min(7, Engine.copies(m, 'softShoes')), types: Engine.TYPES.filter(t => INFO[t].mover && INFO[t].rank === 1) } });
+    // Soft Shoes (the relic audit's rework): the holder's 1s move as runners do, any distance in a straight line across
+    // empty squares, and attack at the end. Public: Deduce reads Engine.farTypes, so a run by the holder's side marks
+    // "a runner or a 1". One copy does all it can (a runner's reach).
+    defineRule({ id: 'softShoes', seen: 'all', moves: { span: 99, types: Engine.TYPES.filter(t => INFO[t].mover && INFO[t].rank === 1) } });
 
-    // The Netmender’s Pincers: the holder's attacking piece wins a tied fight if another of its pieces stands on the square just
-    // beyond the defender, in the line of the attack (a run or a tunnel gives the same line). Positions are public,
-    // so the odds on screen, the AI and the bot count it (Engine.fightOpts); the tie is named 'pincer'.
-    /* The anvil: walking on from the defender along the line of the attack, up to n squares (n the copies held,
-     * docs/STACKING.md 8.1), the first piece met, if it is a friend; the board's edge, a lake or any other piece ends the
-     * line. `skip` names squares' pieces to walk through (the attacker's own, when it is asked about elsewhere; one
-     * taken off the board). One copy looks at the square just beyond, as ever. */
-    function anvilWalk(s, owner, at, foeAt, n, skip) {
-      const dr = Math.sign(foeAt[0] - at[0]), dc = Math.sign(foeAt[1] - at[1]);
-      if ((dr !== 0) === (dc !== 0)) return null;   // not in a straight line (or the same square)
-      let r = foeAt[0], c = foeAt[1];
-      for (let k = 0; k < n; k++) {
-        r += dr; c += dc;
-        if (!Engine.inBounds(s, r, c) || Engine.isLake(s, r, c)) return null;
-        const f = Engine.pieceAt(s, r, c);
-        if (!f || skip.indexOf(f.id) >= 0) continue;
-        return f.alive && f.owner === owner ? f : null;
+    // The Netmender’s Pincers (the relic audit's rework): a horror with two or more of the holder's pieces beside it
+    // fights two ranks lower (two more a copy); the rank is in the fight's growth (Engine.fightOpts), so the odds on
+    // screen, the AI and the bot count it. The rule is positional so that the horrors' search builds every fight whole
+    // (Engine.posRulesHeld) while it is held: the rank reads the squares beside, never one piece alone.
+    defineRule({ id: 'pincer', seen: 'all', positional: () => null });
+    /* The audit's new relics (docs/RELIC_AUDIT.md, phase 5c). The Iron Shutters fire as a horror attacks (js/engine.js,
+     * the attack); the rest are read where they act: the Field Service Pocket Book (js/grants.js asTwo, js/revisions.js
+     * bankOf), the Third Bell (js/combat.js goAgain), the Brevet Ribbon (Engine.rankNamed), the Echoing Order-Book
+     * (js/grants.js grantBlocked), the Champion's Spurs (js/combat.js coordLimit), the Steel Gorget (js/engine.js decide). */
+    defineRule({ id: 'ironShutters', seen: 'all' });
+    /* How many of the other side's pieces stand beside p (at its square, or `at`): the Pincers bite at two. */
+    Engine.pinnedBy = (s, p, at) => {
+      const [r, c] = at || [p.r, p.c];
+      let k = 0;
+      for (const [dr, dc] of Engine.DIRS) {
+        const q = Engine.inBounds(s, r + dr, c + dc) && Engine.pieceAt(s, r + dr, c + dc);
+        if (q && q.alive && q.owner !== p.owner) k++;
       }
-      return null;
-    }
-    const pincerReach = (s, side) => Math.max(1, Math.min(7, Engine.copies(s.mods && s.mods[side], 'pincer')));
-    defineRule({
-      id: 'pincer', seen: 'all',
-      positional(s, ctx) {
-        if (!ctx.attacking || !ctx.foeAt) return null;
-        const f = anvilWalk(s, ctx.piece.owner, ctx.at, ctx.foeAt, pincerReach(s, ctx.piece.owner), [ctx.piece.id, ctx.foe, ctx.gone].filter(Boolean));
-        return f && f.id !== ctx.piece.id && f.id !== ctx.foe && f.id !== ctx.gone ? 'steady' : null;
-      },
-    });
-    Engine.pincerAnvil = (s, att, def) => {
-      // The friend that makes the anvil for att attacking def, or null (for the screen: which piece to light).
-      const f = anvilWalk(s, att.owner, [att.r, att.c], [def.r, def.c], pincerReach(s, att.owner), [att.id, def.id]);
-      return f && f.id !== att.id ? f : null;
-    };
-    // Whether att attacking def wins a tie against a defender of type t by the Netmender’s Pincers (for the attack card's note): the
-    // same pipeline as the fight, on the same options, so a defender that wins ties too (formation, tiesWin, a
-    // captain's or warlord's Steady) leaves it a tie in both. s may be a view; positions and mods are public.
-    Engine.pincerWins = (s, att, def, t) => {
-      if (!INFO[t] || !INFO[t].mover || INFO[t].rank !== INFO[att.type].rank) return false;
-      const x = Engine.explain(att.type, t, Engine.fightOpts(s, att.id, def.id, { defType: t }));
-      return x.result === 'attacker' && x.by.indexOf('pincer') >= 0;
+      return k;
     };
 
     // Prodding Rod: instead of moving, the holder's 3 (or a piece with Forgery-sense) prods one hidden enemy piece
@@ -808,7 +786,6 @@
     // that cannot move would tell the other side which hidden pieces are traps. Kept in s.memo (public): { among, on }, live on the holder's turn whose
     // count of finished turns is `on`. After the avenger's first move that turn the second is armed (the arm guard
     // grants it only with a legal move); the chance lapses at the end of that turn.
-    const OFFICER = t => INFO[t].mover && INFO[t].rank >= 5;
     const vengeanceOf = (s, side) => (s.memo && s.memo[side] && s.memo[side].vengeance) || null;
     const liveTurn = (s, side) => ((s.moves && s.moves[side]) || 0) + (s.turn === side ? 1 : 0);
     // Whether Take Up the Sword arms an extra move after this move (afterMove's ctx): 'chain' for the next link of a counted
@@ -834,7 +811,7 @@
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
           // A fall with no killer (the Drowning Vault's sea, Seen Is Spent's toll) has no one to avenge.
-          if (p.owner !== side || !OFFICER(p.type) || s.phase !== 'battle' || (!ctx.killer && (ctx.cause === 'drown' || ctx.cause === 'spent'))) return;
+          if (p.owner !== side || !(INFO[p.type] && INFO[p.type].mover && Engine.rankNamed(s, side, INFO[p.type].rank, 5, 7)) || s.phase !== 'battle' || (!ctx.killer && (ctx.cause === 'drown' || ctx.cause === 'spent'))) return;
           const ids = [];
           for (const [dr, dc] of Engine.DIRS) {
             const q = Engine.pieceAt(s, p.r + dr, p.c + dc);
@@ -1948,7 +1925,7 @@
     });
     const catalogBattle = (s, side) => s.memo[side]?.catalogBattle || {};
     const catalogMods = ['lastWill', 'martyrsTestament', 'huntingLedger', 'familiarFace',
-      'investigatorsReward', 'bloodOnBayonet', 'neverRelent', 'rollingAdvance', 'generalsWhistle', 'theOpening'];
+      'bloodOnBayonet', 'neverRelent', 'rollingAdvance', 'generalsWhistle', 'theOpening'];
     const nearestMover = (s, side, p) => {
       const distance = q => Math.abs(q.r - p.r) + Math.abs(q.c - p.c);
       return s.pieces.filter(q => q.alive && !q.piled && q.owner === side && INFO[q.type].mover)
@@ -1973,9 +1950,6 @@
           if (m.huntingLedger && ctx.defWasRevealed) after.hunted = { ...before.hunted, [d.id]: true };
           if (m.familiarFace && ctx.defWasRevealed && INFO[d.type].rank === before.familiar) after.familiar = null;
           if (m.familiarFace && didWin && INFO[d.type].mover) after.familiar = INFO[d.type].rank;
-          if (m.investigatorsReward && didWin && ctx.defWasRevealed) {
-            after.silver = (before.silver || 0) + 10 * Engine.copies(m, 'investigatorsReward');
-          }
           // Each soldier's own bonus (fixed: a single ledger let another soldier's attack wipe it).
           if (m.bloodOnBayonet) { after.bayonets = Object.assign({}, before.bayonets); if (didWin) after.bayonets[a.id] = s.turnCount; else delete after.bayonets[a.id]; delete after.bayonet; }
           // The flagged Whistle (js/revisions.js) gives its order after the move and returns the Forward! there too.
@@ -2029,6 +2003,23 @@
             }
           }
           return entries;
+        },
+      },
+    });
+    /* Inspector Hale's Reward (the relic audit, docs/RELIC_AUDIT.md): each horror the side destroys, by any means (an
+     * attack won, a horror that attacks and falls, a trap, a rule), pays 5 silver a copy, 10 if it was revealed before
+     * it fell; the run pays it as the fight is won (g.memo.player.haleReward). Their book is no horror. */
+    defineRule({
+      id: 'investigatorsReward', seen: 'owner', each: 'piece',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece, killer = ctx.killer;
+          if (s.phase !== 'battle' || !p || p.owner === side || p.type === 'banner' || ctx.cause === 'hymn') return;
+          if (killer && killer.owner !== side) return;
+          const was = ctx.wasRevealed == null ? !!p.revealed : !!ctx.wasRevealed;
+          const silver = (was ? 10 : 5) * Engine.copies(s.mods[side], 'investigatorsReward');
+          fx.memo(side, 'haleReward', ((s.memo[side] && s.memo[side].haleReward) || 0) + silver);
+          return { ids: [p.id], data: { silver, revealed: was } };
         },
       },
     });
@@ -3196,15 +3187,22 @@
 
     // Drowned (a tide-mark): it starts every fight revealed, and once a fight for each copy, as it falls, it rises
     // again, face down, on its side's back row (mods.drowned: the Order; the memo keeps which have risen, public).
+    /* A reserve called in: the first source that has a use left and a reserve that fits sends it. The Post's Reserve Roll
+     * (the relic audit's rework, `every`) has no limit a fight: each fall sends a reserve a copy. */
     function callReserve(s, side, fx, sources, column) {
       if (side !== 'player' || !s.reserveRoster?.length) return;
       if (!Engine.backSquareNear(s, side, 0, column)) return;
       const used = s.memo[side]?.reservePayoff || {};
-      for (const [id, fits] of sources) {
-        if ((used[id] || 0) >= Engine.copies(s.mods[side], id)) continue;
-        const recruit = s.reserveRoster.find(u => fits(INFO[u.type].rank) && !s.pieces.some(p => p.unit === u.unit));
-        if (!recruit) continue;
-        fx.enter(side, recruit, { reserveSource: id, column });
+      for (const [id, fits, every] of sources) {
+        const k = Engine.copies(s.mods[side], id);
+        if (!k || (!every && (used[id] || 0) >= k)) continue;
+        const sent = [];
+        for (const u of s.reserveRoster) {
+          if (sent.length >= (every ? k : 1)) break;
+          if (fits(INFO[u.type].rank) && !s.pieces.some(p => p.unit === u.unit) && sent.indexOf(u) < 0) sent.push(u);
+        }
+        if (!sent.length) continue;
+        for (const recruit of sent) fx.enter(side, recruit, { reserveSource: id, column });
         return;
       }
     }
@@ -3219,7 +3217,7 @@
           const sources = [
             ['emergencyCommission', rank => INFO[p.type].rank >= 4 && rank >= 4],
             ['secondLine', rank => rank <= 2],
-            ['reserveBattalion', () => true],
+            ['reserveBattalion', () => true, true],
           ];
           return callReserve(s, side, fx, sources, p.c);
         },

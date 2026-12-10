@@ -82,9 +82,16 @@
     }
     /* Go again, from a rule's effects (fx): the record under coord, or one more move in the classic rules. Returns the
      * entry the rule reports ({ data: { kind: 'again', src } }), or null when the side may not go again now. */
+    const BELL_PAIRS = 64;
     function goAgain(s, side, src, fx) {
       if (!againOpen(s, side)) return null;
-      if (on(s, side, 'coord')) fx.memo(side, 'again', againNext(s, side, src));
+      if (on(s, side, 'coord')) {
+        // The Third Bell (phase 5c): each copy adds another pair to the go again (its own source, so no price is paid
+        // twice), at most BELL_PAIRS of them: more than a turn could take.
+        const a = againNext(s, side, src), bells = Math.min(BELL_PAIRS, Engine.copies(s.mods && s.mods[side], 'thirdBell'));
+        for (let i = 0; i < bells; i++) { a.n++; a.srcs.push('thirdBell'); }
+        fx.memo(side, 'again', a);
+      }
       else fx.arm(side, { src, type: 'tactical', optional: true, standDown: true, again: true });
       return { data: { kind: 'again', src } };
     }
@@ -111,7 +118,15 @@
       const acts = coordActs(s, side);
       if (acts.length % 2 !== 1 || acts.length >= coordAllowance(s, side)) return null;
       const a = acts[acts.length - 1];
-      return { not: a.ids.slice(), attack: !a.tactical, cls: a.tactical ? 'maneuver' : 'tactical' };
+      const spurs = Engine.copies(s.mods && s.mods[side], 'championsSpurs'), top = spurs ? spurred(s, side, spurs) : null;
+      return { not: top ? a.ids.filter(id => !top.has(id)) : a.ids.slice(), attack: !a.tactical, cls: a.tactical ? 'maneuver' : 'tactical' };
+    }
+    /* The Champion's Spurs (phase 5c): the pieces of the side's highest rank may take both actions of a pair; each copy
+     * takes the next rank down too (two copies: the 7s and the 6s, or the highest two ranks the side has left). */
+    function spurred(s, side, n) {
+      const ranks = [...new Set(s.pieces.filter(p => p.alive && p.owner === side && p.r >= 0 && INFO[p.type] && INFO[p.type].mover)
+        .map(p => INFO[p.type].rank))].sort((a, b) => b - a).slice(0, n);
+      return new Set(s.pieces.filter(p => p.alive && p.owner === side && p.r >= 0 && INFO[p.type] && INFO[p.type].mover && ranks.indexOf(INFO[p.type].rank) >= 0).map(p => p.id));
     }
     // Filter one piece's moves by the baseline (the engine calls this from movesFor and legalMoves). An armed extra
     // move is the extra's own business: the baseline does not touch it.
@@ -869,7 +884,7 @@
       // The objectives (the victory conditions a fight may be dealt), and what the screen and the horrors read of them.
       OBJECTIVES: ['breach', 'rout'],
       coordActs, coordLimit, coordFilter, coordRecord, coordContinues, coordAllowsAction, queueExtra, popQueue,
-      coordAllowance, againOf, againCount, againOpen, againNext, goAgain, againBegun, coordRound,
+      coordAllowance, againOf, againCount, againOpen, againNext, goAgain, againBegun, coordRound, spurred,
       PRESSURE, manuscriptSquare,
       breachRow, breachers, breachStanding, routCount, routLine, kennelWaiting,
     });

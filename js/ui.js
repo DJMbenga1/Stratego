@@ -7736,16 +7736,11 @@
       const r = Engine.outcome(sel.type, t, oddsOpts(sel, q));
       return r === 'attacker' || r === 'capture' ? ['wins', 'good'] : r === 'defender' ? [back ? 'draws back' : 'loses', back ? 'amb' : 'bad'] : r === 'held' ? ['is stitched: nothing falls', 'amb'] : [backTie ? 'draws back' : 'both fall', 'amb'];
     };
-    // The Netmender’s Pincers’ note, only where a tie could happen (q known to be of sel's rank, or one of its candidates) and only
-    // where the engine gives that tie to you by the Netmender’s Pincers: a horror that wins ties too (a doctrine's Steady) leaves
-    // it a tie, and both fall. Read from the same fight options as the odds below, so the two never disagree.
-    const ties = t => INFO[t] && INFO[t].mover && INFO[t].rank === INFO[sel.type].rank;
-    const tying = !g.mods.player.pincer ? [] : q.revealed ? [q.type].filter(ties) : b ? b.cands.filter(ties) : [];
-    const v = tying.length ? Engine.viewFor(g, 'player') : null;
-    const won = tying.filter(t => Engine.pincerWins(v, Engine.byId(v, sel.id), Engine.byId(v, q.id), t));
-    const anvil = won.length && Engine.pincerAnvil(g, sel, q);
+    // The Netmender’s Pincers’ note: two or more of yours beside the horror as your piece strikes (the striker counts
+    // if it stands beside), so the horror fights two ranks lower. The odds below read the same fight.
+    const pins = g.mods.player.pincer ? Engine.pinnedBy(g, q) : 0;
     const head = `<div class="tip-sub">If your ${esc(nm('player', sel.type))} attacks</div>` +
-      (anvil ? `<p class="rnote"><b class="good">the Netmender’s Pincers:</b> your ${esc(nm('player', anvil.type))} stands just beyond it, so a tie is yours${won.length < tying.length ? ' unless the horror wins ties too' : ''}.</p>` : '');
+      (g.mods.player.pincer && pins >= 2 ? `<p class="rnote"><b class="good">the Netmender’s Pincers:</b> ${pins} of yours beside it, so it fights ${2 * Engine.copies(g.mods.player, 'pincer')} ranks lower.</p>` : '');
     if (q.revealed) { const [w, c] = word(q.type); return `${head}<p>It <b class="${c}">${w}</b>.</p>`; }
     const mode = deduceMode();
     if (!b || mode === 'off') return '';

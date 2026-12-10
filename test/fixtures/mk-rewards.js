@@ -26,6 +26,10 @@
  * Taken again for the relic audit's part 5b (10 Dec 2026, docs/ENGINE_REWORK.md section 9.7): 145 relics were retired or
  * merged and the rest changed rarities, so they left the classic pools and every case draws differently; with the 286
  * put back as they were, in their old order, every case matched the record before exactly.
+ * Taken again for the relic audit's part 5c (10 Dec 2026): seven new relics joined the pools, the last three commons
+ * moved up (Soft Shoes and the Pincers to uncommon, the Dissection Notebook to rare), and Hale's Reward, the Notebook and
+ * the Ordered Mind changed their tags (the Reward its floor); with all of it put back as it was every case matched the
+ * record before exactly.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-rewards.js  */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');

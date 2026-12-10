@@ -244,24 +244,24 @@ test('Prodding Rod x2: the 3 prods the first piece in a line up to two squares o
   assert.deepEqual(Engine.ACTIONS.prod.targets(Engine.viewFor(s, 'player'), 'player'), [], 'a friend between ends the line');
 });
 
-test('Soft Shoes x2: a 1 moves up to three squares in a line, and Deduce reads "a runner or a 1" up to three', () => {
-  both([['assassin', 7, 0], ['banner', 7, 7]], [['banner', 0, 7]], { player: { softShoes: 2 } }, (s, me, them, P) => {
+test('Soft Shoes x2: more copies add nothing: the 1s run as runners do, and Deduce reads "a runner or a 1" at any length', () => {
+  for (const n of [1, 2]) both([['assassin', 7, 0], ['banner', 7, 7]], [['banner', 0, 7]], { player: { softShoes: n } }, (s, me, them, P) => {
     const ms = Engine.movesFor(s, byId(s, P + '0'));
-    assert.equal(Math.max(...ms.map(m => Math.abs(m.r - byId(s, P + '0').r))), 3);
-    assert.equal(Engine.farTypes(s.mods[me]).assassin, 3);
+    assert.equal(Math.max(...ms.map(m => Math.abs(m.r - byId(s, P + '0').r))), 7, n + ' copies: the whole column');
+    assert.ok(Engine.farTypes(s.mods[me]).assassin >= 7);
   });
 });
 
-test('The Netmender’s Pincers x2: the anvil may stand two squares beyond the horror with nothing between; a piece between ends the line', () => {
-  both([['major', 6, 0], ['runner', 3, 0], ['banner', 7, 7]], [['major', 5, 0], ['banner', 0, 7]], { player: { pincer: 2 } }, (s, me, them, P, E) => {
+test('The Netmender’s Pincers x2: a horror with two or more of your pieces beside it fights four ranks lower; with one beside it, as ever', () => {
+  both([['major', 6, 1], ['runner', 5, 0], ['banner', 7, 7]], [['captain', 5, 1], ['banner', 0, 7]], { player: { pincer: 2 } }, (s, me, them, P, E) => {
     const att = byId(s, P + '0'), def = byId(s, E + '0');
-    assert.equal(Engine.explain(att.type, def.type, Engine.fightOpts(s, att, def)).result, 'attacker');
-    assert.equal(Engine.pincerAnvil(s, att, def).id, P + '1');
+    assert.equal(Engine.pinnedBy(s, def), 2);
+    assert.equal(Engine.explain(att.type, def.type, Engine.fightOpts(s, att, def)).result, 'attacker', 'the 6 fights as a 2');
   });
-  const s = hand([['major', 6, 0], ['runner', 3, 0], ['banner', 7, 7]], [['major', 5, 0], ['seer', 4, 0], ['banner', 0, 7]], { player: { pincer: 3 } });
-  assert.equal(Engine.explain('major', 'major', Engine.fightOpts(s, 'p0', 'e0')).result, 'both', 'a horror between');
-  const one = hand([['major', 6, 0], ['runner', 3, 0], ['banner', 7, 7]], [['major', 5, 0], ['banner', 0, 7]], { player: { pincer: 1 } });
-  assert.equal(Engine.explain('major', 'major', Engine.fightOpts(one, 'p0', 'e0')).result, 'both', 'one copy: the square just beyond only');
+  const one = hand([['major', 6, 1], ['runner', 5, 0], ['banner', 7, 7]], [['captain', 5, 1], ['banner', 0, 7]], { player: { pincer: 1 } });
+  assert.equal(Engine.explain('major', 'captain', Engine.fightOpts(one, 'p0', 'e0')).result, 'both', 'one copy: the 6 fights as a 4');
+  const alone = hand([['major', 6, 1], ['banner', 7, 7]], [['captain', 5, 1], ['banner', 0, 7]], { player: { pincer: 3 } });
+  assert.equal(Engine.explain('major', 'captain', Engine.fightOpts(alone, 'p0', 'e0')).result, 'defender', 'the attacker alone beside it: no pincer');
 });
 
 test('The Quarrymen’s Dynamite x2: a 1 striking first destroys a 5 as well; Ironclad holds against its strike at any count', () => {

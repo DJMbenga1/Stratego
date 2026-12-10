@@ -30,7 +30,9 @@ test('every verdict is in the game: kept and reworked relics stay, retired ones 
     assert.equal(C.RETIRED_RELICS[id], undefined, id);
   }
   // Every relic has a verdict, and each that left keeps its record as the audit found it.
-  for (const id of Object.keys(C.RELICS)) assert.ok(A[id], id + ' has a verdict');
+  // The new relics of section 9.4 (Lab.NEW) are in the game too (phase 5c), each with the rarity the audit gave it.
+  for (const id of Object.keys(C.RELICS)) assert.ok(A[id] || Lab.NEW[id], id + ' has a verdict');
+  for (const [id, n] of Object.entries(Lab.NEW)) assert.equal(C.RELICS[id] && C.RELICS[id].rarity, n.rarity, id + ' is in the game');
   for (const id of [...verdict('retire'), ...verdict('merge')]) assert.ok(Lab.BEFORE[id] && Lab.BEFORE[id].name, id + ' recorded');
   assert.equal(Object.keys(C.RELIC_MERGES).length, verdict('merge').length);
 });

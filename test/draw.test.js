@@ -36,7 +36,8 @@ const near = (got, want, tol, what) => assert.ok(Math.abs(got - want) <= tol, `$
 /* ---------- The tables ---------- */
 test('the rarity odds follow the plan’s table for each source and floor (seeded, with stubs filling every tier)', () => {
   // Enough of every tier that no draw falls through; the legendary weight is the table's.
-  withStubs(Object.assign(stubs(12, 'rare'), stubs(12, 'legendary'), stubs(8, 'uncommon')), () => {
+  // Common stubs too: since the relic audit no relic is common (the classic tables still weigh the tier).
+  withStubs(Object.assign(stubs(12, 'common'), stubs(12, 'rare'), stubs(12, 'legendary'), stubs(8, 'uncommon')), () => {
     // The classic rules: C.RELIC_ODDS by source.
     for (const [source, act] of [['lane', 1], ['lane', 3], ['lane', 5], ['elite', 1], ['elite', 2], ['elite', 4], ['elite', 6]]) {
       const N = 1500, c = count(N, s => rarity(Run.relicDraw(fresh(s * 13 + act, 'grandarmy', act, CLASSIC), source)));
@@ -283,7 +284,8 @@ test('the find screen comes before the spoils: keep one, or leave both; a save o
 });
 
 test('events: one common, never a Standing Order, never a provision; 40 silver when nothing is left', () => {
-  withStubs({ __order_c: { rarity: 'common', order: true } }, () => {
+  // Common stubs: since the relic audit no relic is common, so an event's common is the next rarity up (below).
+  withStubs(Object.assign({ __order_c: { rarity: 'common', order: true } }, stubs(6, 'common')), () => {
     for (let s = 1; s <= 200; s++) {
       const run = fresh(s, 'grandarmy', 1 + s % 6);
       const id = Run.giveRandomRelic(run, 'common');
@@ -291,6 +293,7 @@ test('events: one common, never a Standing Order, never a provision; 40 silver w
       assert.ok(!C.RELICS[id].order);
     }
   });
+  for (let s = 1; s <= 40; s++) assert.equal(rarity(Run.giveRandomRelic(fresh(s, 'grandarmy', 1 + s % 6), 'common')), 'uncommon', 'no commons: an uncommon');
   // Stacking: a held common may come again, so holding every relic still gives one.
   const all = fresh(3, 'grandarmy', 1);
   all.relics = all.relics.concat(Run.relicPool(all));
@@ -307,7 +310,7 @@ test('events: one common, never a Standing Order, never a provision; 40 silver w
 test('the trader: two commons and one uncommon or rare (rare 30%, 40% on Floors V-VI), never legendary', () => {
   // The classic trader. The base game's is the Antiquary (five or six relics by the ordinary table, at most one
   // legendary): test/reward-economy.test.js.
-  withStubs(Object.assign(stubs(2, 'legendary'), stubs(10, 'rare')), () => {
+  withStubs(Object.assign(stubs(6, 'common'), stubs(2, 'legendary'), stubs(10, 'rare')), () => {
     for (const [act, p] of [[1, 0.3], [5, 0.4]]) {
       let rares = 0;
       for (let s = 1; s <= 600; s++) {

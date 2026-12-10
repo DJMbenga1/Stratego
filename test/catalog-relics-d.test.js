@@ -96,13 +96,15 @@ test('The Miskatonic Handbell: each trap’s first kill shows the nearest hidden
   assert.equal(Engine.byId(s, 'e5').revealed, false);
 });
 
-test('The Eye-Struck Penny and the Dissection Notebook: every third horror identified, counted once each', () => {
+test('The Eye-Struck Penny every third horror identified, the Dissection Notebook every one, counted once each', () => {
   const s = field({ allSeeingCoin: 1, notesDissection: 2 });
   let ev = identify(s, ['e2', 'e3']);
   assert.equal(fired(ev, 'allSeeingCoin').length, 0);
+  // The Notebook (the audit's rework): 1 sanity a copy for each horror identified, as it is.
+  assert.deepEqual(fired(ev, 'notesDissection').map(e => e.data.sanity), [4], 'two identified, two copies: 4 sanity');
   ev = identify(s, ['e4']);
   assert.deepEqual(fired(ev, 'allSeeingCoin').map(e => e.data.silver), [6]);
-  assert.deepEqual(fired(ev, 'notesDissection').map(e => e.data.sanity), [6], 'two copies: 6 sanity');
+  assert.deepEqual(fired(ev, 'notesDissection').map(e => e.data.sanity), [2], 'two copies: 2 sanity');
   // Hidden and shown again: counted once.
   Object.assign(Engine.byId(s, 'e4'), { revealed: false, seen: null });
   assert.equal(fired(identify(s, ['e4']), 'allSeeingCoin').length, 0);
@@ -114,6 +116,23 @@ test('The Eye-Struck Penny and the Dissection Notebook: every third horror ident
   const t = field({ allSeeingCoin: 1 });
   for (const id of ['e2', 'e3', 'e4']) Object.assign(Engine.byId(t, id), { revealed: true, seen: 'start' });
   assert.equal(fired(mine(t, 'p0', 4, 0), 'allSeeingCoin').length, 0);
+});
+
+test('The Dissection Notebook: a horror destroyed restores 1 sanity a copy, and 1 more as it is identified; your fall restores nothing', () => {
+  // A hidden runner destroyed by your attack: destroyed (1) and identified in the clash (1).
+  const s = hand([['major', 2, 2], ['banner', 5, 5]], [['runner', 1, 2, hidden], ['seer', 0, 3, hidden], ['banner', 0, 0, hidden]], { player: { notesDissection: 1 } });
+  const ev = mine(s, 'p0', 1, 2);
+  assert.equal(ev.attack.result, 'attacker');
+  const got = fired(ev, 'notesDissection');
+  assert.deepEqual(got.map(e => e.data.sanity).sort(), [1, 1]);
+  assert.equal(got.filter(e => e.data.destroyed).length, 1);
+  assert.equal(got.filter(e => e.data.identified).length, 1);
+  // A horror that attacks and wins: nothing for your fall (the horror is identified: 1).
+  const t = hand([['runner', 2, 2], ['banner', 5, 5]], [['major', 1, 2, hidden], ['banner', 0, 0, hidden]], { player: { notesDissection: 1 } });
+  t.turn = 'enemy';
+  const e2 = go(t, 'e0', 2, 2);
+  assert.equal(e2.attack.result, 'attacker');
+  assert.deepEqual(fired(e2, 'notesDissection').map(e => e.data), [{ sanity: 1, identified: 1 }]);
 });
 
 test('The Eye-Struck Penny stops at 18 silver a fight a copy', () => {

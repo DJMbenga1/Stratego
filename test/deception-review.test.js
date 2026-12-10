@@ -205,6 +205,8 @@ test('the README counts the relics truly: the totals match the content', () => {
   for (const r of R) by[r.rarity] = (by[r.rarity] || 0) + 1;
   const cards = (by.common || 0) + (by.uncommon || 0) + (by.rare || 0) + (by.legendary || 0);
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
-  const line = `${R.length} relics in Wrenhaven's world: the Plaster Mask you start with (disguises), ${cards} rules dealt as cards (${by.common} common, ${by.uncommon} uncommon, ${by.rare} rare and ${by.legendary} legendary`;
+  // A rarity none holds is not named (the relic audit left no common relic: docs/RELIC_AUDIT.md).
+  const parts = ['common', 'uncommon', 'rare', 'legendary'].filter(r => by[r]).map(r => `${by[r]} ${r}`);
+  const line = `${R.length} relics in Wrenhaven's world: the Plaster Mask you start with (disguises), ${cards} rules dealt as cards (${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
   assert.ok(readme.includes(line), line);
 });

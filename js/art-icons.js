@@ -3204,6 +3204,21 @@
     r_unquiet_champion: ["................", "..aa............", ".akka...........", ".akkka..........", "..akkka.........", "...adeda........", "....akkka.......", ".....akkka......", "......adeda.....", ".......akkka....", "........akkka...", ".........adeda..", "..........akkka.", "...........akka.", "............aa..", "................"],
     // The Spirit Trumpet (the Probe made a relic, 9 Dec 2026): a tin seance cone, brass-banded, whispering.
     r_spirit_trumpet: ["..n..........n..", ".n.n...aa...n.n.", "....n.aiga.n....", "......aiga......", ".....aihhga.....", ".....aihhga.....", "....adeddcda....", "....aihhhhga....", "...aihhhhhhga...", "...aihhhhhhga...", "..aiihhhhhhhga..", "..aihhhhhhhgga..", ".aiihhhhhhhhgga.", ".adeddddddddcda.", "..aaaaaaaaaaaa..", "................"],
+    // The audit's new relics (docs/RELIC_AUDIT.md, phase 5c of the engine rework).
+    // The Field Service Pocket Book: a slate-bound pocket book, its red ribbon out.
+    r_field_service_book: ["................", "...aaaaaaaaaa...", "..aghhhhhhhhga..", "..ahgggggggggaa.", "..ahgaaaaaaggafa", "..ahgaeeeeaggafa", "..ahgaaaaaaggafa", "..ahgggggggggafa", "..ahgggddggggafa", "..ahggdeedgggafa", "..ahgggddggggafa", "..ahgggggggggafa", "..agggggggggga.a", "...aaaaaakaaaa..", "........kka.....", ".........aa....."],
+    // The Third Bell: a brass bell struck III.
+    r_third_bell: ["................", ".......aa.......", "......adda......", ".....aeddca.....", "....aeddddca....", "....aeddddca....", "...aeddddddca...", "...aejdjdjdca...", "...aejdjdjdca...", "..aeddddddddca..", ".aedddddddddcca.", "aaaaaaaaaaaaaaaa", ".acccccccccccca.", "..aaaaaaaaaaaa..", "......acca......", ".......aa......."],
+    // The Brevet Ribbon: a red ribbon bar over a gilt chevron.
+    r_brevet_ribbon: ["................", "..aaaaaaaaaaaa..", "..akkdkkkkdkka..", "..akkdkkkkdkka..", "..ajjdjjjjdjja..", "..aaaaaaaaaaaa..", "................", ".......aa.......", "......aeda......", ".....aeddda.....", "....aedaadda....", "...aeda..adda...", "..aeda....adca..", "..aea......aca..", "..aa........aa..", "................"],
+    // The Echoing Order-Book: an open order-book, its words ringing out.
+    r_echoing_order_book: ["................", ".n............n.", "n.n..........n.n", ".n.n........n.n.", "..aaaaaa.aaaaaa.", ".afffffaaafffffa", ".afggggfafggggfa", ".afffffafafffffa", ".afgggffaffgggfa", ".afffffafafffffa", ".afggggfafggggfa", ".afffffafafffffa", ".aeeeeeaaaeeeeea", "..aaaaaacaaaaaa.", "........a.......", "................"],
+    // The Champion's Spurs: a steel spur, its rowel gilt.
+    r_champions_spurs: ["................", "................", "aa..............", "aiaa............", "aiiiaaaa........", ".ahiiiiiaaaaa...", "..ahhhhiiiiiaa..", "...aahhhhhhhia..", ".....aaaaaahha..", "..........aga...", "........a.aga.a.", ".........adeda..", "........adeeeda.", ".........adcda..", "........a.aaa.a.", "................"],
+    // The Steel Gorget: a crescent of polished steel at the throat.
+    r_steel_gorget: ["................", "................", "................", ".aaa........aaa.", ".aiia......aiha.", ".aiiiaaaaaaihha.", "..aiiiiiiiihhga.", "..aiiddiiiihhga.", "...aiiiiiihhga..", "...aahhhhhhgaa..", ".....aagggaa....", ".......aa.......", "................", "................", "................", "................"],
+    // The Iron Shutters: a barred window, its iron leaves thrown open.
+    r_iron_shutters: ["................", ".aaaaa....aaaaa.", ".ahhga....ahgga.", ".ahgga.aa.aggga.", ".ahgga.ae.aggga.", ".ahhgaaeeaahgga.", ".ahgga.ef.aggga.", ".ahgga.ee.aggga.", ".ahgga.ef.aggga.", ".ahhgaaeeaahgga.", ".ahgga.ef.aggga.", ".ahgga.ee.aggga.", ".ahgga.aa.aggga.", ".ahhga....ahgga.", ".aaaaa....aaaaa.", "................"],
   })) D[id] = { w: 16, h: 16, outline: contentPal.a, pal: contentPal, rows };
   // The accessions (docs/ACCESSIONS.md): the register's relics, in the content palette.
   for (const [id, rows] of Object.entries({

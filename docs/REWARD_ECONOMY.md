@@ -58,14 +58,16 @@ a screen or shelf. Pity counts a relic win's, the elite's and the master's cards
 
 | Floor | Ordinary: a relic win's choice, the Antiquary | Elite's choice | Master's choice, curio |
 | --- | --- | --- | --- |
-| I | 80 / 20 / 0 / 0 | 60 / 40 / 0 / 0 | 45 / 55 / 0 / 0 |
-| II | 65 / 30 / 5 / 0 | 45 / 45 / 10 / 0 | 30 / 60 / 10 / 0 |
-| III | 50 / 37 / 12 / 1 | 32 / 45 / 20 / 3 | 15 / 50 / 30 / 5 |
-| IV | 40 / 40 / 18 / 2 | 25 / 43 / 26 / 6 | 10 / 45 / 35 / 10 |
-| V | 30 / 42 / 24 / 4 | 17 / 39 / 35 / 9 | 5 / 35 / 45 / 15 |
-| VI | 20 / 42 / 32 / 6 | 10 / 34 / 41 / 15 | 0 / 25 / 50 / 25 (no master screen on Floor VI; the curio uses it) |
+| I | 0 / 100 / 0 / 0 | 0 / 100 / 0 / 0 | 0 / 100 / 0 / 0 |
+| II | 0 / 95 / 5 / 0 | 0 / 80 / 20 / 0 | 0 / 75 / 25 / 0 |
+| III | 0 / 87 / 12 / 1 | 0 / 72 / 25 / 3 | 0 / 60 / 33 / 7 |
+| IV | 0 / 80 / 18 / 2 | 0 / 64 / 30 / 6 | 0 / 50 / 38 / 12 |
+| V | 0 / 72 / 24 / 4 | 0 / 52 / 39 / 9 | 0 / 38 / 45 / 17 |
+| VI | 0 / 62 / 32 / 6 | 0 / 40 / 45 / 15 | 0 / 25 / 50 / 25 (no master screen on Floor VI; the curio uses it) |
 
-Common / uncommon / rare / legendary. These are per-draw weights, not the chance of a rarity on a whole screen; each is
+Common / uncommon / rare / legendary. Relics have no commons since the relic audit (docs/RELIC_AUDIT.md, 10 Dec 2026):
+each table's common weight went to the uncommons, and the elite's and the master's took a little more rare from Floor
+II so that they still lean higher than a relic win's (the legendary weights are as they were before). These are per-draw weights, not the chance of a rarity on a whole screen; each is
 weighed by its rarity's share (copies held fade a relic by a fifth, `C.STACK_FADE`, and a legendary by half again while
 another is held, `C.LEGEND_TAKEN`).
 
