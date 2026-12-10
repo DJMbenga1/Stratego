@@ -423,7 +423,7 @@
      * Was: the first friendly mover to enter a cleared trap's marked square fought higher on its next attack. Now it may
      * attack at once on entering (on your turn), or banks the attack (when it entered on the other side's). */
     revision('watchChalk', { relic: 'watchmans_chalk', name: 'Chalk Mark: the marked door',
-      text: 'When a horror clears one of your traps, its square is marked until another of your pieces falls. The first piece of yours to enter it gets a tactical action at once (kept for later, J, if it entered on the horrors’ turn). Each copy adds one.' });
+      text: 'When a horror attacks one of your traps, the square it attacked from is marked until another of your pieces falls. The first piece of yours to enter it gets a tactical action at once (kept for later, J, if it entered on the horrors’ turn). Each copy adds one.' });
     defineGrant('watchChalk', { type: 'strike', origin: 'tactic', what: 'the piece on the chalk mark' });
 
     /* ---------- 16. Read Them All ----------

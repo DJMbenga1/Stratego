@@ -144,3 +144,25 @@ test('Wrenhaven Countermarch takes the dead attacker’s square once and leaves 
   assert.equal(E.pieceAt(s,2,3).id,'p0');
   assert.equal(p(s,'p0').seatThefts,1);
 });
+
+test('Chalk Mark, the tactic: any horror’s attack on your trap marks the square it came from; the first of yours to enter it gets a tactical action', () => {
+  // The trap holds: the colonel falls, and the square it attacked from is marked.
+  const s = hand([['mine', 4, 3], ['major', 3, 2], ['banner', 6, 0]], [['colonel', 3, 3], ['banner', 0, 0], ['runner', 2, 3]], { watchChalk: 1, xf_watchChalk: 1, xf_grants: 1 }, 'enemy');
+  const ev = mv(s, 'e0', 4, 3);
+  assert.equal(ev.attack.result, 'defender');
+  assert.deepEqual(s.memo.player.watchChalk, [{ r: 3, c: 3 }]);
+  assert.ok(ev.fired.some(x => x.rule === 'watchChalk' && x.data.kind === 'mark'));
+  s.turn = 'player';
+  const ev2 = mv(s, 'p1', 3, 3);
+  assert.ok(ev2.fired.some(x => x.rule === 'watchChalk' && x.data.kind === 'claimed'));
+  assert.equal(s.extra.player && s.extra.player.src, 'watchChalk', 'a tactical action at once on your turn (an attack on the runner beside it)');
+  assert.ok(!s.memo.player.watchChalk.length, 'claimed once');
+  // A 3 clears the trap: the square it came from is marked, not the trap's.
+  const t = hand([['mine', 4, 3], ['major', 3, 2], ['banner', 6, 0]], [['sapper', 3, 3], ['banner', 0, 0], ['runner', 1, 1]], { watchChalk: 1, xf_watchChalk: 1, xf_grants: 1 }, 'enemy');
+  assert.equal(mv(t, 'e0', 4, 3).attack.result, 'attacker');
+  assert.deepEqual(t.memo.player.watchChalk, [{ r: 3, c: 3 }]);
+  // Under the classic rules, the cleared trap's square, as it was.
+  const u = hand([['mine', 4, 3], ['major', 3, 2], ['banner', 6, 0]], [['colonel', 3, 3], ['banner', 0, 0], ['runner', 1, 1]], { watchChalk: 1 }, 'enemy');
+  mv(u, 'e0', 4, 3);
+  assert.ok(!u.memo.player || !(u.memo.player.watchChalk || []).length, 'the classic Chalk Mark waits for a cleared trap');
+});

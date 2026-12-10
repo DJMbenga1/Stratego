@@ -1642,16 +1642,31 @@
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
           if (s.phase !== 'battle' || p?.owner !== side) return;
-          if (p.type !== 'mine' || ctx.side === side || ctx.result !== 'attacker' || !ctx.killer?.alive) {
+          const cleared = p.type === 'mine' && ctx.side !== side && ctx.result === 'attacker' && !!ctx.killer?.alive;
+          // The tactic (js/revisions.js; 10 Dec 2026): any horror's attack on a trap of yours marks the square it came from
+          // (afterMove, below), so a cleared trap wipes nothing; any other fall of yours wipes the marks.
+          if (s.mods[side].xf_watchChalk && cleared) return;
+          if (!cleared) {
             if (s.memo[side]?.watchChalk?.length) fx.memo(side, 'watchChalk', null);
             return;
           }
+          // The classic rules: a cleared trap's square is marked.
           fx.memo(side, 'watchChalk', [{ r: p.r, c: p.c }]);
           return { ids: [p.id], data: { kind: 'mark' } };
         },
         moved(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },
         afterMove(s, ctx, side, fx) {
           const p = ctx.mover;
+          // The tactic: a horror that attacked a trap of yours, cleared it or fell to it, leaves its square marked. Until
+          // 10 Dec 2026 only a cleared trap did, and the bots never saw it (docs/combat-results/BALANCE.md).
+          if (ctx.side !== side) {
+            const d = ctx.defenderId ? Engine.byId(s, ctx.defenderId) : null;
+            if (s.mods[side].xf_watchChalk && s.phase === 'battle' && ctx.attack && d && d.owner === side && d.type === 'mine' && ctx.from) {
+              const [r, c] = ctx.from, marks = (s.memo[side]?.watchChalk || []).filter(m => m.r !== r || m.c !== c);
+              fx.memo(side, 'watchChalk', marks.concat([{ r, c }]));
+              return { ids: [d.id], data: { kind: 'mark' } };
+            }
+          }
           if (p && ctx.from && (p.r !== ctx.from[0] || p.c !== ctx.from[1])) return takeChalk(s, p, side, fx);
         },
         entered(s, ctx, side, fx) { return takeChalk(s, ctx.piece, side, fx); },

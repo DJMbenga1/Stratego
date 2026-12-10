@@ -80,7 +80,7 @@
     // Phase 2 of the engine rework (10 Dec 2026): the expeditions' starting tactics. In bot fights on Floors I to III,
     // Close Order fires about 14 times a fight and Run Them Down about 9; these three fire about once in five fights.
     orderlies: 'The Asylum’s starting tactic. The bots held a horror down about once in five fights, so it rarely fired. Too weak, or right for a player who plays for holds?',
-    open_throttle: 'The Works’ starting tactic: go again, once a fight. At full steam the bots met it in one fight in twenty, so since 10 Dec 2026 any engine’s winning attack sets it off. Right now, or should it go again more than once a fight?',
+    open_throttle: 'The Works’ starting tactic: go again, once a fight. At full steam the bots met it in one fight in twenty, so since 10 Dec 2026 any engine’s winning attack sets it off (the bot’s Works then cleared Floor I in 6 of 16 seeds against 10, within the noise). Right now, or should it go again more than once a fight?',
     slip_away: 'The Burglars’ starting tactic, raised from a maneuver to a tactical action. Attacks from behind are rare in bot fights (about once in three). Strong enough now?',
     // Phase 4 of the engine rework (10 Dec 2026): two of the builds' new tactics fire seldom in bot fights.
     hem_in: 'The engine build’s new tactic (the draft’s Pincer). The bots never plan a flank, so it fired once in six fights. Too weak, or right for a player who hems horrors in on purpose?',

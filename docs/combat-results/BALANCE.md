@@ -239,9 +239,8 @@ it gave an action at least once.
 
 Most of the narrow ones wait on something a player brings about and the bot does not: a horror baited into your
 champion (Stand Fast, Riposte), a reserve called up (Second Muster), four mutations on one piece (Perfect Specimen),
-Steel used (Unbroken Line), two 4s side by side (Shoulder to Shoulder). They stay. Chalk Mark and the Travelling
-Snare wait on what the horrors do to your traps, which a player cannot bring about either; they are the next to look
-at. Three were narrower than their place asks, and were widened:
+Steel used (Unbroken Line), two 4s side by side (Shoulder to Shoulder). They stay, and so does the Travelling Snare (a
+trap that holds, about one Watch fight in five). Four were narrower than their place asks, and were widened:
 
 - **Open the Throttle**, the Works' starting tactic: an engine at full steam had to win an attack (one fight in
   twenty). Now **any engine of yours that destroys a horror by attacking goes again**, still once a fight. The Works
@@ -250,12 +249,22 @@ at. Three were narrower than their place asks, and were widened:
   allow (they cleared one of your traps in 17 fights of 736). Now **a trap of yours revealed** in the battle sounds it,
   each trap once a fight: an attack on it, your own Draw the Wire or vault, a horror's Probe. The Watch's doctrine
   still pays for a trap's kill (a kept attack, three a fight), so the two no longer ask for the same thing.
+- **Chalk Mark** (common, the fortress's): a horror had to clear a trap of yours (never, in 168 fights). Now **any
+  horror's attack on a trap of yours**, cleared or held, marks the square it attacked from; the first piece of yours
+  to enter it gets a tactical action, as before.
 - **Two at a Stroke** (rare, the assassin's): two horrors had to fall to one move or action (never, in 62 fights). Now
   **each horror after the first to fall on your turn** gives another piece a tactical action: the reaper of a long
   turn, a copy one action each.
 
 With the Works' new start (before Open the Throttle was widened) its two Battle Laboratory builds won 3 of 8 each
 (`--only economic,steamWorks`), from none.
+
+Measured after the change, Floor I alone, 16 seeds (301 to 316): Sound the Alarm fired in every Watch fight (from one
+in ten), Open the Throttle in 7 of 37 Works fights (from 2). The Works cleared Floor I in **6 of 16 with the widened
+Throttle and 10 of 16 with the old one**, on the same seeds. The bot's play moves with any rule its search reads (the
+first fight of seed 301 already differs, though the Throttle never fired in it), and with sixteen seeds the gap is
+about one and a half standard errors. A go again is optional (End turn gives it up), so it can only help a player who
+weighs it; the widened rule stays, and the owner is asked in the Relic Lab.
 
 ## What is left
 
