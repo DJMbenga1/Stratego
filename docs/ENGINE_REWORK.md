@@ -398,6 +398,13 @@ no commons, section 9.2) and each a real choice against a piece or two tactics, 
 relic pretty powerful (section 9.3), the playbot watches how many a descent actually takes. If they should
 also be fewer, the lever is the elite: its relic card could be a second tactic instead.
 
+**Measured (phase 3, 10 Dec 2026; docs/combat-results/PACE.md, `tools/playbot/pace.js`).** Sixteen smart descents,
+two for each expedition. The won descents end with 28 to 38 tactics, the top of the range. Relics and pieces are within
+it but for two expeditions' themes: the Dig's finds add 9 to 12 relics, and the Kennel's litters grow its roster to 37
+to 54. The bot never takes the ordinary screen's relic (it prices a relic and a tactic on one scale, so two tactics
+outweigh one), so its relics come from the elites, the masters and the shops; the relic audit (phase 5) makes each
+relic worth more than two tactics, and the pace is measured again then.
+
 ### 7.4 The piece card
 
 A recruit while your roster is smaller than your field, and **training** (an ability for a piece of yours) once your
@@ -673,7 +680,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **0. Decide** | the owner answers section 15 | this page updated with the answers |
 | **1. Go again and the chain** (built) | go again as a rule; the plaque counts actions; the playbot records chain length; the Hour Without End and the Second Arm go again | a baseline of chain lengths per floor, expedition and build (section 6.2) |
 | **2. Tactics** (built) | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
-| **3. Rewards and shops** | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
+| **3. Rewards and shops** (built) | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
 | **6. Drill and the occult** | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |

@@ -85,3 +85,22 @@ test('no set-out choice for a single fight, the classic rules, or a descent alre
   assert.deepEqual(back.pending.options, run.pending.options);
   assert.equal(Run.setOut(back), false, 'never dealt twice');
 });
+
+test('the pace tool reads the playbot’s descents: each floor’s holdings, the ordinary screens and the set-out card', () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
+  const Sim = require('../tools/playbot/sim.js');
+  const recs = [2, 3, 4].map(seed => Sim.playDescent(seed, 'naive', { start: 'asylum' }));
+  for (const r of recs) {
+    assert.ok(r.floorStarts.length && r.floorStarts.every(s => Array.isArray(s.tactics)), 'each floor records its tactics');
+    assert.equal(r.offers[0].screen, 'set-out');
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-')), file = path.join(dir, 'd.json');
+  fs.writeFileSync(file, JSON.stringify(recs));
+  const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'playbot', 'pace.js'), file], { encoding: 'utf8' });
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.match(out, /^3 descents/);
+  assert.match(out, /\| Floor I \| 3 \|/);
+  assert.match(out, /Set-out choices \(3\)/);
+  assert.match(out, /\| asylum \| 3 \|/);
+  assert.match(out, /Floor I cleared, by the set-out card: /);
+});
