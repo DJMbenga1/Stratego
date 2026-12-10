@@ -1115,7 +1115,12 @@ test('telemetry: a played fight and descent record firings, held rules, reveals,
   assert.equal(r.party, 'asylum');
   assert.ok(r.offers.some(o => o.ordinary));
   for (const o of r.offers) {
-    assert.ok(['draft', 'draft-elite', 'draft-master', 'reward', 'reward-elite', 'reward-master', 'stair', 'recruit', 'shop'].includes(o.screen), o.screen);
+    assert.ok(['set-out', 'draft', 'draft-elite', 'draft-master', 'reward', 'reward-elite', 'reward-master', 'stair', 'recruit', 'shop'].includes(o.screen), o.screen);
+    // The set-out choice (docs/ENGINE_REWORK.md 7.1) is the descent's first screen: a rare piece, a rare tactic and a rare relic.
+    if (o.screen === 'set-out') {
+      assert.equal(o, r.offers[0]);
+      assert.deepEqual(o.cards.map(c => c.kind), ['unit', 'tactic', 'relic']);
+    }
     // An ordinary win's screen (docs/ENGINE_REWORK.md 7.2): a relic, a piece (a recruit or training) and two tactics;
     // a relic after the three is the Patron's Engraved Card's (Floor III on).
     if (o.ordinary) {
