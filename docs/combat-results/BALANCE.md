@@ -181,7 +181,49 @@ So Floors IV to VI stay the payoff and the Floor VI masters stay as they are. No
 answer it. The difficulty of a descent lives on Floors I to III, where the engine is being built, and in the Terrors;
 `docs/TERRORS.md` section 14's Floor VI wall is retired.
 
+## The Terrors after the rework (10 Dec 2026)
+
+Two measurements. Floor I alone, 32 descents for each set of rules on seeds 301 to 304 (four for each expedition,
+`--cfg '{"start":...,"lastFloor":1,"terrorSet":[n]}'` for one Terror alone, `"terror":5` for all five): the Tithe
+(Terror 2) first acts at a stair and the Vault (Terror 5) on Floor VI, so Floor I plays the Press (1), They Remember
+(3) and the Unquiet Host (4).
+
+| Rules on Floor I | Cleared | Ordinary | Elites | Masters |
+| --- | --- | --- | --- | --- |
+| Terror 0 | 27/32 (84%) | 36/36 | 22/22 | 27/32 |
+| the Press alone | 22/32 (69%) | 30/34 | 16/18 | 22/26 |
+| They Remember alone | 20/32 (63%) | 33/34 | 18/21 | 20/28 |
+| the Unquiet Host alone | 19/32 (59%) | 29/33 | 17/19 | 19/26 |
+| Terror 5 (all five) | 21/32 (66%) | 31/34 | 19/20 | 21/28 |
+
+And 16 whole descents at Terror 5 on the seeds of the whole descents above (101 and 102): **3 won (19%)**, against 9 at
+Terror 0 (taken before the Works' new start, which lost both there).
+
+| Floor | Reached | Ended there | Ordinary | Elite | Master | Median turns of a won fight | Median longest turn (actions) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| I | 16 | **9** | 17/19 | 5/7 | 7/12 | 11 | 3 |
+| II | 7 | 3 | 9/12 | 2/2 | 4/4 | 11 | 4 |
+| III | 4 | 0 | 5/5 | 4/4 | 4/4 | 4 | 26 |
+| IV | 4 | 0 | 10/10 | 1/1 | 4/4 | 2 | 29 |
+| V | 4 | 0 | 8/8 | 3/3 | 4/4 | 2 | 41 |
+| VI | 4 | 1 | 9/9 | 1/1 | 6/7 | 2 | 23 |
+
+The Burglars, the Kennel and the Order won one each. The Vault's second master (the Mare) ended the Asylum's fourth.
+
+- **The Terrors bite where the engine is built.** At Terror 5 Floor I ends about four descents in ten (20 of the 48
+  above), against about one in seven at Terror 0 (7 of 48), and Floor II three of the seven that reached it. Three of
+  the four that reached Floor III won. This is where the owner put a descent's difficulty (The late floors, above).
+- **Each Floor I Terror alone costs Floor I 15 to 25 points**, about as much as the three together: with 32 descents
+  a set, a difference under about 20 points is noise. The single steps of the ladder (`docs/TERRORS.md` section 11:
+  each cuts descents won by 10–35%) are not measured whole; from 56% at Terror 0 to 19% at Terror 5 is about a fifth
+  less won at each of five steps.
+- **Terror 5 wins about one descent in five**, above the owner's first guess of 5–10% (`docs/TERRORS.md` section 14),
+  in a sample of sixteen. Nothing was changed: a Terror 5 descent that comes through Floor II has built its engine.
+  If Terror 5's Floor I plays too sharp for the owner, the first lever is the Press in an ordinary fight (the
+  strongest horror's Relentless), which every descent meets first.
+
 ## What is left
 
 - **Floor II's elites** (4 of 6) and fights (21 of 23) sit under their bands, in a small sample.
-- **The Terrors' ladder** (`docs/TERRORS.md` section 15) has not been measured since the rework.
+- **The Terrors' single steps** (Terrors 1 to 4 as whole descents) are not measured; Terror 5 and Floor I by Terror are
+  (above).

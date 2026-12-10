@@ -505,5 +505,9 @@ ladder keeps its Terror number and plays the new rules from its next fight.
 before the battle; ordeals already met earlier in a descent are not dealt again as a second; the old Terror 5's harsh
 forms reach the last floor only; and a lineup screen never lists a soldier the Tithe benched.
 
-**Measuring.** The gates of section 14 item 1 stand, unmeasured, for the new five as for the old: the owner playtests.
+**Measuring.** The gates of section 14 item 1 stand for the new five as for the old: the owner playtests. Measured
+after the engine rework (10 Dec 2026, `docs/combat-results/BALANCE.md`, The Terrors after the rework): the bot won 3 of
+16 descents at Terror 5 against 9 at Terror 0, Floor I ending about four in ten at Terror 5 (one in seven at Terror 0)
+and Floor II three of the seven that reached it; the Press, They Remember and the Unquiet Host each cost Floor I 15 to
+25 points alone. Nothing was changed.
 `node tools/playbot/batch.js --mode descent --terror 5 --runs 40` measures a Terror; `--terror-only n` measures one alone.
