@@ -257,7 +257,8 @@ test('over the end card in the browser: Fight rules keeps the temperament hidden
         if (g.turn === 'player') Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(i + 1) }));
         else Run.enemyMove(run);
       }
-      if (g.turn !== 'enemy') Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(99) }));
+      // The player's turn played out (a starting tactic may give it an extra action or two).
+      for (let k = 0; g.turn !== 'enemy' && g.phase === 'battle' && k < 12; k++) Run.playerMove(run, K.REF.chooseMove(Engine.viewFor(g, 'player'), { rng: Engine.makeRng(99 + k) }));
       assert.equal(g.turn, 'enemy');
       const lullaby = g.pieces.find(p => p.owner === 'player' && p.type === 'banner');
       const capture = Engine.legalMoves(g, 'enemy').find(m => !m.attack);

@@ -35,3 +35,11 @@ Done: ...") and lists it under the filter "Changed after your feedback", for the
 Round 1 (9 Dec 2026) came before any card was reviewed: the owner asked for an overall pass first, every extra move a
 maneuver or a tactical action and no once-a-turn limits on relics (docs/ACTION_ECONOMY.md section 15). The 63 relics
 whose text changed are recorded, each with what changed.
+
+## Claude's questions
+
+The owner, 9 Dec 2026: "You should just send me relics or tactics you're unsure of power wise." Those cards are listed
+in `tools/relic-lab/rounds.js` as `Lab.ASKED` (`{ card id: 'the question' }`): the lab prints the question on the card
+("Claude asks: ...") and the Review filter "Claude is unsure of its power" lists them. The Kind filter "Tactics" shows
+the tactics (cards of their own since phase 2 of the engine rework, docs/ENGINE_REWORK.md). The first questions (10 Dec
+2026) are three of the expeditions' starting tactics: Orderlies, Open the Throttle and Slip Away.

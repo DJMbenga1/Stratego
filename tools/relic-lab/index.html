@@ -166,7 +166,7 @@
   const C = FD.Content, Engine = FD.Engine, S = FD.Sprites, Lab = window.RelicLab || {};
   // The base rules are the game's own (ui.js does the same): every revised relic reads its revised text.
   if (C.applyRevisions) C.applyRevisions(Object.fromEntries(Engine.standardFlags().map(k => [k, 1])));
-  const ROUNDS = Lab.ROUNDS || {};
+  const ROUNDS = Lab.ROUNDS || {}, ASKED = Lab.ASKED || {};
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const store = {
@@ -253,7 +253,9 @@
     else out.push('<span class="tag ok">All good</span>');
     if (chg) out.push(`<span class="tag chg">Changed since your review: ${esc(chg.join('; '))}</span>`);
     const said = rd ? `<p class="said">Round ${rd.round || 1}: you said ${esc(rd.said || '')}${rd.done ? '. Done: ' + esc(rd.done) : ''}</p>` : '';
-    return `<div class="st">${out.join('')}</div>${said}`;
+    // A card Claude is unsure of (rounds.js ASKED; the owner, 9 Dec 2026: send only those whose power is in doubt).
+    const ask = ASKED[id] ? `<p class="said">Claude asks: ${esc(ASKED[id])}</p>` : '';
+    return `<div class="st">${out.join('')}</div>${said}${ask}`;
   }
   function fbHtml(id) {
     const r = R[id], v = reviews[id] || {};
@@ -304,7 +306,7 @@
   const filt = Object.assign({ q: '', rarity: '', party: '', kind: '', status: '', sort: 'rarity' }, store.get('reliclab.filters', {}));
   const KINDS = [['', 'Every kind'], ['drawn', 'Drawn as rewards'], ['moves', 'Gives moves'], ['combo', 'Combo relics'], ['sealed', 'Sealed in the Register'],
     ['needs', 'Offered only on a condition'], ['evolution', 'Evolutions'], ['artefact', 'The Dig’s artefacts'], ['provision', 'Provisions'], ['start', 'Starting relics'], ['curse', 'Cursed'], ['tactic', 'Tactics (not relics: cards of their own)']];
-  const STATUSES = [['', 'Every relic'], ['todo', 'Not reviewed'], ['done', 'Reviewed'], ['ask', 'Asks a change'], ['ok', 'All good'], ['changed', 'Changed since your review'], ['round', 'Changed after your feedback']];
+  const STATUSES = [['', 'Every relic'], ['todo', 'Not reviewed'], ['done', 'Reviewed'], ['ask', 'Asks a change'], ['ok', 'All good'], ['changed', 'Changed since your review'], ['round', 'Changed after your feedback'], ['asked', 'Claude is unsure of its power']];
   const SORTS = [['rarity', 'Rarity, then name'], ['name', 'Name'], ['party', 'Expedition'], ['price', 'Trader’s price']];
   const plain = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'");
   function matches(id) {
@@ -321,13 +323,14 @@
     if (filt.kind === 'combo' && !r.combo) return false;
     if (filt.kind === 'sealed' && !r.unlock) return false;
     if (filt.kind === 'needs' && !r.needs) return false;
-    if (['drawn', 'evolution', 'artefact', 'provision', 'start', 'curse'].indexOf(filt.kind) >= 0 && k !== filt.kind) return false;
+    if (['drawn', 'evolution', 'artefact', 'provision', 'start', 'curse', 'tactic'].indexOf(filt.kind) >= 0 && k !== filt.kind) return false;
     if (filt.status === 'todo' && reviewed(v)) return false;
     if (filt.status === 'done' && !reviewed(v)) return false;
     if (filt.status === 'ask' && !asks(v)) return false;
     if (filt.status === 'ok' && (!reviewed(v) || asks(v))) return false;
     if (filt.status === 'changed' && !changedSince(id)) return false;
     if (filt.status === 'round' && !ROUNDS[id]) return false;
+    if (filt.status === 'asked' && !ASKED[id]) return false;
     return true;
   }
   const byName = (a, b) => R[a].name.replace(/^The /, '').localeCompare(R[b].name.replace(/^The /, ''));

@@ -32,8 +32,9 @@ test('1: the fast scorer gives the reference scores on every move, with no profi
       assert.ok(Math.abs(f[i].s - r[i].s) < 1e-9, 'the frozen yardstick (tools/playbot/ref-ai.js) is the reference');
       n++;
     }
-    // The same stream picks the same move.
-    assert.deepEqual(AI.chooseMove(view, { rng: Engine.makeRng(7) }), K.REF.chooseMove(view, { rng: Engine.makeRng(7) }));
+    // The same stream picks the same move; a certain capture of the Volume aside (AI.certainCapture, newer than the
+    // reference: first reached here on 10 Dec 2026, when a Grand Army fight held its starting tactic).
+    if (!AI.certainCapture(view)) assert.deepEqual(AI.chooseMove(view, { rng: Engine.makeRng(7) }), K.REF.chooseMove(view, { rng: Engine.makeRng(7) }));
   }
   assert.ok(n > 1500, `${n} moves compared`);
 });

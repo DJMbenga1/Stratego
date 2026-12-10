@@ -73,4 +73,14 @@
     parade_mace: { round: 1, said: 'Before the review: an overall pass, maneuver or tactical action instead of \u201cmove 1 square\u201d, and no once-a-turn limits on relics.', done: 'Its extra move is now a maneuver or a tactical action; its once-a-turn limit is gone.' },
     butchers_bill: { round: 1, said: 'Before the review: an overall pass, maneuver or tactical action instead of \u201cmove 1 square\u201d, and no once-a-turn limits on relics.', done: 'Its extra move is now a tactical action; its once-a-turn limit is gone.' },
   };
+  /* The cards Claude is unsure of, power-wise (the owner, 9 Dec 2026: "You should just send me relics or tactics you're
+   * unsure of power wise"): shown on the card ("Claude asks: ...") and under the filter "Claude is unsure of its power".
+   *   card id: 'the question, short' */
+  Lab.ASKED = {
+    // Phase 2 of the engine rework (10 Dec 2026): the expeditions' starting tactics. In bot fights on Floors I to III,
+    // Close Order fires about 14 times a fight and Run Them Down about 9; these three fire about once in five fights.
+    orderlies: 'The Asylum’s starting tactic. The bots held a horror down about once in five fights, so it rarely fired. Too weak, or right for a player who plays for holds?',
+    open_throttle: 'The Works’ starting tactic: go again, once a fight. An engine at full steam rarely wins an attack in bot fights (about once in five). Too weak, or is a go again worth the wait?',
+    slip_away: 'The Burglars’ starting tactic, raised from a maneuver to a tactical action. Attacks from behind are rare in bot fights (about once in three). Strong enough now?',
+  };
 })(typeof self !== 'undefined' ? self : this);

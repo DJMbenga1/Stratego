@@ -42,7 +42,7 @@ test('every tactic: a prerequisite and an action in the grammar, a flag of its o
 
 test('a tactic held is a side mod, a copy each; no doubler doubles it; none while its flag is off', () => {
   const run = Run.newRun({ seed: 3, start: 'grandarmy' });
-  assert.deepEqual(run.tactics, []);
+  assert.deepEqual(run.tactics, ['close_order'], 'the Grand Army sets out with its own (test/starting-tactics.test.js)');
   Run.giveTactic(run, 'relay_baton');
   assert.equal(Run.effects(run).mods.relayBaton, 1);
   Run.giveTactic(run, 'relay_baton');
@@ -106,7 +106,7 @@ test('a relic win, an elite\'s spoils and a master\'s each add a tactic card, an
   run.pending = { options: win };
   const id = win[win.length - 1].id;
   assert.match(Run.chooseReward(run, win.length - 1), new RegExp(C.TACTICS[id].name));
-  assert.deepEqual(run.tactics, [id]);
+  assert.deepEqual(run.tactics, ['close_order', id]);
 });
 
 test('a tactic plays in a descent\'s fight: its rule acts under its flag', () => {
@@ -153,7 +153,7 @@ test('in the browser a tactic never looks like a relic: its own frame in the bar
     await page.waitForSelector('.card.ck-tactic');
     const look = await page.evaluate(() => {
       const css = el => el && getComputedStyle(el);
-      const relicBtn = document.querySelector('.hud .relic-btn:not(.tactic-btn)'), tacBtn = document.querySelector('.hud .tactic-btn');
+      const relicBtn = document.querySelector('.hud .relic-btn:not(.tactic-btn)'), tacBtn = document.querySelector('.hud .tactic-btn[data-id="relay_baton"]');
       const relicCard = document.querySelector('.card.ck-relic'), tacCard = document.querySelector('.card.ck-tactic');
       const lum = c => { const m = c.match(/\d+/g).map(Number); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
       return {
@@ -165,7 +165,7 @@ test('in the browser a tactic never looks like a relic: its own frame in the bar
         count: tacBtn.querySelector('.cnt') && tacBtn.querySelector('.cnt').textContent,
       };
     });
-    assert.equal(look.tactics, 2, 'one button a tactic, copies on one');
+    assert.equal(look.tactics, 3, 'one button a tactic, copies on one: Close Order (the starting tactic), Relay, Follow Me In');
     assert.equal(look.count, 'x2');
     assert.ok(look.rule, 'a rule divides tactics from relics');
     assert.notEqual(look.btnFrames[0], look.btnFrames[1]);
@@ -173,7 +173,7 @@ test('in the browser a tactic never looks like a relic: its own frame in the bar
     assert.ok(look.ink[1] < 80 && look.ink[0] > 150, `dark ink on a tactic, light on a relic: ${look.ink}`);
     assert.match(look.head, /Tactic/);
     // Its card says what it does when pointed at.
-    await page.locator('.hud .tactic-btn').first().hover();
+    await page.locator('.hud .tactic-btn[data-id="relay_baton"]').hover();
     await page.waitForSelector('#tooltip .tip-head .tile.tac');
     assert.match(await page.locator('#tooltip').textContent(), /Relay x2/);
     if (process.env.TACTICS_SHOT) await page.screenshot({ path: process.env.TACTICS_SHOT });

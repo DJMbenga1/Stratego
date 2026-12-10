@@ -16,6 +16,10 @@ function fightRun(seed, opts) {
   const floor = opts.floor || 1, kind = opts.kind || 'fight';
   const run = Run.newRun(Object.assign({ seed, start: opts.start || 'grandarmy' }, opts.combat ? { combat: opts.combat } : {}));
   run.act = floor; run.newFloor = false;
+  // The kit's fights test the horrors, the ordeals and the rules, and its views and fixtures predate the starting
+  // tactics (docs/ENGINE_REWORK.md section 11): they set out with none unless asked (opts.kit: the expedition's own;
+  // opts.tactics: these). test/starting-tactics.test.js plays the tactics themselves.
+  run.tactics = opts.tactics ? opts.tactics.slice() : opts.kit ? run.tactics : [];
   for (const id of opts.relics || []) Run.giveRelic(run, id);
   for (const t of EXTRA[floor]) Run.addUnit(run, t);
   if (opts.boss) run.bosses = Object.assign({}, run.bosses, { [floor]: opts.boss });

@@ -2807,7 +2807,7 @@
   // gives an extra move), minor (the rest).
   function sigWeight(e, before, relics) {
     if (SIG_RARE.indexOf(e.rule) >= 0) return 'rare';
-    if ((relics || []).some(id => C.RELICS[id].rarity === 'legendary')) return 'rare';
+    if ((relics || []).some(id => C.RELICS[id] && C.RELICS[id].rarity === 'legendary')) return 'rare';   // a tactic is never one
     const d = e.data || {};
     if (C.firedKind(e) === 'reveal' || d.kind === 'followUp' || e.rule === 'exploitation') return 'major';   // Exploitation, the ability, arms its step at once
     if ((e.ids || []).some(id => before.alive && before.alive.has(id) && !(byId(id) || {}).alive)) return 'major';
@@ -7176,7 +7176,8 @@
     let body = '';
     if (modal.kind === 'expedition-details') {
       const id = modal.id, s = C.startOf(id, variantOpen(id) && variantPicked(id));
-      const rules = [s.doctrine, s.signature, s.track].filter(Boolean);
+      // Its doctrine, signature and track, then the tactic it sets out with (docs/ENGINE_REWORK.md section 11).
+      const rules = [s.doctrine, s.signature, s.track].filter(Boolean).concat((s.tactics || []).map(t => C.TACTICS[t]).filter(Boolean).map(T => ({ name: `Tactic: ${T.name}`, text: T.text })));
       let trapIndex = 0;
       body = `<h2 id="expedition-dialog-name" tabindex="-1">${esc(s.name)}</h2>
         <dl class="expedition-brief">${rules.map(r => `<div><dt>${esc(r.name)}${r.key ? ` (${esc(r.key)})` : ''}</dt><dd>${esc(r.text)}</dd></div>`).join('')}</dl>
@@ -7382,7 +7383,7 @@
           <li>A relic you use yourself has a button in the fight, with its key. Point at a relic in the bar above for its card.</li>
           <li><b>Copies stack.</b> Hold a relic (or teach an ability) more than once and each copy adds to the first; its card says what the count does.</li></ul>
         <h3>Tactics</h3>
-        <ul><li>A <b>tactic</b> is a card your expedition keeps, on a cream card after a line in the bar above. It prints a prerequisite and an extra action: <i>When your 2, 3 or 4 moves: another piece gets a maneuver.</i></li>
+        <ul><li>A <b>tactic</b> is a card your expedition keeps, on a cream card after a line in the bar above. Every expedition sets out with one of its own. It prints a prerequisite and an extra action: <i>When your 2, 3 or 4 moves: another piece gets a maneuver.</i></li>
           <li>Each time the prerequisite is met, the action is yours at once: take it, or decline it (Z). A tactic’s own action never sets it off again; another tactic’s can, so the order you play them in makes a turn long or short.</li>
           <li>A prerequisite met on the horrors’ turn gives its action first thing on yours. Using a tactic costs nothing. Copies stack: each gives its own action.</li></ul>
         <h3>Rites, mutations and pacts</h3>

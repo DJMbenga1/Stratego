@@ -219,7 +219,9 @@ test('the combat rules: the bot plays two actions a turn, ends a turn (End turn,
       const t = Sim.playFloorFight(seed, 1, 'basic', Object.assign({ search: 0 }, combat ? { combat } : {}));
       assert.equal(t.illegal, 0, label + ': no illegal move or action');
       assert.equal(t.timeout, false, label + ': the fight ends within the bound');
-      skips[label] += ((t.actions && t.actions.endTurn) || 0) + ((t.actions && t.actions.decline) || 0);
+      // Under the classic rules a Decline is only ever of an optional extra action (a starting tactic's, since 10 Dec
+      // 2026: docs/ENGINE_REWORK.md section 11), never the turn's own: End turn alone is counted there.
+      skips[label] += ((t.actions && t.actions.endTurn) || 0) + (label === 'combat' ? ((t.actions && t.actions.decline) || 0) : 0);
       moves[label] += t.attacks.length; turns[label] += t.turns;
     }
   }

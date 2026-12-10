@@ -161,9 +161,9 @@ test('wake: a shuffle burst clears the pencil marks, and the marks never lie acr
   }
   assert.equal(v.zones.length, 0, 'the zone over shuffled pieces is gone');
   // A whole fight against a shuffling master: every candidate list holds the true kind, after every move. The classic
-  // rules (combat {}) over seeds 1 to 8, as written; the combat rules (the game's), whose fights are shorter in turns,
-  // over seeds from 1 until the check has covered a waking and a shuffle while awake too (at most 40).
-  for (const [label, combat, minSeeds, maxSeeds] of [['the classic rules', {}, 8, 8], ['the combat rules', null, 8, 40]]) {
+  // rules (combat {}) and the combat rules (the game's), each over seeds from 1 to 8 and on until the check has covered a
+  // waking and a shuffle while awake too (at most 40: the Grand Army's starting tactic, Close Order, moves the fights).
+  for (const [label, combat, minSeeds, maxSeeds] of [['the classic rules', {}, 8, 40], ['the combat rules', null, 8, 40]]) {
     let shuffledAwake = 0, wokeAny = 0;
     for (let seed = 1; seed <= maxSeeds && (seed <= minSeeds || !(wokeAny >= 1 && shuffledAwake >= 1)); seed++) {
       const run = bossFight(['curator', 'lodger', 'unpicker', 'sleeper'][seed % 4], 0, seed, combat);

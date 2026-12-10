@@ -61,8 +61,8 @@ Go again, agreed earlier the same day:
 3. **The horrors never go again.** Their turn keeps its cap.
 
 This page is the plan. **Phase 1 is built** (9 Dec 2026, section 14): go again, the chain that counts actions, and the
-bots' baseline (section 6.1). **Phase 2 is being built** (10 Dec 2026): tactics as cards, the sixteen combo relics as
-tactics, and their own look (section 4.7). The rest is not built yet. Section 15 lists what is decided and what is still open, each
+bots' baseline (section 6.1). **Phase 2 is built** (10 Dec 2026): tactics as cards, the sixteen combo relics as
+tactics, their own look, and each expedition's starting tactic (sections 4.7 and 11). The rest is not built yet. Section 15 lists what is decided and what is still open, each
 open point with Claude's default.
 
 ---
@@ -231,8 +231,17 @@ an attack like any other, and they see that.
   and its name over the piece, the row's glint when it acts, How to play (Your army, Tactics) and the Glossary.
 - **The bots** value a tactic card by its tags, rarity and the ranks its prerequisite reads (`tacticWorth`); the
   Battle Laboratory's combo builds hold their tactics (`tactics:` in `lab.js`).
+- **The starting tactics** (section 11): each expedition sets out with its own (`C.STARTS[id].tactics`, in
+  `run.tactics` from `Run.newRun`; a save made before them is given it once, `run.startKit`), and only it is dealt more
+  copies (`C.TACTICS[id].party`). The expedition's details on the wheel name it. Close Order, Into the Gallery, Slip
+  Away, The Tide Returns, Run Them Down, Orderlies and Open the Throttle are new rules in `js/combos.js`; the Watch's is
+  Sound the Alarm. Measured in bot fights (the basic bot, Floors I to III, 18 fights an expedition, 10 Dec 2026): Close
+  Order fired 13.8 times a fight, Run Them Down 8.6, Into the Gallery 1.6, Slip Away, Orderlies, Open the Throttle and
+  Sound the Alarm 0.2 to 0.3, and The Tide Returns never (the bots never raise the fallen). So Slip Away and The Tide
+  Returns give a tactical action rather than the drafts' maneuver, and the owner is asked about Orderlies, Open the
+  Throttle and Slip Away in the Relic Lab (`tools/relic-lab/rounds.js`, `Lab.ASKED`).
 - Tested in `test/tactics.test.js` (the records, effects, the save, the draw, the screens, a fight, and the look in the
-  browser).
+  browser) and `test/starting-tactics.test.js` (each expedition's kit, and each new rule on a built board).
 
 ## 5. The grammar
 
@@ -584,17 +593,17 @@ The occult overhaul's milestones stand as built.
 
 The expeditions are not rebuilt. Each keeps its doctrine, signature (G, Steel E) and track. Its signature counts as a
 link. Each gets **one starting tactic** in its own theme, so every army has a part to build on from its first fight.
-Drafts:
+Built (phase 2, section 4.7):
 
-| Expedition | Starting tactic (draft) |
+| Expedition | Starting tactic |
 | --- | --- |
 | Grand Army | **Close Order:** when a piece of yours takes a maneuver to a square beside another of yours, another piece gets a maneuver. |
 | Dig | **Into the Gallery:** when a piece of yours comes out of a tunnel, it gets a tactical action. |
-| Burglars | **Slip Away:** when a piece of yours destroys a horror by attacking from behind, it gets a maneuver. |
-| Order | **The Tide Returns:** when a piece of yours stands up again, it gets a maneuver. |
+| Burglars | **Slip Away:** when a piece of yours destroys a horror by attacking from behind, it gets a tactical action. |
+| Order | **The Tide Returns:** when a piece of yours stands up again, it gets a tactical action. |
 | Kennel | **Run Them Down:** when a dog of yours takes a maneuver, another dog gets a maneuver. |
-| Asylum | **Orderlies:** when a horror becomes held down, the piece that held it gets a tactical action. |
-| Works | **Full Steam:** when an engine at full steam destroys a horror by attacking, go again. Once a fight. |
+| Asylum | **Orderlies:** when a piece of yours holds a horror down, it gets a tactical action. |
+| Works | **Open the Throttle:** when an engine of yours at full steam destroys a horror by attacking, go again. Once a fight. (Not "Full Steam": that is the Works' doctrine.) |
 | Watch | **Sound the Alarm:** when a trap of yours destroys a horror, a piece within two squares gets a tactical action. |
 
 The draw leans each expedition toward tactics of its themes (affinity): the Kennel's kit tends to the swarm, the
@@ -645,7 +654,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | --- | --- | --- |
 | **0. Decide** | the owner answers section 15 | this page updated with the answers |
 | **1. Go again and the chain** (built) | go again as a rule; the plaque counts actions; the playbot records chain length; the Hour Without End and the Second Arm go again | a baseline of chain lengths per floor, expedition and build (section 6.2) |
-| **2. Tactics** | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
+| **2. Tactics** (built) | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
 | **3. Rewards and shops** | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |

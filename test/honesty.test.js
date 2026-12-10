@@ -33,7 +33,8 @@ test('3: indistinguishability: a re-dealt player army the horrors\' view cannot 
   const rng = Engine.makeRng(3);
   let checked = 0;
   for (let k = 0; k < 40 && checked < 300; k++) {
-    const run = K.fightRun(300 + k, { floor: 1 + (k % 6), start: K.STARTS[k % K.STARTS.length], kind: k % 4 === 3 ? 'boss' : 'fight' });
+    // With each expedition's starting tactic (opts.kit): an owner-only tactic never shows in the horrors' view.
+    const run = K.fightRun(300 + k, { floor: 1 + (k % 6), start: K.STARTS[k % K.STARTS.length], kind: k % 4 === 3 ? 'boss' : 'fight', kit: true });
     try { K.begin(run); } catch (e) { continue; }
     const g = run.fight.game;
     const pr = Engine.makeRng(k + 1);

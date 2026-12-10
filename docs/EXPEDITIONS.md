@@ -157,3 +157,20 @@ themes another way; `C.STARTS[id].variant` holds the changes and `C.startOf(id, 
 | Asylum | Bedlam | Read, not unreadable; every hidden mover wears another kind's face, never more of a kind than the army holds, and keeps it on a move. |
 | Works | The Foundry | Five pieces and a field of 7; every machine is an engine; steam builds twice as fast. |
 | Watch | The Lamplighters | No wire; the strongroom needs one shown trap; the cache gives a Bell Snare for every 3 salvage. |
+
+## Starting tactics (10 Dec 2026)
+
+The engine rework (docs/ENGINE_REWORK.md section 11, phase 2): each expedition sets out with one tactic in its own
+theme (`C.STARTS[id].tactics`), and only it is dealt more copies (`C.TACTICS[id].party`); its variant shares it. The
+rules are in `js/combos.js`, tested in `test/starting-tactics.test.js`.
+
+| Expedition | Starting tactic |
+|---|---|
+| Grand Army | **Close Order:** when a piece of yours takes a maneuver to a square beside another of yours, another piece gets a maneuver. |
+| Dig | **Into the Gallery:** when a piece of yours comes out of a tunnel, it gets a tactical action. |
+| Burglars | **Slip Away:** when a piece of yours destroys a horror by attacking from behind, it gets a tactical action. |
+| Order | **The Tide Returns:** when a piece of yours stands up again, it gets a tactical action. |
+| Kennel | **Run Them Down:** when a dog of yours takes a maneuver, another dog gets a maneuver. |
+| Asylum | **Orderlies:** when a piece of yours holds a horror down, it gets a tactical action. |
+| Works | **Open the Throttle:** when an engine of yours at full steam destroys a horror by attacking, go again. Once a fight. |
+| Watch | **Sound the Alarm:** when a trap of yours destroys a horror, a piece within two squares of it gets a tactical action. |

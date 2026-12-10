@@ -339,6 +339,8 @@ test('the words: Forward!, Stand down, Stay, Fleet and the Shaft say the turn as
     Run.lockLineup(run); Run.beginFight(run);
     const g = run.fight.game;
     g.turn = 'player';
+    // Forward!'s own count: the Grand Army's starting tactic (Close Order, docs/ENGINE_REWORK.md section 11) set aside.
+    g.mods.player.closeOrder = 0;
     assert.ok(Engine.useAction(g, 'player', 'forward', null));
     let n = 0;
     const used = new Set();

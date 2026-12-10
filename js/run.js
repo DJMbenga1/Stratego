@@ -69,6 +69,8 @@
      * tactics, a copy each, and a card that offered it offers the tactic. */
     run.tactics = Array.isArray(run.tactics) ? run.tactics.filter(id => C.TACTICS[id]) : [];
     if (Array.isArray(run.relics)) for (const id of run.relics) if (!C.RELICS[id] && C.TACTICS[id]) run.tactics.push(id);
+    // A descent saved before the starting tactics (docs/ENGINE_REWORK.md section 11) is given its expedition's, once.
+    if (run.mode === 'run' && !run.startKit) { for (const id of startOf(run).tactics || []) if (C.TACTICS[id] && run.tactics.indexOf(id) < 0) run.tactics.push(id); run.startKit = 1; }
     const asTactic = o => { if (o && o.kind === 'relic' && o.id && !C.RELICS[o.id] && C.TACTICS[o.id]) o.kind = 'tactic'; return o; };
     if (Array.isArray(run.relics)) {
       // A retired relic (the Service Revolver, the Salt Line: Content.RETIRED_RELICS) is paid back at its price.
@@ -393,7 +395,7 @@
       terror: Math.max(0, Math.min(5, rawTerror | 0)),
       rngState: seed0, rngState0: seed0, ritebook: [], witnesses: [], lore: {}, bargains: {}, pacts: [], haunts: 0,
       act: 1, map: null, pos: null,
-      army: [], nextUid: 1, relics: start.relics.slice(), tactics: [],
+      army: [], nextUid: 1, relics: start.relics.slice(), tactics: (start.tactics || []).slice(), startKit: 1,
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
       ...(start.trapParts ? { trapParts: start.trapParts } : {}),
       screen: 'map', pending: null, fight: null, result: null, over: null, newFloor: true,
@@ -5759,7 +5761,8 @@
   function heldTags(run) {
     const skip = (C.STARTS[run.startId] && C.STARTS[run.startId].tags) || [], out = new Set();
     for (const id of run.relics) for (const t of (C.RELICS[id] && C.RELICS[id].tags) || []) out.add(t);
-    for (const id of run.tactics || []) for (const t of (C.TACTICS[id] && C.TACTICS[id].tags) || []) out.add(t);
+    // A tactic leans the draws only while its rule is on (under the classic rules a starting tactic is inert).
+    for (const id of run.tactics || []) { const T = C.TACTICS[id]; if (T && (!T.flag || flagOn(run, T.flag))) for (const t of T.tags || []) out.add(t); }
     for (const u of run.army || []) for (const q of u.quirks || []) for (const t of (C.QUIRKS[q] && C.QUIRKS[q].tags) || []) out.add(t);
     for (const t of skip) out.delete(t);
     return out;

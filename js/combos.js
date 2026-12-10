@@ -507,10 +507,183 @@
       } },
     });
 
+
+    /* ---------- The expeditions' starting tactics (docs/ENGINE_REWORK.md section 11) ----------
+     * Each expedition sets out with one tactic in its own theme (C.STARTS[id].tactics) and is the only one dealt more
+     * copies of it (C.TACTICS[id].party). The Watch's is Sound the Alarm, above. Each gives its action each time its
+     * prerequisite is met, a copy one action, and none sets itself off (js/grants.js grantBlocked): a move made under its
+     * own action never meets its prerequisite again. Open the Throttle goes again, once a fight a copy. */
+    tactic('closeOrder', 'close_order', 'Close Order', 'When a piece of yours takes a maneuver to a square beside another of yours: another piece gets a maneuver.');
+    tactic('intoGallery', 'into_gallery', 'Into the Gallery', 'When a piece of yours comes out of a tunnel: it gets a tactical action.');
+    tactic('slipAway', 'slip_away', 'Slip Away', 'When a piece of yours destroys a horror by attacking from behind: it gets a tactical action.');
+    tactic('tideReturns', 'tide_returns', 'The Tide Returns', 'When a piece of yours stands up again: it gets a tactical action.');
+    tactic('runThemDown', 'run_them_down', 'Run Them Down', 'When a dog of yours takes a maneuver: another dog gets a maneuver.');
+    tactic('orderlies', 'orderlies', 'Orderlies', 'When a piece of yours holds a horror down: it gets a tactical action.');
+    tactic('openThrottle', 'open_throttle', 'Open the Throttle', 'When an engine of yours at full steam destroys a horror by attacking: go again. Once a fight.');
+    defineGrant('closeOrder', { type: 'move', origin: 'tactic', what: 'another piece' });
+    defineGrant('intoGallery', { type: 'act', origin: 'tactic', what: 'the piece that came out of a tunnel' });
+    defineGrant('slipAway', { type: 'act', origin: 'tactic', what: 'the piece that attacked from behind' });
+    defineGrant('tideReturns', { type: 'act', origin: 'tactic', what: 'the piece that stood up again' });
+    defineGrant('runThemDown', { type: 'move', origin: 'tactic', what: 'another dog' });
+    defineGrant('orderlies', { type: 'act', origin: 'tactic', what: 'the piece that held a horror down' });
+    defineGrant('openThrottle', { type: 'again', origin: 'tactic', what: 'any pieces (go again)' });
+
+    /* Close Order (the Grand Army): a move of yours that does not attack (a maneuver, the turn's or an extra one) and
+     * ends beside another piece of yours gives another piece a maneuver. Public: the squares are. */
+    defineRule({
+      id: 'closeOrder', mod: 'closeOrder', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || ctx.attack || !onBoard(p) || spentThisTurn(s, side, 'closeOrder') || blocked(s, side, 'closeOrder', ctx)) return;
+        if (!besideOf(s, p, side).some(q => q.id !== p.id)) return;
+        if (!give(s, side, fx, each(s, side, 'closeOrder', Object.assign({ src: 'closeOrder', lock: other(s, side, p), optional: true }, MOVE)))) return;
+        tallied(s, side, 'closeOrder', fx);
+        return { ids: [p.id], data: { kind: 'closeOrder' } };
+      } },
+    });
+
+    /* Into the Gallery (the Dig): a piece of yours that comes out of a tunnel, a burrow or the Shaft (the engine's moved
+     * event, how), or wins an attack made through a tunnel or burrow (afterMove's tunnel), gets a tactical action. The
+     * pieces that came out wait in memo cb_galleryOut until the move or action that brought them out is over, so a move
+     * made under the Gallery's own action is known (ctx.extra) and gives none. Owner-only: a burrow's way is yours. */
+    const OUT_OF = ['tunnel', 'burrow', 'shaft'];
+    function gallery(s, side, fx, ctx, also) {
+      const out = (memoOf(s, side).cb_galleryOut || []).concat(also || []);
+      if (!out.length) return;
+      if (memoOf(s, side).cb_galleryOut) fx.memo(side, 'cb_galleryOut', null);
+      if (!battleTurn(s, side) || blocked(s, side, 'intoGallery', ctx)) return;
+      const extras = [];
+      for (const id of out) {
+        const p = Engine.byId(s, id);
+        if (isMover(p) && p.owner === side) extras.push(...each(s, side, 'intoGallery', Object.assign({ src: 'intoGallery', lock: { only: id }, ownerOnly: true, optional: true }, ACT)));
+      }
+      const n = extras.length ? give(s, side, fx, extras) : 0;
+      if (n) return { ids: out, data: { kind: 'gallery', n } };
+    }
+    defineRule({
+      id: 'intoGallery', mod: 'intoGallery', seen: 'owner',
+      on: {
+        moved(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || OUT_OF.indexOf(ctx.how) < 0 || !isMover(p) || !battleTurn(s, side)) return;
+          fx.memo(side, 'cb_galleryOut', (memoOf(s, side).cb_galleryOut || []).concat([p.id]));
+        },
+        afterMove(s, ctx, side, fx) {
+          if (ctx.side !== side) return;
+          const won = ctx.tunnel && ctx.attack && ctx.attackResult === 'attacker' && isMover(ctx.mover) ? [ctx.mover.id] : [];
+          return gallery(s, side, fx, ctx, won);
+        },
+        acted(s, ctx, side, fx) { if (ctx.side === side) return gallery(s, side, fx, ctx); },
+      },
+    });
+
+    /* Slip Away (the Burglars): a piece of yours that destroys a horror by attacking from behind (the engine's backstab)
+     * gets a tactical action: to slip away, or to strike again. Public: the clash revealed it. */
+    defineRule({
+      id: 'slipAway', mod: 'slipAway', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || !ctx.backstab || ctx.attackResult !== 'attacker' || !onBoard(p) || spentThisTurn(s, side, 'slipAway') || blocked(s, side, 'slipAway', ctx)) return;
+        if (!give(s, side, fx, each(s, side, 'slipAway', Object.assign({ src: 'slipAway', lock: { only: p.id }, optional: true }, ACT)))) return;
+        tallied(s, side, 'slipAway', fx);
+        return { ids: [p.id], data: { kind: 'slipAway' } };
+      } },
+    });
+
+    /* The Tide Returns (the Order): a mover of yours that stands up again (the engine's rises hook: the Raise, the
+     * Drowned, Hollow Return, Second Heart, every rising by its id) gets a tactical action, after the move or action that raised
+     * it, or first thing on your turn when it rose on theirs. The hook runs inside the rising, so it only notes the piece
+     * (memo cb_tideDue); a rising is public. */
+    function tide(s, side, fx, ctx) {
+      const due = memoOf(s, side).cb_tideDue;
+      if (!due || !due.length || !battleTurn(s, side)) return;
+      fx.memo(side, 'cb_tideDue', null);
+      if (blocked(s, side, 'tideReturns', ctx)) return;
+      const extras = [];
+      for (const id of due) {
+        const p = Engine.byId(s, id);
+        if (isMover(p) && p.owner === side) extras.push(...each(s, side, 'tideReturns', Object.assign({ src: 'tideReturns', lock: { only: id }, optional: true }, ACT)));
+      }
+      const n = extras.length ? give(s, side, fx, extras) : 0;
+      if (n) return { ids: due, data: { kind: 'tide', n } };
+    }
+    defineRule({
+      id: 'tideReturns', mod: 'tideReturns', seen: 'all',
+      rises(s, p) {
+        if (!isMover(p) || p.temp || s.phase !== 'battle') return;
+        const m = s.memo[p.owner] || (s.memo[p.owner] = {});
+        m.cb_tideDue = (m.cb_tideDue || []).concat([p.id]);
+      },
+      on: {
+        afterMove(s, ctx, side, fx) { if (ctx.side === side) return tide(s, side, fx, ctx); },
+        acted(s, ctx, side, fx) { if (ctx.side === side) return tide(s, side, fx, ctx); },
+        turnBegun(s, ctx, side, fx) { if (ctx.side === side) return tide(s, side, fx, null); },
+      },
+    });
+
+    /* Run Them Down (the Kennel): a dog of yours (a type of its pack, mods.pack) that moves without attacking gives
+     * another dog a maneuver. Owner-only: the trigger says the mover is a dog. */
+    const isDog = (s, side, p) => isMover(p) && (((s.mods && s.mods[side] && s.mods[side].pack) || []).indexOf(p.type) >= 0);
+    defineRule({
+      id: 'runThemDown', mod: 'runThemDown', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || ctx.attack || !isDog(s, side, p) || spentThisTurn(s, side, 'runThemDown') || blocked(s, side, 'runThemDown', ctx)) return;
+        const ids = fresh(s, side, q => q.id !== p.id && isDog(s, side, q));
+        if (!ids.length || !give(s, side, fx, each(s, side, 'runThemDown', Object.assign({ src: 'runThemDown', lock: { among: ids }, ownerOnly: true, optional: true }, MOVE)))) return;
+        tallied(s, side, 'runThemDown', fx);
+        return { ids: [p.id], data: { kind: 'pack' } };
+      } },
+    });
+
+    /* Orderlies (the Asylum): a move of yours after which a horror beside the mover is held down (js/engine.js heldDown:
+     * two or more of your pieces beside it, the Attendant's Grip counting more) that was not before it gives the mover a
+     * tactical action, one for each horror it held. Owner-only: a hidden Grip may be what holds. */
+    const gripOf = (s, q) => 1 + (q.quirks && q.quirks.length && Engine.hasQuirk(q, 'attendantsGrip') ? Engine.quirkN(s, q, 'attendantsGrip') : 0);
+    function heldBefore(s, h, side, p, from) {
+      let n = 0;
+      for (const [dr, dc] of Engine.DIRS) {
+        const r = h.r + dr, c = h.c + dc;
+        if (p && from && r === from[0] && c === from[1]) { n += gripOf(s, p); continue; }
+        const q = Engine.pieceAt(s, r, c);
+        if (q && q !== p && q.owner === side && q.alive) n += gripOf(s, q);
+      }
+      return n >= 2;
+    }
+    defineRule({
+      id: 'orderlies', mod: 'orderlies', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || !onBoard(p) || !(s.mods[side] && s.mods[side].holdDown) || spentThisTurn(s, side, 'orderlies') || blocked(s, side, 'orderlies', ctx)) return;
+        const held = besideOf(s, p, opponent(side)).filter(h => onBoard(h) && Engine.heldDown(s, h) && !heldBefore(s, h, side, p, ctx.from));
+        if (!held.length) return;
+        const extras = [];
+        for (let i = 0; i < held.length; i++) extras.push(...each(s, side, 'orderlies', Object.assign({ src: 'orderlies', lock: { only: p.id }, ownerOnly: true, optional: true }, ACT)));
+        if (!give(s, side, fx, extras)) return;
+        tallied(s, side, 'orderlies', fx);
+        return { ids: [p.id].concat(held.map(h => h.id)), data: { kind: 'orderlies', n: held.length } };
+      } },
+    });
+
+    /* Open the Throttle (the Works): an engine of yours at full steam that destroys a horror by attacking (afterMove's steamed:
+     * it rolls on) goes again (js/combat.js goAgain), once a fight a copy. Public: rolling on is. */
+    defineRule({
+      id: 'openThrottle', mod: 'openThrottle', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || !ctx.steamed || ctx.attackResult !== 'attacker' || !Engine.againOpen || !Engine.againOpen(s, side)) return;
+        if (tally(s, side, 'openThrottle').fight >= copies(s, side, 'openThrottle')) return;
+        const out = Engine.goAgain(s, side, 'openThrottle', fx);
+        if (!out) return;
+        tallied(s, side, 'openThrottle', fx);
+        return { ids: p ? [p.id] : [], data: { kind: 'openThrottle', again: true } };
+      } },
+    });
+
     // What a side has earned and not yet been given is its own (the counters waiting for its turn are public: the
     // clashes that earned them were; the beats of the Metronome too).
     // The tallies of the owner-only relics say a hidden piece's rank moved or won: in no view of the other side's.
-    Engine.PRIVATE_MEMO.push('cb_relayBaton', 'cb_skirmishDrum', 'cb_sabreKnot', 'cb_fencingGlove', 'cb_fencingGlove_due', 'cb_dominoBox', 'cb_doubleStruck');
+    Engine.PRIVATE_MEMO.push('cb_relayBaton', 'cb_skirmishDrum', 'cb_sabreKnot', 'cb_fencingGlove', 'cb_fencingGlove_due', 'cb_dominoBox', 'cb_doubleStruck', 'cb_runThemDown', 'cb_orderlies', 'cb_intoGallery', 'cb_galleryOut');
     Engine.COMBO_RELICS = COMBO_RELICS;
     Engine.COMBO_TACTICS = COMBO_TACTICS;
     Engine.comboTally = tally;
