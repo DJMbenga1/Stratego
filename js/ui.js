@@ -7415,7 +7415,8 @@
         <h3>Tactics</h3>
         <ul><li>A <b>tactic</b> is a card your expedition keeps, on a cream card after a line in the bar above. Every expedition sets out with one of its own; won fights offer two at a time, and the Antiquary and the Reading Room sell one. It prints a prerequisite and an extra action: <i>When your 2, 3 or 4 moves: another piece gets a maneuver.</i></li>
           <li>Each time the prerequisite is met, the action is yours at once: take it, or decline it (Z). A tactic’s own action never sets it off again; another tactic’s can, so the order you play them in makes a turn long or short.</li>
-          <li>A prerequisite met on the horrors’ turn gives its action first thing on yours. Using a tactic costs nothing. Copies stack: each gives its own action.</li></ul>
+          <li>A prerequisite met on the horrors’ turn gives its action first thing on yours. Using a tactic costs nothing. Copies stack: each gives its own action.</li>
+          <li>At a rest site you may <b>drill</b> one tactic, once a night and free: it takes a step for the descent: its maneuvers become tactical actions, or each rank it names reaches one further each side; one that can take neither takes a copy.</li></ul>
         <h3>Rites, mutations and pacts</h3>
         <ul><li>The <b>Reading Room</b> sells them for sanity.</li>
           <li>A <b>rite</b> is kept in your book of rites and read in a fight with V, at the price printed on it.</li>
