@@ -20,6 +20,9 @@
  * Taken again the same day when the owner brought six of the twelve back (the Shipping Office Articles, the Subscribers'
  * Book, the Sword-Cane and Inspector Hale's Reward join the classic pools; the Penny and the Notebook are catalog flags,
  * off there); with those six taken out the code is the code of the record before.
+ * Taken again for the engine rework's phase 4 (10 Dec 2026, docs/ENGINE_REWORK.md section 9.6): twenty-six action relics
+ * became tactics and four merged into them, so they left the classic pools and every case draws differently; with
+ * those thirty put back in the catalog in their old order every case matched the record before exactly.
  * Run it again only to take a new baseline on purpose:  node test/fixtures/mk-rewards.js  */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
