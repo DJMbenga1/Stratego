@@ -414,6 +414,10 @@ roster fills it. Abilities still give extra actions, so training feeds every bui
     mutations stay the room's main stock.
   - **the Antiquary** keeps one tactic beside its relics, priced in silver (first guesses: common 35, uncommon 55,
     rare 80). The Burglars' discount applies. Relics and pieces stay its main stock.
+- **Built (phase 3, 10 Dec 2026)** at the first guesses (`C.TACTIC_PRICE`): the Antiquary's shelf holds one tactic
+  (`pending.tactics`, bought with `Run.buy(run, 'tactic', 0)`, priced by `Run.priceOf`); a steady or Lucid Reading Room
+  stocks a tactic shelf after its others (`types` 'tactic', drawn on the room's own dice so a reopened room shows the
+  same card; `Run.buyReading`, a voluntary price). Both are cream order cards. Tested in `test/shop-tactics.test.js`.
 - **Drill** at rest sites (later): once a visit, the night stays yours, as the Binding and the Workshop do. Upgrade one
   tactic a step: its maneuver becomes a tactical action, or its prerequisite widens (a 3 becomes a 3 or 4).
 - The Register: tactics are accessions like any card. A few are sealed behind deeds (docs/ACCESSIONS.md section 3);

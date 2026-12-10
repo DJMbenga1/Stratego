@@ -2992,6 +2992,10 @@
    * doesn't inflate; no legendary tactics yet). An elite's card reads a row down, a master's two (a rarity up). */
   const TACTIC_RARITIES = ['common', 'uncommon', 'rare'];
   const TACTIC_ODDS = [[70, 26, 4], [60, 32, 8], [50, 36, 14], [42, 38, 20], [36, 40, 24], [30, 40, 30], [24, 40, 36], [20, 40, 40]];
+  /* A tactic's price in the shops (docs/ENGINE_REWORK.md section 8): one on the Antiquary's shelf for silver (the
+   * Burglars' discount applies), one on the Reading Room's for sanity, a point more from Floor IV (deep), as rites and
+   * mutations cost. */
+  const TACTIC_PRICE = { silver: { common: 35, uncommon: 55, rare: 80 }, sanity: { common: 4, uncommon: 6, rare: 9 }, deep: 1 };
   function relicCounts(ids) {
     const out = {};
     for (const id of ids || []) out[id] = (out[id] || 0) + 1;
@@ -6293,7 +6297,7 @@
 
   return {
     ACCESSIONS, accessionRecord, accessionName, accessionsDone, SKINS, SEAL_PARTIES, PARTY_WORD, VARIANTS, startOf, GILT_LORE,
-    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, TACTICS, TACTIC_RARITIES, TACTIC_ODDS, RETIRED_RELICS, EVOLUTIONS, ACTION_WEIGHT, relicEffects,
+    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, TACTICS, TACTIC_RARITIES, TACTIC_ODDS, TACTIC_PRICE, RETIRED_RELICS, EVOLUTIONS, ACTION_WEIGHT, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, PACT_WHEN, DIG_FIND, READING, READING_ROOMS, changedPrice, WITNESS_PAGE, RITES, RITE_FORMS, RITE_FORM_NAMES, RITE_FORM_PRICE, riteOffered, MUTATION, MUTATIONS, mutationFits, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, listenerCharge, routedBy,

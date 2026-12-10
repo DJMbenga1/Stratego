@@ -30,10 +30,11 @@ test('every new map has a reachable Reading Room, with an alternate route', () =
   }
 });
 
-test('a lucid visit stocks three shelves; a sale and general reroll use only sanity and leave the run dice alone', () => {
+test('a lucid visit stocks three shelves and a tactic; a sale and general reroll use only sanity and leave the run dice alone', () => {
   const run = R.newRun({ seed: 28 }), { rngState, silver } = run;
   R.openReading(run);
-  assert.equal(run.pending.shelves.length, 3);
+  assert.equal(run.pending.shelves.length, 4);
+  assert.equal(run.pending.types[3], 'tactic', 'the tactic shelf (docs/ENGINE_REWORK.md section 8)');
   const cost = R.readingPrice(run, 0);
   run.sanity = cost;
   assert.equal(R.buyReading(run, 0), null);

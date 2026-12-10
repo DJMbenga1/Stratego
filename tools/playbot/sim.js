@@ -647,6 +647,8 @@ function playDescent(seed, kind, cfg) {
         if (!card || Run.readingWhy(run, i)) return false;
         if (Run.mindOf(run) === 'shaken' || Run.mindOf(run) === 'broken') return card.kind === 'bargain' && Run.readingPrice(run, i) < 0;
         if (Run.mindOf(run) !== 'lucid') return false;
+        // A tactic on the shelf (docs/ENGINE_REWORK.md section 8): while the purse stays well above half.
+        if (card.kind === 'tactic') return run.sanity - Run.readingPrice(run, i) >= .7 * run.maxSanity;
         if (card.kind === 'rite') return ['lateHour', 'quietMind'].includes(card.id) && !run.ritebook.includes(card.id);
         if (card.draft && run.sanity > .8 * run.maxSanity) { pick = pickOf(card, i); return pick != null; }
         if (card.kind === 'mutation' && run.sanity > .8 * run.maxSanity && card.id !== 'manyJointed') {

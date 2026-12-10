@@ -381,7 +381,9 @@ test('the Reading Rooms: half plain, half with a leaning, each stocked by its ow
           assert.equal(t[0], 'sell');
           assert.ok(t.length >= 2 && t.slice(1).some(k => k !== 'sell'), 'a progression shelf beside the sale');
         } else {
-          assert.equal(t.length, 3);
+          // Three shelves, and the tactic shelf after them (docs/ENGINE_REWORK.md section 8).
+          assert.equal(t.length, 4);
+          assert.equal(t[3], 'tactic');
           if (lean !== 'plain') assert.equal(t[0], C.READING_ROOMS[lean].shelves[0] === 'pact' && run.act < 2 ? 'bargain' : C.READING_ROOMS[lean].shelves[0], lean);
         }
       }

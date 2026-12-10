@@ -76,7 +76,7 @@ ordinary win's screen (`pending.ordinary`, its two tactics' card kept while both
 `run.catalogQueue`; the Antiquary's shelf is the shop's `pending.relics` with `pending.antiquary`. The screens are the
 existing card screens: the reward screen, then "Elite spoils" or the master's ("It is dead"), take one card or silver; an
 ordinary win's "Victory reward", take one card or silver;
-the Antiquary's shelf in the shop's relic row; the curio as a queued card ("Take it, or pass."). Nothing new is shown in
+the Antiquary's shelf in the shop's relic row, and its one tactic beside it (docs/ENGINE_REWORK.md section 8); the curio as a queued card ("Take it, or pass."). Nothing new is shown in
 play.
 
 ## Simulations

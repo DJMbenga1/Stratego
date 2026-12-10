@@ -165,9 +165,11 @@
       run.bargains = Object.fromEntries(Object.keys(C.BOSS_POOL).flatMap(act => Array.isArray(run.bargains?.[act])
         ? [[act, run.bargains[act].filter(id => Object.hasOwn(C.BARGAINS, id))]] : []));
       if (run.screen === 'reading' && (!run.pending || !Array.isArray(run.pending.shelves))) openReading(run);
-      if (run.screen === 'reading' && run.pending.shelves.length > 3) {
+      // A save from before the rooms had three shelves keeps three, and the tactic shelf beside them.
+      if (run.screen === 'reading' && run.pending.shelves.filter((card, i) => (run.pending.types || [])[i] !== 'tactic').length > 3) {
         const p = run.pending;
-        const keep = p.shelves.map((card, i) => card && !p.sold[i] ? i : -1).filter(i => i >= 0).slice(0, 3);
+        const open = p.shelves.map((card, i) => card && !p.sold[i] ? i : -1).filter(i => i >= 0);
+        const keep = open.filter(i => p.types[i] !== 'tactic').slice(0, 3).concat(open.filter(i => p.types[i] === 'tactic'));
         run.pending = { types: keep.map(i => p.types[i]), shelves: keep.map(i => p.shelves[i]), sold: [], rerolls: 0 };
       }
       drawState(run);
@@ -1785,6 +1787,11 @@
       return draft.length ? { kind: 'mutation', draft } : null;
     }
     if (shelf === 'pact' && run.act < 2) return null;
+    // The tactic shelf: drawn with affinity (tacticDraw's own dice), another than the one it replaces where it can.
+    if (shelf === 'tactic') {
+      const id = tacticDraw(run, { affinity: true, rng, not: previous && previous.id ? [previous.id] : [] }) || (previous && previous.id) || null;
+      return id ? { kind: 'tactic', id } : null;
+    }
     const sources = { rite: C.RITES, lore: C.LORE, bargain: C.BARGAINS, sell: C.BARGAINS, pact: C.PACTS };
     if (!sources[shelf]) return null;
     let entries = openIds(run, sources[shelf]).filter(id => {
@@ -1848,6 +1855,8 @@
     const legion = pactCount(run, 'namelessLegion');
     const core = room ? C.READING_ROOMS[room].shelves.slice() : ['rite', rng() < 0.5 / (1 + legion) ? 'mutation' : 'changed'];
     const order = mind === 'broken' ? ['sell', core[0]] : mind === 'shaken' ? ['sell', core[0], 'bargain'] : core.concat('wild');
+    // One tactic on the shelf (docs/ENGINE_REWORK.md section 8), closed with the room's other shelves when Shaken or Broken.
+    if (mind !== 'broken' && mind !== 'shaken' && tacticRewards(run)) order.push('tactic');
     const chosen = [], shelves = [];
     for (const [i, type] of order.entries()) {
       // The wildcard leans to a kind the room has not stocked yet.
@@ -1865,7 +1874,7 @@
   }
 
   const readingItem = (card, pick) => card.kind === 'mutation' && card.draft ? C.MUTATIONS[(pick && pick.id) || card.draft[0]] : ({
-    mutation: C.MUTATIONS, changed: { changed: C.CHANGED }, rite: C.RITES, lore: C.LORE, bargain: C.BARGAINS, pact: C.PACTS,
+    mutation: C.MUTATIONS, changed: { changed: C.CHANGED }, rite: C.RITES, lore: C.LORE, bargain: C.BARGAINS, pact: C.PACTS, tactic: C.TACTICS,
   })[card.kind]?.[card.id || card.kind];
   function readingPriceLine(run, i, pick) {
     const card = run.pending.shelves[i], cost = readingPrice(run, i, pick);
@@ -1889,6 +1898,7 @@
     if (card.kind === 'lore') return C.LORE[card.id].limit;
     if (card.kind === 'bargain') return C.BARGAINS[card.id].price;
     if (card.kind === 'pact') return C.PACTS[card.id].upkeep;
+    if (card.kind === 'tactic') return C.TACTIC_PRICE.sanity[C.TACTICS[card.id].rarity] + (deep ? C.TACTIC_PRICE.deep : 0);
     if (card.kind === 'rite') return C.RITES[card.id].buy + (deep ? C.READING.deep : 0) + (card.form ? C.RITE_FORM_PRICE[card.form] : 0);
     return (card.kind === 'changed' ? C.CHANGED.price : C.MUTATION.price) + (deep ? C.MUTATION.deep : 0);
   }
@@ -1979,7 +1989,8 @@
       if (pledge && run.mode === 'run' && effects(run).run.wellOfMadness && price > 0) run.wellStaked = (run.wellStaked || 0) + price;
     }
     run.pending.sold[i] = true;
-    if (card.kind === 'mutation') gainMutation(run, run.army.find(u => u.uid === (drafted ? slot.uid : card.uid)), drafted ? slot.id : card.id);
+    if (card.kind === 'tactic') giveTactic(run, card.id);
+    else if (card.kind === 'mutation') gainMutation(run, run.army.find(u => u.uid === (drafted ? slot.uid : card.uid)), drafted ? slot.id : card.id);
     else if (card.kind === 'changed') {
       const rec = drafted ? card.draft[slot] : card, u = recruitUnit(run, rec.type, 0);
       if (u) u.quirks.push(...rec.quirks.filter(q => !(C.MUTATIONS[q] && u.quirks.includes(q))));
@@ -5908,8 +5919,8 @@
     const not = opts.not || [];
     const act = Math.max(1, Math.min(C.ACTS.length, run.act || 1)) - 1;
     const odds = C.TACTIC_ODDS[Math.min(C.TACTIC_ODDS.length - 1, act + (opts.up || 0))];
-    run.tacticDraws = (run.tacticDraws || 0) + 1;
-    const rng = Engine.makeRng(Engine.hashOf(run.rngState0 ?? run.rngState, 'tactics', run.act, run.pos, run.tacticDraws));
+    // A shelf that must draw the same card when its room reopens passes dice of its own (opts.rng: the Reading Room's).
+    const rng = opts.rng || Engine.makeRng(Engine.hashOf(run.rngState0 ?? run.rngState, 'tactics', run.act, run.pos, run.tacticDraws = (run.tacticDraws || 0) + 1));
     const held = opts.affinity ? heldTags(run) : null;
     const weight = id => {
       const T = C.TACTICS[id], n = held ? (T.tags || []).filter(t => held.has(t)).length : 0;
@@ -6838,6 +6849,9 @@
       run.pending = pickShopStock(run, Object.assign({}, offers, { relics: [] }), rngOf(run));
       run.pending.relics = offers.relics;
       run.pending.antiquary = true;
+      // One tactic beside the relics (docs/ENGINE_REWORK.md section 8), for silver, the Burglars' discount applied.
+      const tid = tacticRewards(run) ? tacticDraw(run, { affinity: true }) : null;
+      if (tid) run.pending.tactics = [{ kind: 'tactic', id: tid, lane: 'tactic', price: priceOf(run, C.TACTIC_PRICE.silver[C.TACTICS[tid].rarity]) }];
     } else run.pending = pickShopStock(run, offers, rngOf(run));
     // Only curios that reach the trader's display count toward the rare rotation.
     const shown = new Set(run.pending.relics.map(o => o.id));
@@ -6952,8 +6966,8 @@
   function buy(run, what, arg, choice, pay) {
     const p = run.pending;
     let price, text;
-    if (what === 'unit' || what === 'relic' || what === 'provision') {
-      const o = (what === 'unit' ? p.units : what === 'relic' ? p.relics : p.provisions || [])[arg];
+    if (what === 'unit' || what === 'relic' || what === 'provision' || what === 'tactic') {
+      const o = (what === 'unit' ? p.units : what === 'relic' ? p.relics : what === 'tactic' ? p.tactics || [] : p.provisions || [])[arg];
       if (!o || p.sold.indexOf(what + arg) >= 0 || offerWhy(run, o)) return null;
       price = shelfPrice(run, what, o);
       const cut = contractCut(run, what);

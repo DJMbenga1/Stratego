@@ -1274,6 +1274,7 @@ const smartChoices = {
         items.push({ kind: 'unit', i, v: rolloutGain(run, o, cfg, base), cost });
       });
       p.relics.forEach((o, i) => { if (p.sold.indexOf('relic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'relic', i, v: relicWorth(o.id, run) * rw(cfg, 'rwRelic'), cost: o.price }); });
+      (p.tactics || []).forEach((o, i) => { if (p.sold.indexOf('tactic' + i) < 0 && run.silver >= o.price) items.push({ kind: 'tactic', i, v: tacticWorth(o.id, run) * rw(cfg, 'rwRelic'), cost: o.price }); });
       (p.provisions || []).forEach((o, i) => {
         if (p.sold.indexOf('provision' + i) >= 0 || run.silver < o.price) return;
         items.push({ kind: 'provision', i, v: relicWorth(o.id, run) * rw(cfg, 'rwRelic'), cost: o.price });
@@ -1386,6 +1387,7 @@ const naiveChoices = {
     if (run.sanity < run.maxSanity * 0.55) Run.buy(run, 'rest');
     for (let i = 0; i < p.units.length; i++) if (movers(run) < 8) Run.buy(run, 'unit', i);
     for (let i = 0; i < p.relics.length; i++) if (rng() < 0.4) Run.buy(run, 'relic', i);
+    for (let i = 0; i < (p.tactics || []).length; i++) if (rng() < 0.4) Run.buy(run, 'tactic', i);
     for (let i = 0; i < (p.provisions || []).length; i++) if (rng() < 0.3) Run.buy(run, 'provision', i);
     Run.leave(run);
   },

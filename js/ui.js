@@ -6825,7 +6825,7 @@
     if (!p) return null;
     if (action === 'stair' && idx === 'teach') return p.teach;
     if (action === 'find') return p.find ? { kind: 'relic', id: p.find[+idx] } : null;
-    const list = action === 'reward' ? p.options : action === 'recruit' ? p.offers : action === 'stair' ? p.offers : action === 'buy-unit' ? p.units : action === 'buy-relic' ? p.relics : action === 'buy-provision' ? p.provisions : null;
+    const list = action === 'reward' ? p.options : action === 'recruit' ? p.offers : action === 'stair' ? p.offers : action === 'buy-unit' ? p.units : action === 'buy-relic' ? p.relics : action === 'buy-tactic' ? p.tactics : action === 'buy-provision' ? p.provisions : null;
     return list ? list[+idx] : null;
   }
 
@@ -6952,6 +6952,16 @@
           <div class="reading-controls"><button type="button" class="btn eld" data-act="read-draft" data-id="${i}" ${Run.readingWhy(run, i) ? 'disabled' : ''}>Choose · from ${price} sanity</button></div>
         </article>`;
       }
+      // A tactic on the shelf: its cream order card (never a relic's plate), bought for sanity.
+      if (card.kind === 'tactic') {
+        const T = C.TACTICS[card.id], rarity = RARITY_WORD[T.rarity] ? T.rarity : 'common', why = Run.readingWhy(run, i);
+        return `<article class="box card paper offer catalogue-card ck-tactic rc-${rarity}" data-reading-shelf="${i}">
+          ${cardHead('tactic', rarity)}
+          <div class="offer-title"><span class="art">${spr(T.icon, '', '◆')}</span><h3>${esc(T.name)}</h3></div>
+          <p class="offer-effect">${glossaryText(T.text, T.name)}</p>${tacticOffered(card.id)}${relicLore(T)}
+          <div class="offer-actions">${why && why !== 'This shelf is empty.' ? `<p class="full-line">${esc(why.replace(/\.$/, ''))}.</p>` : ''}<button type="button" class="btn eld offer-action" data-act="read-buy" data-id="${i}" ${why ? 'disabled' : ''}>${Run.readingPriceLine(run, i)}</button></div>
+        </article>`;
+      }
       const item = Run.readingItem(card);
       const unit = card.uid && run.army.find(u => u.uid === card.uid);
       const art = unit || card.type ? badgeArt(unit ? unit.type : card.type, item.icon) : spr(item.icon, '', '');
@@ -7012,6 +7022,7 @@
     return `<section class="screen-head"><h1>${p.antiquary ? 'The Antiquary' : 'The trader'}</h1>${ui.outcome ? `<p class="good" role="status">${esc(ui.outcome)}</p>` : ''}</section>
       ${dismissedNote()}<div class="shop-stock">
         ${shelf('Relics', offers('relic', p.relics))}
+        ${shelf('Tactics', offers('tactic', p.tactics))}
         ${shelf('Recruits', offers('unit', p.units))}
         ${shelf('Provisions', offers('provision', p.provisions))}
         ${shelf('Services', serviceCards)}
@@ -7398,7 +7409,7 @@
           <li>A relic you use yourself has a button in the fight, with its key. Point at a relic in the bar above for its card.</li>
           <li><b>Copies stack.</b> Hold a relic (or teach an ability) more than once and each copy adds to the first; its card says what the count does.</li></ul>
         <h3>Tactics</h3>
-        <ul><li>A <b>tactic</b> is a card your expedition keeps, on a cream card after a line in the bar above. Every expedition sets out with one of its own; won fights offer two at a time. It prints a prerequisite and an extra action: <i>When your 2, 3 or 4 moves: another piece gets a maneuver.</i></li>
+        <ul><li>A <b>tactic</b> is a card your expedition keeps, on a cream card after a line in the bar above. Every expedition sets out with one of its own; won fights offer two at a time, and the Antiquary and the Reading Room sell one. It prints a prerequisite and an extra action: <i>When your 2, 3 or 4 moves: another piece gets a maneuver.</i></li>
           <li>Each time the prerequisite is met, the action is yours at once: take it, or decline it (Z). A tactic’s own action never sets it off again; another tactic’s can, so the order you play them in makes a turn long or short.</li>
           <li>A prerequisite met on the horrors’ turn gives its action first thing on yours. Using a tactic costs nothing. Copies stack: each gives its own action.</li></ul>
         <h3>Rites, mutations and pacts</h3>
@@ -8658,7 +8669,7 @@
         const o = id === '' ? null : run.pending && run.pending.offers && run.pending.offers[+id], snd = o ? offerSound(o) : 'ui-confirm';
         const t = Run.recruitPick(run, id === '' ? null : +id); ui = fresh(); ui.outcome = t; if (t) SND.play(snd); return renderPicked(t && pickedCard());
       }
-      case 'buy-unit': case 'buy-relic': case 'buy-provision': {
+      case 'buy-unit': case 'buy-relic': case 'buy-tactic': case 'buy-provision': {
         const slot = keyboard ? [...document.querySelectorAll('.shop-stock button[data-act]')].indexOf(el) : -1;
         const t = Run.buy(run, act.slice(4), +id);
         if (t) { ui.outcome = t; SND.play('grow-spend'); }
@@ -8764,7 +8775,7 @@
     'settle-pacts': 'Enter', 'wake-ok': 'Enter', 'camp-whelp': 'W', 'stair-done': 'X', 'study-back': 'B', 'report-more': 'L', rulesin: 'T', 'continue-fight': 'Enter', board: 'B', result: 'B', 'event-done': 'Enter', leave: 'X',
     close: 'Escape', 'note-close': 'Escape', abandon: 'A', 'abandon-yes': 'Y', 'dismiss-yes': 'Y', 'dismiss-pick': 'D', 'page-prev': '[', 'page-next': ']',
   };
-  const NUMBERED = ['setup-use', 'admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'read-draft', 'read-mut', 'read-mut-who', 'read-recruit', 'boon', 'boon-mut', 'boon-who', 'boon-take', 'boon-pick', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'mention-pick', 'mention-vet', 'mention-q', 'mention', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
+  const NUMBERED = ['setup-use', 'admit', 'night-change', 'night-who', 'night-apply', 'break-pact', 'trade-ordeal', 'read-buy', 'read-pay', 'read-draft', 'read-mut', 'read-mut-who', 'read-recruit', 'boon', 'boon-mut', 'boon-who', 'boon-take', 'boon-pick', 'witness-choose', 'witness-name', 'rite-pick', 'rite-read', 'cut-pick', 'cut', 'node', 'begin', 'reward', 'find', 'recruit', 'stair', 'buy-unit', 'buy-relic', 'buy-tactic', 'buy-provision', 'service', 'camp-rest', 'pick-unit', 'study-pick', 'retrain-pick', 'bind-pick', 'fit-pick', 'bind-keep', 'bind', 'mention-pick', 'mention-vet', 'mention-q', 'mention', 'fit-who', 'fit', 'scrap-pick', 'scrap', 'sell', 'event', 'mask', 'bench', 'promote', 'study-who', 'study', 'retrain', 'cleanse', 'dismiss-ask'];
   // Past ten, a list goes on in letters that nothing else on the screen holds (a roster of twenty, say).
   const MORE_KEYS = 'ZXVUIKJEBQYOLTGRCHFPM'.split('');   // never W, A, S, D or N, which walk the board
   const KEY_LABEL = { Enter: '↵', Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→' };
