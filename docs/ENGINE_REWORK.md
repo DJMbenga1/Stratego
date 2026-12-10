@@ -270,8 +270,8 @@ a fight, after it wins an attack, go again, for 2 sanity." Both were go again in
 ### 6.2 The baseline (9 Dec 2026)
 
 The tables are in `docs/combat-results/CHAINS.md` (`node tools/playbot/chains.js`): every expedition bare, the Battle
-Laboratory's 19 builds and its 16 occult builds, 6 fights each on Floors I, III and V, and 8 descents of each
-expedition. The bot takes every extra action the moment it is open, so it chains as long as a build lets it.
+Laboratory's 19 builds and its 16 occult builds, 6 fights each on Floors I, III and V, and 63 descents. The bot
+takes every extra action the moment it is open, so it chains as long as a build lets it.
 
 - **A turn is 2, nearly always.** The bare expeditions average 1.9 to 2.0 actions a turn, 0 to 5% of their turns reach
   3, and none goes past 3. The floors barely move it: 2.2, 2.2 and 2.3 on Floors I, III and V over every build.
@@ -282,11 +282,12 @@ expedition. The bot takes every extra action the moment it is open, so it chains
   a fight's longest 12.6, up to 33. *comboMarch* (the Kennel with the Reveille Bugle, the Regimental Fife, the Giant's
   Tooth and the Parade Mace) runs to the simulations' guard (40 moves, `Engine.SIM_GUARD`) on its first turn in every
   fight, the Bugle's march setting the Fife off down a swarm of 20, and wins most fights in 2 to 6 turns.
-- **In a descent, chains grow as the relics gather.** Over 56 descents of seven expeditions (the Kennel's are still
-  being measured): 2.0 a turn on Floor I (7% of turns at 3 or more), 2.5 on Floor II (33%), 3.4 on Floor III (66%), and
-  2.8 to 5.0 below it, a fight's longest 6 to 8 on average and up to 22 (few fights reach that deep: the bot rarely
+- **In a descent, chains grow as the relics gather.** Over 63 descents, 8 of each expedition but 7 of the Kennel's (its
+  seed 104 was left out: a deep run, its swarm of 20 searched at about a second a decision, past an hour on the old
+  rules and the new): 2.0 a turn on Floor I (7% of turns at 3 or more), 2.4 on Floor II (30%), 3.4 on Floor III (66%),
+  and 2.8 to 5.0 below it, a fight's longest 6 to 8 on average and up to 22 (few fights reach that deep: the bot rarely
   leaves Floor I). The Dig chains longest (2.9 a turn, 41% at 3 or more, up to 15) and the Asylum next (2.5, 28%, up
-  to 14); the Grand Army, the Works and the Watch least (2.0, 6 to 9%).
+  to 14); the Grand Army, the Kennel, the Works and the Watch least (2.0, 5 to 9%).
 
 What it means for phase 2: today a turn is 2 unless the build holds the combo relics, and then it is 5 to 40. Tactics
 are meant to fill that gap for every build; phase 2 is measured by each build's share of turns at 3 or more against
