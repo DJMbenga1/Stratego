@@ -563,7 +563,7 @@ function playDescent(seed, kind, cfg) {
   while (run.screen !== 'over' && steps++ < 4000) {
     if (run.act !== floorSeen && run.screen === 'map') {
       floorSeen = run.act;
-      out.floorStarts.push({ floor: run.act, sanity: run.sanity, max: run.maxSanity, mind: Run.mindOf(run), army: run.army.length, movers: run.army.filter(u => INFO[u.type].mover).length, silver: run.silver, relics: run.relics.slice() });
+      out.floorStarts.push({ floor: run.act, sanity: run.sanity, max: run.maxSanity, mind: Run.mindOf(run), army: run.army.length, movers: run.army.filter(u => INFO[u.type].mover).length, silver: run.silver, relics: run.relics.slice(), tactics: (run.tactics || []).slice() });
     }
     if (run.screen === 'map') {
       // The flesh waits (docs/OCCULT_OVERHAUL.md sections 5 and 7): a Notes or Covenant draft goes to the strongest soldier
