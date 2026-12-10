@@ -265,7 +265,7 @@ test('The Clerk and Charter settle after the master card, before advancing once'
   let run = Run.newRun({ seed: 12, start: 'grandarmy' });
   run.act = 4;
   run.screen = 'reward';
-  run.pending = { options: [{ kind: 'relic', id: 'relay_baton' }], mixedReward: true, boss: true };
+  run.pending = { options: [{ kind: 'tactic', id: 'relay_baton' }], mixedReward: true, boss: true };
   run.catalogOwed = { clerk: 1, specialist: 1 };
   const silver = run.silver;
   assert.ok(Run.chooseReward(run, 0));

@@ -89,7 +89,7 @@
     };
 
     /* ---------- Grant sources ----------
-     * src: { type, origin ('relic' | 'ability' | 'doctrine' | 'signature' | 'rule' | 'mutation' | 'rite'), what (who may
+     * src: { type, origin ('relic' | 'tactic' | 'ability' | 'doctrine' | 'signature' | 'rule' | 'mutation' | 'rite'), what (who may
      * act, said for the screen), duringExtra ('allow': a move made under another grant may trigger it; 'never'),
      * selfChain (a move under this same source may trigger it again: only counted chains), declinable, triggers
      * (a move made under it may trigger other sources) }. Read by grantBlocked (when a source may grant), by the

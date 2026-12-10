@@ -2800,88 +2800,9 @@
       links: { with: [], against: [] } },
     /* ---------- The combo relics (js/combos.js, docs/COMBOS.md) ----------
      * The owner, 9 Dec 2026: "We want players to be able to combo, have huge turns where they move all of their pieces."
-     * Each relic's whole rule is an extra action on a trigger of its own; each a flag of the group 'combo' (a base rule).
-     * `action: true` marks a relic whose rule is an extra action: the draw weighs it up (C.ACTION_WEIGHT); `combo: true` one of these. */
-    relay_baton: { name: 'The Relay Baton', lore: 'A brass-capped baton from the garrison sports of 1869. It was dropped once, and the race was run again.', icon: 'r_relay_baton',
-      rarity: 'common', price: 55, flag: 'relayBaton', combo: true, action: true, tags: ['tempo', 'swarm'], mods: { relayBaton: 1 },
-      text: 'When one of your 2s, 3s or 4s moves (not under the Baton), another piece of yours gets a maneuver. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Relay Baton x${n}: when one of your 2s, 3s or 4s moves, another piece gets ${n} maneuver${n === 1 ? '' : 's'}.` },
-      works: 'Many 2s, 3s and 4s, and pieces waiting to move up.', against: 'Armies of officers.', links: { with: ['u:sapper', 'u:major'], against: [] } },
-    skirmish_drum: { name: 'The Skirmishers’ Side Drum', lore: 'A light drum for the men who go ahead of the line. It beats faster than a heart should.', icon: 'r_skirmish_drum',
-      rarity: 'common', price: 55, flag: 'skirmishDrum', combo: true, action: true, tags: ['tempo', 'swarm'], mods: { skirmishDrum: 1 },
-      text: 'When one of your 1s or 2s moves (not under the Drum), another 1 or 2 of yours gets a tactical action. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Skirmishers’ Side Drum x${n}: when one of your 1s or 2s moves, another 1 or 2 gets ${n} tactical action${n === 1 ? '' : 's'}.` },
-      works: 'A swarm of 1s and 2s.', against: 'Few low ranks.', links: { with: ['u:runner', 'u:assassin', 'u:seer'], against: [] } },
-    seconds_card: { name: 'The Duelling Second’s Card', lore: 'A calling card with one corner turned down: the second will stand in, should the first fall.', icon: 'r_seconds_card',
-      rarity: 'common', price: 55, flag: 'secondsCard', combo: true, action: true, tags: ['tempo', 'probe'], mods: { secondsCard: 1 },
-      text: 'When an attack of yours loses or draws back, a piece of yours beside that horror gets a tactical action. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Duelling Second’s Card x${n}: a piece beside a horror that beat or turned back your attack gets ${n} tactical action${n === 1 ? '' : 's'}.` },
-      works: 'A cheap piece sent first, a strong one waiting beside it.', against: 'Lone attackers.', links: { with: ['u:seer', 'lantern'], against: [] } },
-    reveille_bugle: { name: 'The Reveille Bugle', lore: 'A dented bugle that sounded the dawn for a regiment that marched down the stair. It still sounds it, below.', icon: 'r_reveille_bugle',
-      rarity: 'common', price: 55, flag: 'reveilleBugle', combo: true, action: true, tags: ['tempo'], mods: { reveilleBugle: 1 },
-      text: 'On your first turn of each fight, before your two actions, each of your movers gets a maneuver, one after another. Decline (Z) ends the march.',
-      stack: { kind: 'add', line: n => `The Reveille Bugle x${n}: on each of your first ${n} turn${n === 1 ? '' : 's'} of a fight, each of your movers gets a maneuver first.` },
-      works: 'A fast start.', against: 'Waiting for the horrors to come.', links: { with: [], against: [] } },
-    regimental_fife: { name: 'The Regimental Fife', lore: 'A boxwood fife with one hole stopped with wax. The tune it plays keeps the column closed up.', icon: 'r_regimental_fife',
-      rarity: 'common', price: 55, flag: 'regimentalFife', combo: true, action: true, tags: ['tempo', 'fort'], mods: { regimentalFife: 1 },
-      text: 'When one of your pieces makes a move that does not attack, each piece of yours that stood beside the square it left gets a maneuver, one after another. Each copy adds a march.',
-      stack: { kind: 'add', line: n => `The Regimental Fife x${n}: the pieces beside a piece that moves each get a maneuver after it, ${n} march${n === 1 ? '' : 'es'} each time.` },
-      works: 'Pieces kept close together.', against: 'A scattered army.', links: { with: ['shield_wall'], against: [] } },
-    snare_flag: { name: 'The Snare-Setter’s Flag', lore: 'A rag on a stick, planted where the snare was laid. Whoever sees it fall comes running.', icon: 'r_snare_flag',
-      rarity: 'common', price: 55, flag: 'snareFlag', combo: true, needs: 'traps', action: true, tags: ['trap', 'tempo'], mods: { snareFlag: 1 },
-      text: 'When one of your traps destroys a horror, a piece of yours within two squares of that trap gets a tactical action (first thing on your next turn, if it was the horrors’). Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Snare-Setter’s Flag x${n}: ${n} trap kills a round each let a piece near the trap attack first thing on your next turn.` },
-      works: 'Traps with pieces standing near them.', against: 'Traps left alone.', links: { with: ['u:mine'], against: [] } },
-    sabre_knot: { name: 'The Sabre Knot', lore: 'A gold sword-knot cut from an officer’s hilt. Whoever wears it is expected to follow him in.', icon: 'r_sabre_knot',
-      rarity: 'uncommon', price: 85, flag: 'sabreKnot', combo: true, action: true, tags: ['tempo', 'elite'], mods: { sabreKnot: 1 },
-      text: 'When one of your 6s or 7s destroys a horror by attacking, a piece of yours of lower rank gets a maneuver, then a tactical action. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Sabre Knot x${n}: a kill by your 6 or 7 gives a lower rank ${n} maneuver${n === 1 ? '' : 's'}, each followed by a tactical action.` },
-      works: 'A 6 or 7 leading the way.', against: 'Armies without a 6 or 7.', links: { with: ['u:warlord', 'u:captain'], against: [] } },
-    fencing_glove: { name: 'The Fencing Master’s Glove', lore: 'A padded glove, its palm worn through at the riposte.', icon: 'r_fencing_glove',
-      rarity: 'uncommon', price: 85, flag: 'fencingGlove', combo: true, action: true, tags: ['tempo', 'fort'], mods: { fencingGlove: 1 },
-      text: 'When a horror attacks one of your 4s or 5s and falls, a piece of yours of lower rank within two squares of your piece gets a tactical action first thing on your next turn. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Fencing Master’s Glove x${n}: ${n} holds a round by your 4s and 5s each let a lower rank near them attack first thing on your next turn.` },
-      works: '4s and 5s holding the line.', against: 'Horrors that never attack.', links: { with: ['u:major', 'u:colonel'], against: [] } },
-    widows_pistol: { name: 'The Widow’s Pocket Pistol', lore: 'A pepperbox small enough for a muff. Its owner carried it to every funeral and fired it once.', icon: 'r_widows_pistol',
-      rarity: 'uncommon', price: 85, flag: 'widowsPistol', combo: true, action: true, tags: ['tempo', 'attrition'], mods: { widowsPistol: 1 },
-      text: 'When a horror’s attack destroys one of your pieces, a piece of yours beside that horror gets a tactical action first thing on your next turn. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Widow’s Pocket Pistol x${n}: ${n} of your pieces destroyed a round are each answered first thing on your next turn.` },
-      works: 'A line that stands close.', against: 'Pieces that fight alone.', links: { with: [], against: [] } },
-    cutlers_whetstone: { name: 'The Cutler’s Whetstone', lore: 'A grey stone worn into a saddle. The cutler said a blade on it never needed a second stroke.', icon: 'r_cutlers_whetstone',
-      rarity: 'uncommon', price: 85, flag: 'cutlersWhetstone', combo: true, action: true, tags: ['tempo', 'elite'], mods: { cutlersWhetstone: 1 },
-      text: 'When one of your 5s destroys a horror by attacking, it gets another tactical action, and another after each attack it wins under it. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Cutler’s Whetstone x${n}: a kill by your 5 gives it ${n} more tactical action${n === 1 ? '' : 's'}, and another after each attack it wins under one.` },
-      works: 'A 5 among the horrors’ low ranks.', against: 'Armies without a 5.', links: { with: ['u:colonel'], against: [] } },
-    giants_tooth: { name: 'The Giant’s Tooth', lore: 'A tooth the length of a hand, kept in a jeweller’s case. The jeweller would not say what it was pulled from.', icon: 'r_giants_tooth',
-      rarity: 'uncommon', price: 85, flag: 'giantsTooth', combo: true, action: true, tags: ['tempo', 'flank'], mods: { giantsTooth: 1 },
-      text: 'When one of your pieces destroys a horror of higher rank by attacking (a striking 1 counts), every other mover of yours gets a maneuver, one after another. Each copy adds a march.',
-      stack: { kind: 'add', line: n => `The Giant’s Tooth x${n}: a kill above your piece’s rank gives every other mover a maneuver, ${n} march${n === 1 ? '' : 'es'} each time.` },
-      works: 'Striking 1s and low ranks that bring down high ones.', against: 'An army that only fights down.', links: { with: ['u:assassin', 'silver_dagger'], against: [] } },
-    rearguard_flask: { name: 'The Rearguard’s Flask', lore: 'A dented flask, still half full. The last men out always find it in a coat that is not theirs.', icon: 'r_rearguard_flask',
-      rarity: 'uncommon', price: 85, flag: 'rearguardFlask', combo: true, action: true, tags: ['tempo', 'attrition'], mods: { rearguardFlask: 1 },
-      text: 'While six or fewer of your movers stand, each of your turns begins with a tactical action by any piece of yours. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Rearguard’s Flask x${n}: while six or fewer of your movers stand, each of your turns begins with ${n} moves or attacks.` },
-      works: 'A small army, or one worn down.', against: 'A full field that seldom loses a piece.', links: { with: ['empty_barracks'], against: [] } },
-    metronome: { name: 'The Bandmaster’s Metronome', lore: 'A metronome in a walnut case. Set it ticking and the room keeps step with it.', icon: 'r_metronome',
-      rarity: 'rare', price: 120, flag: 'metronome', combo: true, action: true, tags: ['tempo'], mods: { metronome: 1 },
-      text: 'Every second attack you make in a turn, win or lose, gives another piece of yours a tactical action. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Bandmaster’s Metronome x${n}: every second attack in a turn gives ${n} tactical action${n === 1 ? '' : 's'} to other pieces.` },
-      works: 'Other relics that give attacks.', against: 'A turn of one attack.', links: { with: ['chain_of_command', 'blood_on_bayonet'], against: [] } },
-    gilded_finial: { name: 'The Gilded Finial', lore: 'The brass spearhead from the top of a colour pole. The colour is gone; the men still close up around it.', icon: 'r_gilded_finial',
-      rarity: 'rare', price: 120, flag: 'gildedFinial', combo: true, action: true, tags: ['tempo', 'elite'], mods: { gildedFinial: 1 },
-      text: 'When your 7 destroys a horror by attacking, every piece of yours within two squares of it gets a tactical action, one after another. Each copy adds a march.',
-      stack: { kind: 'add', line: n => `The Gilded Finial x${n}: a kill by your 7 gives every piece within two squares of it a tactical action, ${n} march${n === 1 ? '' : 'es'} each time.` },
-      works: 'A 7 at the head of a crowd.', against: 'An army with no 7.', links: { with: ['u:warlord'], against: [] } },
-    domino_box: { name: 'The Domino Box', lore: 'A box of bone dominoes, one tile missing. Stood on end in a row, they have never failed to fall.', icon: 'r_domino_box',
-      rarity: 'rare', price: 120, flag: 'dominoBox', combo: true, action: true, tags: ['tempo', 'elite'], mods: { dominoBox: 1 },
-      text: 'When one of your pieces destroys a horror by attacking, a piece of yours of the next rank down gets a tactical action. If it destroys a horror too, the next rank down after it gets one, and so on. Each copy adds a row of dominoes.',
-      stack: { kind: 'add', line: n => `The Domino Box x${n}: each kill starts ${n} row${n === 1 ? '' : 's'} of dominoes, each kill giving the next rank down a tactical action.` },
-      works: 'One piece of every rank.', against: 'An army of one rank.', links: { with: ['assembly_misfits'], against: [] } },
-    double_struck_medal: { name: 'The Double-Struck Medal', lore: 'A campaign medal struck twice by the mint, every letter doubled. Nobody sent it back.', icon: 'r_double_struck_medal',
-      rarity: 'rare', price: 120, flag: 'doubleStruck', combo: true, action: true, tags: ['tempo'], mods: { doubleStruck: 1 },
-      text: 'Every extra action you take (not one of its own) is followed by a tactical action by another piece of yours. Each copy adds one.',
-      stack: { kind: 'add', line: n => `The Double-Struck Medal x${n}: every extra action you take is followed by ${n} tactical action${n === 1 ? '' : 's'} by another piece.` },
-      works: 'Any relic or ability that gives extra moves.', against: 'No extra moves.', links: { with: ['chain_of_command', 'relay_baton'], against: [] } },
+     * Sixteen of the eighteen became tactics (TACTICS below, docs/ENGINE_REWORK.md section 9.1); these two stay relics, the
+     * exceptions that act on every move or every kill. `action: true` marks a relic whose rule is an extra action: the
+     * draw weighs it up (C.ACTION_WEIGHT); `combo: true` one of these. */
     parade_mace: { name: 'The Parade Mace', lore: 'A silver-headed mace, spun and thrown at the head of the column. The whole regiment moves when it falls.', icon: 'r_parade_mace',
       rarity: 'legendary', price: 190, flag: 'paradeMace', combo: true, action: true, tags: ['tempo', 'swarm'], mods: { paradeMace: 1 },
       text: 'Every move you make is followed by a maneuver by another piece of yours. It goes on until you decline (Z).',
@@ -2893,6 +2814,84 @@
       stack: { kind: 'add', line: n => `The Butcher’s Bill x${n}: every horror you destroy by attacking gives ${n} tactical action${n === 1 ? '' : 's'} to other pieces.` },
       works: 'Strong attackers spread among the horrors.', against: 'Fights won by waiting.', links: { with: ['chain_of_command'], against: [] } },
   };
+  /* ---------- Tactics (docs/ENGINE_REWORK.md section 4) ----------
+   * The owner, 9 Dec 2026: "A tactic is like: If one of your 3s move: move another ... they're just like cards that
+   * have prerequisites to be able to use." A tactic is a card you keep for the descent, in the HUD's row after your
+   * relics (in a frame of its own: the owner, 10 Dec 2026, "We need to ensure tactics and relics are visually distinct
+   * from one another"). It prints a prerequisite ("When ...") and an extra action, a maneuver or a tactical action,
+   * given each time the prerequisite is met; its own action never sets it off again; using it never costs sanity.
+   * run.tactics holds them, a copy repeated as relics are; each copy gives its own action (stack 'add').
+   * Each is a flag of the group 'combo' (a base rule), its rule in js/combos.js under the flag's id (its mod), so a
+   * tactic's mods are { <flag>: 1 } and its copies read through Engine.copies as a relic's do. The first sixteen were
+   * the combo relics of 9 Dec 2026 (docs/COMBOS.md); a save that holds one holds the tactic (Run.sanitize).
+   * build: the build it serves first (section 4.5): engine, champion, swarm, fortress, assassin, occultist. */
+  const TACTICS = {
+    relay_baton: { name: 'Relay', icon: 'r_relay_baton', rarity: 'common', flag: 'relayBaton', tags: ['tempo', 'swarm'], mods: { relayBaton: 1 }, build: 'engine',
+      lore: 'Taught with a brass-capped baton at the garrison sports of 1869. It was dropped once, and the race was run again.',
+      text: 'When your 2, 3 or 4 moves: another piece gets a maneuver.',
+      stack: { kind: 'add', line: n => `Relay x${n}: when your 2, 3 or 4 moves, another piece gets ${n} maneuver${n === 1 ? '' : 's'}.` } },
+    skirmish_drum: { name: 'Skirmish Line', icon: 'r_skirmish_drum', rarity: 'common', flag: 'skirmishDrum', tags: ['tempo', 'swarm'], mods: { skirmishDrum: 1 }, build: 'swarm',
+      lore: 'The light drum of the men who go ahead of the line. It beats faster than a heart should.',
+      text: 'When your 1 or 2 moves: another 1 or 2 gets a tactical action.',
+      stack: { kind: 'add', line: n => `Skirmish Line x${n}: when your 1 or 2 moves, another 1 or 2 gets ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    seconds_card: { name: 'Second Blade', icon: 'r_seconds_card', rarity: 'common', flag: 'secondsCard', tags: ['tempo', 'probe'], mods: { secondsCard: 1 }, build: 'engine',
+      lore: 'A calling card with one corner turned down: the second will stand in, should the first fall.',
+      text: 'When an attack of yours loses or draws back: a piece beside that horror gets a tactical action.',
+      stack: { kind: 'add', line: n => `Second Blade x${n}: when an attack of yours loses or draws back, a piece beside that horror gets ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    reveille_bugle: { name: 'Reveille', icon: 'r_reveille_bugle', rarity: 'common', flag: 'reveilleBugle', tags: ['tempo'], mods: { reveilleBugle: 1 }, build: 'swarm',
+      lore: 'A dented bugle sounded the dawn for a regiment that marched down the stair. It still sounds it, below.',
+      text: 'When a fight begins: each of your movers gets a maneuver, one after another (Z ends the march).',
+      stack: { kind: 'add', line: n => `Reveille x${n}: on each of your first ${n} turn${n === 1 ? '' : 's'} of a fight, each of your movers gets a maneuver first.` } },
+    regimental_fife: { name: 'Fall In', icon: 'r_regimental_fife', rarity: 'common', flag: 'regimentalFife', tags: ['tempo', 'fort'], mods: { regimentalFife: 1 }, build: 'swarm',
+      lore: 'A boxwood fife with one hole stopped with wax. The tune it plays keeps the column closed up.',
+      text: 'When a piece of yours moves without attacking: each piece that stood beside it gets a maneuver, one after another.',
+      stack: { kind: 'add', line: n => `Fall In x${n}: the pieces beside a piece that moves each get a maneuver after it, ${n} march${n === 1 ? '' : 'es'} each time.` } },
+    snare_flag: { name: 'Sound the Alarm', icon: 'r_snare_flag', rarity: 'common', flag: 'snareFlag', needs: 'traps', tags: ['trap', 'tempo'], mods: { snareFlag: 1 }, build: 'fortress',
+      lore: 'A rag on a stick, planted where the snare was laid. Whoever sees it fall comes running.',
+      text: 'When a trap of yours destroys a horror: a piece within two squares of it gets a tactical action (first thing next turn, if it was theirs).',
+      stack: { kind: 'add', line: n => `Sound the Alarm x${n}: when a trap of yours destroys a horror, a piece within two squares of it gets ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    sabre_knot: { name: 'Follow Me In', icon: 'r_sabre_knot', rarity: 'uncommon', flag: 'sabreKnot', tags: ['tempo', 'elite'], mods: { sabreKnot: 1 }, build: 'champion',
+      lore: 'A gold sword-knot cut from an officer’s hilt. Whoever wears it is expected to follow him in.',
+      text: 'When your 6 or 7 destroys a horror: a lower rank gets a maneuver, then a tactical action.',
+      stack: { kind: 'add', line: n => `Follow Me In x${n}: when your 6 or 7 destroys a horror, a lower rank gets ${n} maneuver${n === 1 ? '' : 's'}, each followed by a tactical action.` } },
+    fencing_glove: { name: 'Riposte', icon: 'r_fencing_glove', rarity: 'uncommon', flag: 'fencingGlove', tags: ['tempo', 'fort'], mods: { fencingGlove: 1 }, build: 'fortress',
+      lore: 'A padded glove, its palm worn through at the riposte.',
+      text: 'When a horror attacks your 4 or 5 and falls: a lower rank within two squares gets a tactical action first thing next turn.',
+      stack: { kind: 'add', line: n => `Riposte x${n}: when a horror attacks your 4 or 5 and falls, a lower rank within two squares gets ${n} tactical action${n === 1 ? '' : 's'} first thing next turn.` } },
+    widows_pistol: { name: 'Avenge', icon: 'r_widows_pistol', rarity: 'uncommon', flag: 'widowsPistol', tags: ['tempo', 'attrition'], mods: { widowsPistol: 1 }, build: 'fortress',
+      lore: 'A pepperbox small enough for a muff. Its owner carried it to every funeral and fired it once.',
+      text: 'When a horror’s attack destroys a piece of yours: a piece beside that horror gets a tactical action first thing next turn.',
+      stack: { kind: 'add', line: n => `Avenge x${n}: when a horror’s attack destroys a piece of yours, a piece beside it gets ${n} tactical action${n === 1 ? '' : 's'} first thing next turn.` } },
+    cutlers_whetstone: { name: 'Press the Attack', icon: 'r_cutlers_whetstone', rarity: 'uncommon', flag: 'cutlersWhetstone', tags: ['tempo', 'elite'], mods: { cutlersWhetstone: 1 }, build: 'champion',
+      lore: 'A grey stone worn into a saddle. The cutler said a blade on it never needed a second stroke.',
+      text: 'When your 5 destroys a horror: it gets a tactical action, and another after each attack it wins with it.',
+      stack: { kind: 'add', line: n => `Press the Attack x${n}: when your 5 destroys a horror, it gets ${n} tactical action${n === 1 ? '' : 's'}, and another after each attack it wins with one.` } },
+    giants_tooth: { name: 'Giant-Killer', icon: 'r_giants_tooth', rarity: 'uncommon', flag: 'giantsTooth', tags: ['tempo', 'flank'], mods: { giantsTooth: 1 }, build: 'assassin',
+      lore: 'A tooth the length of a hand, kept in a jeweller’s case. The jeweller would not say what it was pulled from.',
+      text: 'When a piece of yours destroys a higher rank (a striking 1 counts): every other mover gets a maneuver, one after another.',
+      stack: { kind: 'add', line: n => `Giant-Killer x${n}: when a piece of yours destroys a higher rank, every other mover gets a maneuver, ${n} march${n === 1 ? '' : 'es'} each time.` } },
+    rearguard_flask: { name: 'Rearguard', icon: 'r_rearguard_flask', rarity: 'uncommon', flag: 'rearguardFlask', tags: ['tempo', 'attrition'], mods: { rearguardFlask: 1 }, build: 'champion',
+      lore: 'A dented flask, still half full. The last men out always find it in a coat that is not theirs.',
+      text: 'When your turn begins and six or fewer of your movers stand: a piece gets a tactical action.',
+      stack: { kind: 'add', line: n => `Rearguard x${n}: when your turn begins with six movers or fewer, ${n === 1 ? 'a piece gets' : `${n} pieces each get`} a tactical action.` } },
+    metronome: { name: 'Cadence', icon: 'r_metronome', rarity: 'rare', flag: 'metronome', tags: ['tempo'], mods: { metronome: 1 }, build: 'engine',
+      lore: 'A metronome in a walnut case. Set it ticking and the room keeps step with it.',
+      text: 'When you make your second attack of a turn, and every second one after: another piece gets a tactical action.',
+      stack: { kind: 'add', line: n => `Cadence x${n}: every second attack in a turn gives ${n} tactical action${n === 1 ? '' : 's'} to other pieces.` } },
+    gilded_finial: { name: 'Rally to the Colours', icon: 'r_gilded_finial', rarity: 'rare', flag: 'gildedFinial', tags: ['tempo', 'elite'], mods: { gildedFinial: 1 }, build: 'champion',
+      lore: 'The brass spearhead from the top of a colour pole. The colour is gone; the men still close up around it.',
+      text: 'When your 7 destroys a horror: each piece within two squares of it gets a tactical action, one after another.',
+      stack: { kind: 'add', line: n => `Rally to the Colours x${n}: when your 7 destroys a horror, each piece within two squares of it gets a tactical action, ${n} march${n === 1 ? '' : 'es'} each time.` } },
+    domino_box: { name: 'Dominoes', icon: 'r_domino_box', rarity: 'rare', flag: 'dominoBox', tags: ['tempo', 'elite'], mods: { dominoBox: 1 }, build: 'engine',
+      lore: 'A box of bone dominoes, one tile missing. Stood on end in a row, they have never failed to fall.',
+      text: 'When a piece of yours destroys a horror: the next rank down gets a tactical action; if it destroys one too, the next rank after it, and so on.',
+      stack: { kind: 'add', line: n => `Dominoes x${n}: each kill starts ${n} row${n === 1 ? '' : 's'} of dominoes, each kill giving the next rank down a tactical action.` } },
+    double_struck_medal: { name: 'Follow Through', icon: 'r_double_struck_medal', rarity: 'rare', flag: 'doubleStruck', tags: ['tempo'], mods: { doubleStruck: 1 }, build: 'engine',
+      lore: 'A campaign medal struck twice by the mint, every letter doubled. Nobody sent it back.',
+      text: 'When a piece of yours takes an extra action (not one this gave): another piece gets a tactical action.',
+      stack: { kind: 'add', line: n => `Follow Through x${n}: every extra action you take is followed by ${n} tactical action${n === 1 ? '' : 's'} by another piece.` } },
+  };
+  for (const [id, T] of Object.entries(TACTICS)) { T.id = id; T.tactic = true; T.action = true; T.combo = true; }
   /* Relics taken out of the game (docs/ROGUELIKE.md 5): a save that still holds one loses it on load and is paid its
    * price in silver (Run.sanitize). Their rules stay as engine mods for the masters' doctrines (warlordTies: the
    * Unpicker and the Mare; tomeWarded is kept for Salt Circle). */
@@ -2958,6 +2957,10 @@
   // A relic whose rule is an extra action (`action: true`: the combo relics, docs/COMBOS.md, and the older ones that give
   // moves) weighs this much in every relic draw, against 1 for the rest (the owner, 9 Dec 2026: "make them come earlier").
   const ACTION_WEIGHT = 2;
+  /* Tactics' rarities and each floor's odds for a tactic card (docs/ENGINE_REWORK.md section 4.4: rarity widens, it
+   * doesn't inflate; no legendary tactics yet). An elite's card reads a row down, a master's two (a rarity up). */
+  const TACTIC_RARITIES = ['common', 'uncommon', 'rare'];
+  const TACTIC_ODDS = [[70, 26, 4], [60, 32, 8], [50, 36, 14], [42, 38, 20], [36, 40, 24], [30, 40, 30], [24, 40, 36], [20, 40, 40]];
   function relicCounts(ids) {
     const out = {};
     for (const id of ids || []) out[id] = (out[id] || 0) + 1;
@@ -2992,7 +2995,9 @@
   /* What the relics held do. flags: the run's flags (Run.effects passes them; every one is a base rule, on unless a test
    * names it off): a relic with a flag of its own (the revised catalog) gives nothing while that flag is off. Without flags (a fight set up by hand, the bots'
    * sweeps) every relic named plays. */
-  function relicEffects(ids, partyId, flags) {
+  /* tactics (docs/ENGINE_REWORK.md section 4): run.tactics, each copy adding its mods once (no doubler doubles a
+   * tactic), and none while its flag is off. */
+  function relicEffects(ids, partyId, flags, tactics) {
     const mods = {}, run = {};
     // partyId: an expedition's id, or its record as a descent plays it (startOf: a variant laid over it).
     const P = partyId && (typeof partyId === 'object' ? partyId : STARTS[partyId]);
@@ -3013,6 +3018,11 @@
       const n = effCount(ids, id, flags), keep = (R.stack && R.stack.flags) || [];
       add(mods, R.mods, n, keep);
       add(run, R.run, n, keep);
+    }
+    for (const [id, held] of Object.entries(relicCounts(tactics))) {
+      const T = TACTICS[id];
+      if (!T || !held || (T.flag && flags && !flags[T.flag])) continue;
+      add(mods, T.mods, held, []);
     }
     mods.relicMult = relicMult(ids || []);
     mods.abilityMult = abilityMult(ids || []);
@@ -4652,6 +4662,13 @@
       const lamp = !lb ? '' : (lb.used || 0) >= lbN ? (lbN > 1 ? ' (the free draw-backs are spent)' : ' (the free draw-back is spent)') : ` (${lb.used} of ${lbN} free spent)`;
       yours.push({ name: r.name, text: r.text + (l && other ? l.replace(' left)', ` ${other.trim()} left)`) : l) + lamp + relicState(id, g), icon: r.icon, kind: 'relic' });
     }
+    // Your tactics: one entry a tactic, its copies in its name and its line for that count.
+    for (const [id, n] of Object.entries(relicCounts(ctx.tactics))) {
+      const T = TACTICS[id];
+      if (!T) continue;
+      const t = n > 1 && T.stack && T.stack.line ? { name: `${T.name} x${n}`, text: lineBody(T.stack.line(n)) } : T;
+      yours.push({ name: t.name, text: t.text, icon: T.icon, kind: 'tactic' });
+    }
     const files = g && g.mods && g.mods.player.caseFiles;
     if (files) yours.push({ name: 'Case files', text: `${Math.min(3, files)} hidden horror${Math.min(3, files) > 1 ? 's are' : ' is'} known from the first move.`, icon: 'i_eye', kind: 'track' });
     // Nerve (docs/VARIETY.md item 3): Steel while it is held, and Shaken when the fight began with sanity low.
@@ -4719,7 +4736,8 @@
   function ruleIcon(rule, side, relics) {
     const R = Engine.RULES[rule] || Engine.ACTIONS[rule];
     const key = R && (R.mod || R.id);
-    if (side === 'player' && key) for (const id of relics || []) { const r = RELICS[id]; if (r && r.mods && r.mods[key] != null) return r.icon; }
+    // relics: the ids of your relics and tactics (a tactic's rule shows its card's icon too).
+    if (side === 'player' && key) for (const id of relics || []) { const r = RELICS[id] || TACTICS[id]; if (r && r.mods && r.mods[key] != null) return r.icon; }
     return RULE_ICON[rule] || null;
   }
   /* Where a side's rule comes from, by its engine mod: the party's doctrine or a relic for yours, a master's
@@ -4729,7 +4747,7 @@
     if (side === 'player') {
       const P = STARTS[ctx.startId];
       if (P && P.mods && P.mods[key] != null) return P.doctrine.name;
-      for (const id of ctx.relics || []) { const r = RELICS[id]; if (r && r.mods && r.mods[key] != null) return r.name; }
+      for (const id of (ctx.relics || []).concat(ctx.tactics || [])) { const r = RELICS[id] || TACTICS[id]; if (r && r.mods && r.mods[key] != null) return r.name; }
       return null;
     }
     const B = ctx.bossId && BOSSES[ctx.bossId];
@@ -5386,7 +5404,7 @@
     followUp: () => 'the next extra action is ready (Z declines).',
   };
   const theirWords = t => t.replace(/ \((Z|Decline)[^)]*\)/g, '').replace(/ of yours/g, ' of theirs').replace(/\byour\b/g, 'their').replace(/\bhorror\b/g, 'piece');
-  for (const R of Object.values(RELICS)) if (R.flag && R.combo) {
+  for (const R of Object.values(RELICS).concat(Object.values(TACTICS))) if (R.flag && R.combo) {
     const name = R.name;
     FIRED[R.flag] = (e, o) => {
       const d = e.data || {}, say = COMBO_LINES[d.kind];
@@ -6237,7 +6255,7 @@
 
   return {
     ACCESSIONS, accessionRecord, accessionName, accessionsDone, SKINS, SEAL_PARTIES, PARTY_WORD, VARIANTS, startOf, GILT_LORE,
-    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, RETIRED_RELICS, EVOLUTIONS, ACTION_WEIGHT, relicEffects,
+    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, TACTICS, TACTIC_RARITIES, TACTIC_ODDS, RETIRED_RELICS, EVOLUTIONS, ACTION_WEIGHT, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, PACT_WHEN, DIG_FIND, READING, READING_ROOMS, changedPrice, WITNESS_PAGE, RITES, RITE_FORMS, RITE_FORM_NAMES, RITE_FORM_PRICE, riteOffered, MUTATION, MUTATIONS, mutationFits, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, listenerCharge, routedBy,

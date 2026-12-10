@@ -1,5 +1,15 @@
 # The combo relics
 
+**Since 10 Dec 2026 sixteen of them are tactics** (docs/ENGINE_REWORK.md, phase 2): the same rules under the same
+flags, held in `run.tactics` and drawn by `Run.tacticDraw`, renamed in the tactics' grammar ("When ...: ..."): Relay
+(the Relay Baton), Skirmish Line (the Skirmishers' Side Drum), Second Blade (the Duelling Second's Card), Reveille (the
+Reveille Bugle), Fall In (the Regimental Fife), Sound the Alarm (the Snare-Setter's Flag), Follow Me In (the Sabre Knot),
+Riposte (the Fencing Master's Glove), Avenge (the Widow's Pocket Pistol), Press the Attack (the Cutler's Whetstone),
+Giant-Killer (the Giant's Tooth), Rearguard (the Rearguard's Flask), Cadence (the Bandmaster's Metronome), Rally to the
+Colours (the Gilded Finial), Dominoes (the Domino Box) and Follow Through (the Double-Struck Medal). The Parade Mace and
+the Butcher's Bill stay relics, the exceptions (section 9.1 of that page). A save that held one of the sixteen holds the
+tactic. The page below is the pass as it was built, under the relics' names.
+
 The owner, 9 December 2026: "a lot of the relics were not action economy relics ... we need way more of the game to be
 stuff like: when one of your rank 2, 3, 4 move, move another. If one of your ranks 1 or 2 move, move another. If one of
 your ranks 6-7 kill a horror, move and attack with a lower rank. If a rank 4 or 5 defends successfully, counter attack

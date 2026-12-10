@@ -158,8 +158,9 @@
       ['Rest site', 'A room to rest, train a piece or teach it an ability.'],
       ['The trader', 'The Antiquary’s shop: relics, recruits, provisions and the inn.'],
       ['Relic', 'An object your expedition carries. It works in every fight.'],
+      ['Tactic', 'A card your expedition keeps, on a cream card: when its prerequisite is met, a piece gets its extra action. Using it costs nothing; its own action never sets it off again.'],
       ['Ability', 'A rule one piece carries: common, uncommon or rare.'],
-      ['Copy', 'Each one of a relic or ability you hold. Copies stack: each adds to the first.'],
+      ['Copy', 'Each one of a relic, tactic or ability you hold. Copies stack: each adds to the first.'],
       ['Reading Room', 'A room that sells rites, mutations and Changed recruits for sanity.'],
       ['Rite', 'Read in a fight (V) for the sanity it prints.'],
       ['Mutation', 'An ability of the flesh, bought with sanity.'],
@@ -276,6 +277,8 @@
   /* Copies on the screen (docs/STACKING.md 10). The count plaque: "x2" in the pixel font on a brass plaque, violet
    * when the Twin Glass or the Copying Press raised it; nothing at one copy. Above 999 it prints x999 under a bar
    * (the card gives the whole number). */
+  // Your relics' and tactics' ids together, for a rule's icon (C.ruleIcon looks each up in both tables).
+  const heldCards = () => (run ? (run.relics || []).concat(run.tactics || []) : []);
   const countPlq = (eff, held, cls) => eff > 1 ? `<span class="cnt${eff > held ? ' eld' : ''}${eff > 999 ? ' over' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true">x${Math.min(999, eff)}</span>` : '';
   // The run's abilityMult (the Copying Press, doubled by the Glass); 1 outside a descent.
   const abilityMultNow = () => (run && Array.isArray(run.relics) ? C.abilityMult(run.relics) : 1);
@@ -1982,7 +1985,7 @@
   }
   function firedLine(e, text) {
     if (!e) return text ? line(text, 'other', 'rule') : null;
-    return line(text || C.firedText(e, 'player', game()), C.firedKind(e), 'rule', { icon: C.ruleIcon(e.rule, e.side, run && run.relics), rule: e.rule });
+    return line(text || C.firedText(e, 'player', game()), C.firedKind(e), 'rule', { icon: C.ruleIcon(e.rule, e.side, heldCards()), rule: e.rule });
   }
   /* How a master's shuffle is told: the dream shifts for the floor VI masters, the shelves for the others. */
   function shuffleWords() {
@@ -2732,6 +2735,8 @@
     const out = [];
     if (!run || !key) return out;
     for (const id of new Set(run.relics || [])) { const r = C.RELICS[id]; if (r && r.mods && r.mods[key] != null) out.push(id); }
+    // A tactic of yours that carries the rule (its flag is its mod): its card lights in the row as a relic's does.
+    for (const id of new Set(run.tactics || [])) { const T = C.TACTICS[id]; if (T && T.mods && T.mods[key] != null) out.push(id); }
     const k = typeof key === 'string' && key.indexOf('xf_') === 0 ? key : sigKey(key);
     const flag = !out.length && typeof k === 'string' && k.indexOf('xf_') === 0 && Engine.XFLAGS ? Engine.XFLAGS[k.slice(3)] : null;
     if (flag && flag.relic && (run.relics || []).indexOf(flag.relic) >= 0) out.push(flag.relic);
@@ -2742,13 +2747,13 @@
     if (SIG_WORDS[id]) return SIG_WORDS[id];
     if (C.QUIRKS[id]) return C.QUIRKS[id].name;
     const rel = side === 'player' ? sigRelics(id)[0] : null;
-    return rel ? C.RELICS[rel].name : null;
+    return rel ? (C.RELICS[rel] || C.TACTICS[rel]).name : null;
   }
   function sigIcon(id, side) {
     const rel = side === 'player' ? sigRelics(sigKey(id))[0] : null;
-    if (rel) return C.RELICS[rel].icon;
+    if (rel) return (C.RELICS[rel] || C.TACTICS[rel]).icon;
     if (C.QUIRKS[id]) return quirkIcon(id);
-    return C.ruleIcon(id, side, run && run.relics) || null;
+    return C.ruleIcon(id, side, heldCards()) || null;
   }
   // Whether a piece may be named: yours, or one of theirs that is face up (or lies fallen, face up).
   const sigSeen = q => !!q && (q.owner === 'player' || q.revealed || !q.alive);
@@ -3289,7 +3294,7 @@
     else if (ev.attack) {
       // A draw-back is told by the clash itself; the line carries the rule's icon (the Lantern, say).
       const { text, cls } = describeClash(ev), by = clashByLines(ev), w = fired.find(e => e.data && e.data.kind === 'withdraw');
-      items.push(line(text + note, 'reveal', cls, Object.assign({ slot, side: ev.side }, w ? { icon: C.ruleIcon(w.rule, w.side, run.relics), rule: w.rule } : null)));
+      items.push(line(text + note, 'reveal', cls, Object.assign({ slot, side: ev.side }, w ? { icon: C.ruleIcon(w.rule, w.side, heldCards()), rule: w.rule } : null)));
       for (const why of by) items.push(line(why, 'other', 'rule'));
     } else if (ev.pass) {
       items.push(line(ev.side === 'player' ? 'You pass.' : 'The horrors pass.', 'other'));
@@ -4428,6 +4433,8 @@
         const r = C.RELICS[id], eff = C.effCount(run.relics, id);
         return `<button type="button" class="relic-btn" data-act="relic" data-id="${id}" data-tip="relic:${id}" aria-label="${esc(r.name + (eff > 1 ? `: ${heldWords(id, held, eff)}` : ''))}">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</button>`;
       }).join('');
+    // Your tactics, after a divider, each on a cream order card in its own frame (tacticBtn).
+    const tactics = Object.entries(C.relicCounts(run.tactics || [])).map(([id, n]) => tacticBtn(id, n)).join('');
     const notch = (x, cls) => `<span class="notch ${cls}" style="left:${(x * 100).toFixed(1)}%"></span>`;
     const salvage = Run.startOf(run).run.salvage ? (run.fight?.game?.memo?.player?.trapBag ?? run.trapParts ?? 0) : null;
     return `<header class="box hud tabbed">
@@ -4437,7 +4444,7 @@
           ${spr('i_sanity', '', '✦')}<span class="track"><span class="fill" style="width:${(frac * 100).toFixed(1)}%"></span>${notch(C.SANITY.shaken, 'q')}${lucidAt < 1 ? notch(lucidAt, 'l') : ''}${mind === 'broken' ? '<span class="crack"></span>' : ''}</span>
           <span class="num ${rolled('sanity', run.sanity)}">${run.sanity}<span class="dim">/${run.maxSanity}</span></span></button>
         ${haunt}<button type="button" class="stat" data-act="sanity" data-tip="say:silver" aria-label="Silver ${run.silver}">${spr('i_silver', '', '$')}<span class="num ${rolled('silver', run.silver)}">${run.silver}</span></button>
-        ${relics || pactSeals ? `<span class="relics" role="group" aria-label="Held relics and pacts">${relics}${pactSeals}</span>` : ''}
+        ${relics || pactSeals || tactics ? `<span class="relics" role="group" aria-label="Held relics, pacts and tactics">${relics}${pactSeals}${tactics ? `<span class="tac-rule" aria-hidden="true"></span><span class="tactics" role="group" aria-label="Tactics">${tactics}</span>` : ''}</span>` : ''}
         ${run.parts != null && Run.startOf(run).run.parts ? `<span class="stat" data-tip="say:parts" tabindex="0">${spr('i_gear', '', 'P')}<span class="num ${rolled('parts', run.parts)}">${run.parts}</span></span>` : ''}
         ${salvage != null ? `<span class="stat" title="Salvage" aria-label="Salvage ${salvage}">${spr(C.RULE_ICON.layLine, '', '')}<span class="num">${salvage}</span></span>` : ''}
         ${run.rites ? `<span class="stat" data-tip="say:rites" tabindex="0">${spr('i_rite', '', 'R')}<span class="num">${run.rites + 1}</span></span>` : ''}
@@ -5041,6 +5048,8 @@
     }).join('');
     const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3>${relicEffect(id)}${relicHeld(id)}${relicNotes(id)}${relicLore(r)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
+    // Your tactics, each on its cream order card (never a relic's plate).
+    const tacticCards = Object.entries(C.relicCounts(run.tactics || [])).map(([id, n]) => { const T = C.TACTICS[id]; return T ? `<article class="box card tactic-card"><span class="art">${spr(T.icon, '', '◆')}${countPlq(n, n)}</span><span class="kind">${tacticKind(T)}</span><h3>${esc(n > 1 ? `${T.name} x${n}` : T.name)}</h3><p>${glossaryText(tacticLine(id, n), T.name)}</p>${relicLore(T)}</article>` : ''; }).join('');
     const compare = view.units.map(id => run.army.find(u => u.uid === id)).filter(Boolean);
     const where = (ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map').toLowerCase();
     return `<section class="army-view">
@@ -5061,6 +5070,8 @@
       </div>
       <h2 class="section">Relics</h2>
       <div class="cards">${relics}</div>
+      <h2 class="section">Tactics</h2>
+      <div class="cards">${tacticCards || '<p class="muted">No tactics yet.</p>'}</div>
     </section>`;
   }
 
@@ -5308,7 +5319,7 @@
     const g = game(), f = ui.lastFight || run.fight;
     if (!g || !f) return '';
     const isBoss = f.kind === 'boss';
-    const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, variant: run.mode === 'run' && !!run.variant, relics: run.relics || [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
+    const R = C.rulesInForce({ g, startId: run.mode === 'run' ? run.startId : null, variant: run.mode === 'run' && !!run.variant, relics: run.relics || [], tactics: run.mode === 'run' ? run.tactics || [] : [], boss: isBoss ? C.BOSSES[f.boss] : null, act: run.mode === 'run' ? run.act : 0 });
     const li = x => `<li class="rif-${x.kind}">${x.icon ? `<span class="rep-icon">${spr(x.icon, '', '◆')}</span>` : '<span class="dot"></span>'}<span><b>${esc(x.name)}.</b> ${glossaryText(x.text, x.name)}</span></li>`;
     const col = (head, list, empty) => `<div class="rif-col"><h3>${head}</h3>${list.length ? `<ul>${list.map(li).join('')}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
     const held = run.mode === 'run' ? Run.terrorsHeld(run) : [];
@@ -6354,7 +6365,7 @@
     }).join('') + '</ul>' + (descent && anyDown && (s.won || s.secondChance) ? '<p class="rk-note">Those who fell stand again for the next fight.' + (s.routed ? ' A rout was recorded for this floor.' : '') + '</p>' : '') : '';
     const fired = (s.fired || []).filter(x => x.side === 'player');
     const details = fired.length ? '<details class="af-details rk-details"><summary>Rules at work <b>' + fired.length + '</b></summary><ul class="af-firings">' +
-      fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', run.relics) || 'i_star', '', '') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul></details>' : '';
+      fired.map(x => '<li>' + spr(C.ruleIcon(x.rule, 'player', heldCards()) || 'i_star', '', '') + '<span>' + esc(C.RULE_NAMES[x.rule] || x.rule) + '</span><b>×' + x.n + '</b></li>').join('') + '</ul></details>' : '';
     const notice = s.secondChance ? '<p class="af-notice">The Witch Bottle ' + (s.bottleCracked ? 'cracks' : 'breaks') + '. You retreat and the descent continues.</p>' : descent && !s.won ? '<p class="af-notice">The descent has ended.</p>'
       : s.vault && C.BOSSES[s.vault] ? '<p class="af-notice eld">The Vault keeps both: ' + esc(C.BOSSES[s.vault].name) + ' takes the field at once.' + (run.vault && run.vault.fallen && run.vault.fallen.length ? ' Who fell to the first cannot face it.' : '') + '</p>' : '';
     const next = !descent ? 'Next fight' : s.vault && run.fight ? 'Face the second master' : run.screen === 'over' ? 'View descent results' : run.screen === 'map' ? 'Return to map' : run.screen === 'find' ? 'Inspect spoils' : run.screen === 'reward' ? 'Choose reward' : 'Continue';
@@ -6449,7 +6460,7 @@
     if (C.PACTS[id]) return { name: C.PACTS[id].name, icon: C.PACTS[id].icon };
     if (C.LORE[id]) return { name: C.LORE[id].name, icon: C.LORE[id].icon };
     if (C.RITES[id]) return { name: C.RITES[id].name, icon: C.RITES[id].icon || 'n_reading' };
-    if (C.RULE_NAMES[id]) return { name: C.RULE_NAMES[id], icon: C.ruleIcon(id, 'player', run.relics) || (key === 'silver' ? 'i_silver' : 'i_sanity') };
+    if (C.RULE_NAMES[id]) return { name: C.RULE_NAMES[id], icon: C.ruleIcon(id, 'player', heldCards()) || (key === 'silver' ? 'i_silver' : 'i_sanity') };
     const KIND = { spend: 'Spent on your powers', loss: 'Lost', toll: 'The toll for the fallen', rout: 'The rout', listener: 'The Listeners', sight: 'Sight', house: 'The house', master: 'The master', mutation: 'A mutation’s price', ritePurchase: 'A rite learned', riteReading: 'A rite read', pact: 'A pact', limit: 'Over the limit', refund: 'Given back', recovery: 'Recovered', due: 'The tide’s due' };
     const k = /^kind:/.test(src) ? src.slice(5) : null;
     return { name: (k && KIND[k]) || (key === 'silver' ? (v > 0 ? 'Silver found' : 'Silver spent') : v > 0 ? 'Recovered' : 'Lost'), icon: key === 'silver' ? 'i_silver' : v < 0 && (k === 'toll' || k === 'rout') ? 'i_skull' : 'i_sanity' };
@@ -6658,7 +6669,7 @@
    * names its kind and its rarity (a relic's, or the ability a new piece comes with), the rarity in its colour with a
    * pip a step, and the plate's pinstripe is the rarity's colour too. Rare and legendary cards sparkle, and a
    * legendary's frame flickers and a bar of light crosses its head. */
-  const CARD_KIND = { piece: 'New piece', specialist: 'Specialist', upgrade: 'Upgrade', relic: 'Relic', provision: 'Provision' };
+  const CARD_KIND = { piece: 'New piece', specialist: 'Specialist', upgrade: 'Upgrade', relic: 'Relic', provision: 'Provision', tactic: 'Tactic' };
   const RARITY_WORD = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
   const TIER_RARITY = { 1: 'common', 2: 'uncommon', 3: 'rare' };
   function cardHead(kind, rarity, note) {
@@ -6709,6 +6720,14 @@
       if (o.stolen) extra += '<p class="small amb">Stolen: under the counter, for you only.</p>';
       const alt = action === 'reward' && !sold ? Run.collectList(run, o.id) : [];
       if (alt.length) choices = [{ i: 0, label: 'Take it', why: null }].concat(alt.map((id, k) => ({ i: k + 1, label: `Another ${C.RELICS[id].name}`, why: null })));
+    }
+    else if (o.kind === 'tactic') {
+      // A tactic: a cream order card (ck-tactic), its kind word "Tactic" and its rarity; never a relic's plate.
+      const T = C.TACTICS[o.id]; art = spr(T.icon, '', '◆'); title = T.name; text = T.text;
+      rarity = RARITY_WORD[T.rarity] ? T.rarity : 'common';
+      head = cardHead('tactic', rarity);
+      if (!sold) extra += tacticOffered(o.id);
+      extra += relicLore(T);
     }
     else if (o.kind === 'teach' && o.targeted) {
       art = spr('i_teach', '', '+'); title = o.mutation ? 'Choose a piece to mutate' : o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.lesson ? 'An inherited lesson' : o.advanced ? 'Advanced training' : 'Choose a piece to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
@@ -6778,7 +6797,7 @@
       ? `<div class="choices">${choices.map(c => `<div class="keyword-choice"><button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.ability ? `data-ability="${esc(c.ability)}" data-ability-name="${esc(c.label)}"` : ''} ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${c.what ? `<span class="pick-art">${unitSpr('player', c.type)}</span><span class="pick-txt"><small>${esc(c.who)}</small><b>${esc(c.what)}</b></span>` : esc(c.label)}${payment}</button>${c.ability ? inspectKeyword(c.label, c.ability) : ''}</div>`).join('')}</div>`
       : `<button type="button" class="btn offer-action" data-act="${action}" data-id="${idx}" aria-label="${buttonName(label)}" ${sold || why ? 'disabled' : ''}>${label}${payment}</button>`;
     // The paper's colour is the card's kind, its band the rarity (skin.js, card-<kind>-<rarity>).
-    const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : 'plain';
+    const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : o.kind === 'tactic' ? 'tactic' : 'plain';
     const look = ck === 'plain' && !(rarity && rarity !== 'common') ? '' : `ck-${ck} rc-${rarity || 'common'}`;
     const relicId = o.evolution ? C.RELICS[o.choices[0].id].evolution : o.id;
     const relic = ck === 'relic' ? ` data-relic="${esc(relicId)}"` : '';
@@ -7129,7 +7148,7 @@
   function expeditionDialog() {
     return modal?.kind === 'expedition-details' || modal?.kind === 'terror';
   }
-  const fightInspector = () => ['rif', 'foe-rank'].includes(modal?.kind) || (modal?.kind === 'relic' && !!modal.returnFocus);
+  const fightInspector = () => ['rif', 'foe-rank'].includes(modal?.kind) || (['relic', 'tactic'].includes(modal?.kind) && !!modal.returnFocus);
   function openFightInspector(kind, trigger, id) {
     const active = document.activeElement;
     modal = { kind, id, returnFocus: active?.matches('.board') ? active : trigger };
@@ -7144,7 +7163,7 @@
     if (modal) SND.play('ui-close');
     modal = null;
     render();
-    const focus = previous?.isConnected ? previous : from && $(`[data-act="${from}"]${['foe-rank', 'relic'].includes(from) ? `[data-id="${CSS.escape(id)}"]` : ''}`);
+    const focus = previous?.isConnected ? previous : from && $(`[data-act="${from}"]${['foe-rank', 'relic', 'tactic'].includes(from) ? `[data-id="${CSS.escape(id)}"]` : ''}`);
     if (focus?.getClientRects().length) focus.focus({ preventScroll: true });
     else if (inspect) focusBoard();
   }
@@ -7277,6 +7296,8 @@
       const rite = C.RITES[modal.id], targets = Run.riteTargets(run, modal.id);
       body = `<h2>${esc(rite.name)}</h2><div class="roster">${paged(targets.map((t, i) =>
         `<button type="button" class="unit-chip" data-act="rite-read" data-id="${i}">${esc(riteTargetTitle(t))}</button>`))}</div>`;
+    } else if (modal.kind === 'tactic') {
+      body = tacticInspect(modal.id);
     } else if (modal.kind === 'relic') {
       const r = C.RELICS[modal.id];
       const held = run && Array.isArray(run.relics) ? C.relicCount(run.relics, modal.id) : 0, eff = held ? C.effCount(run.relics, modal.id) : 0;
@@ -7360,6 +7381,10 @@
         <ul><li>A relic is carried by your whole expedition and works in every fight, on its own. Every second ordinary win, elite fights, masters, the trader and some rooms offer them.</li>
           <li>A relic you use yourself has a button in the fight, with its key. Point at a relic in the bar above for its card.</li>
           <li><b>Copies stack.</b> Hold a relic (or teach an ability) more than once and each copy adds to the first; its card says what the count does.</li></ul>
+        <h3>Tactics</h3>
+        <ul><li>A <b>tactic</b> is a card your expedition keeps, on a cream card after a line in the bar above. It prints a prerequisite and an extra action: <i>When your 2, 3 or 4 moves: another piece gets a maneuver.</i></li>
+          <li>Each time the prerequisite is met, the action is yours at once: take it, or decline it (Z). A tactic’s own action never sets it off again; another tactic’s can, so the order you play them in makes a turn long or short.</li>
+          <li>A prerequisite met on the horrors’ turn gives its action first thing on yours. Using a tactic costs nothing. Copies stack: each gives its own action.</li></ul>
         <h3>Rites, mutations and pacts</h3>
         <ul><li>The <b>Reading Room</b> sells them for sanity.</li>
           <li>A <b>rite</b> is kept in your book of rites and read in a fight with V, at the price printed on it.</li>
@@ -7569,6 +7594,39 @@
     const L = C.relicLinks(id, { relics: run.relics, quirks: [], types: [], party: run.startId });
     return L.replaces ? `<p class="rnote"><b class="amb">Replaces</b> your ${esc(L.replaces)}.</p>` : '';
   }
+  /* ---------- Tactics (docs/ENGINE_REWORK.md section 4) ----------
+   * Drawn apart from relics everywhere (the owner, 10 Dec 2026: "We need to ensure tactics and relics are visually
+   * distinct from one another"; docs/ART_DIRECTION.md, Tactics): a relic is a dark enamel plate in a square niche; a
+   * tactic is a cream order card printed in black ink, its top right corner clipped, standing in the row after a
+   * divider, and its kind word is "Tactic". */
+  const tacticKind = T => `${RARITY_WORD[T.rarity] || 'Common'} tactic`;
+  const tacticHeld = id => (run && Array.isArray(run.tactics) ? C.relicCount(run.tactics, id) : 0);
+  // A tactic's line for n copies (its stack line), else its card's text.
+  const tacticLine = (id, n) => { const T = C.TACTICS[id]; return n > 1 && T.stack && T.stack.line ? C.lineBody(T.stack.line(n)) : T.text; };
+  function tacticBtn(id, n) {
+    const T = C.TACTICS[id];
+    if (!T) return '';
+    return `<button type="button" class="relic-btn tactic-btn" data-act="tactic" data-id="${id}" data-tip="tactic:${id}" aria-label="${esc(`Tactic: ${T.name}${n > 1 ? `, held ${n}` : ''}`)}">${spr(T.icon, '', '◆')}${countPlq(n, n)}</button>`;
+  }
+  // What a held copy more would make of it, on an offered tactic you hold already.
+  function tacticOffered(id) {
+    const T = C.TACTICS[id], held = tacticHeld(id);
+    if (!held || !(T.stack && T.stack.line)) return '';
+    return `<p class="rnote offer-stack"><b>Copies ${held} → ${held + 1}</b><br>${glossaryText(tacticLine(id, held + 1), T.name)}</p>`;
+  }
+  // A tactic's details card (pointed at in the row, or offered): its line for the copies held, the base under it.
+  function tacticBody(id, offered) {
+    const T = C.TACTICS[id], n = offered ? 0 : tacticHeld(id);
+    const base = n > 1 ? `<details class="base-effect"><summary>Base effect</summary><p>${glossaryText(T.text, T.name)}</p></details>` : '';
+    return tipHead('tac', spr(T.icon, '', '◆'), esc(n > 1 ? `${T.name} x${n}` : T.name), tacticKind(T)) + `<p>${glossaryText(tacticLine(id, n), T.name)}</p>${base}`
+      + (offered ? tacticOffered(id) : '') + relicLore(T);
+  }
+  function tacticInspect(id) {
+    const T = C.TACTICS[id], n = tacticHeld(id);
+    if (!T) return '';
+    return `<div class="insp-head"><span class="tile tactic-tile">${spr(T.icon, '', '◆')}${countPlq(n, n)}</span><div><h2 id="fight-inspector-heading" style="margin:0">${esc(T.name)}</h2><span class="muted">${tacticKind(T)}</span></div></div>`
+      + `<p>${glossaryText(tacticLine(id, n), T.name)}</p>` + (n > 1 ? `<details class="base-effect"><summary>Base effect</summary><p>${glossaryText(T.text, T.name)}</p></details>` : '') + relicLore(T);
+  }
   /* What a fall of your piece costs (docs/SANITY.md 14), before the rout: in a descent only. */
   function fallsLine(type, quirks, admitted) {
     if (!run || run.mode !== 'run' || type === 'banner') return '';
@@ -7590,6 +7648,7 @@
         branches.map(r => `<p><b>${esc(r.name)}</b> ${glossaryText(r.text, r.name)}</p>`).join('');
     }
     if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${glossaryText(r.text, r.name)}</p>` + relicOffered(o.id) + relicNotes(o.id) + relicLore(r); }
+    if (o.kind === 'tactic') return C.TACTICS[o.id] ? tacticBody(o.id, true) : '';
     if (o.kind === 'refit' && o.choices) return tipHead('', spr('i_star', '', '★'), 'A refit', `3 parts · you have ${run.parts || 0}`) + `<p>A rank higher, armour (wins tied fights) or gears (moves two squares), each for the piece it names.</p>`;
     const u = run.army.find(x => x.uid === o.uid);
     if (!u) return '';
@@ -7730,6 +7789,7 @@
     if (kind === 'note') return el.dataset.why ? `<p>${esc(el.dataset.why)}</p>` : '';
     // A relic in the bar: pointing at it says what it does (owner, 2 Dec 2026: on hover, not a click).
     if (kind === 'relic') { const r = C.RELICS[a]; return r ? tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `${relicEffect(a)}${relicHeld(a)}${relicNotes(a)}` + relicLore(r) : ''; }
+    if (kind === 'tactic') return C.TACTICS[a] ? tacticBody(a) : '';
     return '';
   }
   /* A master's ordeal, pointed at (docs/ORDEALS.md 2.3): its plaque, its line, how it works and, in a fight, where it
@@ -8243,9 +8303,10 @@
         return render(false);
       }
       case 'relic':
+      case 'tactic':
         SND.play('ui-open');
         if (tab === 'game' && (run.screen === 'fight' || ui.lastFight)) return openFightInspector(act, el, id);
-        modal = { kind: 'relic', id }; return render();
+        modal = { kind: act, id }; return render();
       case 'sanity': modal = { kind: 'sanity' }; SND.play('ui-open'); return render();
       case 'close': return closeModal();
       case 'abandon': modal.confirm = true; return render();
@@ -8715,7 +8776,7 @@
     let n = 0;
     for (const el of els) {
       const act = el.dataset.act;
-      if (act === 'cell' || act === 'rim' || act === 'relic' || act === 'lu' || act === 'arrange-unit') continue;   // the board's squares and the lineup's chips go by the arrows
+      if (act === 'cell' || act === 'rim' || act === 'relic' || act === 'tactic' || act === 'lu' || act === 'arrange-unit') continue;   // the board's squares and the lineup's chips go by the arrows
       let key = keyFor(el);
       // A trader's stock keeps its shortcuts after a sale or a change in your silver.
       if (!key && NUMBERED.indexOf(act) >= 0 && (!el.disabled || el.closest('.shop-stock')) && !((act === 'reward' || act === 'recruit' || act === 'find') && el.dataset.id === '')) key = n < 10 ? String((++n) % 10) : (n++, spare.shift() || null);

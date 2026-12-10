@@ -93,7 +93,9 @@ test('winning opens one mixed choice; a recruit closes it after reload (the clas
   assert.equal(back.army.length, n + 1);
   assert.ok(back.screen === 'reward' && back.pending.victorySpoils, 'the relic choice follows');
   const spoils = back.pending.options.map(o => o.id);
-  assert.equal(spoils.length, 3);
+  // Three relics, and until phase 3 one tactic card beside them (docs/ENGINE_REWORK.md section 7).
+  assert.equal(back.pending.options.filter(o => o.kind !== 'tactic').length, 3);
+  assert.equal(spoils.length, 4);
   const again = Run.sanitize(JSON.parse(JSON.stringify(back)));
   assert.deepEqual(again.pending.options.map(o => o.id), spoils);
   assert.ok(Run.chooseReward(again, 0));
@@ -149,7 +151,7 @@ test('mixed rewards always have three cards and a single recruit, relic and upgr
         const cards = Run.battleRewardOptions(run, kind);
         assert.deepEqual(cards.map(o => o.lane), ['recruit', 'drill', 'recruit'], `${start} ${kind} Floor ${act}`);
         if (kind === 'fight') assert.equal(Run.economySpoils(run, kind).length, 0);
-        else if (kind === 'elite' || act <= 5) assert.equal(Run.economySpoils(run, kind).length, 3, `${start} ${kind} Floor ${act}`);
+        else if (kind === 'elite' || act <= 5) assert.equal(Run.economySpoils(run, kind).filter(o => o.kind !== 'tactic').length, 3, `${start} ${kind} Floor ${act}`);
       }
     }
   }

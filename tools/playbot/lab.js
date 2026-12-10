@@ -27,8 +27,10 @@ const ARCHETYPES = {
   // Letters of Credit were retired (docs/COMBOS.md section 5); the build's other silver relics came back.
   economic: { start: 'works', relics: ['benefactor', 'investigators_reward', 'gilded_blade', 'broken_spring'] },
   // The combo relics (docs/COMBOS.md): a turn of many moves.
-  combos: { start: 'grandarmy', relics: ['relay_baton', 'skirmish_drum', 'sabre_knot', 'domino_box', 'butchers_bill'] },
-  comboMarch: { start: 'kennel', relics: ['reveille_bugle', 'regimental_fife', 'giants_tooth', 'parade_mace'] },
+  // Since phase 2 of the engine rework (docs/ENGINE_REWORK.md) sixteen of them are tactics: Relay, Skirmish Line, Follow
+  // Me In, Dominoes; Reveille, Fall In, Giant-Killer.
+  combos: { start: 'grandarmy', relics: ['butchers_bill'], tactics: ['relay_baton', 'skirmish_drum', 'sabre_knot', 'domino_box'] },
+  comboMarch: { start: 'kennel', relics: ['parade_mace'], tactics: ['reveille_bugle', 'regimental_fife', 'giants_tooth'] },
   hybrid: { start: 'dig', relics: ['rolling_advance', 'second_muster', 'hunting_ledger', 'pincer'] },
   // Pass 2 (docs/ACTION_ECONOMY.md section 12): builds that hold the new and converted abilities, the Works' fittings, the
   // Watch's refits and the mutation forms. Off, each held ability is inert; on, it plays as its flag writes it.
@@ -152,7 +154,7 @@ function measure(t, ms) {
     // Pass 2 (js/expansions.js, docs/ACTION_ECONOMY.md section 12).
     'xNewAbilities', 'xConversions', 'xGrandArmyVeterans', 'xDig', 'xBurglars', 'xOrder', 'xKennel', 'xAsylum', 'xWorks', 'xWatch', 'xMutations',
     // The combo relics (js/combos.js, docs/COMBOS.md): each rule's id is its flag.
-    ...Object.values(require('../../js/engine.js').COMBO_RELICS || {})];
+    ...Object.values(require('../../js/engine.js').COMBO_RELICS || {}), ...Object.values(require('../../js/engine.js').COMBO_TACTICS || {})];
   const synergy = Object.entries(fired).filter(([k]) => grantRules.indexOf(k.split('|')[0]) >= 0 && k.endsWith('|player')).reduce((n, [, v]) => n + v, 0);
   const declined = ['decline', 'standDown', 'stay', 'declineAll'].reduce((n, k) => n + (fired[k + '|player'] || 0), 0);
   const turns = t.turns || 0;
@@ -190,7 +192,7 @@ function main() {
     for (let i = 0; i < seeds; i++) {
       const seed = 1000 + i;
       for (const arm of ['off', 'on']) {
-        const cfg = { start: A.start, relics: A.relics, extra: A.extra || [], quirks: A.quirks, flags: arm === 'on' ? undefined : ['classic'] };
+        const cfg = { start: A.start, relics: A.relics, tactics: A.tactics, extra: A.extra || [], quirks: A.quirks, flags: arm === 'on' ? undefined : ['classic'] };
         const t0 = Date.now();
         let t;
         try { t = playFloorFight(seed, floor, kind, cfg, 'fight'); }

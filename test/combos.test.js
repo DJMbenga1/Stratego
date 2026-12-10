@@ -1,6 +1,8 @@
 'use strict';
-/* The combo relics (docs/COMBOS.md, js/combos.js): eighteen relics whose rule is an extra action on a trigger of its
- * own. Built positions on the 6x6 skirmish board (lakes at (2,1) (3,1) (2,4) (3,4)); the player's back row is row 5. */
+/* The combo cards (docs/COMBOS.md, js/combos.js): eighteen rules, each an extra action on a trigger of its own. Since
+ * phase 2 of the engine rework (docs/ENGINE_REWORK.md) sixteen are tactics (C.TACTICS) and two stay relics (the Parade
+ * Mace, the Butcher's Bill); `card(id)` is either record. Built positions on the 6x6 skirmish board (lakes at (2,1)
+ * (3,1) (2,4) (3,4)); the player's back row is row 5. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Engine = require('../js/engine.js');
@@ -10,6 +12,8 @@ const Run = require('../js/run.js');
 const COMBOS = ['relay_baton', 'skirmish_drum', 'seconds_card', 'reveille_bugle', 'regimental_fife', 'snare_flag', 'sabre_knot', 'fencing_glove',
   'widows_pistol', 'cutlers_whetstone', 'giants_tooth', 'rearguard_flask', 'metronome', 'gilded_finial', 'domino_box', 'double_struck_medal',
   'parade_mace', 'butchers_bill'];
+const RELIC_COMBOS = ['parade_mace', 'butchers_bill'];
+const card = id => C.RELICS[id] || C.TACTICS[id];
 
 function hand(player, enemy, mods) {
   const s = Engine.createGame('skirmish');
@@ -40,12 +44,14 @@ const fireOn = (s, event, ctx) => {
 // Their turn's move, and the turn coming back to the player (turnBegun fires as it does).
 const theirs = (s, id, r, c) => { s.turn = 'enemy'; s.extra.enemy = null; return go(s, id, r, c); };
 
-test('every combo relic: a record of its own, a flag in the combo group, an icon, a grant, a stack line and a mod default', () => {
+test('every combo card: a record of its own (a tactic, or one of the two relics), a flag in the combo group, an icon, a grant, a stack line and a mod default', () => {
   for (const id of COMBOS) {
-    const R = C.RELICS[id];
+    const relic = RELIC_COMBOS.includes(id), R = relic ? C.RELICS[id] : C.TACTICS[id];
     assert.ok(R, id);
-    assert.ok(R.combo && R.action, id + ' is an action relic');
-    assert.equal(Engine.COMBO_RELICS[id], R.flag, id);
+    assert.ok(!(relic ? C.TACTICS[id] : C.RELICS[id]), id + ' is a relic or a tactic, never both');
+    assert.ok(R.combo && R.action, id + ' is an action card');
+    assert.equal((relic ? Engine.COMBO_RELICS : Engine.COMBO_TACTICS)[id], R.flag, id);
+    assert.equal(Engine.GRANT_SOURCES[R.flag].origin, relic ? 'relic' : 'tactic', id);
     assert.equal(Engine.XFLAGS[R.flag].group, 'combo', id);
     assert.ok(Engine.GRANT_SOURCES[R.flag], id + ' grants through the registry');
     assert.equal(R.mods[R.flag], 1, id);
@@ -57,10 +63,11 @@ test('every combo relic: a record of its own, a flag in the combo group, an icon
     assert.ok(['common', 'uncommon', 'rare', 'legendary'].includes(R.rarity), id);
     assert.ok(C.FIRED[R.flag], id + ' has a report line');
   }
-  // Every one is a base rule, on in every descent and dealt there (the Flag needs a trap in the roster).
+  // Every one is a base rule, on in every descent and dealt there (Sound the Alarm needs a trap in the roster): the two
+  // relics by the relic draw (legendaries, not on Floor I), the tactics by the tactic draw.
   const run = Run.newRun({ seed: 5, start: 'watch' });
-  const pool = Run.relicPool(run);
-  for (const id of COMBOS) if (C.RELICS[id].rarity !== 'legendary') assert.ok(pool.indexOf(id) >= 0, id + ' dealt on Floor I');
+  for (const id of COMBOS) if (!RELIC_COMBOS.includes(id)) assert.ok(Run.tacticOpen(run, C.TACTICS[id]), id + ' dealt on Floor I');
+  for (const id of RELIC_COMBOS) assert.ok(Run.relicOpen(run, C.RELICS[id]), id);
   assert.ok(Engine.standardFlags().includes('relayBaton'));
 });
 
@@ -319,7 +326,7 @@ test('every combo report line is one line, and the other side reads it in their 
   const kinds = { relay: {}, drum: {}, second: {}, reveille: { n: 3 }, fife: { n: 1 }, giant: { n: 2 }, finial: { n: 4 }, march: {}, owed: {}, counter: { n: 1 },
     sabre: {}, whet: {}, again: {}, rearguard: { n: 2 }, tick: { beats: 2, n: 1 }, domino: { rank: 5 }, falls: { rank: 4 }, echo: {}, parade: {}, bill: { n: 3 }, followUp: {} };
   for (const id of COMBOS) {
-    const R = C.RELICS[id];
+    const R = card(id);
     for (const [kind, data] of Object.entries(kinds)) {
       const e = { rule: R.flag, side: 'player', ids: [], data: Object.assign({ kind }, data) };
       const mine = C.FIRED[R.flag](e, 'player'), them = C.FIRED[R.flag](e, 'enemy');

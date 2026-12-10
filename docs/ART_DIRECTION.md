@@ -19,6 +19,7 @@ frames round it are quiet, and supporting panels never outshine it.
 | **Enamel sign** (black plate, cream pinstripe, four screws; `panel`, `rail`) | panels (`.box`), the HUD, army columns, dialogs | one quiet frame everywhere |
 | **Violet pinstripe** (`panel-foe`) | anything that belongs to the horrors (their column, a master's medallion) | the horrors' side is recognisable by its stripe, not only by colour |
 | **Enamel card** (`paper`, `card-*`) | offers (rewards, recruits, trader, Reading Room), details cards, event pages, the rules | a dark card; its pinstripe is its rarity: bone common, blue uncommon, gold rare, orange legendary with a gilt edge, violet for what sanity buys |
+| **Order card** (`card-tactic-*`, `tac-socket`) | tactics: on an offer, in the Army tab, in the HUD's row after a cream rule, in a tip's tile | cream enamel printed in black, its top right corner clipped on the diagonal, the rarity in its pinstripe's ink (warm grey, blue, brass); never a relic's dark plate or square niche (owner, 10 Dec 2026: "We need to ensure tactics and relics are visually distinct from one another") |
 | **Art window** (`art-win`, `art-bg`) | an offer's figure or object | a sunken well with a pool of light on its floor; the card's name, rank badge and text sit under it |
 | **Signal plate** (yellow, `btn-brass`) | primary buttons, the tab you are on, your turn | the one loud colour: yours, press it now |
 | **Black plate** (`btn-iron`) | secondary buttons; a card's button until pointed at | quiet until wanted |

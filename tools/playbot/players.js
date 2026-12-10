@@ -922,7 +922,7 @@ const TAG_WORTH = { probe: 1, intel: 1.5, deceive: 1.5, fort: 1, engineer: 1, te
 const RARITY_WORTH = { start: 0, common: 0, uncommon: 1, rare: 2, legendary: 3.5 };
 // Its best tag in full and a quarter of each other (more tags make a relic fit more builds, not a stronger one).
 const tagWorth = id => {
-  const R = C.RELICS[id], w = (R.tags || []).map(t => TAG_WORTH[t] || 0).sort((a, b) => b - a);
+  const R = C.RELICS[id] || C.TACTICS[id], w = (R.tags || []).map(t => TAG_WORTH[t] || 0).sort((a, b) => b - a);
   return 3 + (w[0] || 0) + 0.25 * w.slice(1).reduce((a, b) => a + b, 0) + (RARITY_WORTH[R.rarity] || 0);
 };
 // Each relic's own worth (a provision's: what it pays back on a fresh run), for whatever reads a table.
@@ -941,7 +941,7 @@ const RELIC_NEEDS = {
   peoples_army: ['runner', 'seer', 'assassin', 'martyr'], officers_commission: ['captain'],
   black_company: ['assassin'], fourth_regiment: ['major'], the_opening: ['sapper'],
   executioners_contract: ['assassin'], gilded_blade: ['assassin'], anatomical_studies: ['assassin'],
-  // The combo relics (docs/COMBOS.md): the ranks each one's trigger reads.
+  // The tactics that were the combo relics (docs/COMBOS.md): the ranks each one's prerequisite reads.
   relay_baton: ['runner', 'seer', 'sapper', 'major'], skirmish_drum: ['runner', 'seer', 'assassin', 'martyr'], sabre_knot: ['captain', 'warlord'],
   fencing_glove: ['major', 'colonel'], cutlers_whetstone: ['colonel'], gilded_finial: ['warlord'], snare_flag: ['mine'],
 };
@@ -954,7 +954,7 @@ function linkHeld(run, link) {
   if (k === 'u') return run.army.filter(u => u.type === x).length;
   if (k === 'q') return run.army.filter(u => (u.quirks || []).indexOf(x) >= 0).length;
   if (k === 'p') return run.startId === x ? 1 : 0;
-  return (run.relics || []).indexOf(x) >= 0 ? 1 : 0;
+  return (run.relics || []).indexOf(x) >= 0 || (run.tactics || []).indexOf(x) >= 0 ? 1 : 0;
 }
 /* The provisions pay back over the descent, so they are worth what is left of it and what the run is short of:
  * the Quarterly Draft less the later it is bought, Laudanum and Smelling Salts more the shakier the expedition (Salts nothing
@@ -1033,6 +1033,22 @@ function relicWorth(id, run) {
   if (R.order) { const old = (run.relics || []).find(h => h !== id && C.RELICS[h] && C.RELICS[h].order); if (old) v -= relicWorth(old, Object.assign({}, run, { relics: run.relics.filter(h => h !== old) })); }
   return v;
 }
+/* A tactic (docs/ENGINE_REWORK.md section 4): its tags and rarity (tagWorth), half a point for each tag it shares with
+ * what you hold (at most 1.5), the ranks its prerequisite reads (RELIC_NEEDS: 3 less with none, a quarter more for
+ * each past the first), each copy held fading it by DUP_FADE.add. */
+function tacticWorth(id, run) {
+  const T = C.TACTICS[id];
+  if (!T) return 0;
+  let v = tagWorth(id);
+  if (!run) return v;
+  const skip = DOCTRINE_TAGS[run.startId] || [], held = new Set();
+  for (const h of run.relics || []) for (const t of (C.RELICS[h] && C.RELICS[h].tags) || []) if (skip.indexOf(t) < 0) held.add(t);
+  for (const h of run.tactics || []) if (h !== id) for (const t of (C.TACTICS[h] && C.TACTICS[h].tags) || []) if (skip.indexOf(t) < 0) held.add(t);
+  v += Math.min(1.5, 0.5 * (T.tags || []).filter(t => held.has(t)).length);
+  const need = RELIC_NEEDS[id];
+  if (need) { const n = run.army.filter(u => need.indexOf(u.type) >= 0).length; v += n ? Math.min(1, 0.25 * (n - 1)) : -3; }
+  return v * Math.pow(DUP_FADE.add, C.relicCount(run.tactics || [], id));
+}
 function armyNeeds(run) {
   const have = t => run.army.filter(u => u.type === t).length;
   return {
@@ -1050,6 +1066,7 @@ function runValue(run) {
   let v = run.sanity * 1.4 + run.silver * 0.12;
   for (const u of run.army) v += UNIT_WORTH[u.type] * 2 - (u.quirks.indexOf('marked') >= 0 ? 4 : 0) + abilityWorth(u.quirks.filter(q => q !== 'marked'));
   for (const id of run.relics) v += relicWorth(id) * 1.5;
+  for (const id of run.tactics || []) v += tacticWorth(id) * 1.5;
   return v;
 }
 const movers = run => run.army.filter(u => INFO[u.type].mover).length;
@@ -1151,6 +1168,7 @@ function rolloutGain(run, o, cfg, base) {
 function offerWorth(run, o, cfg, base) {
   if (!o) return -Infinity;
   if (o.kind === 'relic') return relicWorth(o.id, run) * rw(cfg, 'rwRelic');
+  if (o.kind === 'tactic') return tacticWorth(o.id, run) * rw(cfg, 'rwRelic');
   return rolloutGain(run, o, cfg, base);
 }
 // The best few candidates by the quick heuristic (shapeWorth), then priced by rollout: [{ o, v }], best first.
@@ -1543,4 +1561,4 @@ function makePlayer(kind, cfg) {
   };
 }
 
-module.exports = { PLAYOUT, RELIC_MIN, SIG_SEARCH, SIG_TELL, sigCall, sigTell, skipCall, combatCall, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };
+module.exports = { PLAYOUT, RELIC_MIN, SIG_SEARCH, SIG_TELL, sigCall, sigTell, skipCall, combatCall, tradeCall, tradePairs, falseColorsMasks, makePlayer, steelCall, steelEstimate, playOut, applyMasks, shapeWorth, probeWorth, rolloutGain, offerWorth, applyOffer, provisionWorth, linkHeld, RW, bestLineup, searchCore, forwardCall, evaluate, playerBelief, sampleWorld, worldFromView, entropy, pieceValue, MASK_PLANS, RELIC_WORTH, UNIT_WORTH, relicWorth, tacticWorth, tagWorth, RELIC_NEEDS, forwardTrap, baitTrap, baitLineup, prodCall, pincerApproach, huntApproach, fieldLineup, lineupScore, styleOf, FIELD_WORTH };

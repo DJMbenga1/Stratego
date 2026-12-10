@@ -20,7 +20,7 @@ function builds() {
   const { ARCHETYPES, OCCULT } = require('./lab.js');
   const B = {};
   for (const e of EXPEDITIONS) B['bare:' + e] = { group: 'bare', cfg: { start: e } };
-  for (const [k, A] of Object.entries(ARCHETYPES)) B[k] = { group: 'lab', cfg: { start: A.start, relics: A.relics, extra: A.extra || [], quirks: A.quirks } };
+  for (const [k, A] of Object.entries(ARCHETYPES)) B[k] = { group: 'lab', cfg: { start: A.start, relics: A.relics, tactics: A.tactics, extra: A.extra || [], quirks: A.quirks } };
   for (const [k, O] of Object.entries(OCCULT)) B['occult:' + k] = { group: 'occult', cfg: Object.assign({}, O, { keptSteps: 'careful' }) };
   return B;
 }

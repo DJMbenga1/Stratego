@@ -61,7 +61,8 @@ Go again, agreed earlier the same day:
 3. **The horrors never go again.** Their turn keeps its cap.
 
 This page is the plan. **Phase 1 is built** (9 Dec 2026, section 14): go again, the chain that counts actions, and the
-bots' baseline (section 6.1). The rest is not built yet. Section 15 lists what is decided and what is still open, each
+bots' baseline (section 6.1). **Phase 2 is being built** (10 Dec 2026): tactics as cards, the sixteen combo relics as
+tactics, and their own look (section 4.7). The rest is not built yet. Section 15 lists what is decided and what is still open, each
 open point with Claude's default.
 
 ---
@@ -206,6 +207,32 @@ and the catalogue gives each a fair share.
 The horrors never hold tactics. A prerequisite that names a rank is yours alone (`seen: 'owner'`, as the combo relics
 are today), so a hidden 3 that sets off a tactic does not tell the horrors it is a 3. The action itself is a move or
 an attack like any other, and they see that.
+
+### 4.7 Built (phase 2, 10 Dec 2026)
+
+- **The cards.** `C.TACTICS` (`js/content.js`): name, icon, rarity (`C.TACTIC_RARITIES`: common, uncommon, rare; no
+  legendary yet), text in the grammar ("When ...: ..."), lore, tags, `build` (section 4.5), `stack` and `mods`. A
+  tactic's rule is a flag of the group `combo` (`Engine.COMBO_TACTICS`, its grant's `origin: 'tactic'`), so a tactic is
+  a side mod as a relic is: `Run.effects` adds `run.tactics`, a copy each, and no doubler doubles one.
+- **The sixteen.** The combo relics but the Parade Mace and the Butcher's Bill became tactics, their rules unchanged:
+  Relay, Skirmish Line, Second Blade, Reveille, Fall In, Sound the Alarm, Follow Me In, Riposte, Avenge, Press the
+  Attack, Giant-Killer, Rearguard, Cadence, Rally to the Colours, Dominoes, Follow Through (docs/COMBOS.md names each
+  one's relic). A save that held one holds the tactic, a copy each, and a card that offered it offers the tactic
+  (`Run.sanitize`).
+- **Where they come from, until phase 3.** `Run.tacticDraw` deals on dice of its own (a hash of the seed, the room and a
+  count), so a descent's other draws are the same whichever tactics come: by the floor's odds (`C.TACTIC_ODDS`), with
+  affinity, a copy held fading it, and an elite's card a row down and a master's two (a rarity up). One tactic card
+  comes beside the relic cards of a relic win and of an elite's and a master's spoils.
+- **Their own look** (the owner, 10 Dec 2026: "We need to ensure tactics and relics are visually distinct from one
+  another"; docs/ART_DIRECTION.md, Order card): a relic is a dark enamel plate in a square niche; a tactic is a cream
+  order card printed in black ink, its top right corner clipped, on the offer screens, the Army tab and a tip's tile,
+  and in the HUD's row it stands after a cream rule on a cream socket. Its kind word is "Tactic".
+- **Read everywhere a relic is:** the tip and the inspector (copies and the stack line), Rules in force, a rule's icon
+  and its name over the piece, the row's glint when it acts, How to play (Your army, Tactics) and the Glossary.
+- **The bots** value a tactic card by its tags, rarity and the ranks its prerequisite reads (`tacticWorth`); the
+  Battle Laboratory's combo builds hold their tactics (`tactics:` in `lab.js`).
+- Tested in `test/tactics.test.js` (the records, effects, the save, the draw, the screens, a fight, and the look in the
+  browser).
 
 ## 5. The grammar
 

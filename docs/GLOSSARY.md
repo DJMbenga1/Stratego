@@ -57,11 +57,12 @@ these things.
 | **rest site** | a room to rest, train or study | camp |
 | **the trader** | the Antiquary's shop | shop, merchant |
 | **relic** | an object your expedition carries; always on | item, artefact (the Dig's artefacts are their own thing) |
+| **tactic** | a card your expedition keeps: "When (a prerequisite): (an extra action)." Each time it is met, the action is given; its own action never sets it off again; using it costs nothing | combo, trigger, order, drill |
 | **ability** | a rule one piece carries: common, uncommon or rare | quirk, trait, perk |
 | **mutation** | an ability of the flesh, bought with sanity | |
 | **rite** | read in a fight for sanity | spell |
 | **pact** | signed for a gift, paid in sanity at the times it names | |
-| **copy** | each one of a relic or ability you hold; copies stack | stack, charge |
+| **copy** | each one of a relic, tactic or ability you hold; copies stack | stack, charge |
 | **sanity** | the purse you keep: spent on Steel, rites and mutations, lost when your pieces fall | nerve, madness |
 | **silver** | money | gold, coin |
 | **Lucid / Steady / Shaken / Broken** | your mind, from three quarters of your limit down to zero | |

@@ -673,7 +673,7 @@ function playDescent(seed, kind, cfg) {
   out.result = { won: run.over && run.over.won, reason: run.over ? run.over.reason : 'stuck', floor: run.over ? run.over.act : run.act };
   // The draw's cadence (pass 4): rares and legendaries dealt over the descent, and where the rare pity stood.
   out.draw = { legends: (run.legendsOffered || []).slice(), pity: run.pity ? run.pity.rare : 0 };
-  out.final = { relics: run.relics.slice(), army: run.army.map(u => u.type), sanity: run.sanity, silver: run.silver, stats: run.stats };
+  out.final = { relics: run.relics.slice(), tactics: (run.tactics || []).slice(), army: run.army.map(u => u.type), sanity: run.sanity, silver: run.silver, stats: run.stats };
   if (run.sanityAccounts) out.accounts = run.sanityAccounts;
   // What the descent built of the occult (the Army tab's rows, Run.occultStats).
   if (Run.occultStats) out.occult = Object.fromEntries(Run.occultStats(run));
@@ -717,6 +717,7 @@ function playFloorFight(seed, floor, kind, cfg, nodeKind) {
   }
   run.act = floor; run.newFloor = false;
   for (const id of (cfg && cfg.relics) || []) Run.giveRelic(run, id);
+  for (const id of (cfg && cfg.tactics) || []) Run.giveTactic(run, id);
   const extra = { 1: [], 2: ['seer', 'runner'], 3: ['seer', 'runner', 'martyr', 'captain'], 4: ['seer', 'runner', 'martyr', 'captain', 'sapper'],
     5: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner'], 6: ['seer', 'runner', 'martyr', 'captain', 'sapper', 'assassin', 'runner', 'mine', 'captain'] }[floor];
   for (const t of extra) Run.addUnit(run, t);

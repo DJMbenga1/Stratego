@@ -28,7 +28,8 @@
   const shuffled = (run, arr) => shuffleWith(arr, rngOf(run));
   const range = (run, [a, b]) => a + Math.floor(rand(run) * (b - a + 1));
   // A relic with a flag of its own (the revised catalog) plays only while the run holds that flag.
-  const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? startOf(run) : null, (run && run.flags) || {});
+  // Your tactics' rules (docs/ENGINE_REWORK.md section 4) are side mods as a relic's are: run.tactics, a copy each.
+  const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? startOf(run) : null, (run && run.flags) || {}, run && run.tactics);
   // The expedition as this descent plays it: its own record, or its variant laid over it (run.variant, docs/ACCESSIONS.md 4).
   const startOf = run => C.startOf(run && run.startId, !!(run && run.variant));
 
@@ -57,11 +58,18 @@
     const quirks = list => (Array.isArray(list) ? list.filter(okQuirk) : []);
     // A card's choices: a Teach card loses an ability this build does not know, and a card left with no choice goes.
     const offer = o => {
+      asTactic(o);
       if (o && o.quirks) o.quirks = quirks(o.quirks);
       if (o && Array.isArray(o.choices)) o.choices = o.choices.filter(c => c && (c.q == null || okQuirk(c.q)));
       return o;
     };
-    const live = o => o && (!Array.isArray(o.choices) || o.choices.length) && (o.kind !== 'relic' || okRelic(o.id) || o.evolution && o.choices?.every(c => okRelic(c.id)));
+    const live = o => o && (!Array.isArray(o.choices) || o.choices.length) && (o.kind !== 'relic' || okRelic(o.id) || o.evolution && o.choices?.every(c => okRelic(c.id))) &&
+      (o.kind !== 'tactic' || !!C.TACTICS[o.id]);
+    /* Tactics (docs/ENGINE_REWORK.md section 9.1): a combo relic that became a tactic moves from the relics to the
+     * tactics, a copy each, and a card that offered it offers the tactic. */
+    run.tactics = Array.isArray(run.tactics) ? run.tactics.filter(id => C.TACTICS[id]) : [];
+    if (Array.isArray(run.relics)) for (const id of run.relics) if (!C.RELICS[id] && C.TACTICS[id]) run.tactics.push(id);
+    const asTactic = o => { if (o && o.kind === 'relic' && o.id && !C.RELICS[o.id] && C.TACTICS[o.id]) o.kind = 'tactic'; return o; };
     if (Array.isArray(run.relics)) {
       // A retired relic (the Service Revolver, the Salt Line: Content.RETIRED_RELICS) is paid back at its price.
       for (const id of run.relics) if (C.RETIRED_RELICS[id] && !C.RELICS[id]) run.silver = (run.silver || 0) + C.RETIRED_RELICS[id].price;
@@ -385,7 +393,7 @@
       terror: Math.max(0, Math.min(5, rawTerror | 0)),
       rngState: seed0, rngState0: seed0, ritebook: [], witnesses: [], lore: {}, bargains: {}, pacts: [], haunts: 0,
       act: 1, map: null, pos: null,
-      army: [], nextUid: 1, relics: start.relics.slice(),
+      army: [], nextUid: 1, relics: start.relics.slice(), tactics: [],
       silver: start.silver, sanity: start.sanity, maxSanity: start.sanity,
       ...(start.trapParts ? { trapParts: start.trapParts } : {}),
       screen: 'map', pending: null, fight: null, result: null, over: null, newFloor: true,
@@ -5751,6 +5759,7 @@
   function heldTags(run) {
     const skip = (C.STARTS[run.startId] && C.STARTS[run.startId].tags) || [], out = new Set();
     for (const id of run.relics) for (const t of (C.RELICS[id] && C.RELICS[id].tags) || []) out.add(t);
+    for (const id of run.tactics || []) for (const t of (C.TACTICS[id] && C.TACTICS[id].tags) || []) out.add(t);
     for (const u of run.army || []) for (const q of u.quirks || []) for (const t of (C.QUIRKS[q] && C.QUIRKS[q].tags) || []) out.add(t);
     for (const t of skip) out.delete(t);
     return out;
@@ -5868,6 +5877,60 @@
     const a = relicDraw(run, 'find', { affinity: true });
     const b = a ? relicDraw(run, 'find', { not: [a], complement: true }) : null;
     return [a, b].filter(Boolean);
+  }
+  /* ---------- Tactics (docs/ENGINE_REWORK.md section 4) ----------
+   * run.tactics: the tactics you hold, a copy repeated (each copy gives its own action). Dealt by tacticDraw on dice of
+   * their own (a hash of the descent's seed, the room and a count of tactic draws), so every other draw of a descent is
+   * the same whichever tactics come. Until the reward screens of phase 3 (section 7), one tactic card comes beside the
+   * relic cards of a relic win and of an elite's and a master's spoils (TACTIC_CARD). */
+  const tacticCount = (run, id) => C.relicCount(run.tactics || [], id);
+  // A tactic you may be dealt: open in the Register, its flag on, what it needs in the army; an expedition's own
+  // (T.party) only to that expedition.
+  const tacticOpen = (run, T) => unlockOpen(run, T) && (!T.flag || flagOn(run, T.flag)) && (!T.needs || needsMet(run, T.needs)) &&
+    (!T.party || T.party === run.startId);
+  function giveTactic(run, id) {
+    if (!C.TACTICS[id]) return null;
+    (run.tactics ||= []).push(id);
+    return id;
+  }
+  /* One tactic card. opts: up (rarity rows up: an elite's and a master's card, "a rarity up"), affinity (weight by the
+   * tags you hold), not (tactics already on the screen), rarity (asked for). A rarity with nothing open falls down,
+   * then up. Each copy held weighs STACK_FADE (docs/STACKING.md 4.2). Returns a tactic id, or null. */
+  function tacticDraw(run, opts) {
+    opts = opts || {};
+    const not = opts.not || [];
+    const act = Math.max(1, Math.min(C.ACTS.length, run.act || 1)) - 1;
+    const odds = C.TACTIC_ODDS[Math.min(C.TACTIC_ODDS.length - 1, act + (opts.up || 0))];
+    run.tacticDraws = (run.tacticDraws || 0) + 1;
+    const rng = Engine.makeRng(Engine.hashOf(run.rngState0 ?? run.rngState, 'tactics', run.act, run.pos, run.tacticDraws));
+    const held = opts.affinity ? heldTags(run) : null;
+    const weight = id => {
+      const T = C.TACTICS[id], n = held ? (T.tags || []).filter(t => held.has(t)).length : 0;
+      return Math.min(C.AFFINITY.max, 1 + C.AFFINITY.per * n) * Math.pow(C.STACK_FADE, tacticCount(run, id));
+    };
+    const RAR = C.TACTIC_RARITIES;
+    const pool = r => Object.keys(C.TACTICS).filter(id => C.TACTICS[id].rarity === r && not.indexOf(id) < 0 && tacticOpen(run, C.TACTICS[id]));
+    const pick = (w) => {
+      const entries = Object.entries(w).filter(([, v]) => v > 0);
+      if (!entries.length) return null;
+      let roll = rng() * entries.reduce((a, [, v]) => a + v, 0);
+      for (const [k, v] of entries) { roll -= v; if (roll <= 0) return k; }
+      return entries[entries.length - 1][0];
+    };
+    const want = opts.rarity || pick(Object.fromEntries(RAR.map((r, i) => [r, odds[i]])));
+    const i = Math.max(0, RAR.indexOf(want));
+    for (const r of [RAR[i]].concat(RAR.slice(0, i).reverse(), RAR.slice(i + 1))) {
+      const ids = pool(r);
+      if (!ids.length) continue;
+      return pick(Object.fromEntries(ids.map(id => [id, weight(id)])));
+    }
+    return null;
+  }
+  // The interim tactic card (phase 2): one beside a screen's relic cards, drawn with affinity, a rarity up for an
+  // elite's and a master's. Empty when no tactic is open.
+  function tacticCard(run, up) {
+    const id = tacticDraw(run, { affinity: true, up: up || 0 });
+    return id ? [{ kind: 'tactic', id, lane: 'tactic' }] : [];
   }
   const takeSilver = run => {
     if (run.pending?.draft || run.pending?.mixedReward) return 0;
@@ -6090,7 +6153,7 @@
       const id = relicDraw(run, 'lane', { rarity: 'rare', not: ids() });
       if (id && C.RELICS[id].rarity === 'rare') out.push({ kind: 'relic', id, lane: 'relic', patron: true });
     }
-    return out;
+    return out.concat(tacticCard(run, 0));
   }
   /* The revised reward economy (the flag rewardEconomy, docs/REWARD_ECONOMY.md): the relic choice after a victory's
    * reward, shown as its own screen (pending.spoils: take one card, or half the silver). An ordinary fight deals none
@@ -6111,7 +6174,7 @@
         if (!id) break;
         out.push({ kind: 'relic', id, lane: 'relic' });
       }
-      return out;
+      return out.concat(tacticCard(run, 2));
     }
     // The Hunter's Covenant (a pact): one more relic in an elite's spoils, a copy each.
     const more = Math.min(Engine.MANY, pactCount(run, 'huntersCovenant'));
@@ -6119,7 +6182,7 @@
       const id = relicDraw(run, 'elite', { table: 'elite', affinity: i === 0, complement: i === 1, not: ids() });
       if (id) out.push({ kind: 'relic', id, lane: 'relic' });
     }
-    return out;
+    return out.concat(tacticCard(run, 1));
   }
   function fieldPromotion(run) {
     const trained = run.army.filter(u => INFO[u.type].mover && !teachWhy(run, u));
@@ -6272,6 +6335,7 @@
       const upgrades = u.quirks.filter(q => !C.WATCH_TRAPS.includes(q));
       return `${articleCap(name)}${upgrades.length && !u.specialist ? ` (${upgrades.map(quirkName).join(', ')})` : ''} joins the expedition${down ? `, one rank lower than offered` : ''}.${fx.devilsCommission ? ` The Recruiting Sergeant’s Handbill takes ${DEVILS_PRICE} sanity.` : ''}`;
     }
+    if (o.kind === 'tactic') return giveTactic(run, o.id) ? `You take ${C.TACTICS[o.id].name}.` : null;
     if (o.kind === 'relic') {
       // The Unpriced Auction Catalogue: a relic won at auction is never sold (run.auctioned, copies by relic).
       if (o.auction) (run.auctioned ||= {})[o.id] = ((run.auctioned && run.auctioned[o.id]) || 0) + 1;
@@ -7348,7 +7412,7 @@
     setFlags, flagsOfRun, factionFlagOpen, experimentalOf,
     takeOffer, acquireRelic, recruitBlocked, collectList, treasuryPrice, eatWhy, eatable, campEat, schoolTeach, unitWhy,
     admissionPrice, admit, nightChoices, tideLedger, campChange, innRestore, relapses, roleName, bargainChoices, bargainAvailable, bargainLines, breakPact, settlePacts, pactCount, loreCount, cutMutation, openReading, readingRerollWhy, readingItem, readingPriceLine, readingPrice, readingWhy, askReading, buyReading, witnessChoices, riteCost, riteTargets, riteForm, storedForm, riteDraft, giveRite,
-    VERSION, MIN_VERSION, OLD_SAVE, startOf, groundChoices, chooseGround, buyoffPrice: buyoff, rankFits, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, planRooms, taleDue, taleWhy, TWICE_TOLD, thinVeil, afterReward, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, relicWin, relicWinOptions, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
+    VERSION, MIN_VERSION, OLD_SAVE, startOf, groundChoices, chooseGround, buyoffPrice: buyoff, rankFits, canResume, sitsOut, benched, noteDeeds, endDeeds, openIds, planRooms, taleDue, taleWhy, TWICE_TOLD, thinVeil, afterReward, titheOptions, titheWhy, payTithe, titheDefault, vaultSecond, rememberOrdeal, sanitize, useAction, steelCost, steelWhy, authoriseWhy, seizeCost, seizeBase, seizeWhy, thesisCredit, delusionWhy, delusionPrice, DELUSION, buyoffWhy, dispatchCost, dispatchWhy, shaken, relicPool, relicOpen, needsMet, catalogAfterFight, returnedAfterFight, catalogDevelop, veteranMilestones, gainMutation, catalogStart, catalogPay, crowned, omniscientWhy, omniscientPrice, ARTEFACT_PRICE, artefactWhy, artefactFor, ARTEFACT_ODDS, DIG_SITE, markDigSite, digSiteShelves, watchCache, otherVoiceWhy, OTHER_VOICE, effects, newRun, terror, hasTerror, hasReserve, terrorRow, terrorOpen, terrorEndLine, metaAfterEnd, deed, deedMax, deedsOf, sealDeeds, unlockOpen, accessionOpen, terrorsHeld, rand, sanity, silver, addUnit, removeUnit, giveRelic, giveTactic, tacticDraw, tacticOpen, tacticCount, giveRandomRelic, relicName, giveQuirk, quirkName, rewardOptions, battleRewardOptions, victorySpoils, economySpoils, relicWin, relicWinOptions, evolutionCard, evolutionBranches, armyProgress, recruitRoom, switchLineup, saveAlternate, openShop, shopOffers, shopHasService, rollAbility, newcomer, recruitUnit, pickSpecialist, specialistOffer, recruitRoomOffers, isLevy, SHOP_SLOTS, ABILITY_CHANCE,
     canPromote, promoteWhy, promote, effects, capacity, availableNodes, nodeById, allNodes, mapTrail, enterNode,
     CAP: C.CAP, DISMISS_WHERE, dismiss, dismissWhy, dismissPay, offerWhy, gainWhy, rankWhy, keepAbilities, becomes, changedText,
     setupFight, defaultFielded, hostFor, hostBudget, budget, budgetParts, copyArmy, generateMap, shrinkSteps, unitStrength, benchAdd, benchAddWhy, benchRemove, lockLineup, lockWhy, tollParts, readingRoom, readingDraw, mutationRecipients, mutationPrice, changedCost, boonsOf, boonChoices, claimBoon, declineBoon, anatomyScan, inLineup, canEditLineup, editLineup, previewGame,

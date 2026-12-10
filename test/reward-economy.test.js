@@ -34,6 +34,9 @@ function winFight(run, kind) {
   return Run.endFight(run);
 }
 const relicCards = list => (list || []).filter(o => o.kind === 'relic');
+// Until phase 3's reward screens (docs/ENGINE_REWORK.md section 7) one tactic card comes beside a screen's relics.
+const noTactic = list => (list || []).filter(o => o.kind !== 'tactic');
+const oneTactic = list => (list || []).filter(o => o.kind === 'tactic').length === 1;
 
 test('under the classic rules every reward draw, the trader\'s stock and an event\'s room are what they were', () => {
   const F = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'rewards-classic.json'), 'utf8'));
@@ -92,7 +95,8 @@ test('ordinary wins alternate a piece and a relic: the first develops the army, 
     // An even count is a relic win: three different relics by the ordinary table, and nothing else.
     run.stats.ordinaryWins = 2;
     assert.ok(Run.relicWin(run));
-    const relics = Run.relicWinOptions(run);
+    const all = Run.relicWinOptions(run), relics = noTactic(all);
+    assert.ok(oneTactic(all), 'and one tactic card');
     assert.equal(relics.length, C.ECONOMY.ordinaryChoice);
     assert.equal(C.ECONOMY.ordinaryChoice, 3);
     assert.ok(relics.every(o => o.kind === 'relic'));
@@ -110,8 +114,9 @@ test('ordinary wins alternate a piece and a relic: the first develops the army, 
     const p = run.pending;
     screens.push(p.relicWin ? 'relics' : p.mixedReward ? 'army' + (p.spoils ? '+relics' : '') : '?');
     if (p.relicWin) {
-      assert.equal(p.options.length, 3);
-      assert.ok(p.options.every(o => o.kind === 'relic'), 'a relic win shows relics alone');
+      assert.equal(noTactic(p.options).length, 3);
+      assert.ok(oneTactic(p.options));
+      assert.ok(noTactic(p.options).every(o => o.kind === 'relic'), 'a relic win shows relics (and a tactic) alone');
       assert.ok(p.victorySpoils && !p.mixedReward && !p.spoils);
     } else assert.equal(relicCards(p.options).length, 0);
   }
@@ -160,9 +165,9 @@ test('an elite\'s relics lean higher than a relic win\'s: the elite\'s table ope
     let e = 0, o = 0, ne = 0, no = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const a = fresh(seed, PARTIES[seed % PARTIES.length], act);
-      for (const c of Run.economySpoils(a, 'elite')) { e += rank(c.id); ne++; }
+      for (const c of noTactic(Run.economySpoils(a, 'elite'))) { e += rank(c.id); ne++; }
       const b = fresh(seed, PARTIES[seed % PARTIES.length], act); b.stats.ordinaryWins = 2;
-      for (const c of Run.relicWinOptions(b)) { o += rank(c.id); no++; }
+      for (const c of noTactic(Run.relicWinOptions(b))) { o += rank(c.id); no++; }
     }
     assert.ok(e / ne > o / no + 0.1, `Floor ${act}: elite ${(e / ne).toFixed(2)} against a relic win ${(o / no).toFixed(2)}`);
   }
@@ -172,7 +177,8 @@ test('an elite adds a separate choice of three relics after its reward, taken by
   const run = fresh(6, 'burglars', 2);
   winFight(run, 'elite');
   assert.equal(relicCards(run.pending.options).length, 0, 'the reward screen is development alone');
-  const spoils = run.pending.spoils;
+  const dealt = run.pending.spoils, spoils = noTactic(dealt);
+  assert.ok(oneTactic(dealt));
   assert.equal(spoils.length, 3);
   assert.equal(new Set(spoils.map(o => o.id)).size, 3, 'three different relics');
   assert.ok(spoils.every(o => allowed('elite', 2, o.id)));
@@ -180,7 +186,7 @@ test('an elite adds a separate choice of three relics after its reward, taken by
   Run.chooseReward(run, null);
   assert.equal(run.screen, 'reward');
   assert.ok(run.pending.victorySpoils);
-  assert.deepEqual(run.pending.options.map(o => o.id), spoils.map(o => o.id));
+  assert.deepEqual(run.pending.options.map(o => o.id), dealt.map(o => o.id));
   const before = run.relics.length;
   assert.ok(Run.chooseReward(run, 1));
   assert.equal(run.relics.length, before + 1);
@@ -202,7 +208,8 @@ test('a master deals three cards by the master\'s table, its evolution card amon
     const act = 1 + seed % 5;
     const run = fresh(seed, PARTIES[seed % PARTIES.length], act);
     if (seed % 3 === 0) { run.relics.push('silver_dagger'); if (act >= 3) dyn++; }
-    const out = Run.economySpoils(run, 'boss');
+    const all = Run.economySpoils(run, 'boss'), out = noTactic(all);
+    assert.ok(oneTactic(all));
     assert.equal(out.length, 3);
     const relics = out.filter(o => !o.evolution);
     if (relics.length < 3) {
@@ -224,7 +231,7 @@ test('a master deals three cards by the master\'s table, its evolution card amon
   const run = fresh(12, 'grandarmy', 2);
   winFight(run, 'boss');
   assert.equal(relicCards(run.pending.options).length, 0);
-  assert.equal(run.pending.spoils.length, 3);
+  assert.equal(noTactic(run.pending.spoils).length, 3);
   Run.chooseReward(run, null);
   assert.ok(run.pending.victorySpoils && run.pending.boss);
   Run.chooseReward(run, 0);
@@ -239,10 +246,10 @@ test('hard floor limits: no draw deals a rarity its table holds at nothing, what
     run.pity.rare = seed % 2 ? 99 : 0;
     if (seed % 3 === 0) for (const id of Run.relicPool(run, 'common').slice(0, 20)) run.relics.push(id, id);
     run.flags.complementDraw = 1;
-    for (const o of Run.economySpoils(run, 'elite')) { assert.ok(allowed('elite', act, o.id) && allowed('ordinary', act, o.id), `elite Floor ${act}: ${o.id} ${rarity(o.id)}`); if (rarity(o.id) === 'rare') rares++; }
+    for (const o of noTactic(Run.economySpoils(run, 'elite'))) { assert.ok(allowed('elite', act, o.id) && allowed('ordinary', act, o.id), `elite Floor ${act}: ${o.id} ${rarity(o.id)}`); if (rarity(o.id) === 'rare') rares++; }
     run.stats.ordinaryWins = 2;
-    for (const o of Run.relicWinOptions(run)) if (!o.patron) assert.ok(allowed('ordinary', act, o.id), `relic win Floor ${act}: ${o.id} ${rarity(o.id)}`);
-    if (act < 6) for (const o of Run.economySpoils(run, 'boss')) if (o.id) assert.ok(allowed('master', act, o.id), `master Floor ${act}: ${o.id} ${rarity(o.id)}`);
+    for (const o of noTactic(Run.relicWinOptions(run))) if (!o.patron) assert.ok(allowed('ordinary', act, o.id), `relic win Floor ${act}: ${o.id} ${rarity(o.id)}`);
+    if (act < 6) for (const o of noTactic(Run.economySpoils(run, 'boss'))) if (o.id) assert.ok(allowed('master', act, o.id), `master Floor ${act}: ${o.id} ${rarity(o.id)}`);
     Run.openShop(run);
     for (const o of run.pending.relics) if (!o.stolen) assert.ok(allowed('ordinary', act, o.id), `Antiquary Floor ${act}: ${o.id} ${rarity(o.id)}`);
     for (const src of ['lane', 'find', 'elite', 'trader']) {

@@ -1800,6 +1800,39 @@
     A[`card-${k}-legendary`] = enCard('#e0603c', ['#e8c66a', '#9a6a24']);
     A[`card-${k}-legendary-lit`] = enCard('#ff8a5c', ['#fff0b0', '#c89c48']);
   }
+  /* Tactics (docs/ART_DIRECTION.md, Tactics; the owner, 10 Dec 2026: "We need to ensure tactics and relics are visually
+   * distinct from one another"). A relic is a dark enamel plate; a tactic is an order card: cream enamel printed in
+   * black, its top right corner clipped on the diagonal (the pinstripe follows the cut), the rarity in the pinstripe's
+   * ink. Its socket in the HUD row is the same cream with the same cut, small. */
+  const OR = { fill: '#e4dabd', lit: '#f6efd9', dk: '#b4a684', ink: EN.iron };
+  // Clip a frame's top right corner: k pixels along each edge, the diagonal edged and striped by prof (outside in).
+  function clipTR(g, W, k, prof) {
+    for (let y = 0; y < k + prof.length; y++) for (let rx = 0; rx < k + prof.length; rx++) {
+      const x = W - 1 - rx, d = rx + y - (k - 1);
+      if (d < 0) { put(g, x, y, null); continue; }
+      if (d < Math.min(y, rx) && d < prof.length) put(g, x, y, prof[d]);
+    }
+  }
+  function enOrder(stripe) {
+    const c = OR.fill;
+    return frame({
+      t: 7, r: 7, b: 8, l: 7, e: 16, fill: c,
+      p: {
+        top: [OR.ink, OR.lit, c, stripe, c, c, c], left: [OR.ink, OR.lit, c, stripe, c, c, c],
+        right: [OR.ink, OR.dk, c, stripe, c, c, c], bottom: [OR.ink, OR.ink, OR.dk, c, stripe, c, c, c],
+      },
+      post: (g, W) => { notch(g, 1, [[0, 0], [0, 1], [1, 1]]); clipTR(g, W, 6, [OR.ink, c, c, stripe]); },
+    });
+  }
+  const TAC_RAR = { common: '#6d6656', uncommon: '#2f6f84', rare: '#9a6a1c', legendary: '#b8442a' };
+  for (const [r, st] of Object.entries(TAC_RAR)) A[`card-tactic-${r}`] = enOrder(st);
+  A['card-tactic-legendary-lit'] = enOrder('#e0603c');
+  // The socket: a small cream plate, its corner cut the same way.
+  A['tac-socket'] = frame({
+    t: 3, r: 3, b: 4, l: 3, e: 8, fill: OR.fill,
+    p: { top: [OR.ink, OR.lit, OR.fill], left: [OR.ink, OR.lit, OR.fill], right: [OR.ink, OR.dk, OR.fill], bottom: [OR.ink, OR.ink, OR.dk, OR.fill] },
+    post: (g, W) => { notch(g, 1, [[0, 0], [0, 1], [1, 1]]); clipTR(g, W, 3, [OR.ink, OR.fill]); },
+  });
   // Buttons: signal yellow (the thing to do next), the black sign (secondary), violet (a power), red (danger).
   // Hover lifts the enamel a step; pressed darkens it (the CSS also sinks the button).
   const BTN = {

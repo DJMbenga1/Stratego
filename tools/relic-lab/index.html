@@ -175,7 +175,8 @@
   };
 
   /* ---------- The relics ---------- */
-  const R = C.RELICS;
+  // The tactics too (docs/ENGINE_REWORK.md section 4), each marked as one: the combo relics became tactics on 10 Dec 2026.
+  const R = Object.assign({}, C.RELICS, C.TACTICS || {});
   const RAR = ['common', 'uncommon', 'rare', 'legendary'];
   const RAR_NAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary', provision: 'Provision', start: 'Starting' };
   const RAR_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3, provision: 4, start: 5 };
@@ -189,8 +190,8 @@
     low: 'Offered once you hold a rank 1 or 2 mover', raise: 'Offered to an army that raises its fallen', withdraw: 'Offered when your pieces can draw back',
     reserve: 'Offered once a relic calls up reserves', rites: 'Offered once you hold a rite', readable: 'Never offered to the Asylum',
     rankRelic: 'Offered once you hold a rank relic', mutations: 'Offered once a piece of yours is mutated', raising: 'Offered to an army that raises its fallen' };
-  const kindOf = r => r.rarity === 'start' ? 'start' : r.rarity === 'provision' ? 'provision' : r.evolution ? 'evolution' : r.artefact ? 'artefact' : r.curse ? 'curse' : 'drawn';
-  const KIND_WORD = { start: 'Starting relic', provision: 'Provision', evolution: 'Evolution', artefact: 'The Dig’s artefact', curse: 'Cursed relic', drawn: 'Relic' };
+  const kindOf = r => r.tactic ? 'tactic' : r.rarity === 'start' ? 'start' : r.rarity === 'provision' ? 'provision' : r.evolution ? 'evolution' : r.artefact ? 'artefact' : r.curse ? 'curse' : 'drawn';
+  const KIND_WORD = { start: 'Starting relic', provision: 'Provision', evolution: 'Evolution', artefact: 'The Dig’s artefact', curse: 'Cursed relic', drawn: 'Relic', tactic: 'Tactic' };
   const twoCopies = r => { try { return r.stack && r.stack.line ? C.lineBody(r.stack.line(2)) : ''; } catch (e) { return ''; } };
   const IDS = Object.keys(R);
   const artCache = {};
@@ -302,7 +303,7 @@
   /* ---------- Filters ---------- */
   const filt = Object.assign({ q: '', rarity: '', party: '', kind: '', status: '', sort: 'rarity' }, store.get('reliclab.filters', {}));
   const KINDS = [['', 'Every kind'], ['drawn', 'Drawn as rewards'], ['moves', 'Gives moves'], ['combo', 'Combo relics'], ['sealed', 'Sealed in the Register'],
-    ['needs', 'Offered only on a condition'], ['evolution', 'Evolutions'], ['artefact', 'The Dig’s artefacts'], ['provision', 'Provisions'], ['start', 'Starting relics'], ['curse', 'Cursed']];
+    ['needs', 'Offered only on a condition'], ['evolution', 'Evolutions'], ['artefact', 'The Dig’s artefacts'], ['provision', 'Provisions'], ['start', 'Starting relics'], ['curse', 'Cursed'], ['tactic', 'Tactics (not relics: cards of their own)']];
   const STATUSES = [['', 'Every relic'], ['todo', 'Not reviewed'], ['done', 'Reviewed'], ['ask', 'Asks a change'], ['ok', 'All good'], ['changed', 'Changed since your review'], ['round', 'Changed after your feedback']];
   const SORTS = [['rarity', 'Rarity, then name'], ['name', 'Name'], ['party', 'Expedition'], ['price', 'Trader’s price']];
   const plain = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'");
@@ -410,7 +411,7 @@
       const c = count(test), n = RAR.reduce((s, x) => s + (c[x] || 0), 0), mv = IDS.filter(id => test(R[id]) && R[id].action).length;
       return `<tr><td>${esc(label)}</td>${RAR.map(x => cell(c[x] || 0, Object.assign({}, f, { rarity: x }))).join('')}${cell(mv, Object.assign({}, f, { kind: 'moves' }))}${cell(n, f)}</tr>`;
     };
-    const other = [['evolution', 'Evolutions (grow from a relic you hold)'], ['artefact', 'The Dig’s artefacts'], ['provision', 'Provisions'], ['start', 'Starting relics'], ['curse', 'Cursed']]
+    const other = [['evolution', 'Evolutions (grow from a relic you hold)'], ['artefact', 'The Dig’s artefacts'], ['provision', 'Provisions'], ['start', 'Starting relics'], ['curse', 'Cursed'], ['tactic', 'Tactics (not relics: cards of their own)']]
       .map(([k, l]) => { const n = IDS.filter(id => kindOf(R[id]) === k).length; return `<tr><td>${esc(l)}</td>${cell(n, { kind: k })}</tr>`; }).join('');
     const odds = (title, rows) => `<div><h3>${esc(title)}</h3><table><tr><th>Floor</th>${RAR.map(x => `<th>${RAR_NAME[x]}</th>`).join('')}</tr>${rows.map((w, i) => {
       const t = w.reduce((a, b) => a + b, 0) || 1;

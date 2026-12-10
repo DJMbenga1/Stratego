@@ -39,27 +39,33 @@
     const { INFO, defineRule, defineFlag, defineGrant, opponent } = Engine;
 
     /* ---------- The flags ---------- */
-    const COMBO_RELICS = {};
+    // Sixteen are tactics (js/content.js TACTICS, docs/ENGINE_REWORK.md section 4), two stay relics (the Parade Mace, the
+    // Butcher's Bill: the exceptions that act on every move or kill). Each card's mods are { <flag>: 1 }.
+    const COMBO_RELICS = {}, COMBO_TACTICS = {};
     function combo(id, relic, name, text) {
       defineFlag(id, { group: 'combo', name, relic, text });
       COMBO_RELICS[relic] = id;
     }
-    combo('relayBaton', 'relay_baton', 'The Relay Baton', 'When one of your 2s, 3s or 4s moves, another piece gets a maneuver.');
-    combo('skirmishDrum', 'skirmish_drum', 'The Skirmishers’ Side Drum', 'When one of your 1s or 2s moves, another 1 or 2 gets a tactical action.');
-    combo('secondsCard', 'seconds_card', 'The Duelling Second’s Card', 'When an attack of yours loses or draws back, a piece beside that horror gets a tactical action.');
-    combo('reveilleBugle', 'reveille_bugle', 'The Reveille Bugle', 'On your first turn of each fight, every mover gets a maneuver.');
-    combo('regimentalFife', 'regimental_fife', 'The Regimental Fife', 'When a piece moves without attacking, the pieces that stood beside it each get a maneuver.');
-    combo('snareFlag', 'snare_flag', 'The Snare-Setter’s Flag', 'When a trap of yours destroys a horror, a piece near it gets a tactical action.');
-    combo('sabreKnot', 'sabre_knot', 'The Sabre Knot', 'When a 6 or 7 destroys a horror, a lower rank gets a maneuver, then a tactical action.');
-    combo('fencingGlove', 'fencing_glove', 'The Fencing Master’s Glove', 'When a 4 or 5 holds against an attack, a lower rank gets a tactical action first thing next turn.');
-    combo('widowsPistol', 'widows_pistol', 'The Widow’s Pocket Pistol', 'When a horror’s attack destroys a piece of yours, a piece beside it gets a tactical action first thing next turn.');
-    combo('cutlersWhetstone', 'cutlers_whetstone', 'The Cutler’s Whetstone', 'When a 5 destroys a horror, it gets another tactical action, and goes on while it wins.');
-    combo('giantsTooth', 'giants_tooth', 'The Giant’s Tooth', 'When a piece destroys a higher rank, every other mover gets a maneuver.');
-    combo('rearguardFlask', 'rearguard_flask', 'The Rearguard’s Flask', 'With six movers or fewer, each turn begins with a tactical action.');
-    combo('metronome', 'metronome', 'The Bandmaster’s Metronome', 'Every second attack in a turn, another piece gets a tactical action.');
-    combo('gildedFinial', 'gilded_finial', 'The Gilded Finial', 'When your 7 destroys a horror, every piece within two squares gets a tactical action.');
-    combo('dominoBox', 'domino_box', 'The Domino Box', 'A kill gives the next rank down a tactical action, and so on down.');
-    combo('doubleStruck', 'double_struck_medal', 'The Double-Struck Medal', 'Every extra action is followed by a tactical action by another piece.');
+    function tactic(id, card, name, text) {
+      defineFlag(id, { group: 'combo', name, tactic: card, text });
+      COMBO_TACTICS[card] = id;
+    }
+    tactic('relayBaton', 'relay_baton', 'Relay', 'When your 2, 3 or 4 moves: another piece gets a maneuver.');
+    tactic('skirmishDrum', 'skirmish_drum', 'Skirmish Line', 'When your 1 or 2 moves: another 1 or 2 gets a tactical action.');
+    tactic('secondsCard', 'seconds_card', 'Second Blade', 'When an attack of yours loses or draws back: a piece beside that horror gets a tactical action.');
+    tactic('reveilleBugle', 'reveille_bugle', 'Reveille', 'When a fight begins: each of your movers gets a maneuver, one after another.');
+    tactic('regimentalFife', 'regimental_fife', 'Fall In', 'When a piece of yours moves without attacking: each piece that stood beside it gets a maneuver.');
+    tactic('snareFlag', 'snare_flag', 'Sound the Alarm', 'When a trap of yours destroys a horror: a piece within two squares of it gets a tactical action.');
+    tactic('sabreKnot', 'sabre_knot', 'Follow Me In', 'When your 6 or 7 destroys a horror: a lower rank gets a maneuver, then a tactical action.');
+    tactic('fencingGlove', 'fencing_glove', 'Riposte', 'When a horror attacks your 4 or 5 and falls: a lower rank gets a tactical action first thing next turn.');
+    tactic('widowsPistol', 'widows_pistol', 'Avenge', 'When a horror’s attack destroys a piece of yours: a piece beside it gets a tactical action first thing next turn.');
+    tactic('cutlersWhetstone', 'cutlers_whetstone', 'Press the Attack', 'When your 5 destroys a horror: it gets a tactical action, and goes on while it wins.');
+    tactic('giantsTooth', 'giants_tooth', 'Giant-Killer', 'When a piece of yours destroys a higher rank: every other mover gets a maneuver.');
+    tactic('rearguardFlask', 'rearguard_flask', 'Rearguard', 'When your turn begins and six or fewer of your movers stand: a piece gets a tactical action.');
+    tactic('metronome', 'metronome', 'Cadence', 'When you make your second attack of a turn, and every second one after: another piece gets a tactical action.');
+    tactic('gildedFinial', 'gilded_finial', 'Rally to the Colours', 'When your 7 destroys a horror: each piece within two squares of it gets a tactical action.');
+    tactic('dominoBox', 'domino_box', 'Dominoes', 'When a piece of yours destroys a horror: the next rank down gets a tactical action, and so on down.');
+    tactic('doubleStruck', 'double_struck_medal', 'Follow Through', 'When a piece of yours takes an extra action: another piece gets a tactical action.');
     combo('paradeMace', 'parade_mace', 'The Parade Mace', 'Every move is followed by a maneuver by another piece.');
     combo('butchersBill', 'butchers_bill', 'The Butcher’s Bill', 'Every horror destroyed by attacking gives another piece a tactical action.');
     // Not a relic: every relic whose rule gives a move weighs C.ACTION_WEIGHT in each draw (js/run.js relicDraw). A base
@@ -70,22 +76,22 @@
     /* ---------- The grants they give (js/grants.js registry) ---------- */
     // A relay or a drum may set off its own next copy (each copy once a turn): two Batons pass the move on twice.
     // With the two actions neither sets itself off (each copy gives one action each time instead): selfChain 'classic'.
-    defineGrant('relayBaton', { type: 'move', origin: 'relic', what: 'another piece', selfChain: 'classic' });
-    defineGrant('skirmishDrum', { type: 'act', origin: 'relic', what: 'another 1 or 2', selfChain: 'classic' });
-    defineGrant('secondsCard', { type: 'strike', origin: 'relic', what: 'a piece beside the horror that held' });
-    defineGrant('reveilleBugle', { type: 'step', origin: 'relic', what: 'each mover in turn', selfChain: true });
-    defineGrant('regimentalFife', { type: 'step', origin: 'relic', what: 'each piece that stood beside the mover', selfChain: true });
-    defineGrant('snareFlag', { type: 'strike', origin: 'relic', what: 'a piece within two squares of the trap' });
-    defineGrant('sabreKnot', { type: 'advance', origin: 'relic', what: 'a piece of lower rank' });
-    defineGrant('fencingGlove', { type: 'strike', origin: 'relic', what: 'a piece of lower rank near the one that held' });
-    defineGrant('widowsPistol', { type: 'strike', origin: 'relic', what: 'a piece beside the horror' });
-    defineGrant('cutlersWhetstone', { type: 'strike', origin: 'relic', what: 'the 5 that won', selfChain: true });
-    defineGrant('giantsTooth', { type: 'step', origin: 'relic', what: 'each other mover in turn', selfChain: true });
-    defineGrant('rearguardFlask', { type: 'act', origin: 'relic', what: 'any piece' });
-    defineGrant('metronome', { type: 'act', origin: 'relic', what: 'another piece', selfChain: true });
-    defineGrant('gildedFinial', { type: 'act', origin: 'relic', what: 'each piece within two squares of the 7 in turn', selfChain: true });
-    defineGrant('dominoBox', { type: 'act', origin: 'relic', what: 'a piece of the next rank down', selfChain: true });
-    defineGrant('doubleStruck', { type: 'act', origin: 'relic', what: 'another piece' });
+    defineGrant('relayBaton', { type: 'move', origin: 'tactic', what: 'another piece', selfChain: 'classic' });
+    defineGrant('skirmishDrum', { type: 'act', origin: 'tactic', what: 'another 1 or 2', selfChain: 'classic' });
+    defineGrant('secondsCard', { type: 'strike', origin: 'tactic', what: 'a piece beside the horror that held' });
+    defineGrant('reveilleBugle', { type: 'step', origin: 'tactic', what: 'each mover in turn', selfChain: true });
+    defineGrant('regimentalFife', { type: 'step', origin: 'tactic', what: 'each piece that stood beside the mover', selfChain: true });
+    defineGrant('snareFlag', { type: 'strike', origin: 'tactic', what: 'a piece within two squares of the trap' });
+    defineGrant('sabreKnot', { type: 'advance', origin: 'tactic', what: 'a piece of lower rank' });
+    defineGrant('fencingGlove', { type: 'strike', origin: 'tactic', what: 'a piece of lower rank near the one that held' });
+    defineGrant('widowsPistol', { type: 'strike', origin: 'tactic', what: 'a piece beside the horror' });
+    defineGrant('cutlersWhetstone', { type: 'strike', origin: 'tactic', what: 'the 5 that won', selfChain: true });
+    defineGrant('giantsTooth', { type: 'step', origin: 'tactic', what: 'each other mover in turn', selfChain: true });
+    defineGrant('rearguardFlask', { type: 'act', origin: 'tactic', what: 'any piece' });
+    defineGrant('metronome', { type: 'act', origin: 'tactic', what: 'another piece', selfChain: true });
+    defineGrant('gildedFinial', { type: 'act', origin: 'tactic', what: 'each piece within two squares of the 7 in turn', selfChain: true });
+    defineGrant('dominoBox', { type: 'act', origin: 'tactic', what: 'a piece of the next rank down', selfChain: true });
+    defineGrant('doubleStruck', { type: 'act', origin: 'tactic', what: 'another piece' });
     defineGrant('paradeMace', { type: 'move', origin: 'relic', what: 'another piece', selfChain: true });
     defineGrant('butchersBill', { type: 'act', origin: 'relic', what: 'another piece', selfChain: true });
 
@@ -506,6 +512,7 @@
     // The tallies of the owner-only relics say a hidden piece's rank moved or won: in no view of the other side's.
     Engine.PRIVATE_MEMO.push('cb_relayBaton', 'cb_skirmishDrum', 'cb_sabreKnot', 'cb_fencingGlove', 'cb_fencingGlove_due', 'cb_dominoBox', 'cb_doubleStruck');
     Engine.COMBO_RELICS = COMBO_RELICS;
+    Engine.COMBO_TACTICS = COMBO_TACTICS;
     Engine.comboTally = tally;
     return Engine;
   };

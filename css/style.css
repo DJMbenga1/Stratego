@@ -219,6 +219,12 @@ body.infight .sanbar .notch, body.infight .sanbar .crack { height: 16px; margin-
 .relic-btn .spr { width: 32px; height: 32px; }
 .relic-btn:hover .spr { transform: translateY(-2px); filter: drop-shadow(0 2px 0 #000); }
 .relic-btn:focus-visible { outline: 2px solid var(--amber-l); outline-offset: 0; }
+/* A tactic in the row: after a cream rule, on a cream socket with its corner cut (js/skin.js tac-socket), never in a
+ * relic's dark niche. */
+.relic-btn.tactic-btn { border-width: var(--sk-tac-socket-bw); border-image: var(--sk-tac-socket); }
+.hud .stats .relics .tactics { display: flex; gap: 5px; flex: 0 0 auto; }
+.hud .tac-rule { flex: none; width: 2px; margin: 4px 3px 9px; background: #8e8775; }
+.tile.tac, .tile.tactic-tile { border-width: var(--sk-tac-socket-bw); border-image: var(--sk-tac-socket); position: relative; }
 /* The count plaque (docs/STACKING.md 10): "x2" in the pixel font on a brass plaque at an icon's foot, violet when the
  * Twin Glass or the Copying Press raised it. Above 999 it prints x999 under a bar. Inline (.in) on an ability's chip. */
 .relic-btn, .relic-card .art, .tile.relic-tile { position: relative; }
@@ -1519,6 +1525,29 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
 .card.ck-relic.rc-legendary { border-image: var(--sk-card-relic-legendary); }
 .card.ck-relic.rc-legendary { animation: legend-relic calc(var(--tick) * 8) steps(1) infinite; }
 @keyframes legend-relic { 50% { border-image: var(--sk-card-relic-legendary-lit); } }
+/* Tactics (docs/ART_DIRECTION.md, Tactics; the owner, 10 Dec 2026: tactics and relics visually distinct): an order card
+ * of cream enamel printed in black, its top right corner clipped, the rarity in its pinstripe. The inks turn dark on it
+ * (the interface's variables, set again on the card), so every line keeps its role and reads on cream. */
+.card.ck-tactic, .card.tactic-card {
+  border-width: var(--sk-card-tactic-common-bw); border-image: var(--sk-card-tactic-common);
+  --ink: #17161b; --pink: #2a2620; --muted: #4f493c; --p-muted: #4f493c; --dim: #5d5646; --p-amb: #8a5c14; --rule-c: #b4a684; color: #2a2620;
+}
+.card.ck-tactic.rc-uncommon { border-image: var(--sk-card-tactic-uncommon); }
+.card.ck-tactic.rc-rare { border-image: var(--sk-card-tactic-rare); }
+.card.ck-tactic.rc-legendary { border-image: var(--sk-card-tactic-legendary); }
+.card.ck-tactic :is(b, h3), .card.tactic-card :is(b, h3) { color: #17161b; }
+.card.ck-tactic p, .card.tactic-card p { color: #2a2620; }
+/* Its buttons stay the interface's own enamel, in the interface's own inks. */
+.card.ck-tactic :is(.offer-actions, .choices) { --ink: #ece3c8; --pink: #ece3c8; --muted: #bdb49c; --p-muted: #bdb49c; --dim: #8a8372; }
+.card.ck-tactic .card-head.rb-common > span + span { color: #5a5444; }
+.card.ck-tactic .card-head.rb-uncommon > span + span { color: #2f6f84; }
+.card.ck-tactic .card-head.rb-rare > span + span { color: #8a5c14; }
+.card.ck-tactic .card-head > span:first-child { color: #17161b; }
+.card.ck-tactic .offer-stack { background: #d3c7a6; color: #2a2620; border-left-color: #8e8775; }
+.card.ck-tactic .full-line { color: #6a1a20; }
+.card.tactic-card .art { position: relative; }
+.card.tactic-card .art .spr { width: 64px; height: 64px; }
+.card.tactic-card .art .cnt { font-size: 16px; line-height: 14px; right: -10px; bottom: -6px; }
 .card.ck-plain.rc-uncommon { border-image: var(--sk-card-plain-uncommon); }
 .card.ck-plain.rc-rare { border-image: var(--sk-card-plain-rare); }
 .card.ck-plain.rc-legendary { border-image: var(--sk-card-plain-legendary); }
