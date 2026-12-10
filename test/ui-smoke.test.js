@@ -929,8 +929,9 @@ test('a master presents its reward and then its relic choice, three cards each, 
     Run.beginFight(run);
     Object.assign(run.fight.game, { phase: 'over', winner: 'player', reason: 'banner' });
     Run.endFight(run);
-    // Three relics, and until phase 3 one tactic card beside them (docs/ENGINE_REWORK.md section 7).
-    assert.equal(run.pending.spoils.filter(o => o.kind !== 'tactic').length, 3, 'the relic choice waits behind the reward');
+    // Three relics wait behind the reward; the master's two tactics came at once (docs/ENGINE_REWORK.md 7.2).
+    assert.equal(run.pending.spoils.length, 3, 'the relic choice waits behind the reward');
+    assert.equal(run.pending.gifted.length, 2);
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     await page.goto(GAME_URL);
     await page.evaluate(saved => localStorage.setItem('facedown.run', JSON.stringify(saved)), run);
@@ -939,10 +940,13 @@ test('a master presents its reward and then its relic choice, three cards each, 
     const reward = page.getByRole('heading', { name: 'Master’s reward' });
     if (!(await reward.isVisible())) await page.locator('[data-act="continue-fight"]').click();
     await reward.waitFor();
-    const cards = page.locator('.spoils .cards > article');
+    const cards = page.locator('.spoils > .cards > article');
     assert.equal(await cards.count(), 3);
     assert.equal(await page.getByRole('button', { name: /^Recruit / }).count(), 2);
     assert.equal(await page.locator('.spoils [data-relic]').count(), 0, 'no relic on the reward itself');
+    // The master's two tactics, given at once, under the cards: nothing to press.
+    assert.equal(await page.locator('.gifted .tactic-card').count(), 2);
+    assert.equal(await page.locator('.gifted button').count(), 0);
     await page.reload();
     await page.locator('[data-act="continue"]').click();
     await reward.waitFor();
@@ -950,16 +954,16 @@ test('a master presents its reward and then its relic choice, three cards each, 
     await page.getByRole('button', { name: /^Recruit / }).first().click();
     const spoils = page.getByRole('heading', { name: 'It is dead' });
     await spoils.waitFor();
-    assert.equal(await cards.count(), 4, 'three relics and a tactic');
+    assert.equal(await cards.count(), 3, 'three relics');
     assert.equal(await page.locator('.spoils [data-relic] [data-act="reward"]').count(), 3, 'three relics');
-    assert.equal(await page.locator('.spoils .ck-tactic').count(), 1, 'and one tactic');
+    assert.equal(await page.locator('.spoils .ck-tactic, .gifted').count(), 0, 'and no tactic');
     const mid = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
     assert.equal(mid.act, 1, 'the floor is not left until the relic choice is made');
     assert.equal(mid.army.length, run.army.length + 1);
     await page.reload();
     await page.locator('[data-act="continue"]').click();
     await spoils.waitFor();
-    assert.equal(await cards.count(), 4);
+    assert.equal(await cards.count(), 3);
     await page.locator('.spoils [data-relic] [data-act="reward"]').first().click();
     const finished = await page.evaluate(() => JSON.parse(localStorage.getItem('facedown.run')));
     assert.equal(finished.act, 2);
@@ -1047,7 +1051,7 @@ test('the Quarrymen’s Dynamite evolution occupies a single rare relic card and
     await page.evaluate(r => localStorage.setItem('facedown.run', JSON.stringify(r)), run);
     await page.reload();
     await page.locator('[data-act="continue"]').click();
-    assert.equal(await page.locator('.spoils .cards > article').count(), options.length, 'three relics, and a tactic card beside them');
+    assert.equal(await page.locator('.spoils .cards > article').count(), options.length, 'three relics');
     const evolution = page.locator('.ck-relic.rc-rare[data-relic="silver_dagger"]');
     assert.equal(await evolution.getByRole('button').count(), 2);
     await evolution.getByRole('button', { name: /^The Black Powder/ }).click();

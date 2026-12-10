@@ -13,16 +13,17 @@ test/fixtures/mk-rewards.js` takes a new baseline, only on purpose).
 
 ## The rules (flag on)
 
-1. **Ordinary wins alternate a piece and a relic** (the owner, 9 Dec 2026, reversing the first version of this rule;
-   docs/ARMY_PACE.md). A descent counts its ordinary wins (`run.stats.ordinaryWins`; elites and masters never count).
-   An odd one is a **piece win**: its screen develops the army, recruits and a training or refit card, and no relic
-   card (js/run.js `battleRewardOptions`). An even one is a **relic win** (`Run.relicWin`): its screen is a choice of
-   **three different relics** by the **ordinary** table and nothing else (`relicWinOptions`, `C.ECONOMY.ordinaryChoice`;
-   the first drawn with affinity, the second complementing), taken by one card or passed for half the silver a declined
-   reward pays (`pending.relicWin`, `victorySpoils`). Relics that deal cards keep them: the Patron’s Engraved Card’s
-   rares (on either screen), the Sexton’s Burial Book, the Dig's finds, the Quartermaster, every faction's own
-   acquisition.
-2. **An elite gives both.** After its reward screen (development, as a piece win's) comes a second screen of three
+1. **An ordinary win offers a relic, a piece or two tactics** (the owner, 9 Dec 2026; docs/ENGINE_REWORK.md 7.2,
+   built 10 Dec 2026; it replaced the alternation of a piece and a relic, docs/ARMY_PACE.md). Its one screen
+   (`Run.ordinaryOptions`, `pending.ordinary`) holds a relic by the **ordinary** table (with affinity; rare pity counts
+   it), the piece card (`Run.pieceCard`: a recruit while your roster is smaller than your field, training once it
+   fills it: the early field promotion, the Works' refits or the drill's card) and two tactics on one card
+   (`Run.tacticPair`, `kind: 'tactics'`); take one, or pass for half the silver a declined reward pays
+   (`victorySpoils`). Relics that deal cards keep them: the Patron’s Engraved Card’s rares (a card a copy, from Floor
+   III), the Sexton’s Burial Book, the Dig's finds, the Quartermaster, every faction's own acquisition.
+2. **An elite gives all of it.** Two tactics at once, a rarity up (`Run.tacticPair`, shown under its first screen as
+   `pending.gifted`). After its reward screen (the army's development: recruits and a training or refit card) comes a
+   second screen of three
    different relics drawn by the **elite's** table (`economySpoils`, kept as `pending.spoils` and shown by `chooseReward`
    as its own screen): take one, or take half the silver a declined reward pays. The first is drawn with affinity, the
    second complements what you hold where the complement draw is on. The elite's table sits between the ordinary and the
@@ -70,11 +71,11 @@ another is held, `C.LEGEND_TAKEN`).
 
 ## Saves and the screens
 
-`pending.spoils` (the relic choice) is kept and cleaned by `sanitize` as a draft's spoils always were, and so is a relic
-win's screen (`pending.relicWin`) and the count of ordinary wins (`run.stats.ordinaryWins`); a curio waits in
+`pending.spoils` (the relic choice) is kept and cleaned by `sanitize` as a draft's spoils always were, and so is an
+ordinary win's screen (`pending.ordinary`, its two tactics' card kept while both are in the game); a curio waits in
 `run.catalogQueue`; the Antiquary's shelf is the shop's `pending.relics` with `pending.antiquary`. The screens are the
-existing card screens: the reward screen, then "Elite spoils" or the master's ("It is dead"), take one card or silver; a
-relic win's "Spoils", take one card or silver;
+existing card screens: the reward screen, then "Elite spoils" or the master's ("It is dead"), take one card or silver; an
+ordinary win's "Victory reward", take one card or silver;
 the Antiquary's shelf in the shop's relic row; the curio as a queued card ("Take it, or pass."). Nothing new is shown in
 play.
 

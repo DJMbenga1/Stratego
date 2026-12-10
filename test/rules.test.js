@@ -1111,15 +1111,21 @@ test('telemetry: a played fight and descent record firings, held rules, reveals,
   if (f.timeout) assert.ok(f.shares && f.shares.player >= 0 && f.shares.enemy >= 0);
   // A descent that gets past its first fight (searched for: what a seed's descent holds moves with every change).
   let r = null;
-  for (let seed = 2; seed < 12 && !r?.offers.some(o => o.mixedReward); seed++) r = Sim.playDescent(seed, 'naive', { start: 'asylum' });
+  for (let seed = 2; seed < 12 && !r?.offers.some(o => o.ordinary); seed++) r = Sim.playDescent(seed, 'naive', { start: 'asylum' });
   assert.equal(r.party, 'asylum');
-  assert.ok(r.offers.some(o => o.mixedReward));
+  assert.ok(r.offers.some(o => o.ordinary));
   for (const o of r.offers) {
     assert.ok(['draft', 'draft-elite', 'draft-master', 'reward', 'reward-elite', 'reward-master', 'stair', 'recruit', 'shop'].includes(o.screen), o.screen);
-    // The base rules' reward economy (docs/REWARD_ECONOMY.md): a victory's screen is the army's development alone (a
-    // recruit first, the upgrade when one is offered, recruits to three); an elite's or master's relics follow on a
-    // screen of their own (recorded as reward-elite or reward-master). A relic after the three is the Patron's Engraved
-    // Card's (Floor III on).
+    // An ordinary win's screen (docs/ENGINE_REWORK.md 7.2): a relic, a piece (a recruit or training) and two tactics;
+    // a relic after the three is the Patron's Engraved Card's (Floor III on).
+    if (o.ordinary) {
+      const lanes = o.cards.map(c => c.lane);
+      assert.deepEqual(lanes.slice(0, 3), ['relic', lanes[1] === 'recruit' ? 'recruit' : 'drill', 'tactic'], lanes.join());
+      assert.equal(o.cards[2].kind, 'tactics');
+      assert.ok(lanes.slice(3).every(l => l === 'relic'), lanes.join());
+    }
+    // An elite's or master's screen is the army's development alone (a recruit first, the upgrade when one is offered,
+    // recruits to three); its relics follow on a screen of their own (recorded as reward-elite or reward-master).
     if (o.mixedReward) {
       const lanes = o.cards.map(c => c.lane);
       assert.equal(lanes[0], 'recruit', lanes.join());

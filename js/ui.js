@@ -6729,6 +6729,15 @@
       if (!sold) extra += tacticOffered(o.id);
       extra += relicLore(T);
     }
+    else if (o.kind === 'tactics') {
+      // Two tactics on one card (docs/ENGINE_REWORK.md 7.2): the cream order card, both taken together.
+      const Ts = o.ids.map(id => C.TACTICS[id]), RAR = C.TACTIC_RARITIES;
+      art = Ts.map(T => spr(T.icon, '', '◆')).join(''); title = Ts.length > 1 ? 'Two tactics' : Ts[0].name;
+      rarity = Ts.map(T => T.rarity).sort((a, b) => RAR.indexOf(b) - RAR.indexOf(a))[0];
+      if (!RARITY_WORD[rarity]) rarity = 'common';
+      head = cardHead('tactic', rarity);
+      extra = `<ul class="callings">${Ts.map(T => `<li><b>${esc(T.name)}</b> ${glossaryText(T.text, T.name)}</li>`).join('')}</ul>`;
+    }
     else if (o.kind === 'teach' && o.targeted) {
       art = spr('i_teach', '', '+'); title = o.mutation ? 'Choose a piece to mutate' : o.veteran ? 'A Veteran’s Choice' : o.fieldPromotion ? 'Field Promotion' : o.lesson ? 'An inherited lesson' : o.advanced ? 'Advanced training' : 'Choose a piece to train'; head = cardHead('upgrade', null, o.clerkCost ? o.clerkCost + ' silver' : null);
       if (o.fieldPromotion) text = 'Teach a piece one ability at their current rank.';
@@ -6797,7 +6806,7 @@
       ? `<div class="choices">${choices.map(c => `<div class="keyword-choice"><button type="button" class="btn choice offer-action" data-act="${action}" data-id="${idx}.${c.i}" aria-label="${buttonName(c.label)}" ${c.ability ? `data-ability="${esc(c.ability)}" data-ability-name="${esc(c.label)}"` : ''} ${c.why || !afford ? `disabled title="${esc(c.why || why)}"` : ''}>${c.what ? `<span class="pick-art">${unitSpr('player', c.type)}</span><span class="pick-txt"><small>${esc(c.who)}</small><b>${esc(c.what)}</b></span>` : esc(c.label)}${payment}</button>${c.ability ? inspectKeyword(c.label, c.ability) : ''}</div>`).join('')}</div>`
       : `<button type="button" class="btn offer-action" data-act="${action}" data-id="${idx}" aria-label="${buttonName(label)}" ${sold || why ? 'disabled' : ''}>${label}${payment}</button>`;
     // The paper's colour is the card's kind, its band the rarity (skin.js, card-<kind>-<rarity>).
-    const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : o.kind === 'tactic' ? 'tactic' : 'plain';
+    const ck = o.kind === 'unit' ? 'piece' : o.kind === 'relic' && rarity ? 'relic' : o.kind === 'tactic' || o.kind === 'tactics' ? 'tactic' : 'plain';
     const look = ck === 'plain' && !(rarity && rarity !== 'common') ? '' : `ck-${ck} rc-${rarity || 'common'}`;
     const relicId = o.evolution ? C.RELICS[o.choices[0].id].evolution : o.id;
     const relic = ck === 'relic' ? ` data-relic="${esc(relicId)}"` : '';
@@ -6827,11 +6836,14 @@
     const cards = p.options.map((o, i) => offerCard(o, 'reward', i)).join('');
     const elite = !p.boss && (p.elite || (p.elite == null && p.options.filter(o => o.kind === 'relic').length >= 2));
     const head = p.quartermaster ? ['Quartermaster’s Visit', 'Choose one offer.'] : p.veteranChoice ? ['A Veteran’s Choice', 'Promote, or keep the rank and learn an ability. Pass keeps the rank.'] : p.mixedReward ? [p.boss ? 'Master’s reward' : p.elite ? 'Elite reward' : 'Victory reward', 'Choose one card.'] : p.catalogTitle ? [esc(p.catalogTitle), p.clerkTraining ? 'Choose discounted training or pass.' : p.passOnly ? 'Take it, or pass.' : p.draft ? 'Recruit one piece or pass.' : 'Take one card, or silver.'] : p.draft ? [p.boss ? 'Veteran recruitment' : p.elite ? 'Elite recruitment' : 'Recruitment',
-      p.options.some(o => o.lane === 'drill') ? 'Recruit one piece or train a member of your expedition.' : 'Recruit one piece.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
+      p.options.some(o => o.lane === 'drill') ? 'Recruit one piece or train a member of your expedition.' : 'Recruit one piece.'] : p.boss ? ['It is dead', 'Take one card, or silver.'] : elite ? ['Elite spoils', 'Take one card, or silver.'] : p.ordinary ? ['Victory reward', 'Take one card, or silver.'] : ['Spoils', 'Take one card, or silver.'];
+    // What an elite or a master gave at once (docs/ENGINE_REWORK.md 7.2): two tactics, shown under the first screen.
+    const gifted = (p.gifted || []).filter(id => C.TACTICS[id]);
+    const giftHtml = gifted.length ? `<section class="gifted" aria-label="Yours as well"><h2>Yours as well</h2><div class="cards">${gifted.map(id => { const T = C.TACTICS[id]; return `<article class="box card tactic-card" data-tactic="${esc(id)}"><span class="art">${spr(T.icon, '', '◆')}</span><span class="kind">${tacticKind(T)}</span><h3>${esc(T.name)}</h3><p>${glossaryText(T.text, T.name)}</p></article>`; }).join('')}</div></section>` : '';
     return `<section class="screen-head"><h1>${head[0]}</h1><p>${head[1]}</p>
       ${p.draft || p.mixedReward ? `<p>${run.army.length} in the expedition · ${Run.defaultFielded(run).length} of ${Run.fieldCap(run)} deployment places filled</p>` : ''}
       ${p.victorySpoils && ui.outcome ? `<p class="good">${esc(ui.outcome)}</p>` : ''}</section><div class="spoils">
-      ${dismissedNote()}<div class="cards">${cards}</div>
+      ${dismissedNote()}<div class="cards">${cards}</div>${giftHtml}
       ${admissionCards()}
       <div class="center"><button type="button" class="btn ghost" data-act="reward" data-id="">${p.draft || p.mixedReward || p.passOnly ? 'Pass' : `${spr('i_silver', '', '$')}Take ${Run.takeSilver(run)} silver`}</button>${dismissBtn()}</div></div>`;
   }
@@ -7376,14 +7388,14 @@
           <li><b>Bluffing</b>: the horrors know only what you have shown them. A disguise shows them a false rank until that piece fights.</li></ul>
         <h3>Your army</h3>
         <ul><li>Every fight opens at <b>Arrange</b>: choose who takes the field, place them on your two rows, then <b>Start fight</b> (F). Each expedition fields its own number of pieces; the rest wait on the bench.</li>
-          <li>After a won fight, recruit a piece, train one (a rank higher) or teach one an <b>ability</b>. Every second ordinary win offers a choice of three relics instead; elite fights and masters give both. An ability is a rule printed on one piece: point at its name for what it does.</li>
+          <li>After a won fight, take one: a relic, a piece (a recruit, or once your field is full, training for one of yours) or two tactics. Elite fights and masters give all of it. Training teaches an <b>ability</b> or a rank: an ability is a rule printed on one piece; point at its name for what it does.</li>
           <li>Your roster has no limit, and a piece may hold any number of abilities.</li></ul>
         <h3>Relics</h3>
-        <ul><li>A relic is carried by your whole expedition and works in every fight, on its own. Every second ordinary win, elite fights, masters, the trader and some rooms offer them.</li>
+        <ul><li>A relic is carried by your whole expedition and works in every fight, on its own. Won fights, the trader and some rooms offer them.</li>
           <li>A relic you use yourself has a button in the fight, with its key. Point at a relic in the bar above for its card.</li>
           <li><b>Copies stack.</b> Hold a relic (or teach an ability) more than once and each copy adds to the first; its card says what the count does.</li></ul>
         <h3>Tactics</h3>
-        <ul><li>A <b>tactic</b> is a card your expedition keeps, on a cream card after a line in the bar above. Every expedition sets out with one of its own. It prints a prerequisite and an extra action: <i>When your 2, 3 or 4 moves: another piece gets a maneuver.</i></li>
+        <ul><li>A <b>tactic</b> is a card your expedition keeps, on a cream card after a line in the bar above. Every expedition sets out with one of its own; won fights offer two at a time. It prints a prerequisite and an extra action: <i>When your 2, 3 or 4 moves: another piece gets a maneuver.</i></li>
           <li>Each time the prerequisite is met, the action is yours at once: take it, or decline it (Z). A tactic’s own action never sets it off again; another tactic’s can, so the order you play them in makes a turn long or short.</li>
           <li>A prerequisite met on the horrors’ turn gives its action first thing on yours. Using a tactic costs nothing. Copies stack: each gives its own action.</li></ul>
         <h3>Rites, mutations and pacts</h3>
@@ -7650,6 +7662,7 @@
     }
     if (o.kind === 'relic') { const r = C.RELICS[o.id]; return tipHead('', spr(r.icon, '', '◆'), esc(r.name), C.relicKind(r)) + `<p>${glossaryText(r.text, r.name)}</p>` + relicOffered(o.id) + relicNotes(o.id) + relicLore(r); }
     if (o.kind === 'tactic') return C.TACTICS[o.id] ? tacticBody(o.id, true) : '';
+    if (o.kind === 'tactics') return (o.ids || []).filter(id => C.TACTICS[id]).map(id => tacticBody(id, true)).join('');
     if (o.kind === 'refit' && o.choices) return tipHead('', spr('i_star', '', '★'), 'A refit', `3 parts · you have ${run.parts || 0}`) + `<p>A rank higher, armour (wins tied fights) or gears (moves two squares), each for the piece it names.</p>`;
     const u = run.army.find(x => x.uid === o.uid);
     if (!u) return '';

@@ -74,11 +74,11 @@ function descent(arm, start, seed) {
         if (node.kind === 'boss' && act >= FLOORS) break;     // the last master gives no screen
         const kind = node.kind, p0 = run.pity.rare;
         const dyn = kind === 'boss' && act >= 3 && Run.relicCount(run, 'silver_dagger') > 0 && !run.relics.some(id => C.RELICS[id] && C.RELICS[id].evolution === 'silver_dagger');
-        // An ordinary win alternates a piece and a relic (docs/ARMY_PACE.md): a relic win's screen is its choice of three.
-        if (kind === 'fight') run.stats.ordinaryWins = (run.stats.ordinaryWins || 0) + 1;
-        const relicWin = kind === 'fight' && Run.relicWin(run);
+        // An ordinary win under the economy is one screen, a relic, a piece or two tactics (docs/ENGINE_REWORK.md 7.2):
+        // its relic card is counted with the choices.
+        const relicWin = kind === 'fight' && arm.key === 'on';
         const cards = relicWin ? [] : Run.battleRewardOptions(run, kind).filter(o => o.kind === 'relic');
-        const spoils = relicWin ? Run.relicWinOptions(run) : Run.economySpoils(run, kind);
+        const spoils = relicWin ? Run.ordinaryOptions(run).filter(o => o.kind === 'relic') : Run.economySpoils(run, kind);
         const name = kind === 'fight' ? 'fight card' : kind === 'elite' ? 'elite card' : 'master card';
         const all = [];
         for (const o of cards) {
@@ -87,7 +87,7 @@ function descent(arm, start, seed) {
         }
         for (const o of spoils) {
           if (o.evolution) { all.push(o); continue; }
-          offer(act, o.patron ? 'patron card' : relicWin ? 'relic win' : kind === 'boss' ? 'master choice' : 'elite choice', o.id, { named: !!o.patron }); all.push(o);
+          offer(act, o.patron ? 'patron card' : relicWin ? 'ordinary win' : kind === 'boss' ? 'master choice' : 'elite choice', o.id, { named: !!o.patron }); all.push(o);
         }
         if (dyn) { evo.eligible++; if (all.some(o => o.evolution)) evo.dealt++; }
         const rareDealt = all.some(o => o.id && C.RELICS[o.id].rarity === 'rare');

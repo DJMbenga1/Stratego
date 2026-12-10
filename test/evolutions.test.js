@@ -169,8 +169,7 @@ test('E1: a master’s spoils, classic and under the reward economy, carry the c
   eco.pos = run.pos;
   const out = Run.economySpoils(eco, 'boss');
   assert.deepEqual(ids(out[0]), ['peoples_muster', 'chosen_muster']);
-  // A tactic card is a tactic (js/run.js tacticCard; docs/ENGINE_REWORK.md), never an evolution.
-  assert.ok(out.slice(1).every(o => o.kind === 'tactic' ? !!C.TACTICS[o.id] : !o.evolution && !C.RELICS[o.id].evolution));
+  assert.ok(out.slice(1).every(o => !o.evolution && !C.RELICS[o.id].evolution));
 });
 
 /* ---------- The Book of Pardons ---------- */

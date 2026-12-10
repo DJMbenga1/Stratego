@@ -503,6 +503,8 @@ function card(o) {
     c.rarity = o.evolution ? 'rare' : C.RELICS[o.id]?.rarity || 'common';
     if (o.evolution) c.branches = o.choices.map(choice => choice.id);
   }
+  if (o.kind === 'tactic') { c.id = o.id; c.rarity = C.TACTICS[o.id]?.rarity || 'common'; }
+  if (o.kind === 'tactics') { c.id = 'tactics'; c.ids = (o.ids || []).slice(); }
   if (o.slot) c.slot = o.slot;
   if (o.kind === 'unit') {
     c.id = o.type; c.rank = INFO[o.type] && INFO[o.type].rank; c.quirks = (o.quirks || []).slice();
@@ -590,7 +592,7 @@ function playDescent(seed, kind, cfg) {
       const pick = player.choices.reward(run, rng, out);
       const i = pick == null ? null : typeof pick === 'object' ? pick.i : pick, sub = pick && typeof pick === 'object' ? pick.sub : null;
       const screen = run.pending.quartermaster ? 'quartermaster' : run.pending.draft ? (run.pending.boss ? 'draft-master' : run.pending.elite ? 'draft-elite' : 'draft') : run.pending.boss ? 'reward-master' : run.pending.elite ? 'reward-elite' : 'reward';
-      out.offers.push(Object.assign({ screen, ...(run.pending.mixedReward ? { mixedReward: true } : {}), floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub }, out.worth ? { worth: out.worth } : {}));
+      out.offers.push(Object.assign({ screen, ...(run.pending.mixedReward ? { mixedReward: true } : {}), ...(run.pending.ordinary ? { ordinary: true } : {}), floor: run.act, cards: run.pending.options.map(card), pick: i == null ? [] : [i], sub }, out.worth ? { worth: out.worth } : {}));
       delete out.worth;
       const selected = i == null ? null : Run.choiceOf(run.pending.options[i], sub);
       out.rewards.push(selected ? selected.kind === 'relic' ? selected.id : selected.kind : Run.takeSilver(run) ? 'silver' : 'pass');

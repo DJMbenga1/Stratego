@@ -219,10 +219,10 @@ an attack like any other, and they see that.
   Attack, Giant-Killer, Rearguard, Cadence, Rally to the Colours, Dominoes, Follow Through (docs/COMBOS.md names each
   one's relic). A save that held one holds the tactic, a copy each, and a card that offered it offers the tactic
   (`Run.sanitize`).
-- **Where they come from, until phase 3.** `Run.tacticDraw` deals on dice of its own (a hash of the seed, the room and a
-  count), so a descent's other draws are the same whichever tactics come: by the floor's odds (`C.TACTIC_ODDS`), with
-  affinity, a copy held fading it, and an elite's card a row down and a master's two (a rarity up). One tactic card
-  comes beside the relic cards of a relic win and of an elite's and a master's spoils.
+- **Where they come from.** `Run.tacticDraw` deals on dice of its own (a hash of the seed, the room and a count), so a
+  descent's other draws are the same whichever tactics come: by the floor's odds (`C.TACTIC_ODDS`), with affinity, a
+  copy held fading it, and an elite's draw a row down and a master's two (a rarity up). Until phase 3 one tactic card
+  came beside a relic win's relics and an elite's and a master's; phase 3's screens are in section 7.2.
 - **Their own look** (the owner, 10 Dec 2026: "We need to ensure tactics and relics are visually distinct from one
   another"; docs/ART_DIRECTION.md, Order card): a relic is a dark enamel plate in a square niche; a tactic is a cream
   order card printed in black ink, its top right corner clipped, on the offer screens, the Army tab and a tip's tile,
@@ -363,6 +363,12 @@ extra special: they come from masters, legendary pity on Floor III and the rares
 - Passing an ordinary screen pays half the silver, as today.
 - This replaces the ordinary-win alternation of docs/ARMY_PACE.md.
 
+**Built (phase 3, 10 Dec 2026).** An ordinary win's screen is `Run.ordinaryOptions` (`pending.ordinary`): a relic by the
+ordinary table with affinity, the piece card (`Run.pieceCard`, section 7.4) and two tactics on one cream card
+(`Run.tacticPair`, `kind: 'tactics'`: the first with affinity, the second another), take one or half the silver. An
+elite and a master give their two tactics at once, a row up (an elite's one, a master's two), shown under their first
+screen as "Yours as well" (`pending.gifted`), then the army's development and the relic choice as before. The
+alternation (`Run.relicWin`, `run.stats.ordinaryWins`) is gone. Tested in `test/reward-economy.test.js`.
 ### 7.3 The numbers
 
 A descent is about 15 fights: six masters, and about nine ordinary fights and elites (docs/ROGUELIKE.md). With about

@@ -93,20 +93,19 @@ test('the tactic draw: its own dice, the floor\'s odds, a rarity up for elites a
   for (let i = 0; i < 50; i++) assert.notEqual(Run.tacticDraw(run, { not: ['relay_baton'] }), 'relay_baton');
 });
 
-test('a relic win, an elite\'s spoils and a master\'s each add a tactic card, and taking it keeps the tactic', () => {
+test('an ordinary win\'s two tactics come on one card, and taking it keeps both (docs/ENGINE_REWORK.md 7.2)', () => {
   const run = Run.newRun({ seed: 6, start: 'grandarmy' });
-  const win = Run.relicWinOptions(run);
-  assert.equal(win[win.length - 1].kind, 'tactic');
-  assert.equal(win.filter(o => o.kind === 'tactic').length, 1);
-  for (const kind of ['elite', 'boss']) {
-    const spoils = Run.economySpoils(run, kind);
-    assert.equal(spoils.filter(o => o.kind === 'tactic').length, 1, kind);
-  }
+  const win = Run.ordinaryOptions(run);
+  const pair = win.find(o => o.kind === 'tactics');
+  assert.equal(win.filter(o => o.kind === 'tactics' || o.kind === 'tactic').length, 1);
+  assert.equal(pair.ids.length, 2);
+  // An elite's and a master's relic choice holds relics alone: their tactics come at once.
+  for (const kind of ['elite', 'boss']) assert.ok(Run.economySpoils(run, kind).every(o => o.kind === 'relic'), kind);
   run.screen = 'reward';
-  run.pending = { options: win };
-  const id = win[win.length - 1].id;
-  assert.match(Run.chooseReward(run, win.length - 1), new RegExp(C.TACTICS[id].name));
-  assert.deepEqual(run.tactics, ['close_order', id]);
+  run.pending = { options: win, victorySpoils: true, ordinary: true };
+  const text = Run.chooseReward(run, win.indexOf(pair));
+  for (const id of pair.ids) assert.match(text, new RegExp(C.TACTICS[id].name));
+  assert.deepEqual(run.tactics, ['close_order'].concat(pair.ids));
 });
 
 test('a tactic plays in a descent\'s fight: its rule acts under its flag', () => {

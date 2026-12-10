@@ -1169,6 +1169,7 @@ function offerWorth(run, o, cfg, base) {
   if (!o) return -Infinity;
   if (o.kind === 'relic') return relicWorth(o.id, run) * rw(cfg, 'rwRelic');
   if (o.kind === 'tactic') return tacticWorth(o.id, run) * rw(cfg, 'rwRelic');
+  if (o.kind === 'tactics') return (o.ids || []).reduce((a, id) => a + tacticWorth(id, run), 0) * rw(cfg, 'rwRelic');
   return rolloutGain(run, o, cfg, base);
 }
 // The best few candidates by the quick heuristic (shapeWorth), then priced by rollout: [{ o, v }], best first.

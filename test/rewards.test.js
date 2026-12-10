@@ -93,9 +93,8 @@ test('winning opens one mixed choice; a recruit closes it after reload (the clas
   assert.equal(back.army.length, n + 1);
   assert.ok(back.screen === 'reward' && back.pending.victorySpoils, 'the relic choice follows');
   const spoils = back.pending.options.map(o => o.id);
-  // Three relics, and until phase 3 one tactic card beside them (docs/ENGINE_REWORK.md section 7).
-  assert.equal(back.pending.options.filter(o => o.kind !== 'tactic').length, 3);
-  assert.equal(spoils.length, 4);
+  // Three relics (the elite's two tactics came at once, docs/ENGINE_REWORK.md 7.2).
+  assert.equal(spoils.length, 3);
   const again = Run.sanitize(JSON.parse(JSON.stringify(back)));
   assert.deepEqual(again.pending.options.map(o => o.id), spoils);
   assert.ok(Run.chooseReward(again, 0));
@@ -151,7 +150,7 @@ test('mixed rewards always have three cards and a single recruit, relic and upgr
         const cards = Run.battleRewardOptions(run, kind);
         assert.deepEqual(cards.map(o => o.lane), ['recruit', 'drill', 'recruit'], `${start} ${kind} Floor ${act}`);
         if (kind === 'fight') assert.equal(Run.economySpoils(run, kind).length, 0);
-        else if (kind === 'elite' || act <= 5) assert.equal(Run.economySpoils(run, kind).filter(o => o.kind !== 'tactic').length, 3, `${start} ${kind} Floor ${act}`);
+        else if (kind === 'elite' || act <= 5) assert.equal(Run.economySpoils(run, kind).length, 3, `${start} ${kind} Floor ${act}`);
       }
     }
   }
@@ -450,8 +449,8 @@ test('the interface: keys, How to play lines and art for every new choice', () =
   assert.match(ui, /'stair-done': 'X'/, 'Go down has its key');
   assert.match(ui, /'study-back': 'B'/);
   for (const act of ['stair', 'study-pick', 'retrain-pick', 'study-who', 'study', 'retrain']) assert.match(ui, new RegExp(`NUMBERED = \\[[^\\]]*'${act}'`), `${act} is numbered`);
-  // How to play names the choices after a won fight in one line (the basic rules, owner 9 Dec 2026).
-  assert.match(ui, /After a won fight, recruit a piece, train one \(a rank higher\) or teach one an <b>ability<\/b>/);
+  // How to play names the choices after a won fight in one line (the basic rules, owner 9 Dec 2026; docs/ENGINE_REWORK.md 7.2).
+  assert.match(ui, /After a won fight, take one: a relic, a piece \(a recruit, or once your field is full, training for one of yours\) or two tactics/);
   assert.doesNotMatch(ui, /<b>The stair<\/b> after each master/, 'pass 5.5: no stair in How to play');
   assert.match(ui, /Take \$\{Run\.takeSilver\(run\)\} silver/);
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');

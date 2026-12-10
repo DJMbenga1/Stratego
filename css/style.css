@@ -1545,6 +1545,16 @@ button.army-unit { color: inherit; text-align: left; font: inherit; background: 
 .card.ck-tactic .card-head > span:first-child { color: #17161b; }
 .card.ck-tactic .offer-stack { background: #d3c7a6; color: #2a2620; border-left-color: #8e8775; }
 .card.ck-tactic .full-line { color: #6a1a20; }
+/* Two tactics on one card: both in the window, each line under it in the card's dark ink. */
+.card.ck-tactic .callings { color: #2a2620; }
+.card.ck-tactic .callings li { margin: 6px 0; }
+.offer-title .art:has(.spr + .spr) { gap: 14px; }
+.offer-title .art:has(.spr + .spr) .spr { width: 72px; height: 72px; }
+/* What an elite or a master gave at once, under its screen's cards (pending.gifted): taken, nothing to press. */
+.gifted { display: grid; gap: 8px; justify-items: center; }
+.gifted > h2 { font: 400 14px/1.2 var(--title); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin: 0; }
+.gifted .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.gifted .card.tactic-card { width: 210px; }
 .card.tactic-card .art { position: relative; }
 .card.tactic-card .art .spr { width: 64px; height: 64px; }
 .card.tactic-card .art .cnt { font-size: 16px; line-height: 14px; right: -10px; bottom: -6px; }

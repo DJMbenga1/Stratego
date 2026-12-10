@@ -7,6 +7,10 @@ This page measures that, names the causes in the code, and proposes ideas. **Bui
 end): ordinary wins alternate a piece and a choice of three relics, and elites draw by a richer table. Until that
 section, "today" means the game before it, which `node tools/army-pace.js --design before` reproduces.
 
+**Replaced, 10 Dec 2026** (docs/ENGINE_REWORK.md 7.2): an ordinary win now offers a relic, a piece or two tactics, take
+one, and elites and masters give all of it. The alternation is retired; `node tools/army-pace.js` plays the new screens
+(`--design engine`, the default) and `--design alternate` keeps the alternation as a model.
+
 ## What the numbers say
 
 **The walk.** 240 descents (30 seeds for each of the 8 expeditions) on the real maps of Floors I and II, with the run's
