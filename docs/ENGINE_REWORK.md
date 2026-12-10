@@ -871,7 +871,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **4. The other action relics** (built: section 9.6, and section 4.5's tactics) | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** (5a decided, 5b and 5c built: section 9.7, docs/RELIC_AUDIT.md) | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
 | **6. Drill and the occult** (built: 6a Drill; 6b the bridges, section 10.6; 6c the occult audit, section 10.7) | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
-| **7. Balance** (begun: 7a measured, 7b Floor I eased; docs/combat-results/BALANCE.md) | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
+| **7. Balance** (begun: 7a measured, 7b Floor I eased, 7c whole descents and the Battle Laboratory; the late floors wait on the owner's choice; docs/combat-results/BALANCE.md) | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
 
 Phases 1 to 3 are the core and come first. Between phases 2 and 4, some actions are tactics and some still relics.
 The game stays whole throughout.

@@ -19,33 +19,36 @@ node tools/playbot/batch.js --mode fight --kind smart --node boss --floor 1 --ru
 ```
 
 A Floor I descent takes about three minutes; a whole one about twenty. Every variant below was played on the same
-seeds as the others.
+seeds as the others. The bot's `library` start is the Grand Army under another name (`Run.newRun`), so it is left out
+of every count: eight expeditions.
 
 ## Before (main after phase 6c)
 
-18 whole descents (two for each expedition): **4 won (22%)**, 7.4 fights a descent.
+16 whole descents (two for each expedition, seeds 101 and 102): **4 won (25%)**, 7.9 fights a descent.
 
-| Floor | Ordinary | Elite | Master | Median turns of a won fight |
-| --- | --- | --- | --- | --- |
-| I | 20/20 | **2/8** | **9/12** | 10 |
-| II | 18/20 | 4/5 | 6/6 | 7 |
-| III | 6/6 | 1/1 | 6/6 | 7 |
-| IV | 11/11 | 4/5 | 4/5 | 3 |
-| V | 7/7 | 4/4 | 4/4 | 2 |
-| VI | 8/8 | 2/2 | 4/4 | 2 |
+| Floor | Reached | Ended there | Ordinary | Elite | Master | Median turns of a won fight | Median longest turn (actions) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| I | 16 | **8** | 18/18 | **2/7** | **8/11** | 10 | 3 |
+| II | 8 | 2 | 16/17 | 4/5 | 6/6 | 7 | 4 |
+| III | 6 | 0 | 6/6 | 1/1 | 6/6 | 7 | 9 |
+| IV | 6 | 2 | 11/11 | 4/5 | 4/5 | 3 | 30 |
+| V | 4 | 0 | 7/7 | 4/4 | 4/4 | 2 | 33 |
+| VI | 4 | 0 | 8/8 | 2/2 | 4/4 | 2 | 29 |
 
-Where the 14 lost descents ended: Floor I's elite 6, Floor I's master 3, Floor II 3 (two ordinary fights, an elite),
-Floor IV 2. Every lost fight ended with the bot's book taken, most often by a horror's 2 (a runner) or 3 (a sapper).
+Where the 12 lost descents ended: Floor I's elite 5, Floor I's master 3, Floor II 2 (an ordinary fight, an elite),
+Floor IV 2 (an elite, a master). Every lost fight ended with the bot's book taken, most often by a horror's 2 (a
+runner) or 3 (a sapper).
 
 What it says:
 
 - **The curve is upside down.** Floor I ended half the descents and Floor VI none: the owner asked for the reverse.
-  A descent that cleared Floor I won three times in four.
+  Half of the descents that cleared Floor I went on to win.
 - **The wall is older than the rework.** On the same seeds the Watchman beat the Grand Army's starting army 23 times in
   24 before phase 1 (commit `0c921e6`) and 19 times in 24 after phase 6. The phase-1 baseline (`docs/ENGINE_REWORK.md`
   section 6.2) already noted that the bot rarely left Floor I.
-- **The late floors are the payoff.** From Floor IV a won fight takes a median of two or three turns: the kit has grown
-  into an engine, as the owner wants late in a descent. Floors I and II take seven to ten, so tactics do not come too
+- **The late floors are the payoff.** From Floor IV a won fight takes a median of two or three turns and the bot's
+  longest turn holds about thirty actions (six before tactics, `docs/combat-results/CHAINS.md`): the kit has grown into
+  an engine, as the owner wants late in a descent. Floors I and II take seven to ten turns, so tactics do not come too
   strong too soon (`docs/ENGINE_REWORK.md` section 16, one-turn fights).
 - **The horrors' grants are not the cause.** The Floor I elites without them (`--flags -horrorGrants`) played exactly
   as with them (12 of 24 single fights).
@@ -54,22 +57,22 @@ What it says:
 
 ## Floor I, one lever at a time
 
-36 Floor I descents for each variant (four for each expedition, seeds 301 to 304). "Cleared" is the share that beat
+32 Floor I descents for each variant (four for each expedition, seeds 301 to 304). "Cleared" is the share that beat
 the floor's master.
 
 | Variant | Cleared | Ordinary | Elites | Masters |
 | --- | --- | --- | --- | --- |
-| Main after phase 6c | 14/36 | 36/37 | 12/24 | 14/23 |
-| Lighter elite hosts, the Watchman one 2 fewer | 14/36 | 36/37 | 13/24 | 14/24 |
-| … and Floor I's elites play at its fights' skill, its master one step above | 24/36 | 40/41 | **24/24** | 24/35 |
-| The step down, the old elite hosts, both masters without their 4 | 22/36 | 35/36 | 15/24 | **22/26** |
-| **The change (below)** | **27/36** | 40/41 | 24/24 | 27/35 |
+| Main after phase 6c | 12/32 | 32/33 | 10/21 | 12/20 |
+| Lighter elite hosts, the Watchman one 2 fewer | 13/32 | 32/33 | 12/21 | 13/22 |
+| … and Floor I's elites play at its fights' skill, its master one step above | 21/32 | 35/36 | **21/21** | 21/31 |
+| The step down, the old elite hosts, both masters without their 4 | 20/32 | 31/32 | 14/21 | **20/24** |
+| **The change (below)** | **24/32** | 35/36 | 21/21 | 24/31 |
 
 - **The horrors' skill is the lever.** At skill 1 (Watchful) the horrors guard their book, hunt yours and search
   ahead when your pieces near their book; a Floor I elite played there was won half the time whatever its host. One
   step down, its host decides.
-- **Hosts matter once the skill is right.** At the gentler skill the lighter elite hosts were won 24 times in 24, the
-  old ones 15 in 24; masters without their 4 were won 22 times in 26.
+- **Hosts matter once the skill is right.** At the gentler skill the lighter elite hosts were won 21 times in 21, the
+  old ones 14 in 21; masters without their 4 were won 20 times in 24.
 - The Works cleared Floor I in none of its four seeds in the first three variants: its field of ten and seven pieces
   at the start make it the hardest opening.
 
@@ -88,11 +91,11 @@ The floor card's line says it (`C.aiFloorSay`): on Floor I, "Elites play the sam
 
 ## After, Floor I
 
-27 of 36 Floor I descents cleared (75%, from 39%): ordinary fights 40 of 41, elites 24 of 24 (the Locked Case 16, the
-Curator's Desk 8), masters 27 of 35 (the Watchman 13 of 17, the Tall Curator 14 of 18). Floor I now ends about a
-quarter of descents: no longer the wall, though still above section 11's 12–20% and the owner's first guess of 5–8%.
+24 of 32 Floor I descents cleared (75%, from 38%): ordinary fights 35 of 36, elites 21 of 21 (the Locked Case 14, the
+Curator's Desk 7), masters 24 of 31 (the Watchman 12 of 15, the Tall Curator 12 of 16). Floor I now ends about a
+quarter of these descents: no longer the wall, though above section 11's 12–20% and the owner's first guess of 5–8%.
 
-- **Masters** sit at 77–85% over the last two variants (49 of 61), at the foot of their band. They are the floor's gate.
+- **Masters** sit at 77–83% over the last two variants (44 of 55), at the foot of their band. They are the floor's gate.
 - **Elites** are above their band (85–93%). An elite is a room the player chooses, and on Floor I it now pays: a
   descent that takes one comes out with a kit. If Floor I plays too easy, the old elite hosts come back first.
 - **The Works** cleared Floor I in 3 of 12 seeds (eight more seeds, 401 to 408, beside the four above), the Burglars in
@@ -103,10 +106,69 @@ quarter of descents: no longer the wall, though still above section 11's 12–20
 The full suite passed with the change (two tests that named Floor I's elites at skill 1 now read Floor II's fights,
 which play there).
 
+## After, whole descents
+
+The same 16 descents with the change: **9 won (56%)**, 13.1 fights a descent.
+
+| Floor | Reached | Ended there | Ordinary | Elite | Master | Median turns of a won fight | Median longest turn (actions) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| I | 16 | 2 | 21/21 | 7/7 | 14/16 | 11 | 3 |
+| II | 14 | **4** | 21/23 | 4/6 | 10/10 | 9 | 5 |
+| III | 10 | 1 | 13/14 | 2/2 | 9/9 | 3 | 22 |
+| IV | 9 | 0 | 25/25 | 2/2 | 9/9 | 2 | 31 |
+| V | 9 | 0 | 19/20 | 4/4 | 9/9 | 2 | 32 |
+| VI | 9 | 0 | 19/19 | 4/4 | 9/9 | 2 | 33 |
+
+By expedition: the Dig, the Burglars and the Kennel won both; the Grand Army, the Order and the Asylum one; the Watch
+and the Works none (the Works lost both at Floor I's master). One lost fight on Floor V, a patrol, did not end its
+descent.
+
+- **Floor I is no longer the wall.** It ended two descents in sixteen (13%, in section 11's band), both the Works'.
+- **Floor II is now where descents end** (4 of the 14 that reached it, 29%; its band is 15–24%). The step from skill 0
+  to skill 1 is the one that matters (the Floor I variants above), and it now falls between Floors I and II.
+- **From Floor III the descent is decided.** Floors IV to VI ended none of the nine descents that reached them (two of
+  six before, both on Floor IV); their fights are won in two turns, with turns of about thirty actions. The owner's
+  calibration wants Floor VI to end 30–40% of descents; today it ends none.
+- **Descents won** rose from 25% to 56%: above the owner's 30–40%, at the top of `docs/VARIETY.md`'s 40–55%.
+
+## The Battle Laboratory
+
+`node tools/playbot/lab.js --seeds 8 --floor 3 --kind naive` (single Floor III fights by the simple bot, each build's
+cards from the start, matched seeds; `docs/combat-results/LAB.md` holds the older run). Won with the base rules:
+
+| Builds | Won |
+| --- | --- |
+| sacrifice (the Order) | 8/8 |
+| swarm, comboMarch (the Kennel) | 6/8 each |
+| actionEngine, elite (the Grand Army) | 5/8 each |
+| champion (the Grand Army), mobileTraps (the Watch), hybrid (the Dig) | 4/8 each |
+| combos, formations, newAbilities (the Grand Army) | 3/8 each |
+| recon (the Asylum), trapRefits (the Watch) | 2/8 each |
+| mutations, mutationForms, conversions (the Grand Army), assassination (the Burglars) | 1/8 each |
+| economic, steamWorks (the Works) | **0/8 each** |
+
+The builds that chain (comboMarch, combos) win in seven or eight turns against 11 to 32 for the rest, their turns
+holding 14 to 27 actions. The Works' builds won none.
+
 ## What is left
 
-- **Whole descents with the change** (next): the curve on Floors II to VI. Before it, Floor VI ended no descent and
-  its fights were won in two turns; the owner's calibration makes Floor VI the wall (30–40% of descents end there).
-- **The Works' opening**: more seeds, then a change of its own if it stays under 0.4 times the median expedition.
-- **The Battle Laboratory** (`tools/playbot/lab.js`): every build within reach of the others.
+- **The late floors** (a decision for the owner, below).
+- **Floor II's elites** (4 of 6) and fights (21 of 23) sit under their bands; easing them would raise descents won
+  further above the owner's 30–40%, so they wait on the late floors.
+- **The Works** cleared Floor I in 3 of 12 seeds in the Floor I runs and lost both whole descents there; its lab
+  builds won none. Its 6 and 7 move every other turn and it starts with five pieces and no trap; one more piece at the
+  start (a trap, a 2 or a 4) did not clearly help in single fights. It needs a change of its own.
 - **The Terrors' ladder** (`docs/TERRORS.md` section 15) has not been measured since the rework.
+
+### The late floors: the owner's choice
+
+Two of the owner's wishes meet here: late fights as the payoff of a built engine (`docs/ENGINE_REWORK.md` section 16),
+and Floor VI as the wall (`docs/TERRORS.md` section 14). Today the payoff wins outright. Ways to give Floor VI its
+teeth back, Claude's pick first:
+
+1. **The Floor VI masters dream your tactics.** The Sleeper and the Mare already copy your lineup and mirror your way of
+   fighting; they would also play your tactics, so the last fight is your own engine turned on you. Floors IV and V
+   stay the payoff.
+2. **The horrors' turn grows by floor.** Their cap of extra actions stays, but rises on Floors IV to VI.
+3. **The late hosts grow with your kit,** a piece for every few tactics and relics held.
+4. **Leave it.** The late floors are the payoff, and the Terrors bring the danger.
