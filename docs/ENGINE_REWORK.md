@@ -202,6 +202,28 @@ and the catalogue gives each a fair share.
 | **The assassin:** striking 1s and upsets | a way out after the strike | *Cut and Run:* when your striking 1 destroys a horror, it gets a maneuver. |
 | **The occultist:** mutated pieces and rites (section 10) | actions passed between mutated pieces | *Kindred Flesh:* when a piece of yours with a mutation destroys a horror, another with a mutation gets a maneuver. |
 
+**Built (phase 4, 10 Dec 2026; `js/combos.js`, `test/build-tactics.test.js`).** Five new tactics, each a combo flag:
+
+- **Hem In** (engine, uncommon; the draft's Pincer, renamed beside the Netmender's Pincers): when a piece of yours takes
+  a maneuver to a square beside a hidden horror that another of yours stands beside, it gets a tactical action.
+- **Rampage** (champion, rare): when your highest rank destroys a horror by attacking, it gets a tactical action, and
+  goes on while it wins. The highest rank rather than the 7, so a champion 6 or 5 is one too; owner-only.
+- **Stand Fast** (champion, common): when a horror attacks your highest rank and falls, it gets a tactical action first
+  thing next turn.
+- **Cut and Run** (assassin, uncommon): when your 1 attacks, if it wins it gets a maneuver; either way another piece
+  gets a tactical action. The draft's trigger (the 1's win) never fired in 18 bot fights, so it reads any attack by a
+  1: the 1 learns what it hit, and another piece acts on it.
+- **Kindred Flesh** (occultist, uncommon, for an army with a mutation): when a piece of yours with a mutation destroys a
+  horror by attacking, another with a mutation gets a tactical action (the draft's maneuver, made stronger).
+
+Measured in bot fights (the basic bot, Floors I to III, 18 fights each, 10 Dec 2026): Rampage fired 0.44 times a fight,
+Stand Fast 0.22, Hem In 0.17 (the bots never plan a flank), Kindred Flesh 1.06 (with four pieces mutated) and Cut and
+Run 0.78 (as first drafted, on a 1's win, it never fired). The owner is asked about Hem In and Stand Fast in the Relic Lab (`Lab.ASKED`).
+
+Mob is the Beaters' Rattle (section 9.6); Skirmish Line, Sound the Alarm and Riposte were tactics already. With the
+converted relics, the 54 tactics serve every build: the engine 13, the champion 13, the swarm 10, the fortress 10, the
+assassin 6 and the occultist 2 (the occult keeps its own actions, section 10).
+
 ### 4.6 What the horrors see
 
 The horrors never hold tactics. A prerequisite that names a rank is yours alone (`seen: 'owner'`, as the combo relics
@@ -597,7 +619,7 @@ weighs every relic of a rarity alike, and actions come from the tactic draw and 
 Elsewhere: Officers' Call now names its Forward! a tactical action; Cross-Reference's spent entry is the action
 "Cross-Reference"; the Unclaimed Dispatch (a rare event) gives Cross-Reference as a tactic; the bots count a tactic's
 tags beside a relic's (`relicWorth`, `styleOf`) and a tactic's minimum ranks (`RELIC_MIN`); the Battle Laboratory's
-builds hold these as `tactics:`; the README counts 286 relics and 49 tactics. Tested in `test/combos.test.js` ("the
+builds hold these as `tactics:`; the README counts 286 relics and (with section 4.5's five) 54 tactics. Tested in `test/combos.test.js` ("the
 action relics are tactics now") and `test/tactics.test.js` (each converted card in the grammar, its grants from a
 tactic).
 
@@ -740,7 +762,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **1. Go again and the chain** (built) | go again as a rule; the plaque counts actions; the playbot records chain length; the Hour Without End and the Second Arm go again | a baseline of chain lengths per floor, expedition and build (section 6.2) |
 | **2. Tactics** (built) | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
 | **3. Rewards and shops** (built) | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
-| **4. The other action relics** (the conversion built, section 9.6) | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
+| **4. The other action relics** (built: section 9.6, and section 4.5's tactics) | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
 | **6. Drill and the occult** | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |

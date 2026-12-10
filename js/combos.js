@@ -676,10 +676,114 @@
       } },
     });
 
+    /* ---------- The builds' tactics (docs/ENGINE_REWORK.md section 4.5, phase 4) ----------
+     * One or two for each build the drafts had none for: the engine (Hem In), the champion (Rampage, Stand Fast), the
+     * assassin (Cut and Run) and the occultist (Kindred Flesh); the swarm's Mob and the fortress's Riposte and Sound the
+     * Alarm are above or in the catalog. A copy gives one action each time; Rampage goes on while its piece wins. */
+    tactic('hemIn', 'hem_in', 'Hem In', 'When a piece of yours takes a maneuver to a square beside a hidden horror that another of yours stands beside: it gets a tactical action.');
+    tactic('rampage', 'rampage', 'Rampage', 'When your highest rank destroys a horror by attacking: it gets a tactical action, and goes on while it wins.');
+    tactic('standFast', 'stand_fast', 'Stand Fast', 'When a horror attacks your highest rank and falls: it gets a tactical action first thing next turn.');
+    tactic('cutAndRun', 'cut_and_run', 'Cut and Run', 'When your 1 attacks: if it wins, it gets a maneuver; either way, another piece gets a tactical action.');
+    tactic('kindredFlesh', 'kindred_flesh', 'Kindred Flesh', 'When a piece of yours with a mutation destroys a horror by attacking: another with a mutation gets a tactical action.');
+    defineGrant('hemIn', { type: 'act', origin: 'tactic', what: 'the piece that hemmed the horror in' });
+    defineGrant('rampage', { type: 'act', origin: 'tactic', what: 'your highest rank, while it wins', selfChain: true });
+    defineGrant('standFast', { type: 'act', origin: 'tactic', what: 'your highest rank that held' });
+    defineGrant('cutAndRun', { type: 'act', origin: 'tactic', what: 'the 1 that won (a maneuver), and another piece' });
+    defineGrant('kindredFlesh', { type: 'act', origin: 'tactic', what: 'another piece with a mutation' });
+    // Your highest printed rank among your movers on the board (a tie: each of them is).
+    const highest = (s, side) => s.pieces.filter(q => q.owner === side && isMover(q)).reduce((m, q) => Math.max(m, printed(q)), 0);
+    const mutated = p => !!(Engine.mutationsOf && onBoard(p) && Engine.mutationsOf(p) > 0);
+
+    /* Hem In (the engine): a move of yours that does not attack and ends beside a hidden horror that another piece of yours
+     * already stands beside gives the piece that moved a tactical action (to attack it, say). Public: the squares are,
+     * and so is a horror's being hidden. */
+    defineRule({
+      id: 'hemIn', mod: 'hemIn', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || ctx.attack || !onBoard(p) || spentThisTurn(s, side, 'hemIn') || blocked(s, side, 'hemIn', ctx)) return;
+        const hemmed = besideOf(s, p, opponent(side)).filter(h => onBoard(h) && !h.revealed && besideOf(s, h, side).some(q => q.id !== p.id));
+        if (!hemmed.length) return;
+        if (!give(s, side, fx, each(s, side, 'hemIn', Object.assign({ src: 'hemIn', lock: { only: p.id }, optional: true }, ACT)))) return;
+        tallied(s, side, 'hemIn', fx);
+        return { ids: [p.id].concat(hemmed.map(h => h.id)), data: { kind: 'hemIn' } };
+      } },
+    });
+
+    /* Rampage (the champion): your highest rank (printed, among your movers on the board) that destroys a horror by
+     * attacking gets a tactical action, and again after each attack it wins under it. Owner-only: that it is your highest
+     * rank is yours to know. */
+    defineRule({
+      id: 'rampage', mod: 'rampage', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || !onBoard(p) || ctx.attackResult !== 'attacker' || printed(p) < highest(s, side)) return;
+        const goingOn = !!(ctx.extra && ctx.extra.src === 'rampage');
+        if (!goingOn && (spentThisTurn(s, side, 'rampage') || blocked(s, side, 'rampage', ctx))) return;
+        const go = Object.assign({ src: 'rampage', lock: { only: p.id }, ownerOnly: true, optional: true }, ACT);
+        if (!give(s, side, fx, goingOn ? [go] : each(s, side, 'rampage', go))) return;
+        if (!goingOn) tallied(s, side, 'rampage', fx);
+        return { ids: [p.id], data: { kind: goingOn ? 'rampageOn' : 'rampage' } };
+      } },
+    });
+
+    /* Stand Fast (the champion): a horror that attacks your highest rank and falls leaves it a tactical action first thing
+     * on your next turn. Owner-only, as Riposte is. */
+    defineRule({
+      id: 'standFast', mod: 'standFast', seen: 'owner',
+      on: {
+        attackResolved(s, ctx, side, fx) {
+          const d = ctx.defender, a = ctx.attacker;
+          if (!d || !a || d.owner !== side || a.owner === side || ctx.result !== 'defender' || s.phase !== 'battle' || !isMover(d) || printed(d) < highest(s, side)) return;
+          if (owe(s, side, fx, 'standFast', { by: d.id })) return { ids: [d.id], data: { kind: 'owed' } };
+        },
+        turnBegun(s, ctx, side, fx) {
+          if (ctx.side !== side) return;
+          return payDue(s, side, fx, 'standFast', due => { const d = Engine.byId(s, due.by); return isMover(d) && d.owner === side ? Object.assign({ src: 'standFast', lock: { only: d.id }, ownerOnly: true, optional: true }, ACT) : null; });
+        },
+      },
+    });
+
+    /* Cut and Run (the assassin): your 1 that attacks (it learns what it hit, win or lose) gives another piece of yours a
+     * tactical action, and if it won (the striking 1 on a 7), it gets a maneuver first to get away. Public: the clash
+     * revealed the 1. */
+    defineRule({
+      id: 'cutAndRun', mod: 'cutAndRun', seen: 'all',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || !p || !ctx.attack || printed(p) !== 1 || spentThisTurn(s, side, 'cutAndRun') || blocked(s, side, 'cutAndRun', ctx)) return;
+        const won = ctx.attackResult === 'attacker' && onBoard(p);
+        const run = Object.assign({ src: 'cutAndRun', lock: { only: p.id }, optional: true }, MOVE);
+        const strike = Object.assign({ src: 'cutAndRun', lock: other(s, side, p), optional: true }, ACT);
+        const extras = [];
+        for (let i = 0; i < (two(s, side) ? copies(s, side, 'cutAndRun') : 1); i++) {
+          if (won) extras.push(Object.assign({}, run));
+          extras.push(Object.assign({}, strike));
+        }
+        if (!give(s, side, fx, extras)) return;
+        tallied(s, side, 'cutAndRun', fx);
+        return { ids: [p.id], data: { kind: won ? 'cutAndRun' : 'cutAndRunLost' } };
+      } },
+    });
+
+    /* Kindred Flesh (the occultist): a piece of yours with a mutation that destroys a horror by attacking gives another of
+     * yours with a mutation a tactical action. Owner-only: the lock names your mutated pieces. Never sets itself off. */
+    defineRule({
+      id: 'kindredFlesh', mod: 'kindredFlesh', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || !mutated(p) || ctx.attackResult !== 'attacker' || spentThisTurn(s, side, 'kindredFlesh') || blocked(s, side, 'kindredFlesh', ctx)) return;
+        const ids = fresh(s, side, q => q.id !== p.id && mutated(q));
+        if (!ids.length || !give(s, side, fx, each(s, side, 'kindredFlesh', Object.assign({ src: 'kindredFlesh', lock: { among: ids }, ownerOnly: true, optional: true }, ACT)))) return;
+        tallied(s, side, 'kindredFlesh', fx);
+        return { ids: [p.id], data: { kind: 'kindred', n: ids.length } };
+      } },
+    });
+
     // What a side has earned and not yet been given is its own (the counters waiting for its turn are public: the
     // clashes that earned them were; the beats of the Metronome too).
     // The tallies of the owner-only relics say a hidden piece's rank moved or won: in no view of the other side's.
-    Engine.PRIVATE_MEMO.push('cb_relayBaton', 'cb_skirmishDrum', 'cb_sabreKnot', 'cb_fencingGlove', 'cb_fencingGlove_due', 'cb_dominoBox', 'cb_doubleStruck', 'cb_runThemDown', 'cb_orderlies', 'cb_intoGallery', 'cb_galleryOut');
+    Engine.PRIVATE_MEMO.push('cb_relayBaton', 'cb_skirmishDrum', 'cb_sabreKnot', 'cb_fencingGlove', 'cb_fencingGlove_due', 'cb_dominoBox', 'cb_doubleStruck', 'cb_runThemDown', 'cb_orderlies', 'cb_intoGallery', 'cb_galleryOut', 'cb_rampage', 'cb_standFast', 'cb_standFast_due', 'cb_kindredFlesh');
     Engine.COMBO_RELICS = COMBO_RELICS;
     Engine.COMBO_TACTICS = COMBO_TACTICS;
     Engine.comboTally = tally;

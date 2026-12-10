@@ -940,7 +940,7 @@ const RELIC_NEEDS = {
   false_colors: ['mine'], covered_pit: ['mine'],
   deep_recon: ['sapper'], scout_report: ['runner'], last_dispatch: ['runner'],
   engineers_kit: ['sapper'], engineers_union: ['sapper'], walking_wards: ['mine'], iron_foundry: ['mine'],
-  peoples_army: ['runner', 'seer', 'assassin', 'martyr'], officers_commission: ['captain'],
+  peoples_army: ['runner', 'seer', 'assassin', 'martyr'], officers_commission: ['captain'], cut_and_run: ['assassin', 'martyr'],
   black_company: ['assassin'], fourth_regiment: ['major'], the_opening: ['sapper'],
   executioners_contract: ['assassin'], gilded_blade: ['assassin'], anatomical_studies: ['assassin'],
   // The tactics that were the combo relics (docs/COMBOS.md): the ranks each one's prerequisite reads.

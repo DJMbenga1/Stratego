@@ -82,5 +82,8 @@
     orderlies: 'The Asylum’s starting tactic. The bots held a horror down about once in five fights, so it rarely fired. Too weak, or right for a player who plays for holds?',
     open_throttle: 'The Works’ starting tactic: go again, once a fight. An engine at full steam rarely wins an attack in bot fights (about once in five). Too weak, or is a go again worth the wait?',
     slip_away: 'The Burglars’ starting tactic, raised from a maneuver to a tactical action. Attacks from behind are rare in bot fights (about once in three). Strong enough now?',
+    // Phase 4 of the engine rework (10 Dec 2026): two of the builds' new tactics fire seldom in bot fights.
+    hem_in: 'The engine build’s new tactic (the draft’s Pincer). The bots never plan a flank, so it fired once in six fights. Too weak, or right for a player who hems horrors in on purpose?',
+    stand_fast: 'The champion build’s new tactic, a common. The horrors seldom attack your highest rank (once in five fights). Too weak, or should it give more when it does?',
   };
 })(typeof self !== 'undefined' ? self : this);

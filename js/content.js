@@ -2855,6 +2855,27 @@
       lore: 'A clerk’s ledger with two columns, and in the second only ticks.',
       text: 'When two or more horrors fall to one move or action of yours: another piece gets a tactical action.',
       stack: { kind: 'add', line: n => `Two at a Stroke x${n}: ${n} tactical action${n === 1 ? '' : 's'} when two fall at a stroke.` } },
+    // The builds' tactics (docs/ENGINE_REWORK.md section 4.5, phase 4): new rules in js/combos.js.
+    hem_in: { name: 'Hem In', icon: 'r_surveyors_compass', rarity: 'uncommon', flag: 'hemIn', tags: ['tempo', 'flank'], mods: { hemIn: 1 }, build: 'engine',
+      lore: 'The beaters’ rule on the Gull Row flats: one man holds the reeds, the other goes in.',
+      text: 'When a piece of yours takes a maneuver to a square beside a hidden horror that another of yours stands beside: it gets a tactical action.',
+      stack: { kind: 'add', line: n => `Hem In x${n}: when a piece of yours takes a maneuver to a square beside a hidden horror that another of yours stands beside, it gets ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    rampage: { name: 'Rampage', icon: 'r_bone', rarity: 'rare', flag: 'rampage', tags: ['tempo', 'elite'], mods: { rampage: 1 }, build: 'champion',
+      lore: 'Written in the margin of a casualty return: it did not stop while there was anything left in front of it.',
+      text: 'When your highest rank destroys a horror by attacking: it gets a tactical action, and goes on while it wins.',
+      stack: { kind: 'add', line: n => `Rampage x${n}: when your highest rank destroys a horror by attacking, it gets ${n} tactical action${n === 1 ? '' : 's'}, and goes on while it wins.` } },
+    stand_fast: { name: 'Stand Fast', icon: 'r_counterseal', rarity: 'common', flag: 'standFast', tags: ['elite', 'fort'], mods: { standFast: 1 }, build: 'champion',
+      lore: 'Painted over the guardroom door of the old Post: here we stay.',
+      text: 'When a horror attacks your highest rank and falls: it gets a tactical action first thing next turn.',
+      stack: { kind: 'add', line: n => `Stand Fast x${n}: when a horror attacks your highest rank and falls, it gets ${n} tactical action${n === 1 ? '' : 's'} first thing next turn.` } },
+    cut_and_run: { name: 'Cut and Run', icon: 'r_revolver', rarity: 'uncommon', flag: 'cutAndRun', needs: 'rank1', tags: ['tempo', 'flank'], mods: { cutAndRun: 1 }, build: 'assassin',
+      lore: 'The Crew’s second rule, after the first: never be there when they look round.',
+      text: 'When your 1 attacks: if it wins, it gets a maneuver; either way, another piece gets a tactical action.',
+      stack: { kind: 'add', line: n => `Cut and Run x${n}: when your 1 attacks, it gets ${n} maneuver${n === 1 ? '' : 's'} if it wins, and other pieces get ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    kindred_flesh: { name: 'Kindred Flesh', icon: 'r_familiar_face', rarity: 'uncommon', flag: 'kindredFlesh', needs: 'mutations', tags: ['tempo', 'attrition'], mods: { kindredFlesh: 1 }, build: 'occultist',
+      lore: 'What the knife changed in one of them, the others felt, and answered.',
+      text: 'When a piece of yours with a mutation destroys a horror by attacking: another with a mutation gets a tactical action.',
+      stack: { kind: 'add', line: n => `Kindred Flesh x${n}: when a piece of yours with a mutation destroys a horror by attacking, others with a mutation get ${n} tactical action${n === 1 ? '' : 's'}.` } },
   };
   for (const [id, T] of Object.entries(TACTICS)) { T.id = id; T.tactic = true; T.action = true; T.combo = true; }
   /* Relics that merged into a tactic already in the kit (docs/ENGINE_REWORK.md 9.1): a save or a card that holds one holds
@@ -5358,7 +5379,8 @@
     march: () => 'the march goes on: the next piece may go (Z ends it).',
     owed: (d, e) => ({ snareFlag: 'a piece near the trap gets a tactical action first thing on your next turn.',
       fencingGlove: 'your piece holds; a lower rank near it gets a tactical action first thing on your next turn.',
-      widowsPistol: 'a piece beside that horror gets a tactical action first thing on your next turn.' })[e.rule] || 'a tactical action waits for your next turn.',
+      widowsPistol: 'a piece beside that horror gets a tactical action first thing on your next turn.',
+      standFast: 'your highest rank holds; it gets a tactical action first thing on your next turn.' })[e.rule] || 'a tactical action waits for your next turn.',
     counter: d => `${d.n > 1 ? (NUM_W[d.n] || d.n) + ' pieces of yours each get' : 'a piece of yours gets'} a tactical action now (Z declines).`,
     sabre: () => 'a lower rank of yours gets a maneuver, then a tactical action.',
     whet: () => 'your 5 gets a tactical action (Z declines).',
@@ -5378,6 +5400,12 @@
     pack: () => 'another dog of yours gets a maneuver (Z declines).',
     orderlies: d => `it held ${d.n === 1 ? 'a horror' : (NUM_W[d.n] || d.n) + ' horrors'} down and gets ${d.n === 1 ? 'a tactical action' : (NUM_W[d.n] || d.n) + ' tactical actions'} (Z declines).`,
     openThrottle: () => 'go again: another turn’s two actions, this turn.',
+    hemIn: () => 'it gets a tactical action (Z declines).',
+    rampage: () => 'your highest rank gets a tactical action (Z declines).',
+    rampageOn: () => 'it wins again, and gets another tactical action.',
+    cutAndRun: () => 'your 1 gets a maneuver, then another piece of yours a tactical action (Z declines).',
+    cutAndRunLost: () => 'another piece of yours gets a tactical action (Z declines).',
+    kindred: () => 'another piece of yours with a mutation gets a tactical action (Z declines).',
   };
   const theirWords = t => t.replace(/ \((Z|Decline)[^)]*\)/g, '').replace(/ of yours/g, ' of theirs').replace(/\byour\b/g, 'their').replace(/\bhorror\b/g, 'piece');
   for (const R of Object.values(RELICS).concat(Object.values(TACTICS))) if (R.flag && R.combo) {
