@@ -40,3 +40,22 @@ const n = Object.values(picks).reduce((a, b) => a + b, 0);
 if (n) console.log(`\nOrdinary screens (${n}): ${Object.entries(picks).map(([k, v]) => `${k} ${Math.round(100 * v / n)}%`).join(', ')}`);
 const m = Object.values(setOut).reduce((a, b) => a + b, 0);
 if (m) console.log(`Set-out choices (${m}): ${Object.entries(setOut).map(([k, v]) => `${k} ${Math.round(100 * v / m)}%`).join(', ')}`);
+
+// By expedition: how deep its descents went and what they held at the end.
+const deepest = r => Math.max(1, ...(r.floorStarts || []).map(s => s.floor));
+const by = {};
+for (const r of recs) (by[r.party || '?'] = by[r.party || '?'] || []).push(r);
+console.log('\n| Expedition | Descents | Deepest floor | Roster | Relics | Tactics |\n| --- | ---: | ---: | ---: | ---: | ---: |');
+for (const [party, rs] of Object.entries(by).sort()) {
+  console.log(`| ${party} | ${rs.length} | ${f1(mean(rs.map(deepest)))} | ${f1(mean(rs.map(r => r.final.army.length)))} | ${f1(mean(rs.map(r => r.final.relics.length)))} | ${f1(mean(rs.map(r => (r.final.tactics || []).length)))} |`);
+}
+// A strong start (docs/ENGINE_REWORK.md 16): how often Floor I was cleared, by the set-out card taken.
+const start = {};
+for (const r of recs) {
+  const o = (r.offers || []).find(x => x.screen === 'set-out');
+  if (!o) continue;
+  const card = o.pick && o.pick.length ? o.cards[o.pick[0]] : null;
+  const kind = !card ? 'pass' : card.kind === 'unit' ? 'piece' : card.kind;
+  (start[kind] = start[kind] || []).push(deepest(r) >= 2 || !!r.won ? 1 : 0);
+}
+if (Object.keys(start).length) console.log(`\nFloor I cleared, by the set-out card: ${Object.entries(start).map(([k, v]) => `${k} ${v.reduce((a, b) => a + b, 0)}/${v.length}`).join(', ')}`);
