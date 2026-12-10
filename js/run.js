@@ -29,7 +29,7 @@
   const range = (run, [a, b]) => a + Math.floor(rand(run) * (b - a + 1));
   // A relic with a flag of its own (the revised catalog) plays only while the run holds that flag.
   // Your tactics' rules (docs/ENGINE_REWORK.md section 4) are side mods as a relic's are: run.tactics, a copy each.
-  const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? startOf(run) : null, (run && run.flags) || {}, run && run.tactics);
+  const effects = run => C.relicEffects(run.relics, run.mode === 'run' ? startOf(run) : null, (run && run.flags) || {}, run && run.tactics, run && run.drill);
   // The expedition as this descent plays it: its own record, or its variant laid over it (run.variant, docs/ACCESSIONS.md 4).
   const startOf = run => C.startOf(run && run.startId, !!(run && run.variant));
 
@@ -68,6 +68,12 @@
     /* Tactics (docs/ENGINE_REWORK.md section 9.1): a combo relic that became a tactic moves from the relics to the
      * tactics, a copy each, and a card that offered it offers the tactic. */
     run.tactics = Array.isArray(run.tactics) ? run.tactics.filter(id => C.TACTICS[id]) : [];
+    // Drill's steps (phase 6): a tactic's own, kept as numbers.
+    if (run.drill && typeof run.drill === 'object') {
+      const kept = {};
+      for (const [id, d] of Object.entries(run.drill)) if (C.TACTICS[id] && d && (d.sharp || d.wide)) kept[id] = { sharp: d.sharp ? 1 : 0, wide: Math.max(0, Math.floor(+d.wide || 0)) };
+      run.drill = kept;
+    } else delete run.drill;
     if (Array.isArray(run.relics)) for (const id of run.relics) if (!C.RELICS[id] && (C.TACTICS[id] || C.MERGED_RELICS[id])) run.tactics.push(C.MERGED_RELICS[id] || id);
     // A descent saved before the starting tactics (docs/ENGINE_REWORK.md section 11) is given its expedition's, once.
     if (run.mode === 'run' && !run.startKit) { for (const id of startOf(run).tactics || []) if (C.TACTICS[id] && run.tactics.indexOf(id) < 0) run.tactics.push(id); run.startKit = 1; }
@@ -2697,11 +2703,11 @@
     if (run.army.some(u => u.quirks.includes('wakeStep') || u.quirks.includes('livingMine'))) pmods.specialistStep = true;
     if (pmods.steam && run.army.some(u => u.quirks.includes('flywheel'))) pmods.hasFlywheel = true;
     if (pmods.peoplesArmy) {
-      const infantry = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, INFO[u.type].rank, 1, 2)).length;
+      const infantry = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, INFO[u.type].rank, 1, 2, 'peoplesArmy')).length;
       pmods.peoplesSteps = Math.min(Engine.MANY, pmods.peoplesArmy * Math.floor(infantry / 3));
     }
     if (pmods.officersCommission) {
-      const officers = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, INFO[u.type].rank, 6)).length;
+      const officers = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, INFO[u.type].rank, 6, 6, 'officersCommission')).length;
       pmods.commissionOrders = Math.min(Engine.MANY, pmods.officersCommission * officers);
       pmods.forward = Math.min(Engine.MANY, Engine.copies(pmods, 'forward') + pmods.commissionOrders);
     }
@@ -7256,6 +7262,30 @@
     if (!F) return 0;
     return gearWaiting(run) > 0 ? Math.max(1, Math.ceil(F.cost / 2)) : F.cost;
   }
+  /* Drill (docs/ENGINE_REWORK.md section 8, phase 6): at a rest site, once a visit and free of the night (the night
+   * stays yours, as the Binding's and the Workshop's), one tactic you hold takes a step of C.drillSteps: sharpened, its
+   * maneuvers are tactical actions; widened, each rank it names reaches one further each side; a tactic that can take
+   * neither takes a copy of itself. Every expedition drills. run.drill keeps the steps for the descent. */
+  function drillWhy(run, id, step) {
+    if (run.screen !== 'camp') return 'Only at a rest site.';
+    if (run.pending && run.pending.drilled) return 'One drill a night.';
+    if (id == null) return (run.tactics || []).length ? null : 'No tactic to drill.';
+    if (!tacticCount(run, id)) return 'Not held.';
+    if (step != null && C.drillSteps(id, (run.drill || {})[id]).indexOf(step) < 0) return 'Not a step it can take.';
+    return null;
+  }
+  function drill(run, id, step) {
+    if (step == null || drillWhy(run, id, step)) return null;
+    const T = C.TACTICS[id];
+    if (step === 'copy') run.tactics.push(id);
+    else {
+      const d = ((run.drill ||= {})[id] ||= { sharp: 0, wide: 0 });
+      if (step === 'sharp') d.sharp = 1; else d.wide = (d.wide || 0) + 1;
+    }
+    run.pending = Object.assign({}, run.pending, { drilled: true });
+    const line = C.drillLine(id, run.drill && run.drill[id]);
+    return step === 'copy' ? `Drilled: ${T.name}, a copy more (x${tacticCount(run, id)}).` : `${T.name}, d${line.slice(1)}`;
+  }
   function fit(run, uid, what) {
     if (fitWhy(run, uid, what)) return null;
     const u = run.army.find(x => x.uid === uid), F = fittingsFor(run)[what];
@@ -7522,6 +7552,6 @@
     takeRelic, relicCounts, relicCount, effCount, relicMult, relicWeight, relicAddsNothing, heldCopies, addsNothing, migrate, takeSilver, choiceOf, callingsOf, promoteTargets, kindOf, retrainWhy, retrain, teachWhy, teachChoices, teach, teachOffer, drillOffer,
     openStair, stairWhy, stairPick, stairDone, stairLeft, studyChoices, studyWhy, campStudy, campRetrain, campRetrainWhy,
     eventPool, openEvent, eventOf, eventOptions, eventChoose, eventDone, quickFight, playerSetup, sanitizePlan, sanitizeMemo, COMBAT_RULES, CONDITIONS, combatOf, terrorCombat, conditionOf, OBJECTIVES, objectiveOf,
-    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, MENTION_KILLS, mentionAbilities, mentionWhy, mention, FITTINGS, fittingsFor, fitWhy, fit, POSSESSION_SANITY, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT, VETERAN_MARK, EPAULETTE_KILLS,
+    setReserveLead, recruitPrice, fitPrice, FACTORY, shelfPrice, contractCut, loyaltyPrice, saintWhy, offerToSaint, fieldCap, waveOf, waveOk, boardRoom, fieldWeight, overhaulCost, overhaulWhy, sell, sellWhy, sellPrice, scrap, scrapWhy, SCRAP_PARTS, bindWhy, bindResult, bind, drillWhy, drill, MENTION_KILLS, mentionAbilities, mentionWhy, mention, FITTINGS, fittingsFor, fitWhy, fit, POSSESSION_SANITY, TRAP_FITTINGS, trapFittingsFor, trapFitWhy, trapFit, VETERAN_AT, VETERAN_MARK, EPAULETTE_KILLS,
   };
 });

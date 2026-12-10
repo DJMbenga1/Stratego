@@ -447,8 +447,16 @@ roster fills it. Abilities still give extra actions, so training feeds every bui
   (`pending.tactics`, bought with `Run.buy(run, 'tactic', 0)`, priced by `Run.priceOf`); a steady or Lucid Reading Room
   stocks a tactic shelf after its others (`types` 'tactic', drawn on the room's own dice so a reopened room shows the
   same card; `Run.buyReading`, a voluntary price). Both are cream order cards. Tested in `test/shop-tactics.test.js`.
-- **Drill** at rest sites (later): once a visit, the night stays yours, as the Binding and the Workshop do. Upgrade one
+- **Drill** at rest sites: once a visit, the night stays yours, as the Binding and the Workshop do. Upgrade one
   tactic a step: its maneuver becomes a tactical action, or its prerequisite widens (a 3 becomes a 3 or 4).
+  **Built (phase 6a, 10 Dec 2026)** for every expedition, free: **Sharpen** (the tactic's maneuvers are tactical
+  actions, as the Field Service Pocket Book makes every tactic's; not where the maneuver is half of a two-part action
+  or a trap's step), **Widen** (each rank it names reaches one further each side, a step each visit, as the Brevet
+  Ribbon does for every tactic; `C.DRILL_RANKS` lists the thirteen tactics that name ranks, each asking
+  `Engine.rankNamed` with its own key), and, for a tactic that can take neither step, **another copy**.
+  `C.drillSteps`, `C.drillLine` (the card's note), `Run.drillWhy`, `Run.drill`; `run.drill` keeps the steps and
+  `C.relicEffects` lays them on the fight's mods (`mods.drilled`, read by `Engine.drillOf`). The playbot sharpens
+  before it widens. Tested in `test/drill.test.js`.
 - The Register: tactics are accessions like any card. A few are sealed behind deeds (docs/ACCESSIONS.md section 3);
   `ALL_ACCESSIONS_OPEN` deals them all.
 
@@ -818,7 +826,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **3. Rewards and shops** (built) | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** (built: section 9.6, and section 4.5's tactics) | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** (5a decided, 5b and 5c built: section 9.7, docs/RELIC_AUDIT.md) | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
-| **6. Drill and the occult** | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
+| **6. Drill and the occult** (6a built: Drill) | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
 
 Phases 1 to 3 are the core and come first. Between phases 2 and 4, some actions are tactics and some still relics.

@@ -173,8 +173,10 @@ test('at a rest site the bot rests when shaken and otherwise trains or studies b
     const log = {};
     bot().choices.camp(run, () => 0.5, log);
     assert.equal(run.screen, 'map', 'the night ends');
-    const night = (log.camp || []).filter(c => c.act !== 'retrain');
+    // Retrain and Drill are beside the night (Drill: free, once a night, every expedition with a tactic).
+    const night = (log.camp || []).filter(c => c.act !== 'retrain' && c.act !== 'drill');
     assert.equal(night.length, 1);
+    assert.equal((log.camp || []).filter(c => c.act === 'drill').length, run.tactics.length ? 1 : 0, 'a tactic drilled');
     if (seed % 6 === 0) assert.equal(night[0].act, 'rest', 'shaken: rest');
     acts[night[0].act] = (acts[night[0].act] || 0) + 1;
   }

@@ -5051,7 +5051,7 @@
     const relics = run.relics.length ? Object.keys(C.relicCounts(run.relics)).map(id => { const r = C.RELICS[id], held = C.relicCount(run.relics, id), eff = C.effCount(run.relics, id); return `<article class="box card paper relic-card"><span class="art">${spr(r.icon, '', '◆')}${countPlq(eff, held)}</span><span class="kind">${C.relicKind(r)}</span><h3>${esc(r.name)}</h3>${relicEffect(id)}${relicHeld(id)}${relicNotes(id)}${relicLore(r)}</article>`; }).join('')
       : '<p class="muted">No relics yet.</p>';
     // Your tactics, each on its cream order card (never a relic's plate).
-    const tacticCards = Object.entries(C.relicCounts(run.tactics || [])).map(([id, n]) => { const T = C.TACTICS[id]; return T ? `<article class="box card tactic-card"><span class="art">${spr(T.icon, '', '◆')}${countPlq(n, n)}</span><span class="kind">${tacticKind(T)}</span><h3>${esc(n > 1 ? `${T.name} x${n}` : T.name)}</h3><p>${glossaryText(tacticLine(id, n), T.name)}</p>${relicLore(T)}</article>` : ''; }).join('');
+    const tacticCards = Object.entries(C.relicCounts(run.tactics || [])).map(([id, n]) => { const T = C.TACTICS[id]; return T ? `<article class="box card tactic-card"><span class="art">${spr(T.icon, '', '◆')}${countPlq(n, n)}</span><span class="kind">${tacticKind(T)}</span><h3>${esc(n > 1 ? `${T.name} x${n}` : T.name)}</h3><p>${glossaryText(tacticLine(id, n), T.name)}</p>${drillNote(id)}${relicLore(T)}</article>` : ''; }).join('');
     const compare = view.units.map(id => run.army.find(u => u.uid === id)).filter(Boolean);
     const where = (ui.lastFight ? 'Fight' : SCREEN_TAB[run.screen] || 'Map').toLowerCase();
     return `<section class="army-view">
@@ -7050,6 +7050,7 @@
         ${run.startId === 'order' ? nightCard('immersion', 'Immersion', `Spend ${C.IMMERSE} sanity. Give one piece a tide-mark.`) : ''}
         ${run.army.some(u => u.quirks.some(q => C.MUTATIONS[q])) ? `<article class="box card paper reading-card"><span class="art">${spr('i_gills', '', '')}</span><h3>Cut it out</h3><p>Remove one mutation for ${C.MUTATION.cut} sanity. The night stays yours.</p><button type="button" class="btn eld" data-act="cut-pick" ${run.sanity <= C.MUTATION.cut ? 'disabled' : ''}>Choose a mutation</button></article>` : ''}
         ${Run.effects(run).run.binding ? `<article class="box card paper"><span class="art">${spr('i_rite', '', '+')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>The Binding</h3><p>Two pieces become one: the higher role, a rank up if equal, every ability of both and one more. The other is gone.</p>${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' ? '<p class="full-line">One binding a night.</p>' : ''}<button type="button" class="btn" data-act="bind-pick" ${Run.bindWhy(run, (run.army[0] || {}).uid) === 'One binding a night.' || run.army.length < 2 ? 'disabled' : ''}>Choose two</button></article>` : ''}
+        ${(run.tactics || []).length ? (() => { const full = !!(run.pending && run.pending.drilled); return `<article class="box card paper"><span class="art">${spr('r_unbroken_line', '', '*')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>Drill</h3><p>One tactic takes a step: its maneuvers become tactical actions, or the ranks it names reach one further each side.</p>${full ? '<p class="full-line">One drill a night.</p>' : ''}<button type="button" class="btn" data-act="drill-pick" ${full ? 'disabled' : ''}>Choose a tactic</button></article>`; })() : ''}
         ${Run.effects(run).run.mentions ? (() => { const full = !!(run.pending && run.pending.mentioned), can = !full && run.army.some(u => !Run.mentionWhy(run, u.uid)); return `<article class="box card paper"><span class="art">${spr('i_star', '', '*')}</span><span class="kind">Free · once a night · the night stays yours</span><h3>Mentioned in dispatches</h3><p>A piece with ${Run.MENTION_KILLS} kills is mentioned, once a descent. Another piece learns one of its abilities.</p>${full ? '<p class="full-line">One mention a night.</p>' : ''}<button type="button" class="btn" data-act="mention-pick" ${can ? '' : 'disabled'}>Choose who</button></article>`; })() : ''}
         ${Run.effects(run).run.workshop ? `<article class="box card paper"><span class="art">${spr('i_gear', '', '*')}</span><span class="kind">${run.parts || 0} parts · the night stays yours</span><h3>The Workshop</h3><p>Fit a piece: ${Object.values(Run.fittingsFor(run)).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} parts.</p><button type="button" class="btn" data-act="fit-pick" ${run.army.some(u => Object.keys(Run.fittingsFor(run)).some(w => !Run.fitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose who</button></article>` : ''}
         ${Run.effects(run).run.trapworks ? `<article class="box card paper"><span class="art">${spr(C.RULE_ICON.layLine, '', '*')}</span><span class="kind">${run.trapParts || 0} salvage · the night stays yours</span><h3>The Trapworks</h3><p>Refit a trap: ${Object.values(Run.trapFittingsFor(run)).map(F => `${esc(F.name.toLowerCase())} ${F.cost}`).join(', ')} salvage.</p><button type="button" class="btn" data-act="trap-fit-pick" ${run.army.some(u => u.type === 'mine' && Object.keys(Run.trapFittingsFor(run)).some(w => !Run.trapFitWhy(run, u.uid, w))) ? '' : 'disabled'}>Choose which trap</button></article>` : ''}
@@ -7490,6 +7491,19 @@
         body = `<h2>Which piece stays?</h2><p class="muted">It keeps its place and takes in the other.</p>
           <div class="roster">${paged(list.map(u => { const why = Run.bindWhy(run, u.uid); return `<button type="button" class="unit-chip" data-act="bind-keep" data-id="${u.uid}" data-tip="unit:${u.uid}" ${why ? 'disabled' : ''}>${unitSpr('player', u.type)}<span><b>${esc(pl('player', u.type))}</b><br><span class="muted">${esc(why || unitNote(u) || 'No abilities')}</span></span></button>`; }))}</div>`;
       }
+    } else if (modal.kind === 'drill') {
+      // Drill: a tactic, then its step (C.drillSteps). Free; once a night.
+      const id = modal.id && C.TACTICS[modal.id] ? modal.id : null;
+      if (id) {
+        const T = C.TACTICS[id], d = (run.drill || {})[id], line = C.drillLine(id, d);
+        body = `<h2>Drill: ${esc(T.name)}</h2><p>${glossaryText(tacticLine(id, tacticHeld(id)), T.name)}</p>${line ? `<p class="rnote">${esc(line)}</p>` : ''}
+          <div class="roster">${C.drillSteps(id, d).map(st => { const S = C.DRILL_STEPS[st], why = Run.drillWhy(run, id, st); return `<button type="button" class="unit-chip" data-act="drill" data-id="${st}" ${why ? 'disabled' : ''}>${spr(T.icon, '', '◆')}<span><b>${esc(S.name)}</b><br><span class="muted">${esc(why || S.text)}</span></span></button>`; }).join('')}</div>
+          <div class="row"><button type="button" class="btn ghost" data-act="drill-pick">Another tactic</button></div>`;
+      } else {
+        const ids = Object.keys(C.relicCounts(run.tactics || [])).filter(t => C.TACTICS[t]);
+        body = `<h2>Which tactic drills?</h2>
+          <div class="roster">${paged(ids.map(t => { const T = C.TACTICS[t], n = tacticHeld(t), line = C.drillLine(t, (run.drill || {})[t]); return `<button type="button" class="unit-chip" data-act="drill-tactic" data-id="${t}" data-tip="tactic:${t}">${spr(T.icon, '', '◆')}<span><b>${esc(n > 1 ? `${T.name} x${n}` : T.name)}</b><br><span class="muted">${esc(line || C.drillSteps(t, (run.drill || {})[t]).map(st => C.DRILL_STEPS[st].name).join(' or '))}</span></span></button>`; }))}</div>`;
+      }
     } else if (modal.kind === 'fit') {
       // The Workshop: a piece, then a fitting. Parts are spent at once; the screen stays open while parts last.
       const u = modal.uid && run.army.find(x => x.uid === modal.uid);
@@ -7643,17 +7657,19 @@
     return `<p class="rnote offer-stack"><b>Copies ${held} → ${held + 1}</b><br>${glossaryText(tacticLine(id, held + 1), T.name)}</p>`;
   }
   // A tactic's details card (pointed at in the row, or offered): its line for the copies held, the base under it.
+  // Drill's steps on a tactic you hold (C.drillLine), as a note after its text.
+  const drillNote = id => { const l = run && run.drill ? C.drillLine(id, run.drill[id]) : ''; return l ? `<p class="rnote">${esc(l)}</p>` : ''; };
   function tacticBody(id, offered) {
     const T = C.TACTICS[id], n = offered ? 0 : tacticHeld(id);
     const base = n > 1 ? `<details class="base-effect"><summary>Base effect</summary><p>${glossaryText(T.text, T.name)}</p></details>` : '';
-    return tipHead('tac', spr(T.icon, '', '◆'), esc(n > 1 ? `${T.name} x${n}` : T.name), tacticKind(T)) + `<p>${glossaryText(tacticLine(id, n), T.name)}</p>${base}`
+    return tipHead('tac', spr(T.icon, '', '◆'), esc(n > 1 ? `${T.name} x${n}` : T.name), tacticKind(T)) + `<p>${glossaryText(tacticLine(id, n), T.name)}</p>${offered ? '' : drillNote(id)}${base}`
       + (offered ? tacticOffered(id) : '') + relicLore(T);
   }
   function tacticInspect(id) {
     const T = C.TACTICS[id], n = tacticHeld(id);
     if (!T) return '';
     return `<div class="insp-head"><span class="tile tactic-tile">${spr(T.icon, '', '◆')}${countPlq(n, n)}</span><div><h2 id="fight-inspector-heading" style="margin:0">${esc(T.name)}</h2><span class="muted">${tacticKind(T)}</span></div></div>`
-      + `<p>${glossaryText(tacticLine(id, n), T.name)}</p>` + (n > 1 ? `<details class="base-effect"><summary>Base effect</summary><p>${glossaryText(T.text, T.name)}</p></details>` : '') + relicLore(T);
+      + `<p>${glossaryText(tacticLine(id, n), T.name)}</p>` + drillNote(id) + (n > 1 ? `<details class="base-effect"><summary>Base effect</summary><p>${glossaryText(T.text, T.name)}</p></details>` : '') + relicLore(T);
   }
   /* What a fall of your piece costs (docs/SANITY.md 14), before the rout: in a descent only. */
   function fallsLine(type, quirks, admitted) {
@@ -8649,6 +8665,9 @@
       }
       case 'bind-keep': modal = { kind: 'bind', keep: id }; hideTip(); return render();
       case 'bind': { const t = Run.bind(run, modal && modal.keep, id); modal = null; if (t) { ui.outcome = t; SND.play('exp-order-binding'); } return render(); }
+      case 'drill-pick': modal = { kind: 'drill' }; hideTip(); return render();
+      case 'drill-tactic': modal = { kind: 'drill', id }; hideTip(); return render();
+      case 'drill': { const t = Run.drill(run, modal && modal.id, id); if (t) { ui.outcome = t; SND.play('ui-confirm'); modal = null; } return render(); }
       case 'fit-pick': modal = { kind: 'fit' }; hideTip(); return render();
       case 'fit-who': modal = { kind: 'fit', uid: id }; hideTip(); return render();
       case 'fit': { const t = Run.fit(run, modal && modal.uid, id); if (t) { ui.outcome = t; SND.play('exp-works-workshop'); modal = null; } return render(); }

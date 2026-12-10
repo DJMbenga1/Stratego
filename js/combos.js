@@ -188,7 +188,7 @@
       id: 'relayBaton', mod: 'relayBaton', seen: 'owner',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover, r = printed(p);
-        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, r, 2, 4) || spentThisTurn(s, side, 'relayBaton') || blocked(s, side, 'relayBaton', ctx)) return;
+        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, r, 2, 4, 'relayBaton') || spentThisTurn(s, side, 'relayBaton') || blocked(s, side, 'relayBaton', ctx)) return;
         if (!give(s, side, fx, each(s, side, 'relayBaton', Object.assign({ src: 'relayBaton', lock: other(s, side, p), ownerOnly: true, optional: true }, MOVE)))) return;
         tallied(s, side, 'relayBaton', fx);
         return { ids: [p.id], data: { kind: 'relay' } };
@@ -202,8 +202,8 @@
       id: 'skirmishDrum', mod: 'skirmishDrum', seen: 'owner',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover, r = printed(p);
-        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, r, 1, 2) || spentThisTurn(s, side, 'skirmishDrum') || blocked(s, side, 'skirmishDrum', ctx)) return;
-        const ids = fresh(s, side, q => q.id !== p.id && Engine.rankNamed(s, side, printed(q), 1, 2));
+        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, r, 1, 2, 'skirmishDrum') || spentThisTurn(s, side, 'skirmishDrum') || blocked(s, side, 'skirmishDrum', ctx)) return;
+        const ids = fresh(s, side, q => q.id !== p.id && Engine.rankNamed(s, side, printed(q), 1, 2, 'skirmishDrum'));
         if (!ids.length || !give(s, side, fx, each(s, side, 'skirmishDrum', Object.assign({ src: 'skirmishDrum', lock: { among: ids }, ownerOnly: true, optional: true }, ACT)))) return;
         tallied(s, side, 'skirmishDrum', fx);
         return { ids: [p.id], data: { kind: 'drum' } };
@@ -300,7 +300,7 @@
       id: 'sabreKnot', mod: 'sabreKnot', seen: 'owner',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover, r = printed(p);
-        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, r, 6, 7) || ctx.attackResult !== 'attacker' || spentThisTurn(s, side, 'sabreKnot') || blocked(s, side, 'sabreKnot', ctx)) return;
+        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, r, 6, 7, 'sabreKnot') || ctx.attackResult !== 'attacker' || spentThisTurn(s, side, 'sabreKnot') || blocked(s, side, 'sabreKnot', ctx)) return;
         const ids = fresh(s, side, q => q.id !== p.id && printed(q) < r);
         if (!ids.length || !give(s, side, fx, each(s, side, 'sabreKnot', { src: 'sabreKnot', type: 'advance', lock: { among: ids }, ownerOnly: true, optional: true,
           then: Object.assign({ optional: true }, STRIKE) }))) return;
@@ -324,7 +324,7 @@
           const d = ctx.defender, a = ctx.attacker;
           if (!d || !a || d.owner !== side || a.owner === side || ctx.result !== 'defender' || s.phase !== 'battle') return;
           const r = printed(d);
-          if (!Engine.rankNamed(s, side, r, 4, 5)) return;
+          if (!Engine.rankNamed(s, side, r, 4, 5, 'fencingGlove')) return;
           if (owe(s, side, fx, 'fencingGlove', { by: d.id, rank: r, r: d.r, c: d.c })) return { ids: [d.id], data: { kind: 'owed' } };
         },
         turnBegun(s, ctx, side, fx) { if (ctx.side === side) return payDue(s, side, fx, 'fencingGlove', due => riposte(s, side, due)); },
@@ -359,7 +359,7 @@
       id: 'cutlersWhetstone', mod: 'cutlersWhetstone', seen: 'all',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover;
-        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, printed(p), 5) || !onBoard(p) || ctx.attackResult !== 'attacker') return;
+        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, printed(p), 5, 5, 'cutlersWhetstone') || !onBoard(p) || ctx.attackResult !== 'attacker') return;
         const goingOn = !!(ctx.extra && ctx.extra.src === 'cutlersWhetstone');
         if (!goingOn && (spentThisTurn(s, side, 'cutlersWhetstone') || blocked(s, side, 'cutlersWhetstone', ctx))) return;
         const whet = Object.assign({ src: 'cutlersWhetstone', lock: { only: p.id }, optional: true }, STRIKE);
@@ -434,7 +434,7 @@
         if (ctx.side !== side || !battleTurn(s, side)) return;
         if (ctx.extra && ctx.extra.src === 'gildedFinial') { if (marchOn(s, side, fx, ctx)) return { ids: [], data: { kind: 'march' } }; return; }
         const p = ctx.mover;
-        if (!Engine.rankNamed(s, side, printed(p), 7) || ctx.attackResult !== 'attacker' || !onBoard(p) || spentThisTurn(s, side, 'gildedFinial') || blocked(s, side, 'gildedFinial', ctx)) return;
+        if (!Engine.rankNamed(s, side, printed(p), 7, 7, 'gildedFinial') || ctx.attackResult !== 'attacker' || !onBoard(p) || spentThisTurn(s, side, 'gildedFinial') || blocked(s, side, 'gildedFinial', ctx)) return;
         const ids = fresh(s, side, q => q.id !== p.id && steps(q, p) <= 2);
         if (!march(s, side, fx, 'gildedFinial', ids, ACT, true)) return;
         tallied(s, side, 'gildedFinial', fx);
@@ -751,7 +751,7 @@
       id: 'cutAndRun', mod: 'cutAndRun', seen: 'all',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover;
-        if (ctx.side !== side || !battleTurn(s, side) || !p || !ctx.attack || !Engine.rankNamed(s, side, printed(p), 1) || spentThisTurn(s, side, 'cutAndRun') || blocked(s, side, 'cutAndRun', ctx)) return;
+        if (ctx.side !== side || !battleTurn(s, side) || !p || !ctx.attack || !Engine.rankNamed(s, side, printed(p), 1, 1, 'cutAndRun') || spentThisTurn(s, side, 'cutAndRun') || blocked(s, side, 'cutAndRun', ctx)) return;
         const won = ctx.attackResult === 'attacker' && onBoard(p);
         const run = Object.assign({ src: 'cutAndRun', lock: { only: p.id }, optional: true }, MOVE);
         const strike = Object.assign({ src: 'cutAndRun', lock: other(s, side, p), optional: true }, ACT);

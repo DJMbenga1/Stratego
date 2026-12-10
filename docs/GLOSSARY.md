@@ -57,7 +57,8 @@ these things.
 | **rest site** | a room to rest, train or study | camp |
 | **the trader** | the Antiquary's shop | shop, merchant |
 | **relic** | an object your expedition carries; always on | item, artefact (the Dig's artefacts are their own thing) |
-| **tactic** | a card your expedition keeps: "When (a prerequisite): (an extra action)." Each time it is met, the action is given; its own action never sets it off again; using it costs nothing | combo, trigger, order, drill |
+| **tactic** | a card your expedition keeps: "When (a prerequisite): (an extra action)." Each time it is met, the action is given; its own action never sets it off again; using it costs nothing | combo, trigger, order |
+| **drill** | at a rest site, once a night and free, a tactic's step for the descent: sharpened (its maneuvers become tactical actions), widened (each rank it names reaches one further each side), or, for a tactic that can take neither, a copy | upgrade, level up, train (a tactic) |
 | **ability** | a rule one piece carries: common, uncommon or rare | quirk, trait, perk |
 | **mutation** | an ability of the flesh, bought with sanity | |
 | **rite** | read in a fight for sanity | spell |

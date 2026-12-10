@@ -2292,6 +2292,42 @@
    * Burglars' discount applies), one on the Reading Room's for sanity, a point more from Floor IV (deep), as rites and
    * mutations cost. */
   const TACTIC_PRICE = { silver: { common: 35, uncommon: 55, rare: 80 }, sanity: { common: 4, uncommon: 6, rare: 9 }, deep: 1 };
+  /* Drill (docs/ENGINE_REWORK.md section 8, phase 6): at a rest site, once a visit and free of the night, one tactic
+   * takes a step. Sharpen: its maneuvers are tactical actions (as the Field Service Pocket Book makes every tactic's;
+   * not where the maneuver is half of a two-part action or a trap's step). Widen: each rank it names reaches one further
+   * each side, a step each time (as the Brevet Ribbon does for every tactic), until it names every rank. A tactic that
+   * can take neither step takes a copy of itself. run.drill keeps the steps; the fight reads them by the tactic's mod key
+   * (relicEffects, Engine.drillOf). DRILL_RANKS: the ranks a tactic names, as its rule asks Engine.rankNamed. */
+  const DRILL_RANKS = { relay_baton: [2, 4], skirmish_drum: [1, 2], sabre_knot: [6, 7], fencing_glove: [4, 5], cutlers_whetstone: [5, 5],
+    gilded_finial: [7, 7], cut_and_run: [1, 1], officers_guard: [1, 3], fourth_regiment: [4, 4], vengeance: [5, 7], peoples_army: [1, 2],
+    officers_commission: [6, 6], common_man: [1, 1] };
+  const DRILL_KEEPS = ['sabre_knot', 'the_opening', 'travelling_snare', 'living_perimeter', 'moving_fortress'];
+  const DRILL_STEPS = {
+    sharp: { name: 'Sharpen', text: 'Its maneuvers become tactical actions.' },
+    wide: { name: 'Widen', text: 'Each rank it names reaches one further each side.' },
+    copy: { name: 'Another copy', text: 'It takes a copy of itself: its action is given once more.' },
+  };
+  function drillSteps(id, d) {
+    const T = TACTICS[id];
+    if (!T) return [];
+    d = d || {};
+    const out = [], R = DRILL_RANKS[id], w = d.wide || 0;
+    if (!d.sharp && /maneuver/.test(T.text) && DRILL_KEEPS.indexOf(id) < 0) out.push('sharp');
+    if (R && (R[0] - w > 1 || R[1] + w < 7)) out.push('wide');
+    if (!out.length) out.push('copy');
+    return out;
+  }
+  // What a drilled tactic does more, in one line after its text ('' when it is not drilled).
+  function drillLine(id, d) {
+    if (!d || !(d.sharp || d.wide) || !TACTICS[id]) return '';
+    const R = DRILL_RANKS[id], w = d.wide || 0, parts = [];
+    if (d.sharp) parts.push('its maneuvers are tactical actions');
+    if (w && R) {
+      const lo = Math.max(1, R[0] - w), hi = Math.min(7, R[1] + w);
+      parts.push(id === 'officers_guard' ? `each rank it names reaches ${w} further each side` : lo === 1 && hi === 7 ? 'it names every rank' : `it names ranks ${lo} to ${hi}`);
+    }
+    return `Drilled: ${parts.join('; ')}.`;
+  }
   function relicCounts(ids) {
     const out = {};
     for (const id of ids || []) out[id] = (out[id] || 0) + 1;
@@ -2328,7 +2364,7 @@
    * sweeps) every relic named plays. */
   /* tactics (docs/ENGINE_REWORK.md section 4): run.tactics, each copy adding its mods once (no doubler doubles a
    * tactic), and none while its flag is off. */
-  function relicEffects(ids, partyId, flags, tactics) {
+  function relicEffects(ids, partyId, flags, tactics, drill) {
     const mods = {}, run = {};
     // partyId: an expedition's id, or its record as a descent plays it (startOf: a variant laid over it).
     const P = partyId && (typeof partyId === 'object' ? partyId : STARTS[partyId]);
@@ -2354,6 +2390,10 @@
       const T = TACTICS[id];
       if (!T || !held || (T.flag && flags && !flags[T.flag])) continue;
       add(mods, T.mods, held, []);
+      // Drill (phase 6): a drilled tactic's steps, read by its mod key (Engine.drillOf): sharp, its maneuvers tactical
+      // actions; wide, the ranks it names one further each side a step.
+      const d = drill && drill[id];
+      if (d && (d.sharp || d.wide)) (mods.drilled ||= {})[Object.keys(T.mods)[0]] = { sharp: d.sharp ? 1 : 0, wide: d.wide || 0 };
     }
     mods.relicMult = relicMult(ids || []);
     mods.abilityMult = abilityMult(ids || []);
@@ -3896,7 +3936,8 @@
   "Draw back": "An attack that would lose is withdrawn if a draw-back rule is available. Both combatants are revealed.",
   "Disguise": "Show the horrors a false rank, subject to the disguise rules.",
   "Reinforcements": "Committed pieces that enter during a fight through a rule, unlike ordinary reserves.",
-  "Ordeal": "A master’s special fight rule; see its exact conditions in Rules in force."
+  "Ordeal": "A master’s special fight rule; see its exact conditions in Rules in force.",
+  "Drill": "At a rest site, once a night and free: one tactic takes a step for the descent. Sharpen: its maneuvers become tactical actions. Widen: each rank it names reaches one further each side. A tactic that can take neither takes a copy of itself."
 };
   function glossaryEntries() {
     const byName = new Map(Object.entries(TERMS));
@@ -5608,7 +5649,7 @@
 
   return {
     ACCESSIONS, accessionRecord, accessionName, accessionsDone, SKINS, SEAL_PARTIES, PARTY_WORD, VARIANTS, startOf, GILT_LORE,
-    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, TACTICS, MERGED_RELICS, TACTIC_RARITIES, TACTIC_ODDS, TACTIC_PRICE, RETIRED_RELICS, RELIC_MERGES, MERGED_RULES, EVOLUTIONS, relicEffects,
+    applyRevisions, NAMES, MARKS, setParty, partyOf, name, short, plural, label, rules, rulesLine, unitKeywords, unitLore, quirkTone, keywordTone, glossaryEntries, BLURBS, unitName, QUIRKS, WATCH_TRAPS, watchTrap, SPECIALISTS, TIDE_MARKS, tideMarksFor, abilityRuns, EARNABLE, earnableFor, RELICS, TACTICS, MERGED_RELICS, TACTIC_RARITIES, TACTIC_ODDS, TACTIC_PRICE, DRILL_RANKS, DRILL_STEPS, drillSteps, drillLine, RETIRED_RELICS, RELIC_MERGES, MERGED_RULES, EVOLUTIONS, relicEffects,
     relicCounts, relicCount, relicMult, effCount, abilityMult, stackMax, STACK_FADE, GLASS, PRESS, MUSEUM, LAST_PAGE, MULTIPLIERS, BOTTLE_RISE,
     WAKE_BURST, wakeWhen, wakeHow, wakeCounter, wakeLines, wakeOf, twistSentence,
     ADMIT, ADMIT_ABILITY, TRANSFER, EVENSONG, IMMERSE, LORE, BARGAINS, PACTS, PACT_WHEN, DIG_FIND, READING, READING_ROOMS, changedPrice, WITNESS_PAGE, RITES, RITE_FORMS, RITE_FORM_NAMES, RITE_FORM_PRICE, riteOffered, MUTATION, MUTATIONS, mutationFits, CHANGED, SANITY, INN, innPrice, tollOf, routLines, routOf, steelCost, steelSpentText, LANTERN_SANITY, DREAD, revealCost, CAP, TRAP_STRENGTH, STRENGTH_RARE, DEPTH_S, DISMISS_SILVER, EMPTY_S, SCALE_S, OVER_S, SILVER, UNIT_PRICE, PROMOTE, PROMOTE_PRICE, CALLINGS, RETRAIN, TAKE_SILVER, TEACH_TIERS, TEACH_PRICE, DRILL_WEIGHTS, DRILL_FIELDED, RELIC_ODDS, ECONOMY_ODDS, ECONOMY, MASTER_LEGENDARY, RARITIES, REWARD_SOURCES, PITY_RARE, LEGEND_PITY_FLOOR, LEGEND_TAKEN, AFFINITY, TRADER_RARE, PROVISIONS, PROVISION_SHELF, NERVE, relicLinks, ACTS, FLOOR_RULES, twistRules, bossDoctrine, doctrineLines, doctrineTypes, ENCOUNTERS, ELITES, BOSSES, BOSS_BY_ACT, BOSS_POOL, DEPTHS, SANITY_REBALANCE, applySanity, listenerCharge, routedBy,

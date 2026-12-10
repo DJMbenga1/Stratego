@@ -358,10 +358,10 @@
       id: 'xOfficersGuard', mod: 'xf_officersGuard',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover, m = s.mods[side];
-        if (ctx.side !== side || !m.officersGuard || ctx.attack || !mover(p) || !Engine.rankNamed(s, side, INFO[p.type].rank, 1, 3) || !ctx.from || blocked(s, side, 'officersGuard', ctx)) return;
+        if (ctx.side !== side || !m.officersGuard || ctx.attack || !mover(p) || !Engine.rankNamed(s, side, INFO[p.type].rank, 1, 3, 'officersGuard') || !ctx.from || blocked(s, side, 'officersGuard', ctx)) return;
         if (perTurn(s, side, 'officersGuard', C(m, 'officersGuard'))) return;
         const from = { r: ctx.from[0], c: ctx.from[1] };
-        if (!beside(s, from, side).some(q => q.revealed && q.seen === 'fight' && Engine.rankNamed(s, side, INFO[q.type].rank, 6, 7))) return;
+        if (!beside(s, from, side).some(q => q.revealed && q.seen === 'fight' && Engine.rankNamed(s, side, INFO[q.type].rank, 6, 7, 'officersGuard'))) return;
         armEach(s, side, fx, C(m, 'officersGuard'), { lock: { only: p.id }, oneStep: true, noAttack: true, src: 'officersGuard', type: 'step', standDown: true, optional: true });
         counted(s, side, 'officersGuard', fx);
         return { ids: [p.id], data: { kind: 'step' } };
@@ -378,9 +378,9 @@
       id: 'xFourthRegiment', mod: 'xf_fourthRegiment',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover, m = s.mods[side];
-        if (ctx.side !== side || !m.fourthRegiment || ctx.attackResult !== 'attacker' || !p.alive || !Engine.rankNamed(s, side, INFO[p.type].rank, 4) || blocked(s, side, 'fourthRegiment', ctx)) return;
+        if (ctx.side !== side || !m.fourthRegiment || ctx.attackResult !== 'attacker' || !p.alive || !Engine.rankNamed(s, side, INFO[p.type].rank, 4, 4, 'fourthRegiment') || blocked(s, side, 'fourthRegiment', ctx)) return;
         if (perTurn(s, side, 'fourthRegiment', C(m, 'fourthRegiment'))) return;
-        const near = mine(s, side).filter(q => q.id !== p.id && mover(q) && Engine.rankNamed(s, side, INFO[q.type].rank, 4) && dist(p, q) <= 2).map(q => q.id);
+        const near = mine(s, side).filter(q => q.id !== p.id && mover(q) && Engine.rankNamed(s, side, INFO[q.type].rank, 4, 4, 'fourthRegiment') && dist(p, q) <= 2).map(q => q.id);
         if (!near.length) return;
         armEach(s, side, fx, C(m, 'fourthRegiment'), { lock: { among: near }, src: 'fourthRegiment', type: 'act', ownerOnly: true, standDown: true, optional: true });
         counted(s, side, 'fourthRegiment', fx);

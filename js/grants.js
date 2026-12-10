@@ -174,8 +174,13 @@
     /* The Field Service Pocket Book (docs/RELIC_AUDIT.md, phase 5c): a tactic's maneuver is a tactical action instead.
      * An advance and a two-part grant (then) keep their shape: what they give is the move they name. */
     const tacticSrc = src => (GRANT_SOURCES[src] || {}).origin === 'tactic';
-    const bookTurns = (s, side, extra) => !!(s.mods && s.mods[side] && s.mods[side].fieldServiceBook && extra && tacticSrc(extra.src) &&
-      !extra.then && (extra.type || (GRANT_SOURCES[extra.src] || {}).type) !== 'advance');
+    // Drill (phase 6, a rest site's step): one tactic sharpened, its maneuvers tactical actions, read the same way.
+    const bookTurns = (s, side, extra) => {
+      const m = s.mods && s.mods[side];
+      if (!m || !extra || !tacticSrc(extra.src) || extra.then || (extra.type || (GRANT_SOURCES[extra.src] || {}).type) === 'advance') return false;
+      const d = Engine.drillOf(m, extra.src);
+      return !!(m.fieldServiceBook || (d && d.sharp));
+    };
     function asTwo(s, side, extra) {
       if (!extra || !twoOn(s, side)) return extra;
       // Forward!'s primed second move: shaped as it is armed (its after, a kept grant drawn early, with it).

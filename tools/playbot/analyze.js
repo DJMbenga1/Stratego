@@ -282,14 +282,14 @@ function kindRates(ok) {
   if (ok.some(r => r.services)) { const m = {}; for (const x of sv) add(m, x.what); console.log(`  the trader's services: ${top(m).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'} (${f1(sv.length / ok.length)} a descent)`); }
 }
 
-/* The rest sites and the stair (pass 4): what each night went to (rest, train, study; retrain beside it), and what
+/* The rest sites and the stair (pass 4): what each night went to (rest, train, study; retrain and drill beside it), and what
  * the stair's picks went to. The plan's check: Train under 80% of camps. */
 function campChoices(ok) {
   const C = ok.flatMap(r => r.camp || []), S = ok.flatMap(r => r.stair || []);
   if (!C.length && !S.length) return;
   const n = {}; for (const c of C) n[c.act] = (n[c.act] || 0) + 1;
-  const nights = C.filter(c => c.act !== 'retrain').length;
-  console.log(`  rest sites (${nights} nights): ${['rest', 'train', 'study'].map(k => `${k} ${pct(n[k] || 0, nights)}`).join(', ')}; retrained beside the night ${n.retrain || 0}${nights && (n.train || 0) / nights > 0.8 ? ' TRAIN>80%' : ''}`);
+  const nights = C.filter(c => c.act !== 'retrain' && c.act !== 'drill').length;
+  console.log(`  rest sites (${nights} nights): ${['rest', 'train', 'study'].map(k => `${k} ${pct(n[k] || 0, nights)}`).join(', ')}; retrained beside the night ${n.retrain || 0}, drilled ${n.drill || 0}${nights && (n.train || 0) / nights > 0.8 ? ' TRAIN>80%' : ''}`);
   if (S.length) { const m = {}; for (const x of S) m[x.pick] = (m[x.pick] || 0) + 1; console.log(`  stair picks (${S.length}): ${Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`); }
 }
 

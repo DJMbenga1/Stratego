@@ -22,6 +22,22 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const PLAYOUT = { errors: 0, dump: process.env.PLAYBOT_DUMP || null, dumped: false };
 
 /* ---------- Values ---------- */
+
+/* Drill at a rest site (docs/ENGINE_REWORK.md section 8): the smart bot sharpens before it widens and widens before
+ * it copies, on the tactic it holds most copies of (the rarer first); the random bot drills a tactic at random. */
+function botDrill(run, rng) {
+  if (Run.drillWhy(run, null)) return false;
+  const ids = Object.keys(C.relicCounts(run.tactics || [])).filter(id => C.TACTICS[id]);
+  if (!ids.length) return false;
+  const order = { sharp: 0, wide: 1, copy: 2 }, rar = { rare: 0, uncommon: 1, common: 2 };
+  const steps = id => C.drillSteps(id, (run.drill || {})[id]).sort((a, b) => order[a] - order[b]);
+  let id;
+  if (rng) id = ids[Math.floor(rng() * ids.length)];
+  else id = ids.slice().sort((a, b) => order[steps(a)[0]] - order[steps(b)[0]] || C.relicCount(run.tactics, b) - C.relicCount(run.tactics, a) || (rar[C.TACTICS[a].rarity] ?? 3) - (rar[C.TACTICS[b].rarity] ?? 3) || (a < b ? -1 : 1))[0];
+  const st = steps(id);
+  return !!Run.drill(run, id, rng ? st[Math.floor(rng() * st.length)] : st[0]);
+}
+
 function pieceValue(type, owner, s) {
   const opp = owner === 'player' ? 'enemy' : 'player';
   const alive = (side, t) => s.pieces.some(p => p.owner === side && p.alive && p.type === t);
@@ -1305,13 +1321,14 @@ const smartChoices = {
     }
     Run.leave(run);
   },
-  /* A rest site: Retrain beside the night when its rollout is worth
+  /* A rest site: Drill first (free, the night stays yours), then Retrain beside the night when its rollout is worth
    * the sanity; then rest when shaken (below 75%), else Train or Study, whichever rollout adds more (resting when
    * neither adds anything). */
   camp(run, rng, log) {
     const cfg = this.cfg;
     const ratio = run.sanity / run.maxSanity;
     const note = act => { if (log) (log.camp = log.camp || []).push({ floor: run.act, act }); };
+    if (botDrill(run, null)) note('drill');
     let base = probeWorth(run, cfg);
     if (ratio >= 0.6) {
       const c = run.army.filter(u => !Run.campRetrainWhy(run, u.uid)).map(u => ({ kind: 'retrain', uid: u.uid }));
@@ -1394,6 +1411,7 @@ const naiveChoices = {
     Run.leave(run);
   },
   camp(run, rng) {
+    botDrill(run, null);
     const pr = run.army.filter(u => Run.canPromote(u, run)), st = run.army.filter(u => !Run.teachWhy(run, u));
     const r = rng();
     if (run.sanity >= run.maxSanity * 0.55 && r < 0.35 && pr.length) Run.campTrain(run, pr[0].uid);

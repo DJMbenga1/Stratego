@@ -305,12 +305,15 @@
     return v ? 1 : 0;
   }
   /* The Brevet Ribbon (a relic, phase 5c): a tactic that names ranks lo to hi also takes the ranks either side of them,
-   * one more on each side a copy (never below a 1). Every tactic that names a rank of the side's asks through it. */
-  function ranksNamed(mods, rank, lo, hi) {
-    const w = copies(mods, 'brevetRibbon');
+   * one more on each side a copy (never below a 1). Every tactic that names a rank of the side's asks through it, with
+   * its mod key: a tactic drilled wider (Drill, phase 6: mods.drilled[key].wide, from run.drill) takes one more on
+   * each side a step. */
+  const drillOf = (mods, key) => (key && mods && mods.drilled && mods.drilled[key]) || null;
+  function ranksNamed(mods, rank, lo, hi, key) {
+    const d = drillOf(mods, key), w = copies(mods, 'brevetRibbon') + ((d && d.wide) || 0);
     return rank >= Math.max(1, lo - w) && rank <= (hi == null ? lo : hi) + w;
   }
-  const rankNamed = (s, side, rank, lo, hi) => ranksNamed(s && s.mods && s.mods[side], rank, lo, hi);
+  const rankNamed = (s, side, rank, lo, hi, key) => ranksNamed(s && s.mods && s.mods[side], rank, lo, hi, key);
   // Abilities never doubled by the Copying Press: the curses (content.js sets them from QUIRKS[q].curse at load).
   const UNDOUBLED = new Set();
   function setUndoubled(list) { UNDOUBLED.clear(); for (const q of list || []) UNDOUBLED.add(q); }
@@ -4664,7 +4667,7 @@
 
   return {
     TYPES, INFO, TOP_RANK, PRESETS, BOARDS, MOD_DEFAULTS, DIRS, STRENGTH,
-    MANY, copies, rankNamed, ranksNamed, quirkCount, quirkN, uncapped, chainNow, chainBest, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
+    MANY, copies, rankNamed, ranksNamed, drillOf, quirkCount, quirkN, uncapped, chainNow, chainBest, setUndoubled, isCurse: q => UNDOUBLED.has(q), setFlaggedQuirks, flaggedQuirk: q => FLAGGED_Q.get(q) || null, maxMoves, fightBound, chainBound, eyeSeen, eyeSights, turnsEyes,
     RULES, RULE_ORDER, EVENTS, ACTIONS, PIECE_MODS, barAction, actionBarred, defineRule, defineAction, fire, callRule, withEvent, firedFor, useAction, deployAction, eyesTurner, openEyes, canAction, ruleHeld, usesLeft, actionHeld, ruleRand,
     PRIVATE_MEMO, PUBLIC_MARKS, GRANT_HOOKS, IDENTITY_FIELDS, grantMode, EMERGENCY_MOVES, SIM_GUARD, lockAllows, learn, learnRuled, forget, trade, bound, abilityHeld, credit, unmaskable, enterPiece, entryFree, liveRanks, liveRanksPublic, ordealDraw, CHOOSERS, branded, rankByFight, KIN_RULES, FLAG_RULES, RANK_RULES, GATE_RULES, rankOf, rankTable, rankBent, gated, gateOk, gatesLapse, giveWayOut, rawMoves, armExtra, armRefusal, prodOne, fightHalf, fightPair, posRulesHeld, stepReach, farTypes, trapsWalk, staticSteps, fillUses, explain, present, endChecks, defineVictory, VICTORIES, apartNow, APART_ROUNDS, currentEvent, strengthOf, strengthShare, shareOfView, hashOf, sleightEligible, withdrawsOf, withdrawSources, ensureRuleState,
     opponent, armySize, createGame, inBounds, isLake, zoneRows, inZone, zoneSize, backRow, frontRow,
