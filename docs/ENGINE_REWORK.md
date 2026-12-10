@@ -282,7 +282,11 @@ expedition. The bot takes every extra action the moment it is open, so it chains
   a fight's longest 12.6, up to 33. *comboMarch* (the Kennel with the Reveille Bugle, the Regimental Fife, the Giant's
   Tooth and the Parade Mace) runs to the simulations' guard (40 moves, `Engine.SIM_GUARD`) on its first turn in every
   fight, the Bugle's march setting the Fife off down a swarm of 20, and wins most fights in 2 to 6 turns.
-- **The descents** are still being measured; their line comes when the run ends.
+- **In a descent, chains grow as the relics gather.** Over 32 descents of the Grand Army, the Dig, the Burglars and the
+  Order (the other four are being measured): 2.0 a turn on Floor I (6% of turns at 3 or more), 2.5 on Floor II, and
+  3.8 to 4.9 from Floor III, 70 to 90% of turns at 3 or more, a fight's longest 6 to 10 (few fights reach that deep:
+  the bot rarely leaves Floor I). The Dig chains longest (2.9 a turn, 41% at 3 or more, up to 15), the Grand Army
+  least (2.0, 6%).
 
 What it means for phase 2: today a turn is 2 unless the build holds the combo relics, and then it is 5 to 40. Tactics
 are meant to fill that gap for every build; phase 2 is measured by each build's share of turns at 3 or more against
