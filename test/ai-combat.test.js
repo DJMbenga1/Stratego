@@ -74,8 +74,13 @@ const best = sc => sc.reduce((a, x) => Math.max(a, x.s), -Infinity);
 test('classic control: every switch off, whole fights play exactly as recorded before the experiment work', () => {
   const F = require('./fixtures/ai-combat-classic.json');
   for (const f of F.fights) {
+    // The army the fight was recorded with, where the expedition's start changed since (the Works', 10 Dec 2026).
+    const kept = C.STARTS[f.start].units;
+    if (f.units) C.STARTS[f.start].units = f.units;
     // Every switch off, the standard rules too (they came after the recording).
-    const run = Kit.buildFight({ start: f.start, act: f.act, kind: f.kind, flags: Engine.standardFlags().map(k => '-' + k) }, f.seed);
+    let run;
+    try { run = Kit.buildFight({ start: f.start, act: f.act, kind: f.kind, flags: Engine.standardFlags().map(k => '-' + k) }, f.seed); }
+    finally { C.STARTS[f.start].units = kept; }
     run.aiSearchScale = f.scale;
     assert.ok(Run.lockLineup(run));
     Run.beginFight(run);

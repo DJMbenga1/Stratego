@@ -100,8 +100,8 @@ quarter of these descents: no longer the wall, though above section 11's 12–20
   descent that takes one comes out with a kit. If Floor I plays too easy, the old elite hosts come back first.
 - **The Works** cleared Floor I in 3 of 12 seeds (eight more seeds, 401 to 408, beside the four above), the Burglars in
   6 of 12, the median expedition three in four. Its 6 and 7 move every other turn and it starts with no trap, so its
-  book falls to a horror's 2. A Live Boiler (its trap) at the start cleared 4 of the same 12 and lost more first
-  fights; it was not kept.
+  book falls to a horror's 2. A Live Boiler (its trap) alone at the start cleared 4 of the same 12; a 4 and a trap
+  together were kept (The Works' opening, below).
 
 The full suite passed with the change (two tests that named Floor I's elites at skill 1 now read Floor II's fights,
 which play there).
@@ -150,25 +150,38 @@ cards from the start, matched seeds; `docs/combat-results/LAB.md` holds the olde
 The builds that chain (comboMarch, combos) win in seven or eight turns against 11 to 32 for the rest, their turns
 holding 14 to 27 actions. The Works' builds won none.
 
+## The Works' opening (10 Dec 2026)
+
+The Works cleared Floor I in 3 of 12 seeds in the Floor I runs and lost both its whole descents there; its lab builds
+won none. Its 6 and 7 move every other turn and it started with five pieces and no trap, so its book fell to a horror's
+2. Floor I alone, sixteen matched seeds (301 to 316), the smart bot, one variant of its starting army each
+(`--cfg '{"start":"works","lastFloor":1,"units":[...]}'`, `cfg.units` new in `tools/playbot/sim.js`):
+
+| Start | Cleared | Ordinary | Elites | Masters |
+| --- | --- | --- | --- | --- |
+| As it was: 7, 6, 3, 2, 1 | 4/16 | 14/19 | 3/3 | 4/11 |
+| and a 2 that draws back (a seer) | 4/16 | 9/17 | 2/3 | 4/7 |
+| and a trap | 6/16 | 14/17 | 3/4 | 6/12 |
+| and a 5 | 7/16 | 13/18 | 3/4 | 7/10 |
+| and a 4 | 7/16 | 14/17 | 3/4 | 7/12 |
+| **and a 4 and a trap** | **10/16** | 16/18 | 5/5 | 10/14 |
+
+A 4 (the Riveter) and a trap (a Live Boiler) joined the Works' start: seven pieces, as the Dig's, in a field of ten. It
+is the heaviest start, as `docs/EXPEDITIONS.md` meant it to be, and its engines still rest every other turn. The
+Foundry, its variant, keeps its own five.
+
+## The late floors: the owner's choice (10 Dec 2026)
+
+Two of the owner's wishes met here: late fights as the payoff of a built engine (`docs/ENGINE_REWORK.md` section 16),
+and Floor VI as the wall (`docs/TERRORS.md` section 14). Claude offered four ways to give Floor VI its teeth back (its
+masters playing your tactics, the horrors' turn growing by floor, the late hosts growing with your kit) or to leave it.
+The owner: "no they should stay as they are, we shouldn't punish players for building a good build."
+
+So Floors IV to VI stay the payoff and the Floor VI masters stay as they are. No rule reads the size of your kit to
+answer it. The difficulty of a descent lives on Floors I to III, where the engine is being built, and in the Terrors;
+`docs/TERRORS.md` section 14's Floor VI wall is retired.
+
 ## What is left
 
-- **The late floors** (a decision for the owner, below).
-- **Floor II's elites** (4 of 6) and fights (21 of 23) sit under their bands; easing them would raise descents won
-  further above the owner's 30–40%, so they wait on the late floors.
-- **The Works** cleared Floor I in 3 of 12 seeds in the Floor I runs and lost both whole descents there; its lab
-  builds won none. Its 6 and 7 move every other turn and it starts with five pieces and no trap; one more piece at the
-  start (a trap, a 2 or a 4) did not clearly help in single fights. It needs a change of its own.
+- **Floor II's elites** (4 of 6) and fights (21 of 23) sit under their bands, in a small sample.
 - **The Terrors' ladder** (`docs/TERRORS.md` section 15) has not been measured since the rework.
-
-### The late floors: the owner's choice
-
-Two of the owner's wishes meet here: late fights as the payoff of a built engine (`docs/ENGINE_REWORK.md` section 16),
-and Floor VI as the wall (`docs/TERRORS.md` section 14). Today the payoff wins outright. Ways to give Floor VI its
-teeth back, Claude's pick first:
-
-1. **The Floor VI masters dream your tactics.** The Sleeper and the Mare already copy your lineup and mirror your way of
-   fighting; they would also play your tactics, so the last fight is your own engine turned on you. Floors IV and V
-   stay the payoff.
-2. **The horrors' turn grows by floor.** Their cap of extra actions stays, but rises on Floors IV to VI.
-3. **The late hosts grow with your kit,** a piece for every few tactics and relics held.
-4. **Leave it.** The late floors are the payoff, and the Terrors bring the danger.

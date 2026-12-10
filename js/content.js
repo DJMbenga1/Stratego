@@ -3617,7 +3617,9 @@
       signature: { id: 'overhaul', name: 'Overhaul', key: 'G', text: 'Once a fight, 3 parts: a fallen machine returns, face down.' },
       track: { name: 'Parts and fittings', text: 'Parts per horror destroyed (2 for 5+). Rest sites: fit rank (up to 7), armour, gears, plating or a boiler, let something possess a machine (a mutation, for sanity too), or scrap a piece for 2 parts.' },
       mods: { engineFive: true, engines: ['warlord', 'captain'], overhaul: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'] , steam: true, train: true}, run: { parts: true, heavy: true, workshop: true, overhaulCost: 3 },
-      units: ['warlord', 'captain', 'sapper', 'runner', 'assassin'], relics: ['pallid_mask'], tactics: ['open_throttle'], silver: 40, sanity: 40 },
+      // A 4 and a trap joined the start (10 Dec 2026, docs/combat-results/BALANCE.md): with five pieces it cleared Floor I
+      // in 4 of 16 bot descents, with these 10 of 16.
+      units: ['warlord', 'captain', 'major', 'sapper', 'runner', 'assassin', 'mine'], relics: ['pallid_mask'], tactics: ['open_throttle'], silver: 40, sanity: 40 },
     watch: { name: 'The Wrenhaven Watch', unlock: { floor: 6 }, short: "Wrenhaven's night-watch, armed with their own traps.", cap: 13,
       text: 'The town watch and their sawyers descend to secure the passages before rival expeditions lay claim to the power beneath them.',
       names: { warlord: 'Watch Captain', captain: 'Sergeant', colonel: 'Inspector', major: 'Beadle', sapper: 'Sawyer', runner: 'Urchin', seer: 'Lamplighter', assassin: 'Spring-gun', martyr: 'Bollard', mine: 'Trap' },

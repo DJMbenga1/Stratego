@@ -561,6 +561,8 @@ function playDescent(seed, kind, cfg) {
   const player = makePlayer(kind, cfg);
   const rng = Engine.makeRng(seed * 2654435761 >>> 0);
   const run = Run.newRun(Object.assign({ seed, start: (cfg && cfg.start) || 'library', flags: cfg && cfg.flags }, terrorOpts(cfg)));
+  // cfg.units (bot-only): pieces added to the starting army, to try an expedition's opening (docs/combat-results/BALANCE.md).
+  for (const t of (cfg && cfg.units) || []) Run.addUnit(run, t);
   // The set-out choice (docs/ENGINE_REWORK.md 7.1), as the game deals it when a descent begins.
   Run.setOut(run);
   horrorsCfg(run, cfg);

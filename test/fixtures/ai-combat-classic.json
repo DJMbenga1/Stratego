@@ -83,7 +83,14 @@
    "final": 2777120354,
    "layout": 1733905652,
    "temper": "cunning",
-   "why": "quiet quiet quiet quiet quiet probe quiet quiet kill quiet probe"
+   "why": "quiet quiet quiet quiet quiet probe quiet quiet kill quiet probe",
+   "units": [
+    "warlord",
+    "captain",
+    "sapper",
+    "runner",
+    "assassin"
+   ]
   },
   {
    "start": "dig",

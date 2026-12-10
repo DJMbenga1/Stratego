@@ -42,8 +42,12 @@ test('under the classic rules every reward draw, the trader\'s stock and an even
   // wireSegments: it was retaken when they were), every other flag, the economy's included, named off.
   const first = Object.keys(Engine.XFLAGS).filter(k => Engine.XFLAGS[k].standard);
   const classic = Object.assign({}, Run, { newRun: o => Run.newRun(Object.assign({}, o, { flags: ['classic'].concat(first) })) });
+  // The starts the fixture was taken with (F.units: the Works' before its 4 and trap of 10 Dec 2026).
+  const kept = {};
+  for (const id of Object.keys(F.units || {})) { kept[id] = C.STARTS[id].units; C.STARTS[id].units = F.units[id]; }
   const now = [];
-  for (const start of Object.keys(C.STARTS)) for (const seed of MK.SEEDS) for (const act of MK.ACTS) now.push(MK.play(classic, C, seed, start, act));
+  try { for (const start of Object.keys(C.STARTS)) for (const seed of MK.SEEDS) for (const act of MK.ACTS) now.push(MK.play(classic, C, seed, start, act)); }
+  finally { for (const id of Object.keys(kept)) C.STARTS[id].units = kept[id]; }
   assert.equal(now.length, F.cases.length);
   let bad = 0;
   now.forEach((c, i) => { if (c.hash !== F.cases[i].hash) { bad++; if (bad < 4) console.log('changed:', JSON.stringify(F.cases[i]), JSON.stringify(c.relics)); } });

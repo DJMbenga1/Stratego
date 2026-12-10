@@ -45,7 +45,7 @@ test('strength: the table, a trap 1, the Volume 0, a tier-3 ability +1; all eigh
   assert.equal(w('major', ['slayer']), 2 + C.STRENGTH_RARE);
   assert.equal(w('colonel', [], 1), 2, 'a track-raised 5 weighs as the 4 it was');
   assert.equal(w('captain', [], 2), 2, 'two track steps: as the 4');
-  const sizes = { grandarmy: 6, dig: 7, burglars: 5, order: 7, kennel: 9, asylum: 6, works: 5, watch: 6 };
+  const sizes = { grandarmy: 6, dig: 7, burglars: 5, order: 7, kennel: 9, asylum: 6, works: 7, watch: 6 };
   for (const [start, size] of Object.entries(sizes)) {
     const run = Run.newRun({ seed: 1, start });
     assert.equal(run.army.length, size, start);

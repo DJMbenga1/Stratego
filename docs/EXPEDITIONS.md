@@ -55,7 +55,7 @@ The owner (2 December 2026): every expedition should play around one or two them
 - **Salvage:** start with two. After a win, recover one per trap the horrors cleared. At rest, spend two salvage per **Barbed** or **Creeping** refit. The Watch Locker supplies wire, and The Last Gate offers a Steady Beadle. See [Watch rules](WATCH.md).
 
 ## Machinist's Works: slow engines, parts, fittings
-- **Walking Engines**: your 6s and 7s are engines. No 1 destroys them and no martyr takes them down, but each moves only every other turn (unless nothing else can move). The Works starts heavier (two 6s, two 5s, fewer light pieces), and its new pieces lean heavy (4s and up twice as often, 1s and 2s half as often).
+- **Walking Engines**: your 6s and 7s are engines. No 1 destroys them and no martyr takes them down, but each moves only every other turn (unless nothing else can move). The Works starts with a 7, a 6, a 4, a 3, a 2, a 1 and a trap (a 4 and a trap joined it on 10 Dec 2026, docs/combat-results/BALANCE.md: with five pieces it cleared Floor I in a quarter of the bot's descents), and its new pieces lean heavy (4s and up twice as often, 1s and 2s half as often).
 - **Overhaul** (G): once a fight, free of the turn, spend 3 parts: one fallen machine of yours is rebuilt, face down, on your back row.
 - **Parts and fittings**: every horror destroyed leaves a part, an officer of rank 5 or higher two. After a won fight the spoils may offer a refit (as before), and at every rest site **the Workshop** (the night stays yours) fits any piece for parts: **Rank** a rank higher (4 parts), **Armour** Steady (3), **Gears** Light-footed (3), **Plating** Ironclad (6).
 
