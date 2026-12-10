@@ -179,7 +179,7 @@ test('Orderlies: the piece that holds a horror down gets a tactical action, one 
   assert.equal(fired(go(u, 'p1', 3, 2), 'orderlies').length, 0);
 });
 
-test('Open the Throttle: an engine at full steam that destroys a horror goes again, once a fight a copy', () => {
+test('Open the Throttle: an engine that destroys a horror by attacking goes again, once a fight a copy', () => {
   const works = n => ({ engines: ['warlord', 'captain'], steam: true, openThrottle: n });
   const s = hand([['warlord', 3, 2, { steam: 3 }], ['runner', 5, 0], ['banner', 5, 5]], [['major', 2, 2], ['colonel', 1, 3], ['banner', 0, 0]], works(1));
   const ev = go(s, 'p0', 2, 2);
@@ -187,13 +187,21 @@ test('Open the Throttle: an engine at full steam that destroys a horror goes aga
   const f = fired(ev, 'openThrottle');
   assert.equal(f.length, 1);
   assert.ok(f[0].data.again);
-  // A second at full steam the same fight: no (once a fight).
+  // A second the same fight: no (once a fight).
   const p = Engine.byId(s, 'p0');
   p.steam = 3;
   s.turn = 'player'; s.extra.player = null;
   const ev2 = go(s, 'p0', 1, 2);
   assert.equal(fired(ev2, 'openThrottle').length, 0);
-  // Not at full steam: no.
+  // Not at full steam: yes too (since 10 Dec 2026; docs/combat-results/BALANCE.md, Tactics that rarely fire).
   const t = hand([['warlord', 3, 2, { steam: 1 }], ['banner', 5, 5]], [['major', 2, 2], ['banner', 0, 0]], works(1));
-  assert.equal(fired(go(t, 'p0', 2, 2), 'openThrottle').length, 0);
+  assert.equal(fired(go(t, 'p0', 2, 2), 'openThrottle').length, 1);
+  // A piece that is no engine: no.
+  const u = hand([['colonel', 3, 2], ['banner', 5, 5]], [['major', 2, 2], ['banner', 0, 0]], works(1));
+  const evu = go(u, 'p0', 2, 2);
+  assert.equal(evu.attack.result, 'attacker');
+  assert.equal(fired(evu, 'openThrottle').length, 0);
+  // An engine that attacks and loses: no.
+  const w = hand([['captain', 3, 2], ['banner', 5, 5]], [['warlord', 2, 2], ['banner', 0, 0]], works(1));
+  assert.equal(fired(go(w, 'p0', 2, 2), 'openThrottle').length, 0);
 });

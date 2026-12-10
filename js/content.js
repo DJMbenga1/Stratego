@@ -1873,8 +1873,8 @@
       stack: { kind: 'add', line: n => `Fall In x${n}: the pieces beside a piece that moves each get a maneuver after it, ${n} march${n === 1 ? '' : 'es'} each time.` } },
     snare_flag: { name: 'Sound the Alarm', icon: 'r_snare_flag', rarity: 'common', flag: 'snareFlag', needs: 'traps', tags: ['trap', 'tempo'], mods: { snareFlag: 1 }, build: 'fortress',
       lore: 'A rag on a stick, planted where the snare was laid. Whoever sees it fall comes running.',
-      text: 'When a trap of yours destroys a horror: a piece within two squares of it gets a tactical action (first thing next turn, if it was theirs).',
-      stack: { kind: 'add', line: n => `Sound the Alarm x${n}: when a trap of yours destroys a horror, a piece within two squares of it gets ${n} tactical action${n === 1 ? '' : 's'}.` } },
+      text: 'When a trap of yours is revealed: a piece within two squares of it gets a tactical action (first thing next turn, if it was theirs).',
+      stack: { kind: 'add', line: n => `Sound the Alarm x${n}: when a trap of yours is revealed, a piece within two squares of it gets ${n} tactical action${n === 1 ? '' : 's'}.` } },
     sabre_knot: { name: 'Follow Me In', icon: 'r_sabre_knot', rarity: 'uncommon', flag: 'sabreKnot', tags: ['tempo', 'elite'], mods: { sabreKnot: 1 }, build: 'champion',
       lore: 'A gold sword-knot cut from an officer’s hilt. Whoever wears it is expected to follow him in.',
       text: 'When your 6 or 7 destroys a horror: a lower rank gets a maneuver, then a tactical action.',
@@ -1944,8 +1944,8 @@
       stack: { kind: 'add', line: n => `Orderlies x${n}: when a piece of yours holds a horror down, it gets ${n} tactical action${n === 1 ? '' : 's'}.` } },
     open_throttle: { name: 'Open the Throttle', icon: 'r_great_locomotive', rarity: 'common', flag: 'openThrottle', party: 'works', tags: ['tempo', 'elite'], mods: { openThrottle: 1 }, build: 'champion',
       lore: 'The Works’ engines are slow to wake, and slower to stop.',
-      text: 'When an engine of yours at full steam destroys a horror by attacking: go again. Once a fight.',
-      stack: { kind: 'add', line: n => `Open the Throttle x${n}: when an engine of yours at full steam destroys a horror by attacking, go again; ${n} times a fight.` } },
+      text: 'When an engine of yours destroys a horror by attacking: go again. Once a fight.',
+      stack: { kind: 'add', line: n => `Open the Throttle x${n}: when an engine of yours destroys a horror by attacking, go again; ${n} times a fight.` } },
     /* Phase 4 (docs/ENGINE_REWORK.md 9.1): the action relics that were a prerequisite and an extra action became tactics, their
      * rules unchanged (each tactic's mods are its relic's). */
     second_muster: { name: 'Second Muster', icon: 'r_second_muster', rarity: 'uncommon', tags: ["swarm","attrition"], mods: { secondMuster: 1 }, build: 'swarm',
@@ -2050,8 +2050,8 @@
       stack: { kind: 'add', line: n => `Perfect Specimen x${n}: a piece of four mutations keeps ${n} maneuver${n === 1 ? '' : 's'} each fight.` } },
     reapers_ledger: { name: 'Two at a Stroke', icon: 'r_reapers_ledger', rarity: 'rare', tags: ['tempo', 'attrition'], mods: { reapersLedger: 1 }, build: 'assassin',
       lore: 'A clerk’s ledger with two columns, and in the second only ticks.',
-      text: 'When two or more horrors fall to one move or action of yours: another piece gets a tactical action.',
-      stack: { kind: 'add', line: n => `Two at a Stroke x${n}: ${n} tactical action${n === 1 ? '' : 's'} when two fall at a stroke.` } },
+      text: 'When a horror falls on your turn, the second and each after: another piece gets a tactical action.',
+      stack: { kind: 'add', line: n => `Two at a Stroke x${n}: ${n} tactical action${n === 1 ? '' : 's'} for each horror after the first to fall on your turn.` } },
     // The builds' tactics (docs/ENGINE_REWORK.md section 4.5, phase 4): new rules in js/combos.js.
     hem_in: { name: 'Hem In', icon: 'r_surveyors_compass', rarity: 'uncommon', flag: 'hemIn', tags: ['tempo', 'flank'], mods: { hemIn: 1 }, build: 'engine',
       lore: 'The beaters’ rule on the Gull Row flats: one man holds the reeds, the other goes in.',

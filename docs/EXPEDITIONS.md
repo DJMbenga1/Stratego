@@ -172,5 +172,5 @@ rules are in `js/combos.js`, tested in `test/starting-tactics.test.js`.
 | Order | **The Tide Returns:** when a piece of yours stands up again, it gets a tactical action. |
 | Kennel | **Run Them Down:** when a dog of yours takes a maneuver, another dog gets a maneuver. |
 | Asylum | **Orderlies:** when a piece of yours holds a horror down, it gets a tactical action. |
-| Works | **Open the Throttle:** when an engine of yours at full steam destroys a horror by attacking, go again. Once a fight. |
-| Watch | **Sound the Alarm:** when a trap of yours destroys a horror, a piece within two squares of it gets a tactical action. |
+| Works | **Open the Throttle:** when an engine of yours destroys a horror by attacking, go again. Once a fight. |
+| Watch | **Sound the Alarm:** when a trap of yours is revealed, a piece within two squares of it gets a tactical action. |

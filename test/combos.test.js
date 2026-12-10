@@ -175,8 +175,9 @@ test('the Regimental Fife: the pieces that stood beside a piece that moves step 
   assert.equal(armed(s), null, 'the colonel did not stand beside it');
 });
 
-test('the Snare-Setter’s Flag: a trap’s kill on their turn lets a piece near it attack first thing on yours', () => {
-  const s = hand([['mine', 4, 0], ['runner', 5, 0], ['banner', 5, 5]], [['colonel', 3, 0], ['assassin', 5, 1], ['warlord', 0, 5], ['banner', 0, 0]], { snareFlag: 1 });
+test('Sound the Alarm: a trap revealed on their turn lets a piece near it attack first thing on yours', () => {
+  const hidden = { revealed: false, seen: null };
+  const s = hand([['mine', 4, 0, hidden], ['runner', 5, 0], ['banner', 5, 5]], [['colonel', 3, 0], ['assassin', 5, 1], ['warlord', 0, 5], ['banner', 0, 0]], { snareFlag: 1 });
   const ev = theirs(s, 'e0', 4, 0);
   assert.equal(ev.attack.result, 'defender');
   assert.equal(fired(ev, 'snareFlag')[0].data.kind, 'owed');
@@ -184,6 +185,35 @@ test('the Snare-Setter’s Flag: a trap’s kill on their turn lets a piece near
   assert.equal(armed(s).src, 'snareFlag');
   assert.ok(armed(s).attackOnly);
   assert.equal(go(s, 'p1', 5, 1).attack.result, 'attacker');
+  // A trap a 3 clears is revealed as it falls: the alarm sounds all the same.
+  const t = hand([['mine', 4, 0, hidden], ['runner', 5, 0], ['banner', 5, 5]], [['sapper', 3, 0], ['assassin', 5, 1], ['warlord', 0, 5], ['banner', 0, 0]], { snareFlag: 1 });
+  const evt = theirs(t, 'e0', 4, 0);
+  assert.equal(evt.attack.result, 'attacker');
+  assert.equal(fired(evt, 'snareFlag')[0].data.kind, 'owed');
+  assert.equal(armed(t).src, 'snareFlag');
+  // A trap already revealed sounds no more, even as it destroys a horror (until 10 Dec 2026 a kill was the prerequisite).
+  const u = hand([['mine', 4, 0], ['runner', 5, 0], ['banner', 5, 5]], [['colonel', 3, 0], ['assassin', 5, 1], ['warlord', 0, 5], ['banner', 0, 0]], { snareFlag: 1 });
+  const evu = theirs(u, 'e0', 4, 0);
+  assert.equal(evu.attack.result, 'defender');
+  assert.equal(fired(evu, 'snareFlag').length, 0);
+});
+
+test('Sound the Alarm: a trap revealed on your turn gives its action at once; never one known at the start', () => {
+  const hidden = { revealed: false, seen: null };
+  const s = hand([['mine', 4, 0, hidden], ['runner', 5, 0], ['captain', 1, 1], ['banner', 5, 5]], [['assassin', 5, 1], ['warlord', 0, 5], ['banner', 0, 0]], { snareFlag: 1 });
+  Engine.withEvent(s, {}, () => Engine.reveal(s, Engine.byId(s, 'p0'), 'rule'));
+  assert.ok(Engine.byId(s, 'p0').revealed);
+  assert.equal(armed(s).src, 'snareFlag');
+  assert.deepEqual(armed(s).lock, { among: ['p1'] }, 'only a piece within two squares of the trap');
+  // Revealed again: nothing more (a trap sounds once).
+  const gid = armed(s).gid;
+  Engine.withEvent(s, {}, () => Engine.reveal(s, Engine.byId(s, 'p0'), 'rule'));
+  assert.equal(armed(s).gid, gid);
+  assert.equal(go(s, 'p1', 5, 1).attack.result, 'attacker');
+  // Known at the start: nothing.
+  const t = hand([['mine', 4, 0, hidden], ['runner', 5, 0], ['banner', 5, 5]], [['assassin', 5, 1], ['warlord', 0, 5], ['banner', 0, 0]], { snareFlag: 1 });
+  Engine.withEvent(t, {}, () => Engine.reveal(t, Engine.byId(t, 'p0'), 'start'));
+  assert.equal(armed(t), null);
 });
 
 test('the Sabre Knot: a 6 or 7 that destroys a horror lets a lower rank move, then attack', () => {

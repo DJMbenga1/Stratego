@@ -169,6 +169,27 @@ test('the Reaper’s Ledger and the Marshal Below: a Command for two fallen at a
   assert.equal(b.fired.some(e => e.rule === 'marshalBelow'), false);
 });
 
+test('Two at a Stroke: each horror after the first to fall on your turn gives a Command; a new turn counts afresh', () => {
+  const s = setup([['colonel', 4, 2], ['runner', 5, 0], ['banner', 5, 5]],
+    [['runner', 3, 2], ['runner', 2, 2], ['seer', 1, 2], ['major', 0, 3], ['banner', 0, 5]], { player: { reapersLedger: 1 } });
+  s.memo.player = Object.assign({}, s.memo.player, { reaperTurn: 0 });
+  // The turn's first kill: nothing.
+  assert.equal(go(s, 'p0', 3, 2).fired.some(e => e.rule === 'reapersLedger'), false);
+  // A second kill the same turn (a go again, a tactical action): a Command.
+  s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; if (s.extra) s.extra.player = null;
+  const b = go(s, 'p0', 2, 2);
+  const f = b.fired.find(e => e.rule === 'reapersLedger');
+  assert.ok(f, b.fired.map(e => e.rule).join(','));
+  assert.equal(f.data.past, 1);
+  // The horrors' turn, then yours begins: its count starts where theirs left it.
+  s.turn = 'enemy'; if (s.extra) s.extra.player = null;
+  go(s, 'e3', 0, 4);
+  assert.equal(s.turn, 'player');
+  assert.equal(s.memo.player.reaperTurn, 2);
+  s.movedThisTurn = { player: [], enemy: [] };
+  assert.equal(go(s, 'p0', 1, 2).fired.some(e => e.rule === 'reapersLedger'), false, 'the new turn\'s first kill');
+});
+
 test('the Parley Flag: shows your soldier and tells how the hidden horror beside it compares', () => {
   const s = setup([['captain', 4, 2], ['banner', 5, 5]], [['major', 3, 2], ['banner', 0, 5]], { player: { parleyFlag: 1 } }, { probe: 1 });
   const ts = Engine.ACTIONS.parleyFlag.targets(Engine.viewFor(s, 'player'), 'player');

@@ -18,7 +18,7 @@
  *   ranks above, level with or below it (js/combat.js; no longer a base rule, the owner, 9 Dec 2026).
  * - The Medal for Gallantry: a Heroic Defence (one of yours of lower printed rank holds against a horror that attacked
  *   it) keeps a free Step for the defender (its sanity is the run's).
- * - The Reaper's Ledger: two or more horrors felled by one move or action of yours grant a Command, a copy each.
+ * - The Reaper's Ledger (Two at a Stroke, a tactic): each horror after the first to fall on your turn grants a Command, a copy each.
  * - The Parley Flag (key ,): show one of your hidden pieces, then learn how a hidden horror beside it compares with it,
  *   as a Probe does. Once a fight a copy.
  * - The Stack Key (key '): the Shifting Shelves change now; their count of rounds goes on. Once a fight a copy.
@@ -241,9 +241,13 @@
       const m = memoOf(s, side), base = m.reaperBase == null ? 0 : m.reaperBase, now = fallenFoes(s, side);
       fx.memo(side, 'reaperBase', now);
       const out = [];
-      if (now - base >= 2 && s.mods[side].reapersLedger) {
-        const got = commands(s, side, fx, 'reapersLedger', n(s.mods[side], 'reapersLedger'), by, ctx);
-        if (got) out.push({ rule: 'reapersLedger', ids: by ? [by] : [], data: { kind: 'stroke', n: now - base, got } });
+      // Two at a Stroke: each horror after the first to fall on your turn (m.reaperTurn: the count as your turn began).
+      // Until 10 Dec 2026 two had to fall to one move or action, and the bots never saw it (docs/combat-results/BALANCE.md,
+      // Tactics that rarely fire).
+      const turn = m.reaperTurn == null ? 0 : m.reaperTurn, past = Math.max(0, now - turn) - Math.max(1, base - turn);
+      if (now > base && past > 0 && s.mods[side].reapersLedger) {
+        const got = commands(s, side, fx, 'reapersLedger', past * n(s.mods[side], 'reapersLedger'), by, ctx);
+        if (got) out.push({ rule: 'reapersLedger', ids: by ? [by] : [], data: { kind: 'stroke', n: now - base, past, got } });
       }
       // A kill of this move or action (a horror fallen since it was measured), never one the horrors' own turn made.
       if (now > base && !m.marshalled && s.mods[side].marshalBelow) {
@@ -258,6 +262,8 @@
         id, mod: id, seen: 'all',
         on: {
           fightStart(s, ctx, side, fx) { if (memoOf(s, side).reaperBase == null) fx.memo(side, 'reaperBase', fallenFoes(s, side)); },
+          // Your turn's count starts where the horrors' turn left it.
+          turnBegun(s, ctx, side, fx) { if (id === 'reapersLedger' && ctx.side === side && s.phase === 'battle') fx.memo(side, 'reaperTurn', fallenFoes(s, side)); },
           // Your move or action is measured; the horrors' turn (a horror on your trap) moves the count on unmeasured.
           afterMove(s, ctx, side, fx) {
             if (s.phase !== 'battle') return;

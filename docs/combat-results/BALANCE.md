@@ -222,6 +222,41 @@ The Burglars, the Kennel and the Order won one each. The Vault's second master (
   If Terror 5's Floor I plays too sharp for the owner, the first lever is the Press in an ordinary fight (the
   strongest horror's Relentless), which every descent meets first.
 
+## Tactics that rarely fire (10 Dec 2026)
+
+`docs/ENGINE_REWORK.md` section 16 measures a tactic's reach by how often it fires: "one that rarely fires is too
+narrow". Read from the bot's fight records above (`fired` and `held` in `tools/playbot/sim.js`; the whole descents at
+Terror 0 and 5 and the Floor I runs, 736 fights): of the fights in which the player held a tactic, the share in which
+it gave an action at least once.
+
+| Fired in | Tactics |
+| --- | --- |
+| nine fights in ten or more | Relay, Fall In, Skirmish Line, Close Order (the Grand Army's), Run Them Down (the Kennel's), Reveille, Into the Gallery (the Dig's), Follow Through, Chain of Command, The People's Army, Breakthrough |
+| one in three to nine in ten | Dominoes, The Common Man, Cadence, Cut and Run, Cross-Reference, Orderlies (the Asylum's), Follow Me In, Slip Away (the Burglars'), Rampage, Avenge, Giant-Killer |
+| one in ten to one in three | Hem In, Press the Attack, Clockwork, Ripple in the Flesh, Second Blade, Rally to the Colours, The Tide Returns (the Order's), Rearguard, **Sound the Alarm (the Watch's), 10%** |
+| under one in ten | Take Up the Sword 9%, Through the Breach 6%, Stand Fast 6%, **Open the Throttle (the Works'), 5%**, Riposte 4%, Shoulder to Shoulder 3%, Second Muster 3% |
+| never | Chalk Mark (168 fights), **Two at a Stroke (62)**, Perfect Specimen (31), Travelling Snare (31), Unbroken Line (15), Last Order (7) |
+
+Most of the narrow ones wait on something a player brings about and the bot does not: a horror baited into your
+champion (Stand Fast, Riposte), a reserve called up (Second Muster), four mutations on one piece (Perfect Specimen),
+Steel used (Unbroken Line), two 4s side by side (Shoulder to Shoulder). They stay. Chalk Mark and the Travelling
+Snare wait on what the horrors do to your traps, which a player cannot bring about either; they are the next to look
+at. Three were narrower than their place asks, and were widened:
+
+- **Open the Throttle**, the Works' starting tactic: an engine at full steam had to win an attack (one fight in
+  twenty). Now **any engine of yours that destroys a horror by attacking goes again**, still once a fight. The Works
+  was the expedition that won least.
+- **Sound the Alarm**, the Watch's starting tactic: a trap of yours had to destroy a horror, which the horrors seldom
+  allow (they cleared one of your traps in 17 fights of 736). Now **a trap of yours revealed** in the battle sounds it,
+  each trap once a fight: an attack on it, your own Draw the Wire or vault, a horror's Probe. The Watch's doctrine
+  still pays for a trap's kill (a kept attack, three a fight), so the two no longer ask for the same thing.
+- **Two at a Stroke** (rare, the assassin's): two horrors had to fall to one move or action (never, in 62 fights). Now
+  **each horror after the first to fall on your turn** gives another piece a tactical action: the reaper of a long
+  turn, a copy one action each.
+
+With the Works' new start (before Open the Throttle was widened) its two Battle Laboratory builds won 3 of 8 each
+(`--only economic,steamWorks`), from none.
+
 ## What is left
 
 - **Floor II's elites** (4 of 6) and fights (21 of 23) sit under their bands, in a small sample.

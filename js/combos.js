@@ -55,7 +55,7 @@
     tactic('secondsCard', 'seconds_card', 'Second Blade', 'When an attack of yours loses or draws back: a piece beside that horror gets a tactical action.');
     tactic('reveilleBugle', 'reveille_bugle', 'Reveille', 'When a fight begins: each of your movers gets a maneuver, one after another.');
     tactic('regimentalFife', 'regimental_fife', 'Fall In', 'When a piece of yours moves without attacking: each piece that stood beside it gets a maneuver.');
-    tactic('snareFlag', 'snare_flag', 'Sound the Alarm', 'When a trap of yours destroys a horror: a piece within two squares of it gets a tactical action.');
+    tactic('snareFlag', 'snare_flag', 'Sound the Alarm', 'When a trap of yours is revealed: a piece within two squares of it gets a tactical action.');
     tactic('sabreKnot', 'sabre_knot', 'Follow Me In', 'When your 6 or 7 destroys a horror: a lower rank gets a maneuver, then a tactical action.');
     tactic('fencingGlove', 'fencing_glove', 'Riposte', 'When a horror attacks your 4 or 5 and falls: a lower rank gets a tactical action first thing next turn.');
     tactic('widowsPistol', 'widows_pistol', 'Avenge', 'When a horror’s attack destroys a piece of yours: a piece beside it gets a tactical action first thing next turn.');
@@ -266,9 +266,12 @@
       } },
     });
 
-    /* ---------- The Snare-Setter's Flag (common) ----------
-     * When one of your traps destroys a horror, a piece of yours within two squares of that trap may attack first thing
-     * on your next turn (at once, should it happen on yours). Once a round a copy. */
+    /* ---------- The Snare-Setter's Flag (common): Sound the Alarm ----------
+     * When one of your traps is revealed in the battle (an attack on it, your own Draw the Wire or vault, a horror's
+     * Probe or any rule; never at the start), a piece of yours within two squares of where it stood gets a tactical
+     * action: at once on your turn, first thing on your next should it happen on theirs. A trap is revealed once a fight,
+     * so each trap sounds once. Until 10 Dec 2026 only a trap that destroyed a horror did, and the bots met it in one
+     * fight in ten (docs/combat-results/BALANCE.md, Tactics that rarely fire). */
     const flagStrike = (s, side, at) => {
       const ids = s.pieces.filter(q => q.owner === side && isMover(q) && steps(q, at) <= 2).map(q => q.id).sort();
       return ids.length ? Object.assign({ src: 'snareFlag', lock: { among: ids }, optional: true }, STRIKE) : null;
@@ -276,9 +279,9 @@
     defineRule({
       id: 'snareFlag', mod: 'snareFlag', seen: 'all',
       on: {
-        killed(s, ctx, side, fx) {
-          const t = ctx.killer, h = ctx.piece;
-          if (!t || t.type !== 'mine' || t.owner !== side || !h || h.owner === side || s.phase !== 'battle') return;
+        revealed(s, ctx, side, fx) {
+          const t = ctx.piece;
+          if (!t || t.type !== 'mine' || t.owner !== side || ctx.cause === 'start' || s.phase !== 'battle' || t.r == null || t.r < 0) return;
           const at = { r: t.r, c: t.c };
           if (battleTurn(s, side)) {
             if (spentThisTurn(s, side, 'snareFlag')) return;
@@ -515,7 +518,7 @@
     tactic('tideReturns', 'tide_returns', 'The Tide Returns', 'When a piece of yours stands up again: it gets a tactical action.');
     tactic('runThemDown', 'run_them_down', 'Run Them Down', 'When a dog of yours takes a maneuver: another dog gets a maneuver.');
     tactic('orderlies', 'orderlies', 'Orderlies', 'When a piece of yours holds a horror down: it gets a tactical action.');
-    tactic('openThrottle', 'open_throttle', 'Open the Throttle', 'When an engine of yours at full steam destroys a horror by attacking: go again. Once a fight.');
+    tactic('openThrottle', 'open_throttle', 'Open the Throttle', 'When an engine of yours destroys a horror by attacking: go again. Once a fight.');
     defineGrant('closeOrder', { type: 'move', origin: 'tactic', what: 'another piece' });
     defineGrant('intoGallery', { type: 'act', origin: 'tactic', what: 'the piece that came out of a tunnel' });
     defineGrant('slipAway', { type: 'act', origin: 'tactic', what: 'the piece that attacked from behind' });
@@ -661,13 +664,15 @@
       } },
     });
 
-    /* Open the Throttle (the Works): an engine of yours at full steam that destroys a horror by attacking (afterMove's steamed:
-     * it rolls on) goes again (js/combat.js goAgain), once a fight a copy. Public: rolling on is. */
+    /* Open the Throttle (the Works): an engine of yours that destroys a horror by attacking goes again (js/combat.js goAgain),
+     * once a fight a copy. Public: the kill is. Until 10 Dec 2026 only an engine at full steam did (afterMove's steamed),
+     * and the bots met it in one fight in twenty (docs/combat-results/BALANCE.md, Tactics that rarely fire). */
     defineRule({
       id: 'openThrottle', mod: 'openThrottle', seen: 'all',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover;
-        if (ctx.side !== side || !battleTurn(s, side) || !ctx.steamed || ctx.attackResult !== 'attacker' || !Engine.againOpen || !Engine.againOpen(s, side)) return;
+        if (ctx.side !== side || !battleTurn(s, side) || !p || p.owner !== side || !Engine.isEngine(s.mods[side], p.type, p.quirks) ||
+          ctx.attackResult !== 'attacker' || !Engine.againOpen || !Engine.againOpen(s, side)) return;
         if (tally(s, side, 'openThrottle').fight >= copies(s, side, 'openThrottle')) return;
         const out = Engine.goAgain(s, side, 'openThrottle', fx);
         if (!out) return;

@@ -815,8 +815,8 @@ Built (phase 2, section 4.7):
 | Order | **The Tide Returns:** when a piece of yours stands up again, it gets a tactical action. |
 | Kennel | **Run Them Down:** when a dog of yours takes a maneuver, another dog gets a maneuver. |
 | Asylum | **Orderlies:** when a piece of yours holds a horror down, it gets a tactical action. |
-| Works | **Open the Throttle:** when an engine of yours at full steam destroys a horror by attacking, go again. Once a fight. (Not "Full Steam": that is the Works' doctrine.) |
-| Watch | **Sound the Alarm:** when a trap of yours destroys a horror, a piece within two squares gets a tactical action. |
+| Works | **Open the Throttle:** when an engine of yours destroys a horror by attacking, go again. Once a fight. (Not "Full Steam": that is the Works' doctrine. Until 10 Dec 2026 only an engine at full steam: docs/combat-results/BALANCE.md, Tactics that rarely fire.) |
+| Watch | **Sound the Alarm:** when a trap of yours is revealed, a piece within two squares gets a tactical action. (Until 10 Dec 2026 when one destroyed a horror.) |
 
 The draw leans each expedition toward tactics of its themes (affinity): the Kennel's kit tends to the swarm, the
 Works' to the champion, the Watch's to the fortress. A player can still build against the grain.
