@@ -19,7 +19,7 @@ const STYLES = {
   fortress: { units: ['warlord', 'captain', 'colonel', 'major', 'sapper', 'sapper', 'runner', 'runner', 'assassin', 'mine', 'mine', 'mine', 'mine'], quirks: [['mine', 'barbed']] },
   raiders: { units: ['captain', 'colonel', 'major', 'major', 'sapper', 'sapper', 'runner', 'runner', 'runner', 'runner', 'runner', 'assassin', 'mine'],
     quirks: [['colonel', 'quick'], ['major', 'quick'], ['runner', 'fleet'], ['runner', 'fleet']], relics: ['soft_shoes'] },
-  scouts: { units: ['captain', 'colonel', 'major', 'sapper', 'sapper', 'sapper', 'seer', 'seer', 'seer', 'runner', 'runner', 'runner', 'mine'], relics: ['prodding_rod', 'transmission'] },
+  scouts: { units: ['captain', 'colonel', 'major', 'sapper', 'sapper', 'sapper', 'seer', 'seer', 'seer', 'runner', 'runner', 'runner', 'mine'], relics: ['prodding_rod', 'captured_orders'] },
   liars: { party: true, relics: ['many_faces'], mask: 'combo' },
   officers: { units: ['warlord', 'captain', 'captain', 'captain', 'colonel', 'colonel', 'colonel', 'colonel', 'major', 'major', 'major', 'sapper', 'sapper'] },
 };

@@ -40,8 +40,9 @@ function clash(att, def, mods, quirks) {
   const ev = go(s, 'p0', 3, 2);
   return { s, ev, k: CLASHES[0], result: ev.attack.result };
 }
-const CATALOG = ['twin_graves', 'stalemate_bell', 'martyrs_finger', 'great_leveller', 'cartographers_eye', 'beggars_crown', 'forgotten_regiment',
-  'borrowed_uniform', 'cowards_medal', 'childrens_crusade', 'old_collar', 'gospel_of_rebirth', 'spool_black_wire', 'watchmans_reel'];
+// The first batches' relics that stay after the relic audit (docs/RELIC_AUDIT.md); the rest were retired or merged,
+// their rules still tested here through their mods.
+const CATALOG = ['great_leveller', 'cartographers_eye', 'gospel_of_rebirth'];
 // The Travelling Snare became a tactic (docs/ENGINE_REWORK.md 9.1): its rule and flag are the catalog's still (test/tactics.test.js).
 
 /* ---------- The clash record ---------- */
@@ -87,44 +88,48 @@ test('every catalog relic has a flag of its own, is dealt only while it is on, a
   const plain = Run.newRun({ seed: 4, start: 'grandarmy', flags: ['classic'] });
   assert.deepEqual(Run.relicPool(plain).filter(id => C.RELICS[id].flag), [], 'the classic rules: no catalog relic dealt');
   const base = Run.newRun({ seed: 4, start: 'grandarmy' });
-  assert.ok(Run.relicPool(base).indexOf('twin_graves') >= 0, 'the base game deals the catalog');
-  const noGraves = Run.newRun({ seed: 4, start: 'grandarmy', flags: ['-twinGraves'] });
-  assert.ok(Run.relicPool(noGraves).indexOf('twin_graves') < 0, 'its own flag named off, it is not dealt');
+  assert.ok(Run.relicPool(base).indexOf('cartographers_eye') >= 0, 'the base game deals the catalog');
+  const noEye = Run.newRun({ seed: 4, start: 'grandarmy', flags: ['-cartographersEye'] });
+  assert.ok(Run.relicPool(noEye).indexOf('cartographers_eye') < 0, 'its own flag named off, it is not dealt');
   const on = Run.newRun({ seed: 4, start: 'grandarmy', flags: ['group:catalog'] });
   assert.equal(on.flags.grants, 1, 'the catalog leans on the grant system');
   for (const id of CATALOG) assert.equal(on.flags[C.RELICS[id].flag], 1, id);
-  assert.ok(Run.relicPool(on).indexOf('twin_graves') >= 0);
+  assert.ok(Run.relicPool(on).indexOf('cartographers_eye') >= 0);
   // 'all' holds every flag, the catalog's included.
   const all = Run.newRun({ seed: 4, start: 'grandarmy', flags: ['all'] });
   for (const id of CATALOG) assert.equal(all.flags[C.RELICS[id].flag], 1, id);
   // A held catalog relic whose flag is off gives nothing; with the flag it plays; without any flags given (a fight set
   // up by hand) it plays.
-  assert.equal(C.relicEffects(['twin_graves'], null, {}).mods.twinGraves, undefined);
-  assert.equal(C.relicEffects(['twin_graves'], null, { twinGraves: 1 }).mods.twinGraves, 1);
-  assert.equal(C.relicEffects(['twin_graves', 'twin_graves']).mods.twinGraves, 2);
-  plain.relics.push('twin_graves');
-  assert.equal(Run.effects(plain).mods.twinGraves, undefined);
-  noGraves.relics.push('twin_graves');
-  assert.equal(Run.effects(noGraves).mods.twinGraves, undefined);
-  on.relics.push('twin_graves');
-  assert.equal(Run.effects(on).mods.twinGraves, 1);
+  assert.equal(C.relicEffects(['cartographers_eye'], null, {}).mods.cartographersEye, undefined);
+  assert.equal(C.relicEffects(['cartographers_eye'], null, { cartographersEye: 1 }).mods.cartographersEye, 1);
+  assert.equal(C.relicEffects(['cartographers_eye', 'cartographers_eye']).mods.cartographersEye, 2);
+  plain.relics.push('cartographers_eye');
+  assert.equal(Run.effects(plain).mods.cartographersEye, undefined);
+  noEye.relics.push('cartographers_eye');
+  assert.equal(Run.effects(noEye).mods.cartographersEye, undefined);
+  on.relics.push('cartographers_eye');
+  assert.equal(Run.effects(on).mods.cartographersEye, 1);
 });
 
 test('an expedition relic is dealt only to its expedition, and a relic that needs something only to an army that has it', () => {
   const flags = ['group:catalog'];
   const pool = start => { const r = Run.newRun({ seed: 6, start, flags }); r.act = 3; return Run.relicPool(r); };
   const ga = pool('grandarmy'), kennel = pool('kennel'), watch = pool('watch'), order = pool('order');
-  assert.ok(kennel.indexOf('old_collar') >= 0 && ga.indexOf('old_collar') < 0);
-  assert.ok(watch.indexOf('spool_black_wire') >= 0 && watch.indexOf('watchmans_reel') >= 0 && ga.indexOf('spool_black_wire') < 0);
+  assert.ok(kennel.indexOf('gnawed_whistle') >= 0 && ga.indexOf('gnawed_whistle') < 0);
+  assert.ok(watch.indexOf('invisible_labyrinth') >= 0 && ga.indexOf('invisible_labyrinth') < 0 && kennel.indexOf('invisible_labyrinth') < 0);
   assert.ok(order.indexOf('gospel_of_rebirth') >= 0 && ga.indexOf('gospel_of_rebirth') < 0);
-  assert.ok(order.indexOf('borrowed_uniform') >= 0, 'the Order raises its fallen');
-  assert.ok(ga.indexOf('borrowed_uniform') < 0, 'the Grand Army has nothing that rises');
   const r = Run.newRun({ seed: 6, start: 'grandarmy', flags });
   assert.equal(Run.needsMet(r, 'traps'), r.army.some(u => u.type === 'mine'));
-  r.army = r.army.filter(u => u.type !== 'mine');
-  assert.equal(Run.relicPool(r).indexOf('travelling_snare'), -1, 'no trap, no Snare');
+  // The Watch's Bell Without End needs a trap.
+  const w = Run.newRun({ seed: 6, start: 'watch', flags });
+  w.act = 3;
+  assert.ok(Run.relicPool(w).indexOf('bell_without_end') >= 0);
+  w.army = w.army.filter(u => u.type !== 'mine');
+  assert.equal(Run.relicPool(w).indexOf('bell_without_end'), -1, 'no trap, no Bell');
+  // The False King needs a rank 1.
+  assert.ok(Run.relicPool(r).indexOf('false_king') >= 0);
   r.army = r.army.filter(u => Engine.INFO[u.type].rank !== 1);
-  assert.equal(Run.relicPool(r).indexOf('childrens_crusade'), -1, 'no rank 1, no Banner');
+  assert.equal(Run.relicPool(r).indexOf('false_king'), -1, 'no rank 1, no False King');
 });
 
 /* ---------- Batch A ---------- */
@@ -223,17 +228,17 @@ test('The Wrenhaven Spirit Level: ranks exactly two apart tie, either way; each 
 });
 
 /* ---------- Batch B ---------- */
-test('The Cartographer’s Eye: two hidden horror movers revealed as the fight starts (two more a copy), never a trap or the Volume', () => {
+test('The Cartographer’s Eye: three hidden horror movers revealed as the fight starts (three more a copy), never a trap or the Volume', () => {
   const hidden = { revealed: false, seen: null };
   const build = n => hand([['major', 5, 0], ['banner', 5, 5]],
     [['mine', 0, 1, hidden], ['banner', 0, 0, hidden], ['major', 1, 0, hidden], ['runner', 1, 2, hidden], ['seer', 1, 3, hidden], ['colonel', 1, 5, hidden], ['sapper', 0, 5, hidden]], { player: { cartographersEye: n } });
   const s = build(1), ev = { fired: [], reveals: [], notes: [] };
   Engine.withEvent(s, ev, () => Engine.fire(s, 'fightStart', { side: 'player' }));
   const shown = s.pieces.filter(p => p.owner === 'enemy' && p.revealed);
-  assert.equal(shown.length, 2);
+  assert.equal(shown.length, 3);
   assert.ok(shown.every(p => Engine.INFO[p.type].mover));
-  assert.deepEqual(fired(ev, 'cartographersEye')[0].data, { n: 2 });
-  const t = build(3);
+  assert.deepEqual(fired(ev, 'cartographersEye')[0].data, { n: 3 });
+  const t = build(2);
   Engine.withEvent(t, { fired: [], reveals: [], notes: [] }, () => Engine.fire(t, 'fightStart', { side: 'player' }));
   assert.equal(t.pieces.filter(p => p.owner === 'enemy' && p.revealed).length, 5, 'all five movers, never the trap or the Volume');
 });
@@ -254,92 +259,6 @@ test('The Borrowed Uniform and the Tide-Line Gospel: a soldier that rises again 
   // The Gospel adds a rank for each rise, up to three a copy.
   for (let i = 0; i < 4; i++) { b.alive = false; Engine.enterPiece(s, 'player', 'p1'); }
   assert.equal(b.combatMark.rebirth, 3);
-});
-
-test('The Orphanage Banner and the Coward’s Medal record a soldier’s fight; the run teaches the ability after it', () => {
-  // A rank 1 that wins by its rank (Steady on a tie) is recorded once.
-  const won = clash('assassin', 'martyr', { childrensCrusade: 1 }, ['steady']);
-  assert.equal(won.k.kind, 'revenge', 'a martyr takes its killer: no win by rank');
-  const s = hand([['assassin', 4, 2, { quirks: ['steady'] }], ['banner', 5, 5]], [['assassin', 3, 2], ['banner', 0, 0]], { player: { childrensCrusade: 1 } });
-  const ev = go(s, 'p0', 3, 2);
-  assert.equal(ev.attack.result, 'attacker');
-  assert.deepEqual(s.memo.player.childrensCrusade, { p0: 1 });
-  assert.equal(fired(clash('assassin', 'warlord', { childrensCrusade: 1 }).ev, 'childrensCrusade').length, 0, 'a strike is no win by rank');
-  // A draw-back from a losing attack is recorded for the Medal.
-  const w = clash('major', 'colonel', { cowardsMedal: 1, anyWithdraw: 1 });
-  assert.deepEqual(w.s.memo.player.cowardsMedal, { p0: 1 });
-
-  // After the fight: the Medal counts distinct fights, the Banner teaches on a win.
-  const run = Run.newRun({ seed: 8, start: 'grandarmy', flags: ['group:catalog'] });
-  run.relics.push('cowards_medal', 'childrens_crusade');
-  const u = run.army.find(x => x.type === 'assassin') || run.army[0];
-  const before = u.quirks.length;
-  const g = { pieces: [{ id: 'p0', owner: 'player', unit: u.uid, type: u.type, alive: true }], memo: { player: { cowardsMedal: { p0: 1 }, childrensCrusade: { p0: 1 } } } };
-  const summary = { quirks: [] };
-  Run.catalogAfterFight(run, g, false, summary);
-  assert.equal(u.dev.medal, 1);
-  assert.equal(u.quirks.length, before, 'the Banner teaches nothing for a lost fight');
-  Run.catalogAfterFight(run, g, false, summary);
-  Run.catalogAfterFight(run, g, false, summary);
-  assert.equal(u.dev.medal, 0);
-  assert.equal(u.quirks.length, before + 1, 'the third fight teaches the Medal’s ability');
-  Run.catalogAfterFight(run, { pieces: g.pieces, memo: { player: { childrensCrusade: { p0: 1 } } } }, true, summary);
-  assert.equal(u.quirks.length, before + 2, 'a won fight teaches the Banner’s');
-  assert.ok(summary.quirks.every(x => x.quirk && C.QUIRKS[x.quirk]));
-  // Without the flags nothing is taught: the classic rules, and the base game with only its own flag named off.
-  for (const flags of [['classic'], ['-childrensCrusade']]) {
-    const plain = Run.newRun({ seed: 8, start: 'grandarmy', flags });
-    plain.relics.push('childrens_crusade');
-    const v = plain.army[0], n0 = v.quirks.length;
-    Run.catalogAfterFight(plain, { pieces: [{ id: 'p0', owner: 'player', unit: v.uid, type: v.type, alive: true }], memo: { player: { childrensCrusade: { p0: 1 } } } }, true, { quirks: [] });
-    assert.equal(v.quirks.length, n0, flags.join());
-  }
-  // A save keeps the counts.
-  const back = Run.sanitize(JSON.parse(JSON.stringify(run)));
-  assert.deepEqual(back.army.find(x => x.uid === u.uid).dev, u.dev);
-});
-
-test('The Old Collar: a Kennel dog of rank 1 or 2 standing at the end of three won fights learns an ability', () => {
-  const run = Run.newRun({ seed: 5, start: 'kennel', flags: ['group:catalog'] });
-  run.relics.push('old_collar');
-  const u = run.army.find(x => Engine.INFO[x.type].rank <= 2 && Engine.INFO[x.type].mover);
-  const before = u.quirks.length;
-  const g = alive => ({ pieces: [{ id: 'p0', owner: 'player', unit: u.uid, type: u.type, alive }], memo: { player: {} } });
-  Run.catalogAfterFight(run, g(true), true, { quirks: [] });
-  Run.catalogAfterFight(run, g(false), true, { quirks: [] });
-  Run.catalogAfterFight(run, g(true), false, { quirks: [] });
-  assert.equal(u.dev.collar, 1, 'a fallen dog and a lost fight do not count');
-  Run.catalogAfterFight(run, g(true), true, { quirks: [] });
-  Run.catalogAfterFight(run, g(true), true, { quirks: [] });
-  assert.equal(u.quirks.length, before + 1);
-});
-
-test('The Almshouse Crown: the first rank 1 recruited on each floor learns one more ability a copy; the start army does not', () => {
-  const run = Run.newRun({ seed: 11, start: 'grandarmy', flags: ['group:catalog'] });
-  const startQuirks = run.army.map(u => u.quirks.length);
-  run.relics.push('beggars_crown', 'beggars_crown');
-  const a = Run.recruitUnit(run, 'assassin', 0);
-  assert.equal(a.quirks.length, 2);
-  assert.equal(Run.recruitUnit(run, 'martyr', 0).quirks.length, 0, 'only the first on a floor');
-  assert.equal(Run.recruitUnit(run, 'runner', 0).quirks.length, 0, 'a rank 2 is no rank 1');
-  run.act = 2;
-  assert.equal(Run.recruitUnit(run, 'martyr', 0).quirks.length, 2, 'a new floor');
-  assert.deepEqual(run.army.slice(0, startQuirks.length).map(u => u.quirks.length), startQuirks);
-});
-
-test('The Drummer Boys’ Sticks: 2 sanity for each rank 1 fielded as the fight starts, at most 6 a copy', () => {
-  const run = Run.newRun({ seed: 12, start: 'grandarmy', flags: ['group:catalog'] });
-  run.relics.push('forgotten_regiment');
-  run.sanity = 10;
-  const g = { pieces: ['assassin', 'assassin', 'martyr', 'martyr', 'major'].map((type, i) => ({ id: 'p' + i, owner: 'player', type, alive: true })) };
-  const sev = { fired: [] };
-  Run.catalogStart(run, g, sev);
-  assert.equal(run.sanity, 16);
-  assert.deepEqual(sev.fired.map(e => [e.rule, e.data.sanity]), [['forgottenRegiment', 6]]);
-  run.relics.push('forgotten_regiment');
-  run.sanity = 10;
-  Run.catalogStart(run, g, { fired: [] });
-  assert.equal(run.sanity, 22, 'two copies: 4 a rank 1, at most 12');
 });
 
 test('payouts: the run pays a catalog entry’s silver and sanity once, and the entry says what was paid', () => {
@@ -390,9 +309,8 @@ test('Spool of Black Wire and the Watchman’s Reel: more draws of the wire', ()
 });
 
 test('the catalog’s relics stack: each copy adds to the first (stack lines name the counts)', () => {
-  assert.match(C.RELICS.twin_graves.stack.line(3), /18 silver/);
   assert.match(C.RELICS.great_leveller.stack.line(3), /2 to 4 apart/);
-  assert.match(C.RELICS.forgotten_regiment.stack.line(2), /4 sanity .* at most 12/);
+  assert.match(C.RELICS.cartographers_eye.stack.line(2), /6 hidden horror movers/);
   for (const id of CATALOG) {
     const e = C.relicEffects([id, id]);
     for (const [k, v] of Object.entries(Object.assign({}, C.RELICS[id].mods, C.RELICS[id].run))) assert.equal((e.mods[k] != null ? e.mods : e.run)[k], 2 * v, id + ' ' + k);

@@ -8,9 +8,8 @@ const Engine = require('../js/engine.js');
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-const BATCH = ['philosophers_error', 'unfinished_portrait', 'book_of_names', 'school_unpromoted', 'unwritten_commission', 'obsessive_collector',
-  'broken_press', 'relic_eater', 'devils_commission', 'monstrous_patron', 'kings_ransom', 'unholy_treasury', 'unfinished_machine',
-  'museum_one_object', 'last_page'];
+// The relics of the batch that stay after the relic audit (docs/RELIC_AUDIT.md); the rest were retired.
+const BATCH = ['obsessive_collector', 'relic_eater', 'devils_commission', 'monstrous_patron', 'kings_ransom', 'unholy_treasury', 'last_page'];
 const INFO = Engine.INFO;
 function descent(relics, seed, start) {
   const run = Run.newRun({ seed: seed || 7, start: start || 'grandarmy', flags: ['group:catalog'] });
@@ -87,59 +86,6 @@ test('the Regimental History’s Last Page: no soldier joins again, by any door,
   assert.ok(!(run.catalogQueue || []).length);
 });
 
-test('the Cracked Alembic: a rare taken brings a common; what it brings brings nothing, and a copy made never counts', () => {
-  const run = descent(['philosophers_error']);
-  const rare = Run.relicPool(run, 'rare').find(id => !BATCH.includes(id));
-  const before = run.relics.length;
-  const notes = Run.acquireRelic(run, rare);
-  assert.equal(run.relics.length, before + 2);
-  const added = run.relics.slice(before + 1)[0];
-  assert.equal(C.RELICS[added].rarity, 'common');
-  assert.match(notes.join(' '), /Cracked Alembic/);
-  // A common taken brings nothing; nor does a rare merely given (a relic's copy).
-  const len = run.relics.length;
-  Run.acquireRelic(run, added);
-  assert.equal(run.relics.length, len + 1);
-  Run.giveRelic(run, rare);
-  assert.equal(run.relics.length, len + 2);
-  // Two copies: two commons.
-  const two = descent(['philosophers_error', 'philosophers_error']);
-  const b2 = two.relics.length;
-  Run.acquireRelic(two, rare);
-  assert.equal(two.relics.length, b2 + 3);
-});
-
-test('the Broken Press: a relic taken that is already held teaches a soldier; a first copy does not', () => {
-  const run = descent(['broken_press']);
-  const learned = () => run.army.reduce((n, u) => n + u.quirks.length, 0);
-  const q0 = learned();
-  Run.acquireRelic(run, 'lantern');
-  assert.equal(learned(), q0, 'a first copy');
-  const notes = Run.acquireRelic(run, 'lantern');
-  assert.equal(learned(), q0 + 1);
-  assert.match(notes.join(' '), /Broken Press/);
-  Run.giveRelic(run, 'lantern');
-  assert.equal(learned(), q0 + 1, 'a copy a relic makes is not taken');
-});
-
-test('the Half-Drawn Mechanism: every third different relic taken copies a relic you hold; its copies count for nothing', () => {
-  const run = descent(['unfinished_machine', 'lantern']);
-  const n0 = run.relics.length;
-  Run.acquireRelic(run, 'twin_graves');
-  Run.acquireRelic(run, 'twin_graves');   // the same relic again: not different
-  assert.equal(run.relics.length, n0 + 2);
-  assert.equal(run.machine.n, 1);
-  Run.acquireRelic(run, 'lantern');
-  const third = Run.relicPool(run, 'common').find(id => !run.relics.includes(id));
-  const before = run.relics.length;
-  const notes = Run.acquireRelic(run, third);
-  assert.equal(run.relics.length, before + 2, 'the third different one, and its copy');
-  assert.match(notes.join(' '), /Half-Drawn Mechanism/);
-  const copied = run.relics[run.relics.length - 1];
-  assert.ok(!['unfinished_machine', C.GLASS, C.PRESS, 'museum_one_object', 'last_page', 'kings_ransom'].includes(copied));
-  assert.equal(run.machine.n, 0);
-});
-
 test('the Patron’s Engraved Card: from Floor III a rare card more; each rare taken lowers the most sanity by 3, never under the floor', () => {
   const run = descent(['monstrous_patron']);
   const cards = Run.battleRewardOptions(run, 'fight');
@@ -188,78 +134,6 @@ test('the Beetle Drawer: a relic reward may be taken as another copy of a relic 
   assert.deepEqual(Run.collectList(plain, id), []);
   plain.screen = 'reward'; plain.pending = { options: [{ kind: 'relic', id, lane: 'relic' }], mixedReward: true };
   assert.equal(Run.chooseReward(plain, 0, 1), null);
-});
-
-test('the Schoolroom Slate: a promotion card may be taken as two abilities at the soldier’s own rank', () => {
-  const run = descent(['school_unpromoted']);
-  const u = run.army.find(x => Run.promoteTargets(x, run).length);
-  const card = { kind: 'promote', uid: u.uid, choices: Run.promoteTargets(u, run).map(to => ({ to })).concat([{ uid: u.uid, school: true }]) };
-  run.screen = 'reward';
-  run.pending = { options: [card], mixedReward: true };
-  const type = u.type, q0 = u.quirks.length;
-  const t = Run.chooseReward(run, 0, card.choices.length - 1);
-  assert.match(t, /keeps its rank/);
-  assert.equal(u.type, type);
-  assert.equal(u.quirks.length, q0 + 2);
-  // drillOffer's promotion card carries the choice only with the relic.
-  const drills = Array.from({ length: 30 }, (_, i) => Run.drillOffer(descent(['school_unpromoted'], 40 + i))).filter(o => o && o.kind === 'promote');
-  assert.ok(drills.length && drills.every(o => o.choices.some(c => c.school)));
-  const none = Array.from({ length: 30 }, (_, i) => Run.drillOffer(descent([], 40 + i))).filter(o => o && o.kind === 'promote');
-  assert.ok(none.every(o => !o.choices.some(c => c.school)));
-});
-
-test('the Blank Commission: a recruit of rank 3 or more joins a rank lower with a rare ability; a 2 joins as offered', () => {
-  const run = descent(['unwritten_commission']);
-  const t = Run.takeOffer(run, unit('colonel'));
-  const u = run.army[run.army.length - 1];
-  assert.equal(u.type, 'major');
-  assert.match(t, /one rank lower/);
-  assert.ok(u.quirks.some(q => (C.QUIRKS[q].tier || 1) >= 2));
-  Run.takeOffer(run, unit('sapper'));
-  assert.equal(run.army[run.army.length - 1].type, 'seer');
-  Run.takeOffer(run, unit('runner'));
-  const r = run.army[run.army.length - 1];
-  assert.equal(r.type, 'runner');
-  assert.deepEqual(r.quirks, [], 'no lower role: nothing changes');
-});
-
-test('the Twice-Written Muster Book: each recruit may inherit an ability a soldier holds; the card follows, and the holder keeps it', () => {
-  const run = descent(['book_of_names']);
-  const [a] = movers(run);
-  a.quirks = ['steady'];
-  Run.takeOffer(run, unit('major'));
-  const recruit = run.army[run.army.length - 1];
-  assert.equal(run.catalogQueue.length, 1);
-  const card = run.catalogQueue[0].options[0];
-  assert.ok(card.choices.every(c => c.uid === recruit.uid));
-  assert.ok(card.choices.some(c => c.q === 'steady'));
-  // A recruit bought at the trader: its card shows as the trader is left.
-  Run.leave(run);
-  assert.equal(run.screen, 'reward');
-  assert.equal(run.pending.catalogTitle, 'The Twice-Written Muster Book');
-  const i = run.pending.options[0].choices.findIndex(c => c.q === 'steady');
-  Run.chooseReward(run, 0, i);
-  assert.ok(recruit.quirks.includes('steady'));
-  assert.deepEqual(a.quirks, ['steady']);
-});
-
-test('the Sitter’s Sketch: passing a recruitment offers an ability one of the offered soldiers holds, for nothing more', () => {
-  const run = descent(['unfinished_portrait']);
-  run.screen = 'recruit';
-  run.pending = { offers: [unit('major', ['steady']), unit('runner')] };
-  const s0 = run.silver;
-  Run.recruitPick(run, null);
-  assert.equal(run.screen, 'reward');
-  assert.equal(run.pending.catalogTitle, 'The Sitter’s Sketch');
-  assert.ok(run.pending.options[0].choices.every(c => c.q === 'steady'));
-  Run.chooseReward(run, null);
-  assert.equal(run.silver, s0, 'passing the card takes nothing');
-  // A reward screen of soldiers passed.
-  const r2 = descent(['unfinished_portrait']);
-  r2.screen = 'reward';
-  r2.pending = { options: [unit('major', ['steady'])], draft: true };
-  Run.chooseReward(r2, null);
-  assert.equal(r2.pending && r2.pending.catalogTitle, 'The Sitter’s Sketch');
 });
 
 test('the Recruiting Sergeant’s Handbill: one more recruitment after a win; every recruit costs 3 sanity, a pass nothing', () => {

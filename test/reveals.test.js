@@ -41,7 +41,7 @@ const fired = (ev, rule) => ev.fired.filter(e => e.rule === rule);
 const view = (s, side) => Engine.viewFor(s, side);
 
 /* ---------- The Pilot’s Sounding Lead ---------- */
-test('The Pilot’s Sounding Lead: once a fight, instead of moving, a 3 counts the traps among the hidden horrors of each of their rows; it is revealed and the turn passes', () => {
+test('The Prodding Rod’s survey: once a fight, instead of moving, a 3 counts the traps among the hidden horrors of each of their rows; it is revealed and the turn passes', () => {
   // Their front row: a trap, a 4, a disguised trap would be left out (no disguises on the horrors here) and a revealed
   // runner (not counted); their back row: the Volume, a trap, a 2.
   const s = hand([['sapper', 6, 3], ['sapper', 7, 4], ['banner', 7, 0], ['runner', 7, 7]],
@@ -61,13 +61,13 @@ test('The Pilot’s Sounding Lead: once a fight, instead of moving, a 3 counts t
     [[['e0', 'e1'], 'mine', 1, 'survey'], [['e3', 'e4', 'e5'], 'mine', 1, 'survey']]);
   const f = fired(ev, 'survey')[0];
   assert.deepEqual(f.data.front, { n: 1, of: 2 }); assert.deepEqual(f.data.back, { n: 1, of: 3 });
-  assert.match(C.firedText(f, 'player', s), /^The Pilot’s Sounding Lead: your Antiquarian surveys: one trap among 2 hidden in their front row, one trap among 3 hidden in their back row\.$/);
+  assert.match(C.firedText(f, 'player', s), /^Prodding Rod: your Antiquarian surveys: one trap among 2 hidden in their front row, one trap among 3 hidden in their back row\.$/);
   assert.match(C.firedText(f, 'enemy', s), /their Antiquarian counts the traps in your two rows/);
-  assert.equal(C.zoneLine('enemy', s.zones.player[0]), 'The Pilot’s Sounding Lead: 1 of these 2 is a Counterfeit.');
+  assert.equal(C.zoneLine('enemy', s.zones.player[0]), 'Prodding Rod: 1 of these 2 is a Counterfeit.');
   // The marks: of the two front-row horrors exactly one is a trap; the 4 is the other.
   const d = Deduce.ofView(view(s, 'player'));
   assert.ok(!d.relaxed);
-  assert.equal(C.zoneLine('enemy', { ids: ['a', 'b'], type: 'mine', n: 0, why: 'survey' }), 'The Pilot’s Sounding Lead: none of these 2 is a Counterfeit.');
+  assert.equal(C.zoneLine('enemy', { ids: ['a', 'b'], type: 'mine', n: 0, why: 'survey' }), 'Prodding Rod: none of these 2 is a Counterfeit.');
   // Refused: a second time, off turn, after a move this turn.
   s.turn = 'player';
   assert.equal(Engine.useAction(s, 'player', 'survey', 'p0'), null);
@@ -79,7 +79,7 @@ test('The Pilot’s Sounding Lead: once a fight, instead of moving, a 3 counts t
   assert.equal(Engine.canAction(u, 'player', 'survey'), false, 'no 3, no survey');
 });
 
-test('The Pilot’s Sounding Lead: the horrors hold it through the same path, and a disguised piece of yours is left out of their count', () => {
+test('The Prodding Rod’s survey: the horrors hold it through the same path, and a disguised piece of yours is left out of their count', () => {
   const s = hand([['mine', 6, 3], ['mine', 6, 4], ['major', 6, 5], ['banner', 7, 0], ['runner', 7, 7]], [['sapper', 1, 3], ['banner', 0, 0], ['runner', 0, 7]], { enemy: { survey: true } });
   Engine.byId(s, 'p1').mask = 'runner';   // a trap dressed as a runner: the horrors see a face, not a hidden piece
   s.turn = 'enemy';
@@ -91,7 +91,7 @@ test('The Pilot’s Sounding Lead: the horrors hold it through the same path, an
   assert.ok(!s.zones.enemy.some(z => z.ids.includes('p1')), 'the face is not counted: counting it would give the disguise away');
 });
 
-test('The Pilot’s Sounding Lead: the horrors spread their traps (spreadTraps), and chooseSetup draws nothing more when it changes nothing', () => {
+test('The Prodding Rod’s survey: the horrors spread their traps (spreadTraps), and chooseSetup draws nothing more when it changes nothing', () => {
   const s = Engine.createGame(Object.assign({}, Engine.BOARDS.f2a, { armies: { player: ARMY16, enemy: ARMY16 } }));
   const beside = (opts) => {
     let n = 0, all = 0;
@@ -166,7 +166,7 @@ const dispatchFight = mods => {
   s.turn = 'enemy';
   return s;
 };
-test('The Missing Courier’s Dispatch: a runner that falls readies, for its side’s next turn, one reveal within two squares of where it fell (not the killer, never their back row)', () => {
+test('The Runner’s Field Notes’ dispatch: a runner that falls readies, for its side’s next turn, one reveal within two squares of where it fell (not the killer, never their back row)', () => {
   const s = dispatchFight();
   const A = Engine.ACTIONS.dispatch;
   assert.equal(A.key, 'U'); assert.equal(A.kind, 'free');
@@ -186,13 +186,13 @@ test('The Missing Courier’s Dispatch: a runner that falls readies, for its sid
   const g = fired(ev2, 'lastDispatch')[0];
   assert.equal(g.data.kind, 'dispatch');
   assert.equal(C.firedKind(g), 'reveal');
-  assert.equal(C.firedText(g, 'player', s), 'The Missing Courier’s Dispatch: your fallen Terrier’s word reveals the Hive on e5.');
+  assert.equal(C.firedText(g, 'player', s), 'The Runner’s Field Notes: your fallen Terrier’s word reveals the Hive on e5.');
   assert.equal(s.turn, 'player', 'free of the turn');
   assert.equal(s.memo.player.lastDispatch, undefined, 'spent');
   assert.equal(Engine.canAction(s, 'player', 'dispatch'), false);
 });
 
-test('The Missing Courier’s Dispatch: the chance lapses when the turn ends; a runner lost in its own turn readies the next; two falls, two reveals', () => {
+test('The Runner’s Field Notes’ dispatch: the chance lapses when the turn ends; a runner lost in its own turn readies the next; two falls, two reveals', () => {
   const s = dispatchFight();
   Engine.applyMove(s, { pieceId: 'e0', r: 4, c: 3 });
   Engine.applyMove(s, { pieceId: 'p2', r: 7, c: 6 });
@@ -217,7 +217,7 @@ test('The Missing Courier’s Dispatch: the chance lapses when the turn ends; a 
   assert.equal(Engine.canAction(u, 'player', 'dispatch'), false);
 });
 
-test('The Missing Courier’s Dispatch: the horrors hold it through the same path, and a reveal of yours readies your Thimblerigger’s Cups', () => {
+test('The Runner’s Field Notes’ dispatch: the horrors hold it through the same path, and a reveal of yours readies your Thimblerigger’s Cups', () => {
   const s = hand([['captain', 3, 3], ['colonel', 3, 4], ['seer', 2, 3], ['banner', 7, 0], ['runner', 7, 3]],
     [['runner', 4, 3], ['banner', 0, 0], ['major', 0, 7]], { enemy: { lastDispatch: true }, player: { shellGame: true } });
   // Mirror of dispatchFight: their runner on d4 (row 4), your 6 takes it.
@@ -307,7 +307,7 @@ test('The Masonry Lens: the horrors know it: no officer starts beside an Eye (av
   assert.ok(into < plain - 0.5, `into the Eye ${into.toFixed(2)}, without it ${plain.toFixed(2)}`);
 });
 
-test('The Missing Courier’s Dispatch held by the player: the horrors keep their hidden officers back from your runners (a positional cost), kill values unchanged', () => {
+test('The Runner’s Field Notes’ dispatch held by the player: the horrors keep their hidden officers back from your runners (a positional cost), kill values unchanged', () => {
   const mk = ld => {
     const s = hand([['runner', 5, 3], ['banner', 7, 0], ['major', 7, 7]], [['captain', 2, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { lastDispatch: ld } });
     s.turn = 'enemy';
@@ -327,7 +327,7 @@ function fightRun(relics, opts) {
   Run.lockLineup(run);
   return run;
 }
-test('The run: The Missing Courier’s Dispatch costs 2 sanity a reveal (not waived by the Leaf), needs more than it costs, and the grief masters learn from it', () => {
+test('The run: the Runner’s Field Notes’ dispatch costs 2 sanity a reveal (not waived by the Leaf), needs more than it costs, and the grief masters learn from it', () => {
   const run = fightRun(['last_dispatch', 'torn_page']);
   Run.beginFight(run);
   const g = run.fight.game;
@@ -382,7 +382,8 @@ test('The run: The Masonry Lens starts switched on, off against the Mourner and 
 });
 
 test('Rules in force: the switch and the Eyes still open, the picks made; the masters’ lines for each rule held by the horrors', () => {
-  const run = fightRun(['turned_eye', 'scout_report', 'last_dispatch', 'deep_recon'], { act: 6 });
+  // The audit merged the Missing Courier’s Dispatch into the Runner’s Field Notes and the Sounding Lead into the Prodding Rod.
+  const run = fightRun(['turned_eye', 'scout_report', 'prodding_rod'], { act: 6 });
   const g = run.fight.game;
   const R = C.rulesInForce({ g, startId: run.startId, relics: run.relics, act: run.act });
   const line = n => R.yours.find(x => x.name === n).text;
@@ -394,14 +395,16 @@ test('Rules in force: the switch and the Eyes still open, the picks made; the ma
   assert.equal(lines.length, 4);
   // A piece's rules: the 3 that surveys, the runner that reports and sends word.
   const mods = { player: { survey: true, scoutReport: true, lastDispatch: true }, enemy: {} };
-  assert.ok(C.rules('player', 'sapper', mods).some(x => /^The Pilot’s Sounding Lead/.test(x)));
+  assert.ok(C.rules('player', 'sapper', mods).some(x => /^Prodding Rod: .*survey/.test(x)));
   assert.ok(C.rules('player', 'runner', mods).some(x => /^The Runner’s Field Notes/.test(x)));
-  assert.ok(C.rules('player', 'runner', mods).some(x => /^The Missing Courier’s Dispatch: .*for 2 sanity/.test(x)));
+  assert.ok(C.rules('player', 'runner', mods).some(x => /^The Runner’s Field Notes: when it falls.*for 2 sanity/.test(x)));
 });
 
 /* ---------- Content, art, pool ---------- */
-test('The four relics: records, rarity, icons ported from Wrenhaven, FIRED, coach tips, How to play; the Missing Courier’s Dispatch and the Masonry Lens work against the grief masters and Case files', () => {
-  const spec = [['deep_recon', 'r_survey', 'uncommon', 'survey'], ['scout_report', 'r_report', 'common', 'scoutReport'], ['last_dispatch', 'r_dispatch', 'rare', 'lastDispatch'], ['turned_eye', 'r_eye', 'rare', 'turnedEye']];
+test('The two relics: records, rarity, icons ported from Wrenhaven, FIRED, coach tips, How to play; the Masonry Lens works against the grief masters and Case files', () => {
+  // The relic audit merged the Missing Courier’s Dispatch into the Runner’s Field Notes and the Pilot’s Sounding Lead
+  // into the Prodding Rod: their rules ship with those relics.
+  const spec = [['scout_report', 'r_report', 'uncommon', 'scoutReport'], ['turned_eye', 'r_eye', 'uncommon', 'turnedEye']];
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');
   const port = fs.readFileSync(path.join(__dirname, '..', 'tools', 'port-wrenhaven.js'), 'utf8');
   const icons = new Set();
@@ -418,23 +421,26 @@ test('The four relics: records, rarity, icons ported from Wrenhaven, FIRED, coac
     assert.equal(C.RULE_ICON[rule], icon);
     assert.ok(Run.relicPool(Object.assign(Run.newRun({ seed: 3 }), { act: 6 }), rarity).includes(id), id + ' in the pool');
   }
-  assert.equal(icons.size, 4);
-  for (const id of ['last_dispatch', 'turned_eye']) {
-    assert.match(C.RELICS[id].against, /Mourner and the Mare/);
-    assert.match(C.RELICS[id].against, /Case files/);
+  assert.equal(icons.size, 2);
+  assert.match(C.RELICS.turned_eye.against, /Mourner and the Mare/);
+  assert.match(C.RELICS.turned_eye.against, /Case files/);
+  assert.ok(C.RELICS.turned_eye.nerve);
+  for (const id of ['scout_report', 'turned_eye']) {
     assert.match(C.RELICS[id].text, /2 sanity/);
-    assert.ok(C.RELICS[id].nerve);
     assert.doesNotMatch(C.RELICS[id].text, /(once|twice|three times) (a|per) fight|at most/i, 'no count: a price per use');
   }
+  assert.ok(C.RELICS.scout_report.mods.lastDispatch, 'the Field Notes carry the Dispatch');
+  for (const rule of ['lastDispatch', 'survey']) assert.ok(C.RULE_TIPS[rule] && C.FIRED[rule], rule);
   assert.equal(C.RELICS.turned_eye.floorMin, 3);
-  assert.match(C.RELICS.deep_recon.text, /^Once a fight/);
+  assert.ok(C.RELICS.prodding_rod.mods.survey);
+  assert.match(C.RELICS.prodding_rod.text, /Once a fight, it may instead count the traps/);
   assert.doesNotMatch(C.RELICS.scout_report.text, /up to three/i, 'one pick per runner fielded, no other count');
   // The Masonry Lens is never offered before the Eyes (Floor III).
   const early = Object.assign(Run.newRun({ seed: 3 }), { act: 2 });
-  assert.ok(!Run.relicPool(early, 'rare').includes('turned_eye'));
+  assert.ok(!Run.relicPool(early, 'uncommon').includes('turned_eye'));
   // The UI's How to play names them.
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
-  for (const n of ['The Pilot’s Sounding Lead', 'The Runner’s Field Notes', 'The Missing Courier’s Dispatch', 'The Masonry Lens']) assert.ok(ui.includes(n), n);
+  for (const n of ['The Runner’s Field Notes', 'The Masonry Lens']) assert.ok(ui.includes(n), n);
 });
 
 /* ---------- Never misleading ---------- */
@@ -549,11 +555,11 @@ test('Deduce stays quick with the survey zones: under 50 ms a call on a full boa
 
 /* ---------- The bot ---------- */
 test('the bot uses them: picks at placement, surveys, sends the Missing Courier’s Dispatch’s word, and its worth reads the kinds each needs', () => {
-  for (const id of ['deep_recon', 'scout_report', 'last_dispatch', 'turned_eye']) assert.ok(Players.relicWorth(id) > 0, id);
-  assert.deepEqual(Players.RELIC_NEEDS.last_dispatch, ['runner']);
+  for (const id of ['prodding_rod', 'scout_report', 'turned_eye']) assert.ok(Players.relicWorth(id) > 0, id);
+  assert.deepEqual(Players.RELIC_NEEDS.scout_report, ['runner']);
   let survey = 0, scout = 0, fights = 0;
   for (let i = 0; i < 3; i++) {
-    const r = Sim.playFloorFight(940 + i, 4, 'smart', { samples: 1, depth: 2, width: 3, relics: ['deep_recon', 'scout_report', 'last_dispatch', 'turned_eye'] });
+    const r = Sim.playFloorFight(940 + i, 4, 'smart', { samples: 1, depth: 2, width: 3, relics: ['prodding_rod', 'scout_report', 'turned_eye'] });
     fights++;
     assert.equal(r.illegal, 0);
     survey += (r.actions && r.actions.survey) || 0;
@@ -566,11 +572,11 @@ test('the bot uses them: picks at placement, surveys, sends the Missing Courier�
 
 test('the grief masters’ box names the reveal power-ups you hold that feed them', () => {
   for (const boss of ['mourner', 'mare']) {
-    const lines = C.twistRules(C.BOSSES[boss], [], 60, {}, null, ['last_dispatch', 'turned_eye']);
-    assert.ok(lines.some(l => /Missing Courier’s Dispatch and a turned Eye’s sight cost you sanity, so each use teaches it one of your pieces/.test(l)), boss);
-    assert.ok(!C.twistRules(C.BOSSES[boss], [], 60, {}, null, []).some(l => /Missing Courier’s Dispatch/.test(l)));
+    const lines = C.twistRules(C.BOSSES[boss], [], 60, {}, null, ['scout_report', 'turned_eye']);
+    assert.ok(lines.some(l => /^A fallen runner’s dispatch and a turned Eye’s sight cost you sanity, so each use teaches it one of your pieces/.test(l)), boss);
+    assert.ok(!C.twistRules(C.BOSSES[boss], [], 60, {}, null, []).some(l => /dispatch/.test(l)));
   }
-  assert.ok(!C.twistRules(C.BOSSES.vigil, [], 60, {}, null, ['last_dispatch']).some(l => /Missing Courier’s Dispatch/.test(l)), 'only a master that feels grief');
+  assert.ok(!C.twistRules(C.BOSSES.vigil, [], 60, {}, null, ['scout_report']).some(l => /dispatch/.test(l)), 'only a master that feels grief');
 });
 
 test('the bot sends the Missing Courier’s Dispatch’s word, but not to a master that feels grief, and switches the Masonry Lens on', () => {

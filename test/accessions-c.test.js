@@ -47,7 +47,8 @@ const fired = (ev, rule) => ((ev && ev.fired) || []).filter(e => e.rule === rule
 const ICONS = (() => { const root = { FD: {} }; new Function('self', require('fs').readFileSync(require('path').join(__dirname, '../js/art-icons.js'), 'utf8').replace(/\}\)\(typeof self[^)]*\);\s*$/, '})(self);'))(root); return root.FD.SpriteData; })();
 
 const RITES_C = ['thinnedVeil', 'vigilsFrost', 'climbersRope', 'spentDream', 'headlessHost'];
-const RELICS_C = ['lodgers_rentbook', 'unpickers_needle', 'mares_bridle', 'twice_told_tale', 'annotated_floorplan', 'garrison_diary'];
+// The relics of batch C that stay after the relic audit (docs/RELIC_AUDIT.md): the Rent-Book and the Diary were retired.
+const RELICS_C = ['unpickers_needle', 'mares_bridle', 'twice_told_tale', 'annotated_floorplan'];
 
 /* ---------- The cards ---------- */
 
@@ -356,26 +357,4 @@ test('the Annotated Floor-Plan: on a new floor, a room of its first two rows cha
   assert.ok(got);
   assert.equal(Run.nodeById(run, id).kind, was === 'elite' ? 'fight' : 'elite');
   assert.ok(!Run.planRooms(run).includes(id), 'a room changes once');
-});
-
-test('the Garrison Diary: an elite won leaves a lesson, one of two abilities for a soldier', () => {
-  const run = Run.newRun({ seed: 7, start: 'grandarmy', unlocks: 'all' });
-  run.relics.push('garrison_diary');
-  run.newFloor = false;
-  const node = Run.availableNodes(run).map(id => Run.nodeById(run, id))[0];
-  node.kind = 'elite';
-  Run.enterNode(run, node.id);
-  Run.lockLineup(run);
-  Run.beginFight(run);
-  const g = run.fight.game;
-  g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
-  Run.endFight(run);
-  const b = Run.boonsOf(run).findIndex(x => x.kind === 'lesson');
-  assert.ok(b >= 0, 'a lesson waits');
-  const ch = Run.boonChoices(run, b);
-  assert.ok(ch.draft.length >= 1 && ch.draft.length <= 2);
-  const u = run.army.find(x => x.uid === ch.uid), had = u.quirks.length;
-  assert.ok(Run.claimBoon(run, b, { id: ch.draft[0] }));
-  assert.equal(u.quirks.length, had + 1);
-  assert.ok(u.quirks.includes(ch.draft[0]));
 });

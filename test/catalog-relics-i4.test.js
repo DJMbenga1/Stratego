@@ -9,7 +9,8 @@ const { Engine, hand, mine, fired } = require('./helpers/catalog.js');
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-const BATCH = ['salt_altar', 'black_estuary', 'drowned_rosary', 'gospel_returned', 'flesh_of_many', 'drowned_kingdom'];
+// The Inked Tide Chart merged into the Drowned Rosary; the Salt-Stained Altar and the Many-Named Anatomy Chart were retired (the relic audit, part 5b).
+const BATCH = ['drowned_rosary', 'gospel_returned', 'drowned_kingdom'];
 const byId = (s, id) => s.pieces.find(p => p.id === id);
 const again = s => { s.turn = 'player'; s.extra.player = null; s.movedThisTurn.player = []; };
 const act = (s, id, t) => { again(s); return Engine.useAction(s, 'player', id, t); };
@@ -117,7 +118,8 @@ test('The Salt-Stained Altar: the next rite read costs half, rounded down, and t
 // A flood of yours at (2,2): the horror at (1,2) steps into it and drowns.
 const DROWN = () => [['major', 4, 2], ['sapper', 4, 0], ['banner', 5, 5]];
 const DROWN_FOES = () => [['colonel', 1, 2], ['colonel', 1, 3], ['banner', 0, 0]];
-test('The Inked Tide Chart: the first horror drowned in your flood gives back a spent use of Raise, or owes it to the next one spent', () => {
+// The Inked Tide Chart merged into the Drowned Rosary, its rule with no count of the fight (the relic audit, part 5b).
+test('The Drowned Rosary’s drowning (the Inked Tide Chart’s rule): every horror drowned in your flood gives back a spent use of Raise, or owes it to the next one spent', () => {
   const s = hand(DROWN(), DROWN_FOES(), { player: { blackEstuary: 1, raise: 2 } });
   s.uses.player.raise = 1;
   flood(s, 2, 2);
@@ -125,11 +127,13 @@ test('The Inked Tide Chart: the first horror drowned in your flood gives back a 
   assert.equal(byId(s, 'e0').alive, false);
   assert.deepEqual(fired(ev, 'blackEstuary').map(e => e.data.kind), ['given']);
   assert.equal(s.uses.player.raise, 2);
-  // One copy: a second drowned horror gives nothing.
+  // No count of the fight: a second drowned horror gives a use back too.
   flood(s, 2, 3);
   s.uses.player.raise = 1;
-  assert.equal(fired(theirs(s, 'e1', 2, 3), 'blackEstuary').length, 0);
-  assert.equal(s.uses.player.raise, 1);
+  const ev1 = theirs(s, 'e1', 2, 3);
+  assert.equal(byId(s, 'e1').alive, false);
+  assert.deepEqual(fired(ev1, 'blackEstuary').map(e => e.data.kind), ['given']);
+  assert.equal(s.uses.player.raise, 2);
   // None spent: owed, and given back as the next Raise is used.
   const t = hand(DROWN(), DROWN_FOES(), { player: { blackEstuary: 1, raise: 1 } });
   flood(t, 2, 2);

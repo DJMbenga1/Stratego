@@ -62,8 +62,8 @@ test('Engine.trade: a feint leaves the other side exactly what a trade leaves it
     // One of the two, or both, is a 7 (the partner may have been one too, as far as the horrors know).
     assert.deepEqual(s.zones.enemy, [{ ids: ['p0', 'p1'], type: 'warlord', n: 1, why: 'counterintel', atLeast: true }]);
     assert.equal(s.turn, 'player', 'free of the turn');
-    assert.equal(s.uses.player.counterintel, 0, 'once a fight');
-    assert.equal(Engine.canAction(s, 'player', 'trade'), false);
+    assert.equal(s.uses.player.counterintel, 1, 'twice a fight: one use left');
+    assert.equal(Engine.canAction(s, 'player', 'trade'), false, 'no revealed piece of yours left to hide');
   }
 });
 
@@ -204,7 +204,7 @@ test('The Informer’s Letters in a run: the trade is tallied for the end card, 
   Run.enterNode(run, id); Run.lockLineup(run);
   Run.beginFight(run);
   const g = run.fight.game;
-  assert.equal(g.uses.player.counterintel, 1);
+  assert.equal(g.uses.player.counterintel, 2, 'twice a fight');
   const a = g.pieces.find(p => p.owner === 'player' && p.alive && INFO[p.type].mover &&
     Engine.DIRS.some(([dr, dc]) => { const q = Engine.pieceAt(g, p.r + dr, p.c + dc); return q && q.owner === 'player' && INFO[q.type].mover && !q.mask; }));
   assert.ok(a);
@@ -219,7 +219,7 @@ test('The Informer’s Letters in a run: the trade is tallied for the end card, 
   assert.match(R.howto, /^The Informer’s Letters \(I\)/);
   assert.ok(R.works && R.against && C.RULE_TIPS.counterintel);
   const RI = C.rulesInForce({ g, startId: 'grandarmy', relics: run.relics, act: 1 });
-  assert.ok(RI.yours.some(x => x.name === 'The Informer’s Letters' && /\(0 left\)/.test(x.text)), 'the Rules in force card counts it');
+  assert.ok(RI.yours.some(x => x.name === 'The Informer’s Letters' && /\(1 left\)/.test(x.text)), 'the Rules in force card counts it');
 });
 
 /* ---------- The Wreckers’ False Light ---------- */

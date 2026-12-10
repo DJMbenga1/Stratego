@@ -407,10 +407,11 @@ test('rare Unknown rooms are gated independently and cannot repeat or enter the 
 });
 
 test('rare offers show their prices, charge once and award the advertised existing relic or tactic', () => {
-  // Cross-Reference (red_catalogue) became a tactic in phase 4 (docs/ENGINE_REWORK.md section 4).
+  // Cross-Reference (red_catalogue) became a tactic in phase 4 (docs/ENGINE_REWORK.md section 4); the Mess Wager Book
+  // (officers_wager) merged into Crane’s Duelist’s Purse in the relic audit's part 5b, so the Ledger gives the Purse.
   for (const [event, relic, silver, sanity] of [
     ['unclaimedDispatch', 'red_catalogue', 35, 8],
-    ['commissionLedger', 'officers_wager', 50, 6],
+    ['commissionLedger', 'duelists_purse', 50, 6],
   ]) {
     const run = Run.newRun({ seed: 5, start: 'kennel' });
     run.act = 4; run.screen = 'event'; run.pending = { id: event, outcome: null };

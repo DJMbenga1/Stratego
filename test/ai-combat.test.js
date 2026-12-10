@@ -320,9 +320,12 @@ test('End turn in whole fights: chosen only when nothing scores above standing s
       if (Engine.coordActs(v, 'enemy').length === 1 && !(v.extra.enemy && v.extra.enemy.armed)) {
         mids++;
         const a = AI.chooseAction(v, { rng: Engine.makeRng(ply), traded: [], profile, expPlan: g.aiPlan });
-        const top = best(AI.scoreMoves(v, { noise: false, profile, plan: g.aiPlan }));
-        if (a && a.id === 'endTurn') { ends++; assert.ok(top <= 0, 'ended with a move worth ' + top); }
-        if (top <= 0 && !a) assert.fail('nothing better than standing still, and the turn was not ended');
+        const sc = AI.scoreMoves(v, { noise: false, profile, plan: g.aiPlan }), top = best(sc);
+        // The pursuit (js/ai.js, nothingBetter): while hunting, never while a move of the hunter's or escort's still
+        // closes in. (The relic audit's part 5b changed these fights' relics, and the Order's seed 21 now meets a hunt.)
+        const hunting = !!(sc.hunt && sc.hunt.closes);
+        if (a && a.id === 'endTurn') { ends++; assert.ok(top <= 0 && !hunting, 'ended with a move worth ' + top + (hunting ? ', hunting' : '')); }
+        if (top <= 0 && !hunting && !a) assert.fail('nothing better than standing still, and the turn was not ended');
       }
       if (!Run.enemyMove(run)) break;
     }

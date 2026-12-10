@@ -50,10 +50,6 @@ test('Letter: enemy withdrawal yields a truthful comparison without exposing ide
   const s=hand([['warlord',4,3],['banner',6,0],['major',5,1]],[['seer',3,3,{withdraws:1,withdrawFrom:['withdraw']}],['captain',3,4],['banner',0,0]],{unpostedLetter:1},'enemy');
   const ev=mv(s,'e0',4,3);assert.ok(ev.fired.some(x=>x.rule==='unpostedLetter'));assert.ok(s.facts.player.e1.includes('runner'));assert.equal(p(s,'e1').revealed,false);
 });
-test('Clerk: identified assassination unlocks training on victory; exact cost and one use',()=>{
-  const r=setup(['clerks_carbon']);const g=hand([['assassin',4,3,{unit:r.army.find(x=>x.type==='assassin')?.uid||r.army[0].uid}],['banner',6,0],['major',5,5]],[['warlord',3,3,{revealed:true,seen:'start'}],['banner',0,0],['runner',1,4]],{});
-  r.fight.game=g;r.sanity=25;R.playerMove(r,move(g,'p0',3,3));assert.equal(r.fight.clerkClaims,1);assert.ok(!r.catalogOwed?.clerk);g.phase='over';g.winner='player';g.reason='capture';R.endFight(r);assert.equal(r.catalogOwed.clerk,1);R.chooseReward(r,null);assert.ok(r.pending.clerkTraining);r.silver=100;assert.ok(R.chooseReward(r,0,0));assert.equal(r.silver,77);assert.equal(r.catalogOwed.clerk,0);assert.equal(r.screen,'map');
-});
 test('Rare encounters never repeat and ordinary events stay available',()=>{
   const r=R.newRun({seed:5,start:'kennel'});r.act=4;r.seenEvents=['unclaimedDispatch'];assert.ok(R.eventPool(r).length);assert.ok(R.eventPool(r).every(e=>!e.rare));assert.equal(C.EVENTS.filter(e=>e.rare).length,2);
 });

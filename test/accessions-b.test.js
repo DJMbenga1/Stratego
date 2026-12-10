@@ -37,10 +37,8 @@ const byId = (s, id) => Engine.byId(s, id);
 const go = (s, id, r, c) => Engine.applyMove(s, { pieceId: id, r, c });
 const ICONS = (() => { const root = { FD: {} }; new Function('self', require('fs').readFileSync(require('path').join(__dirname, '../js/art-icons.js'), 'utf8').replace(/\}\)\(typeof self[^)]*\);\s*$/, '})(self);'))(root); return root.FD.SpriteData; })();
 
-const RELICS_B = ['curators_shelfmark', 'watchmans_lamp', 'restorers_thread', 'followers_glass', 'mothmothers_wick', 'mourning_ring',
-  'trespass_warrant', 'broken_colours', 'stack_key', 'copyists_gloves', 'sealed_muster_roll', 'sounding_cane', 'warded_tome',
-  'gallantry_medal', 'parley_flag', 'quartermasters_chit', 'bell_rope', 'gamblers_rosary', 'burial_club_card',
-  'hearth_stone', 'plumb_line', 'hand_of_glory'];
+// The relics of batch B that stay after the relic audit (docs/RELIC_AUDIT.md); the rest were retired or merged.
+const RELICS_B = ['restorers_thread', 'mothmothers_wick', 'sounding_cane', 'gallantry_medal', 'hand_of_glory'];
 
 /* ---------- The cards ---------- */
 
@@ -65,14 +63,12 @@ test('batch B: every card is printed, sealed in the register, drawn with its ico
   assert.equal(C.ACCESSIONS.reapers_ledger.family, 'tactic');
   for (const id of ['grammarWaking', 'bookExchanges']) assert.ok(C.LORE[id] && ICONS[C.LORE[id].icon] && C.LORE[id].stack.line(2) && C.LORE[id].unlock === id, id);
   assert.ok(ICONS[C.BARGAINS.boundThing.icon] && C.BARGAINS.boundThing.unlock === 'hand_of_glory');
-  // A once-a-fight action prints it.
-  for (const id of ['curators_shelfmark', 'watchmans_lamp', 'followers_glass', 'parley_flag', 'stack_key']) assert.match(C.RELICS[id].text, /^Once a fight/, id);
 });
 
 test('batch B: a sealed card is never dealt; an open one may be; the cursed Hand never by a draw', () => {
   const sealed = Run.newRun({ seed: 11, start: 'grandarmy' });
   const open = Run.newRun({ seed: 11, start: 'grandarmy', unlocks: 'all' });
-  open.act = 3;   // the Mourning Ring is dealt from Floor II
+  open.act = 3;
   for (const id of RELICS_B) assert.equal(Run.relicPool(sealed).includes(id), false, id + ' sealed');
   for (const id of RELICS_B.filter(x => x !== 'hand_of_glory')) assert.ok(Run.relicPool(open).includes(id), id + ' open');
   assert.equal(Run.relicPool(open).includes('hand_of_glory'), false, 'the Hand is never dealt');
@@ -204,21 +200,6 @@ test('the Book of Exchanges: one of yours shown keeps a Swap, once a fight a cop
 
 /* ---------- The rules of a fight ---------- */
 
-test('the Broken Colours: their army breaks one fall sooner, a copy each; the Copyist’s Gloves keep the reader hidden', () => {
-  const lines = (k) => {
-    const s = setup([['major', 5, 0], ['runner', 5, 1], ['sapper', 5, 2], ['banner', 5, 5]],
-      [['runner', 0, 0], ['runner', 0, 1], ['runner', 0, 2], ['runner', 0, 3], ['runner', 1, 0], ['runner', 1, 2], ['banner', 0, 5]],
-      { player: { brokenColours: k } }, { rout: 1 });
-    s.phase = 'deploy';
-    Engine.startBattle(s);
-    const e = (s.memo.rout || (s.memo.enemy && s.memo.enemy.rout)) || null;
-    return e;
-  };
-  // The rout's lines are kept in the fight's state; compare with and without.
-  assert.notDeepEqual(JSON.stringify(lines(1)), JSON.stringify(lines(0)));
-  assert.ok(C.RELICS.copyists_gloves.mods.copyistsGloves);
-});
-
 test('the Hand of Glory: your pieces are shown only by a clash or by your own act', () => {
   const s = setup([['captain', 4, 2], ['banner', 5, 5]], [['major', 0, 2], ['banner', 0, 5]], { player: { handOfGlory: 1 } });
   const p = byId(s, 'p0');
@@ -252,68 +233,6 @@ function won(run) {
   g.phase = 'over'; g.winner = 'player'; g.reason = 'banner';
   return Run.endFight(run);
 }
-
-test('the Trespass Warrant: a fight dealt no objective holds the Breach', () => {
-  let seen = 0;
-  for (let seed = 1; seed < 30 && !seen; seed++) {
-    const plain = begun({ seed });
-    if (plain.fight.objective) continue;
-    const held = begun({ seed, relics: ['trespass_warrant'] });
-    assert.equal(held.fight.objective, 'breach', 'seed ' + seed);
-    assert.ok(held.fight.game.mods.player.breach || held.fight.game.mods.enemy.breach || Run.combatOf(held, held.fight).breach);
-    seen++;
-  }
-  assert.ok(seen, 'a fight with no objective was found');
-});
-
-test('the Sealed Muster-Roll pays for the unseen; the Hearth-Stone gives back what the house took', () => {
-  const a = begun({ seed: 3 }), b = begun({ seed: 3, relics: ['sealed_muster_roll'] });
-  const sa = won(a), sb = won(b);
-  assert.ok(sb.muster > 0, JSON.stringify(sb.muster));
-  assert.equal(sb.silver - sa.silver, sb.muster);
-  const h = begun({ seed: 3, relics: ['hearth_stone'] });
-  h.fight.houseTook = 9;
-  const sh = won(h);
-  assert.equal(sh.hearth, 4);
-  const h2 = begun({ seed: 3, relics: ['hearth_stone', 'hearth_stone'] });
-  h2.fight.houseTook = 9;
-  assert.equal(won(h2).hearth, 9);
-});
-
-test('the Plumb-Line: begun Steady, the first fall costs no sanity', () => {
-  const steady = begun({ seed: 5, relics: ['plumb_line'], sanity: [20, 40] });
-  assert.equal(steady.fight.plumb, 1);
-  const lucid = begun({ seed: 5, relics: ['plumb_line'], sanity: [39, 40] });
-  assert.ok(!lucid.fight.plumb);
-});
-
-test('the Mourning Ring: a heavy loss in a fight shows a hidden horror as the next move closes', () => {
-  const run = begun({ seed: 9, relics: ['mourning_ring'], sanity: [30, 40] });
-  const g = run.fight.game;
-  const hidden = () => g.pieces.filter(p => p.owner === 'enemy' && p.alive && !p.revealed).length;
-  const hidden0 = hidden();
-  Run.sanity(run, -3, 'spend', 'test');
-  assert.ok(!run.fight.griefOwed, 'a loss under 4 owes nothing');
-  Run.sanity(run, -5, 'spend', 'test');
-  assert.equal(run.fight.griefOwed, 1);
-  const move = Engine.legalMoves(g, 'player').find(m => !m.attack && !m.pass);
-  const ev = Run.playerMove(run, move);
-  assert.ok((ev.fired || []).some(e => e.rule === 'mourningRing'), JSON.stringify((ev.fired || []).map(e => e.rule)));
-  assert.equal(hidden(), hidden0 - 1);
-  assert.equal(run.fight.griefOwed, 0);
-});
-
-test('the Quartermaster’s Chit shows one more card; the Bell-Rope lifts a Haunt on each new floor', () => {
-  const run = Run.newRun({ seed: 4, start: 'grandarmy', unlocks: 'all' });
-  const qm = run.map.rows.flat().find(n => n.kind !== 'boss');
-  qm.kind = 'quartermaster';
-  const plain = JSON.parse(JSON.stringify(run));
-  Run.enterNode(plain, qm.id);
-  run.relics.push('quartermasters_chit');
-  Run.enterNode(run, qm.id);
-  assert.equal(run.pending.options.length, plain.pending.options.length + 1);
-  assert.ok(C.RELICS.bell_rope.run.bellRope);
-});
 
 test('the Hand of Glory’s bargain: +8 sanity and the cursed relic, once; a night’s rest restores half', () => {
   const run = Run.newRun({ seed: 6, start: 'burglars', unlocks: 'all' });

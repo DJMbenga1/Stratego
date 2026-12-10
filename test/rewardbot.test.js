@@ -45,9 +45,11 @@ test('a relic is worth more beside what its Works with line names, and less besi
   dig.relics = []; ga.relics = [];
   assert.ok(Players.relicWorth('iron_resolve', ga) < Players.relicWorth('iron_resolve', dig) - 1);
   assert.ok(Players.relicWorth('iron_resolve', Object.assign({}, dig, { relics: ['pincer'] })) < Players.relicWorth('iron_resolve', dig) - 1);
-  // Captured Orders works with the Last Telegram (and shares its intel tag): a point more beside it.
+  // Captured Orders works with the Silver Dagger (half a point), and shares its intel tag with the Gamekeeper’s Tripwire
+  // (half a point): a point more beside both. (The Last Telegram, which was both, merged into it in the audit's part 5b.)
   const co = Players.relicWorth('captured_orders', dig);
-  assert.equal(Players.relicWorth('captured_orders', Object.assign({}, dig, { relics: ['transmission'] })), co + 1);
+  assert.equal(Players.relicWorth('captured_orders', Object.assign({}, dig, { relics: ['silver_dagger'] })), co + 0.5);
+  assert.equal(Players.relicWorth('captured_orders', Object.assign({}, dig, { relics: ['silver_dagger', 'tripwire'] })), co + 1);
   // Links count what you have: an expedition, an ability on a piece, a kind only when you field two of it.
   assert.equal(Players.linkHeld(dig, 'p:dig'), 1);
   assert.equal(Players.linkHeld(dig, 'p:kennel'), 0);
@@ -151,13 +153,13 @@ test('the bot takes a legendary when one is dealt, and passes a weaker Standing 
     const run = fresh(11, 'dig', 3);
     while (run.army.length < Run.fieldCap(run)) Run.addUnit(run, 'major');
     run.screen = 'reward';
-    run.pending = { boss: true, options: [{ kind: 'relic', id: 'telescope', lane: 'relic' }, { kind: 'unit', type: 'runner', quirks: [], lane: 'recruit' }, { kind: 'relic', id: 's_leg', lane: 'relic' }] };
+    run.pending = { boss: true, options: [{ kind: 'relic', id: 'lantern', lane: 'relic' }, { kind: 'unit', type: 'runner', quirks: [], lane: 'recruit' }, { kind: 'relic', id: 's_leg', lane: 'relic' }] };
     assert.equal(bot().choices.reward(run, () => 0.5, {}), 2);
     const ord = fresh(12, 'dig', 3);
     Run.addUnit(ord, 'seer');
     ord.relics = ord.relics.concat(['o_a']);
     ord.screen = 'reward';
-    ord.pending = { options: [{ kind: 'relic', id: 'o_b', lane: 'relic' }, { kind: 'relic', id: 'telescope', lane: 'relic' }] };
+    ord.pending = { options: [{ kind: 'relic', id: 'o_b', lane: 'relic' }, { kind: 'relic', id: 'lantern', lane: 'relic' }] };
     assert.equal(bot().choices.reward(ord, () => 0.5, {}), 1);
   });
 });

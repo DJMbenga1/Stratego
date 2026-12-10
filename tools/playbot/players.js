@@ -934,21 +934,18 @@ const DOCTRINE_TAGS = {};
 for (const id of Object.keys(C.STARTS)) DOCTRINE_TAGS[id] = C.STARTS[id].tags || [];
 // What a relic's rule reads in the army to fire at all: the kinds it reads. With none, it is dead weight.
 const RELIC_NEEDS = {
-  transmission: ['runner', 'seer'], tripwire: ['mine'], prodding_rod: ['sapper'], soft_shoes: ['assassin', 'martyr'],
+  tripwire: ['mine'], prodding_rod: ['sapper'], soft_shoes: ['assassin', 'martyr'],
   conscription: ['assassin', 'martyr', 'runner', 'seer'], vengeance: ['colonel', 'captain', 'warlord'],
-  grimoire: ['sapper'], telescope: ['seer'], silver_dagger: ['assassin'], dynamite: ['mine'], elder_sign: ['mine'],
-  false_colors: ['mine'], covered_pit: ['mine'],
-  deep_recon: ['sapper'], scout_report: ['runner'], last_dispatch: ['runner'],
-  engineers_kit: ['sapper'], engineers_union: ['sapper'], walking_wards: ['mine'], iron_foundry: ['mine'],
+  silver_dagger: ['assassin'], dynamite: ['mine'], false_colors: ['mine'], scout_report: ['runner'],
+  engineers_kit: ['sapper'], walking_wards: ['mine'], iron_foundry: ['mine'],
   peoples_army: ['runner', 'seer', 'assassin', 'martyr'], officers_commission: ['captain'], cut_and_run: ['assassin', 'martyr'],
-  black_company: ['assassin'], fourth_regiment: ['major'], the_opening: ['sapper'],
-  executioners_contract: ['assassin'], gilded_blade: ['assassin'], anatomical_studies: ['assassin'],
+  fourth_regiment: ['major'], the_opening: ['sapper'], gilded_blade: ['assassin'],
   // The tactics that were the combo relics (docs/COMBOS.md): the ranks each one's prerequisite reads.
   relay_baton: ['runner', 'seer', 'sapper', 'major'], skirmish_drum: ['runner', 'seer', 'assassin', 'martyr'], sabre_knot: ['captain', 'warlord'],
   fencing_glove: ['major', 'colonel'], cutlers_whetstone: ['colonel'], gilded_finial: ['warlord'], snare_flag: ['mine'],
 };
 // How many of RELIC_NEEDS' kinds a rule wants to fire as often as its tags promise, and what each one short costs.
-const RELIC_MIN = { covered_pit: 2, iron_foundry: 3, peoples_army: 3, fourth_regiment: 3 };
+const RELIC_MIN = { iron_foundry: 3, peoples_army: 3, fourth_regiment: 3 };
 const RELIC_SHORT = 1.5;
 // How much of a link (a relic id, 'u:' a kind, 'q:' an ability, 'p:' an expedition) the run holds: a count.
 function linkHeld(run, link) {

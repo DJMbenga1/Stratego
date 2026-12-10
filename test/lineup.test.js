@@ -198,21 +198,22 @@ test('no ability limit: a 6 or a 7 with two abilities is offered armour and gear
 });
 test('the Order Book turns any 3 into a 6, keeping its abilities (no limit holds it back)', () => {
   const run = Run.newRun({ seed: 4, start: 'grandarmy' });
-  run.relics.push('grimoire');
+  run.relics.push('lantern');
   run.army = run.army.filter(u => u.type !== 'sapper');
   const full = Run.addUnit(run, 'sapper'); full.quirks = ['steady', 'slayer', 'sense'];
   run.screen = 'event'; run.pending = { id: 'orderbook', outcome: null };
-  // Stacking: reading it gives another Catalogue, held or not; taking up the calling is its second choice.
+  // Stacking: reading it gives another Bull’s-eye Lantern (the Annotated Catalogue merged into it in the relic audit's
+  // part 5b), held or not; taking up the calling is its second choice.
   assert.equal(Run.eventOptions(run)[0].ok, true);
   assert.equal(Run.eventOptions(run)[1].ok, true, 'a 3 with three abilities may become a 6');
   assert.ok(Run.eventChoose(run, 1));
   assert.equal(full.type, 'captain');
   assert.deepEqual(full.quirks, ['steady', 'slayer', 'sense']);
   const two = Run.newRun({ seed: 4, start: 'grandarmy' });
-  two.relics.push('grimoire');
+  two.relics.push('lantern');
   two.screen = 'event'; two.pending = { id: 'orderbook', outcome: null };
   assert.ok(Run.eventChoose(two, 0));
-  assert.equal(two.relics.filter(id => id === 'grimoire').length, 2, 'a second Catalogue');
+  assert.equal(two.relics.filter(id => id === 'lantern').length, 2, 'a second Lantern');
 });
 test('on an event Dismiss is never open (nothing needs room); the Kennel cannot lose its Terrier first; an event that adds a piece is open with any roster', () => {
   const run = fullRun('kennel', 5);

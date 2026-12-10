@@ -58,9 +58,10 @@ test('a Drowned piece the Hymn sings away falls and stays fallen; it keeps its r
 });
 
 test('The Draft Wheel and Drowned do not stand the same fall up twice, and no false line is reported', () => {
-  // The third fall is a Drowned runner: Drowned raises it, and the Draft Wheel’s rising is kept owed for a later fall.
+  // The second fall (one in Engine.CONSCRIPT_EVERY, two since the relic audit) is a Drowned runner: Drowned raises it,
+  // and the Draft Wheel’s rising is kept owed for a later fall.
   const s = hand([['runner', 4, 3], ['major', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { drowned: true, conscription: 1 } });
-  s.memo.player = Object.assign(s.memo.player || {}, { conscription: { falls: 2 } });
+  s.memo.player = Object.assign(s.memo.player || {}, { conscription: { falls: Engine.CONSCRIPT_EVERY - 1 } });
   B(s, 'p0').quirks = ['drowned'];
   const ev = Engine.applyMove(s, { pieceId: 'p0', r: 3, c: 3 });
   const rules = (ev.fired || []).map(e => e.rule);
@@ -70,7 +71,7 @@ test('The Draft Wheel and Drowned do not stand the same fall up twice, and no fa
   assert.equal(s.memo.player.conscription.owed, 1, 'The Draft Wheel’s rising is still owed');
   // Drowned already spent: The Draft Wheel stands it up, face up, and Drowned reports nothing and spends nothing.
   const t = hand([['runner', 4, 3], ['major', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { drowned: true, conscription: 1 } });
-  t.memo.player = Object.assign(t.memo.player || {}, { conscription: { falls: 2 }, drowned: ['p0'] });
+  t.memo.player = Object.assign(t.memo.player || {}, { conscription: { falls: Engine.CONSCRIPT_EVERY - 1 }, drowned: ['p0'] });
   B(t, 'p0').quirks = ['drowned'];
   const ev2 = Engine.applyMove(t, { pieceId: 'p0', r: 3, c: 3 });
   assert.deepEqual((ev2.fired || []).map(e => e.rule), ['conscription']);
@@ -78,7 +79,7 @@ test('The Draft Wheel and Drowned do not stand the same fall up twice, and no fa
   assert.deepEqual(t.memo.player.drowned, ['p0']);
   // Without Drowned held (the switch off), the Draft Wheel takes the fallen Drowned piece as before.
   const u = hand([['runner', 4, 3], ['major', 7, 0], ['banner', 7, 7]], [['captain', 3, 3], ['runner', 0, 0], ['banner', 0, 7]], { player: { conscription: 1 } });
-  u.memo.player = Object.assign(u.memo.player || {}, { conscription: { falls: 2 } });
+  u.memo.player = Object.assign(u.memo.player || {}, { conscription: { falls: Engine.CONSCRIPT_EVERY - 1 } });
   B(u, 'p0').quirks = ['drowned'];
   const ev3 = Engine.applyMove(u, { pieceId: 'p0', r: 3, c: 3 });
   assert.deepEqual((ev3.fired || []).map(e => e.rule), ['conscription']);
@@ -135,7 +136,7 @@ test('an action button’s hover card shows one card a stacked relic, with its c
   try {
     const run = Run.newRun({ seed: 11, start: 'grandarmy' });
     run.act = 3; run.newFloor = false;
-    for (const id of ['counterintelligence', 'counterintelligence', 'deep_recon', 'deep_recon']) Run.giveRelic(run, id);
+    for (const id of ['counterintelligence', 'counterintelligence', 'engineers_kit', 'engineers_kit']) Run.giveRelic(run, id);
     run.map.rows[0][0].kind = 'fight';
     Run.enterNode(run, run.map.rows[0][0].id);
     Run.lockLineup(run);
@@ -150,7 +151,9 @@ test('an action button’s hover card shows one card a stacked relic, with its c
     await page.waitForSelector('[data-act="start"]', { timeout: 5000 });
     await page.click('[data-act="start"]');
     await page.waitForTimeout(250);
-    for (const [act, name, line] of [['trade', 'The Informer’s Letters x2', 'Twice a fight'], ['survey', 'The Pilot’s Sounding Lead x2', 'Twice a fight']]) {
+    // The Informer’s Letters: twice a fight a copy since the relic audit; the Pilot’s Sounding Lead merged into the
+    // Prodding Rod, so the Engineer’s Kit (with the Engineers’ Union in it) stands in for the second stacked button.
+    for (const [act, name, line] of [['trade', 'The Informer’s Letters x2', '4 times a fight'], ['fortify', 'Engineer’s Kit x2', '2 times a fight, and 2 more for each 3 you field']]) {
       const button = page.locator(`[data-act="${act}"]`);
       if (!(await button.isVisible())) await page.locator('[data-act="fight-actions"]').click();
       await button.hover();

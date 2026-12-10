@@ -23,8 +23,9 @@ test('narrative coverage preserves event choices, masters and six floors', () =>
 test('glossary includes current names, aliases, rites and mutations', () => {
   const words = new Map(C.glossaryEntries());
   assert.ok(words.get('Forward!').includes('move'));
-  assert.equal(words.get('Mercy Ledger'), C.RELICS.mercy_ledger.text);
-  assert.equal(words.get(C.RELICS.mercy_ledger.name), C.RELICS.mercy_ledger.text);
+  // The Mercy Ledger merged into the Book of Cowards (the relic audit's part 5b): its old name reads the Book's text.
+  assert.equal(words.get('Mercy Ledger'), C.RELICS.book_of_cowards.text);
+  assert.equal(words.get(C.RELICS.book_of_cowards.name), C.RELICS.book_of_cowards.text);
   assert.equal(words.get(C.RITES.trueName.name), C.RITES.trueName.text);
   assert.equal(words.get(C.MUTATIONS.gills.name), C.MUTATIONS.gills.text);
   assert.ok([...words.values()].every(x => typeof x === 'string' && x.length > 0));

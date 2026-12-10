@@ -74,9 +74,9 @@ function recordedViews(n, every, combat) {
 }
 
 /* Stress views: positions from fights where the player holds many public rules at once (relics that bend fights). */
-const STRESS_RELICS = [['pincer', 'iron_resolve'], ['soft_shoes', 'forced_march'], ['false_colors', 'shell_game'], ['last_dispatch', 'turned_eye'],
+const STRESS_RELICS = [['pincer', 'iron_resolve'], ['soft_shoes', 'forced_march'], ['false_colors', 'shell_game'], ['scout_report', 'turned_eye'],
   ['vengeance', 'conscription'], ['elastic_defense', 'covered_pit'], ['counterintelligence', 'tripwire'], ['salt_circle', 'engineers_kit', 'walking_wards'],
-  ['pincer', 'pincer', 'twin_glass', 'lantern'], ['prodding_rod', 'deep_recon', 'scout_report']];
+  ['pincer', 'pincer', 'twin_glass', 'lantern'], ['prodding_rod', 'scout_report']];
 function stressViews(n, combat) {
   const out = [];
   const ids = new Set(Object.keys(C.RELICS || {}));

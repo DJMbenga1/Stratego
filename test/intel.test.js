@@ -251,7 +251,8 @@ test('every comparison sentence exists for both observers, for every party, and 
 });
 
 test('the relic records: rule, icon, tags, works and against, How to play line, and the bot values them', () => {
-  const ids = { transmission: 'transmission', tripwire: 'tripwire', captured_orders: 'capturedOrders' };
+  // The Last Telegram merged into Captured Orders in the relic audit (docs/RELIC_AUDIT.md).
+  const ids = { tripwire: 'tripwire', captured_orders: 'capturedOrders' };
   const art = require('fs').readFileSync(require('path').join(__dirname, '../js/art-wrenhaven.js'), 'utf8');
   for (const [id, rule] of Object.entries(ids)) {
     const r = C.RELICS[id];
@@ -288,18 +289,19 @@ test('the relic pool keeps a relic back for its floor or its expedition', () => 
 
 test('a run holding the relics carries their rules into its fights, with no count of uses', () => {
   const run = Run.newRun({ seed: 21, start: 'grandarmy' });
-  for (const id of ['transmission', 'tripwire', 'captured_orders']) Run.giveRelic(run, id);
+  for (const id of ['tripwire', 'captured_orders']) Run.giveRelic(run, id);
   const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind)) || Run.availableNodes(run)[0];
   Run.enterNode(run, id); Run.lockLineup(run);
   if (!run.fight) return;   // the first row held no fight on this seed
   Run.beginFight(run);
   const g = run.fight.game;
-  assert.equal(g.mods.player.transmission, 1);   // one copy held (stacking)
-  assert.deepEqual([g.uses.player.transmission, g.uses.player.tripwire, g.uses.player.capturedOrders], [undefined, undefined, undefined]);
+  assert.equal(g.mods.player.tripwire, 1);   // one copy held (stacking)
+  assert.equal(g.mods.player.capturedOrders, 1);
+  assert.deepEqual([g.uses.player.tripwire, g.uses.player.capturedOrders], [undefined, undefined]);
   assert.equal(Engine.usesLeft(Engine.viewFor(g, 'enemy'), 'player', 'tripwire'), Infinity, 'held, with no count');
   const R = C.rulesInForce({ g, startId: run.startId, relics: run.relics, act: run.act });
   const names = R.yours.map(x => x.name);
-  for (const n of ['Formation', 'Veterans', 'The Last Telegram', 'The Gamekeeper’s Tripwire', 'Captured Orders']) assert.ok(names.includes(n), n);
+  for (const n of ['Formation', 'Veterans', 'The Gamekeeper’s Tripwire', 'Captured Orders']) assert.ok(names.includes(n), n);
   assert.doesNotMatch(R.yours.find(x => x.name === 'The Gamekeeper’s Tripwire').text, /left\)|a fight/);
   assert.ok(R.theirs.some(x => x.name === 'The floor'));
 });
@@ -425,11 +427,11 @@ test('the bot values what a rule taught: a position with more comparisons on hid
   assert.ok(Players.evaluate(s, {}) > before);
 });
 
-test('a forced-hold fight with the three relics plays out with the smart bot (no illegal move, firings recorded)', () => {
+test('a forced-hold fight with the two relics plays out with the smart bot (no illegal move, firings recorded)', () => {
   const Sim = require('../tools/playbot/sim.js');
   for (let i = 0; i < 2; i++) {
-    const t = Sim.playFloorFight(300 + i, 3, 'smart', { samples: 1, depth: 2, width: 3, relics: ['transmission', 'tripwire', 'captured_orders'] });
+    const t = Sim.playFloorFight(300 + i, 3, 'smart', { samples: 1, depth: 2, width: 3, relics: ['tripwire', 'captured_orders'] });
     assert.ok(typeof t.won === 'boolean');
-    for (const id of ['transmission', 'tripwire', 'capturedOrders']) assert.ok(t.held.includes(id + '|player'), id + ' held');
+    for (const id of ['tripwire', 'capturedOrders']) assert.ok(t.held.includes(id + '|player'), id + ' held');
   }
 });

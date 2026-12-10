@@ -6482,9 +6482,9 @@
     if (free) return ['It draws back from every attack it would lose this fight (a trade still trades).'
       + (n ? ` Its own draw-back is kept for a trade: ${n === 1 ? 'one' : n} this fight.` : '')];
     if (m.lanternBack) {
-      const spent = g.memo && g.memo.player && g.memo.player.lanternBack;
+      const lb = g.memo && g.memo.player && g.memo.player.lanternBack, spent = ((lb && lb.used) || 0) >= Engine.lanternFree(m);
       return [(n ? `It can draw back from ${more} that ${go} wrong this fight, free; after that, the` : 'The')
-        + ` Lantern draws it back from any attack it would lose (a trade still trades)${spent ? `: the free draw-back is spent, so the next costs ${C.LANTERN_SANITY} sanity` : ''}.`];
+        + ` Lantern draws it back from any attack it would lose (a trade still trades)${spent ? `: the free draw-backs are spent, so the next costs ${C.LANTERN_SANITY} sanity` : ''}.`];
     }
     if (n) return [`It can draw back from ${more} that ${go} wrong this fight.`];
     return g && g.phase === 'battle' && Engine.drawsBack(g, p) ? ['It can draw back from an attack that goes wrong this fight.'] : [];
@@ -6504,7 +6504,7 @@
     // Live charges are shown separately from the named draw-back rule.
     if (p.withdraws > 0) facts.push(`Draw-backs remaining: ${p.withdraws}.`);
     const m = g.mods.player;
-    if (m.lanternBack) facts.push(g.memo?.player?.lanternBack ? 'Lantern: next draw-back costs sanity.' : 'Lantern: first draw-back free.');
+    if (m.lanternBack) { const left = Engine.lanternFree(m) - ((g.memo?.player?.lanternBack?.used) || 0); facts.push(left > 0 ? `Lantern: ${left === 1 ? 'one free draw-back' : left + ' free draw-backs'} left.` : 'Lantern: next draw-back costs sanity.'); }
     if (p.moveOnce && p.type === 'mine' && !Engine.trapsWalk(g.mods.player)) facts.push(`Trap moves remaining: ${p.moveOnce}.`);
     // Abilities lent for this fight (batch H: the Misfits’ Tintype, the Speaker’s Gavel, the Barracks Door).
     const lent = g.memo && g.memo.player && g.memo.player.lent && g.memo.player.lent[p.id];
@@ -7357,7 +7357,7 @@
     } else if (modal.kind === 'sanity') {
       const costs = TYPES.filter(t => C.revealCost(t, run.act) > 0).map(t => `${esc(E(t))} ${C.revealCost(t, run.act)}`);
       body = `<h2>Sanity and silver</h2>
-        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go (once a fight for each horror: hidden and seen again, it costs nothing more). On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${Run.startOf(run).run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('last_dispatch') >= 0 ? ` The Missing Courier’s Dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 || Run.effCount(run, 'psalm') >= 2 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
+        <p><b>Sanity ${run.sanity} of ${run.maxSanity}.</b> Seeing a horror for what it is costs sanity, more the deeper you go (once a fight for each horror: hidden and seen again, it costs nothing more). On this floor: ${costs.length ? costs.join(', ') : 'nothing yet'}. The Eye in the Wall costs ${C.SANITY.eye} each time it sees one of your pieces.${Run.startOf(run).run.raise ? ' The Order spends it to raise the fallen.' : ''}${run.relics.indexOf('scout_report') >= 0 ? ` The Runner’s Field Notes' dispatch costs ${C.SANITY.dispatch} for each horror it shows.` : ''}${run.relics.indexOf('turned_eye') >= 0 ? ` A turned Eye costs ${C.SANITY.turnedEye} for each horror it sees.` : ''}</p>
         <p><b>Steel</b> (E, once a fight) costs ${Run.steelCost(run)} on this floor: this turn’s attack, if it would lose, draws back instead.${run.relics.indexOf('lantern') >= 0 ? ' While you carry the Bull’s-eye Lantern you do not need it: the Lantern draws back every losing attack for less.' : ''}</p>
         <p>Each piece of yours that falls costs its toll, more once a quarter of your field has fallen; a careful win gives some back (How to play, Sanity). After a master the limit rises by ${C.SANITY.maxSteady}, or ${C.SANITY.maxPerFloor} after a rout${C.SANITY.stairRestore ? `; from Floor ${ROMAN[C.SANITY.stairRestore - 1]} down, the stair restores as much` : ''}. Rest sites, the trader’s inn (${Run.servicePrice(run, 'rest')} silver tonight), a fallen master, some relics and some events restore it. Below ${Math.ceil(run.maxSanity * C.SANITY.shaken)} (a quarter of the limit) you are Shaken: one of your pieces starts each fight revealed. At zero you are Broken: ${C.SANITY.brokenShown} start revealed, each loss reveals one more, and Steel and your pencil marks are gone until you recover. Sanity never ends a descent; a lost fight does.</p>
         <p><b>Silver ${run.silver}.</b> Won fights and ambushes pay it; the trader takes it.</p>`;

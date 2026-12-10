@@ -9,14 +9,14 @@ const { Engine, hand, go, fired, fireOn } = require('./helpers/catalog.js');
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
+// The relic audit, part 5b: the Bell Tower’s Fee Box, Twin Graves and both its branches were retired; Crane’s two Purses
+// merged into the Duelist’s Purse, which is no base any more; the Mercy Ledger and the Tripwire have no branches either.
 const E2 = {
-  toll_of_returning: ['funeral_bell', 'tollReturning', 'rare'], march_of_dead: ['funeral_bell', 'marchOfDead', 'legendary'],
+  march_of_dead: ['funeral_bell', 'marchOfDead', 'legendary'],
   divided_current: ['broken_spring', 'dividedCurrent', 'rare'], central_furnace: ['broken_spring', 'centralFurnace', 'legendary'],
-  gilded_duel: ['duelists_purse', 'gildedDuel', 'rare'], masters_duel: ['duelists_purse', 'mastersDuel', 'rare'],
-  silent_graves: ['twin_graves', 'silentGraves', 'rare'], open_graves: ['twin_graves', 'openGraves', 'legendary'],
 };
-const E1_BASES = ['mercy_ledger', 'tripwire', 'conscription', 'engineers_kit'];
-const E2_BASES = ['funeral_bell', 'broken_spring', 'duelists_purse', 'twin_graves'];
+const E1_BASES = ['conscription', 'engineers_kit'];
+const E2_BASES = ['funeral_bell', 'broken_spring'];
 const B = (s, id) => Engine.byId(s, id);
 const bank = s => (s.memo.player && s.memo.player.bank) || [];
 const of = (s, src) => bank(s).filter(b => b.src === src);
@@ -57,9 +57,11 @@ test('E2: each branch has its base, its flag in the catalog group, its rarity, a
     assert.ok(C.EVOLUTIONS[base].indexOf(id) >= 0, id + ' listed under its base');
     assert.equal(R.party || null, base === 'broken_spring' ? 'works' : null, id + ': the Spring’s branches are the Works’ alone');
   }
-  // Every base of the catalog's evolutions now has its two branches.
-  for (const base of E1_BASES.concat(E2_BASES)) assert.equal(C.EVOLUTIONS[base].length, 2, base);
+  // Every base of the catalog's evolutions has its two branches, but the Funeral Bell, whose one is the Rope.
+  for (const base of E1_BASES.concat(E2_BASES)) assert.equal(C.EVOLUTIONS[base].length, base === 'funeral_bell' ? 1 : 2, base);
+  assert.deepEqual(C.EVOLUTIONS.funeral_bell, ['march_of_dead']);
   assert.deepEqual(C.EVOLUTIONS.silver_dagger, ['red_fuse', 'black_powder'], 'the Quarrymen’s Dynamite’s branches as they were');
+  assert.deepEqual(Object.keys(C.EVOLUTIONS).sort(), ['broken_spring', 'conscription', 'engineers_kit', 'funeral_bell', 'silver_dagger'], 'the bases there are');
   // The icons are drawn, sixteen square, in the content palette.
   const vm = require('node:vm'), fs = require('node:fs'), root = {};
   vm.runInNewContext(fs.readFileSync(require.resolve('../js/art-icons.js'), 'utf8'), root);
@@ -87,21 +89,22 @@ test('E2: a branch is never dealt by a pool, a trader, the fence or an event, fl
       }
     }
   }
-  const run = descent(['twin_graves', 'open_graves']);
+  const run = descent(['funeral_bell', 'march_of_dead']);
   for (const id of Object.keys(E2)) assert.equal(Run.sellWhy(run, id), 'An evolution stays with the descent.', id);
 });
 
 /* ---------- The offer ---------- */
-test('E2: a held base offers its two branches; the Broken Spring’s only to the Works; flags off, none', () => {
+test('E2: a held base offers its branches; the Broken Spring’s only to the Works; flags off, none', () => {
   for (const base of E2_BASES) {
     const branches = C.EVOLUTIONS[base];
     const start = base === 'broken_spring' ? 'works' : 'grandarmy';
     const got = cards(descent([base], { start })).filter(Boolean);
     assert.ok(got.length > 5, base + ': the card falls due');
     for (const c of got) { assert.equal(c.evolution, true); assert.deepEqual(ids(c), branches, base); }
-    // One flag off: the other branch alone.
+    // One flag off: the other branch alone (a base of one branch, no card).
     const one = descent([base], { start, flags: ['-' + C.RELICS[branches[0]].flag] });
-    assert.ok(cards(one).filter(Boolean).every(c => ids(c).join() === branches[1]), base);
+    if (branches.length > 1) assert.ok(cards(one).filter(Boolean).every(c => ids(c).join() === branches[1]), base);
+    else assert.ok(cards(one).every(c => c === null), base + ': its only branch off');
     // Every flag off (the classic rules): no card for it.
     assert.ok(cards(descent([base], { start, flags: ['classic'] })).every(c => c === null), base + ': flags off');
   }
@@ -111,7 +114,7 @@ test('E2: a held base offers its two branches; the Broken Spring’s only to the
   }
 });
 
-test('E2: with all eight bases held, one is chosen by a hash of the seed, the floor and the room; never the run’s stream', () => {
+test('E2: with all four bases held, one is chosen by a hash of the seed, the floor and the room; never the run’s stream', () => {
   const all = E1_BASES.concat(E2_BASES);
   for (const start of ['works', 'grandarmy']) {
     const run = descent(all, { start });
@@ -120,7 +123,7 @@ test('E2: with all eight bases held, one is chosen by a hash of the seed, the fl
     assert.equal(JSON.stringify(run.rng), rng, 'no draw from the run’s stream');
     // The rooms are the Quarrymen’s Dynamite’s rule as before; the base is the registry's held bases in order, by the hash.
     const open = Object.keys(C.EVOLUTIONS).filter(b => all.indexOf(b) >= 0 && (b !== 'broken_spring' || start === 'works'));
-    assert.equal(open.length, start === 'works' ? 8 : 7);
+    assert.equal(open.length, start === 'works' ? 4 : 3);
     for (let i = 0; i < got.length; i++) {
       const pos = 'boss-' + i;
       const due = Engine.hashOf(run.rngState0, 'Dynamite evolution', run.act, pos) % 3 === 0;
@@ -129,31 +132,31 @@ test('E2: with all eight bases held, one is chosen by a hash of the seed, the fl
       assert.deepEqual(ids(got[i]), C.EVOLUTIONS[base], pos);
     }
     const seen = new Set(got.filter(Boolean).map(c => C.RELICS[c.choices[0].id].evolution));
-    assert.ok(seen.size >= 5, 'the base varies with the room: ' + [...seen].join(', '));
+    assert.equal(seen.size, open.length, 'the base varies with the room: ' + [...seen].join(', '));
     assert.deepEqual(cards(descent(all, { start }), 120).map(ids), got.map(ids), 'the same seed, the same cards');
   }
 });
 
 test('E2: a branch taken closes its base; the card survives a save and a load', () => {
-  const run = descent(['twin_graves', 'duelists_purse']);
+  const run = descent(['broken_spring', 'funeral_bell'], { start: 'works' });
   let card = null;
   for (let i = 0; i < 60 && !card; i++) {
     run.pos = 'boss-' + i;
     const c = Run.evolutionCard(run, false);
-    if (c && C.RELICS[c.choices[0].id].evolution === 'twin_graves') card = c;
+    if (c && C.RELICS[c.choices[0].id].evolution === 'broken_spring') card = c;
   }
-  assert.ok(card, 'a Twin Graves card');
+  assert.ok(card, 'a Broken Spring card');
   run.screen = 'reward';
   run.pending = { mixedReward: true, options: [card] };
   const loaded = Run.sanitize(JSON.parse(JSON.stringify(run)));
-  assert.deepEqual(ids(loaded.pending.options[0]), ['silent_graves', 'open_graves']);
+  assert.deepEqual(ids(loaded.pending.options[0]), ['divided_current', 'central_furnace']);
   assert.ok(Run.chooseReward(loaded, 0, 1));
-  assert.ok(loaded.relics.indexOf('open_graves') >= 0 && loaded.relics.indexOf('silent_graves') < 0);
-  assert.equal(Run.offerWhy(loaded, { kind: 'relic', id: 'silent_graves' }), 'The original relic must be held with no evolution yet.');
+  assert.ok(loaded.relics.indexOf('central_furnace') >= 0 && loaded.relics.indexOf('divided_current') < 0);
+  assert.equal(Run.offerWhy(loaded, { kind: 'relic', id: 'divided_current' }), 'The original relic must be held with no evolution yet.');
   const left = cards(loaded).filter(Boolean);
-  assert.ok(left.length && left.every(c => C.RELICS[c.choices[0].id].evolution === 'duelists_purse'));
+  assert.ok(left.length && left.every(c => C.RELICS[c.choices[0].id].evolution === 'funeral_bell'));
   // A legendary branch counts as a legendary held (the pools weigh another legendary down, as for any).
-  assert.equal(C.RELICS.open_graves.rarity, 'legendary');
+  assert.equal(C.RELICS.central_furnace.rarity, 'legendary');
 });
 
 /* ---------- The Funeral Bell's branches ---------- */
@@ -229,75 +232,6 @@ test('The Funeral Bell’s Rope: the kept step is drawn on your turn, and the ra
   const plain = raised({ funeralBell: 1 });
   myTurn(plain.s);
   assert.equal(go(plain.s, 'p2', 3, 2).attack.result, 'both');
-});
-
-// Raise in a descent of the Order's: 6 sanity, with the Funeral Bell and its Toll.
-function orderFight(relics, flags) {
-  const run = descent(['funeral_bell'].concat(relics || []), { start: 'order', flags: flags || ['group:catalog'] });
-  Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
-  assert.ok(Run.lockLineup(run), Run.lockWhy(run));
-  const g = run.fight.game;
-  g.phase = 'battle'; g.turn = 'player'; g.extra.player = null;
-  Engine.fillUses(g);
-  run.sanity = run.maxSanity;
-  return { run, g };
-}
-const fell = (g, n) => g.pieces.filter(p => p.owner === 'player' && p.type !== 'banner' && p.type !== 'mine').slice(0, n).map(p => { p.alive = false; return p; });
-test('The Bell Tower’s Fee Box: the first paid raising a copy in each fight costs half, and only what is paid is lost', () => {
-  for (const k of [1, 2]) {
-    const { run, g } = orderFight(Array(k).fill('toll_of_returning'));
-    g.mods.player.raise = 3; Engine.fillUses(g);
-    fell(g, 3);
-    const s0 = run.sanity, lost0 = run.fight.sanityLost;
-    const a = Run.raise(run);
-    assert.ok(a, 'raised');
-    assert.equal(s0 - run.sanity, 3, 'half of 6');
-    assert.equal(a.sanityLoss, 3);
-    assert.equal(run.fight.sanityLost - lost0, 3, 'the half given back is never counted as lost');
-    const f = fired(a, 'tollReturning');
-    assert.equal(f.length, 1);
-    assert.deepEqual([f[0].data.kind, f[0].data.back, f[0].data.cost], ['sanity', 3, 6]);
-    assert.match(C.firedText(f[0], 'player', g), /\+3 sanity/);
-    const s1 = run.sanity;
-    const b = Run.raise(run);
-    assert.equal(s1 - run.sanity, k === 1 ? 6 : 3, k === 1 ? 'the second pays in full' : 'two copies: the second costs half too');
-    assert.equal(fired(b, 'tollReturning').length, k === 1 ? 0 : 1);
-  }
-  // Without the Bell, or with the flag off: full price.
-  const off = orderFight(['toll_of_returning'], ['-tollReturning']);
-  fell(off.g, 1);
-  const o0 = off.run.sanity;
-  Run.raise(off.run);
-  assert.equal(o0 - off.run.sanity, 6);
-  const run = Run.newRun({ seed: 7, start: 'order', flags: ['group:catalog'] });
-  run.relics.push('toll_of_returning');
-  Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
-  assert.ok(Run.lockLineup(run));
-  const g = run.fight.game;
-  g.phase = 'battle'; g.turn = 'player'; g.extra.player = null;
-  Engine.fillUses(g);
-  run.sanity = run.maxSanity;
-  fell(g, 1);
-  const n0 = run.sanity;
-  Run.raise(run);
-  assert.equal(n0 - run.sanity, 6, 'not without the Bell');
-});
-
-test('The Bell Tower’s Fee Box: an Overhaul’s parts are halved, rounded down', () => {
-  const run = descent(['funeral_bell', 'toll_of_returning'], { start: 'works' });
-  Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
-  assert.ok(Run.lockLineup(run), Run.lockWhy(run));
-  const g = run.fight.game;
-  g.phase = 'battle'; g.turn = 'player'; g.extra.player = null;
-  Engine.fillUses(g);
-  run.parts = 10;
-  const machine = g.pieces.find(p => p.owner === 'player' && (g.mods.player.overhaul || []).indexOf(p.type) >= 0);
-  machine.alive = false;
-  const ev = Run.useAction(run, 'overhaul', machine.id);
-  assert.ok(ev, Run.overhaulWhy(run));
-  assert.equal(10 - run.parts, 2, 'three parts, one back');
-  assert.equal(ev.partsSpent, 2);
-  assert.deepEqual(fired(ev, 'tollReturning').map(e => [e.data.kind, e.data.back]), [['parts', 1]]);
 });
 
 /* ---------- The Broken Spring's branches ---------- */
@@ -396,73 +330,6 @@ test('The Spring-Latched Firebox: steam built past full by an engine within two 
   assert.deepEqual([B(one.s, 'p1').steam, B(one.s, 'p5').steam], [1, 2]);
 });
 
-/* ---------- The Duelist's Purse's branches ---------- */
-// A descent's fight replaced by a position: your assassin (a soldier of the army) attacks a horror 7 and wins.
-function duel(relics, unitOf, flags) {
-  const run = descent(['duelists_purse'].concat(relics || []), { start: 'burglars', flags: flags || ['group:catalog'] });
-  Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
-  assert.ok(Run.lockLineup(run), Run.lockWhy(run));
-  const u = run.army.find(x => x.type === 'assassin');
-  const g = hand([['assassin', 4, 2, { unit: unitOf === undefined ? u.uid : unitOf }], ['banner', 5, 5]], [['warlord', 3, 2], ['banner', 0, 0], ['runner', 0, 5]], { player: {} });
-  run.fight.game = g;
-  return { run, g, u };
-}
-const strike = (run, g) => Run.playerMove(run, Engine.legalMoves(g, 'player').find(m => m.pieceId === 'p0' && m.r === 3 && m.c === 2));
-test('Crane’s Gold-Stitched Purse: the Purse’s bounty again a copy', () => {
-  for (const k of [0, 1, 2]) {
-    const { run, g } = duel(Array(k).fill('gilded_duel'));
-    const s0 = run.silver;
-    const ev = strike(run, g);
-    assert.equal(ev.attack.result, 'attacker');
-    assert.equal(run.silver - s0, 4 * (1 + k));
-    assert.deepEqual(fired(ev, 'gildedDuel').map(e => e.data.amount), k ? [4 * k] : []);
-  }
-  // Its flag off: the Purse alone.
-  const off = duel(['gilded_duel'], undefined, ['-gildedDuel']);
-  const s0 = off.run.silver;
-  strike(off.run, off.g);
-  assert.equal(off.run.silver - s0, 4);
-  // Without the Purse: nothing.
-  const run = descent(['gilded_duel'], { start: 'burglars' });
-  Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
-  assert.ok(Run.lockLineup(run));
-  const g = hand([['assassin', 4, 2], ['banner', 5, 5]], [['warlord', 3, 2], ['banner', 0, 0], ['runner', 0, 5]], { player: {} });
-  run.fight.game = g;
-  const n0 = run.silver;
-  assert.equal(fired(strike(run, g), 'gildedDuel').length, 0);
-  assert.equal(run.silver, n0);
-});
-
-test('Crane’s Blank Coin: a soldier’s every third victory over a higher rank teaches it an ability a copy', () => {
-  for (const k of [1, 2]) {
-    let run = null, u = null;
-    const had = [];
-    for (let i = 0; i < 3; i++) {
-      const d = duel(Array(k).fill('masters_duel'));
-      if (run) { d.run.army = run.army; d.run.rng = run.rng; }
-      run = d.run; u = run.army.find(x => x.uid === d.u.uid);
-      had.push(u.quirks.length);
-      const ev = strike(run, d.g);
-      const f = fired(ev, 'mastersDuel');
-      if (i < 2) { assert.equal(f.length, 0); assert.equal(u.dev.duels, i + 1); }
-      else {
-        assert.equal(u.dev.duels, 0, 'the count begins again');
-        assert.ok(f.length >= 1 && f.length <= k, 'an ability a copy, where one fits');
-        assert.equal(u.quirks.length, had[2] + f.length);
-        assert.ok(f.every(e => typeof C.firedText(e, 'player', d.g) === 'string'));
-      }
-    }
-  }
-  // A piece of no soldier of the army (a borrowed piece, a copy): no count.
-  const { run, g } = duel(['masters_duel'], null);
-  strike(run, g);
-  assert.ok(run.army.every(x => !(x.dev && x.dev.duels)));
-  // Its flag off, or without the Purse: no count.
-  const off = duel(['masters_duel'], undefined, ['-mastersDuel']);
-  strike(off.run, off.g);
-  assert.ok(!(off.u.dev && off.u.dev.duels));
-});
-
 /* ---------- Twin Graves' branches ---------- */
 // Your 4 meets a horror's 4: both fall (or a 4 meets a 6 under the Wrenhaven Spirit Level).
 function tie(mods, foe, more) {
@@ -553,9 +420,9 @@ test('The Spade at Twin Graves: the Twice-Signed Certificate rises first and the
 /* ---------- Flags off ---------- */
 test('E2: with the flags off a branch held gives nothing; with no branch held every rule is quiet', () => {
   const ids2 = Object.keys(E2);
-  const off = C.relicEffects(['funeral_bell', 'broken_spring', 'duelists_purse', 'twin_graves'].concat(ids2), 'works', {});
+  const off = C.relicEffects(E2_BASES.concat(ids2), 'works', {});
   for (const [, flag] of Object.values(E2)) assert.ok(!off.mods[flag] && !off.run[flag], flag + ' off');
-  const on = C.relicEffects(['funeral_bell', 'broken_spring', 'duelists_purse', 'twin_graves'].concat(ids2), 'works', Object.fromEntries(Object.values(E2).map(x => [x[1], true])));
+  const on = C.relicEffects(E2_BASES.concat(ids2), 'works', Object.fromEntries(Object.values(E2).map(x => [x[1], true])));
   for (const [, flag] of Object.values(E2)) assert.equal(on.mods[flag] || on.run[flag], 1, flag + ' on');
   // A tie and a raising with only the bases: none of the branches' entries.
   const t = tie({ twinGraves: 1 });

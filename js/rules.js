@@ -167,12 +167,15 @@
       },
     });
     /* The Bull's-eye Lantern: every attack of the holder's that would lose draws back instead, all fight (not a
-     * trade: lossOnly, above). The first each fight is free; each after it is paid for in sanity by the run (Run:
+     * trade: lossOnly, above). The first three each fight are free (Engine.lanternFree); each after them is paid for in sanity by the run (Run:
      * C.LANTERN_SANITY, from the entry's data.paid; a fight outside a run, or a side with no sanity, pays nothing).
      * A price per use, not a count (the owner's decision of 1 December 2026). HANDOFF.md has the measurement:
      * unlimited and free, it lifted the forced-hold win rate by 12 points, and the two prices a fight could feel (a
      * piece of the holder's shown, a double move for the other side) did not bring it down, so it costs what the
      * run carries from fight to fight. Kept in s.memo[side].lanternBack (public): { used }. */
+    // The Lantern's free draw-backs in a fight: three a copy (the relic audit, docs/RELIC_AUDIT.md).
+    Engine.LANTERN_FREE = 3;
+    Engine.lanternFree = m => Engine.LANTERN_FREE * Math.max(1, Engine.copies(m, 'lanternBack'));
     defineRule({
       id: 'lanternBack', seen: 'all', lossOnly: true,
       drawsBack: (s, p, result) => !!INFO[p.type].mover && result !== 'both',
@@ -183,8 +186,9 @@
         if (!s.memo[side]) s.memo[side] = {};
         const used = ((s.memo[side].lanternBack && s.memo[side].lanternBack.used) || 0);
         s.memo[side].lanternBack = { used: used + 1 };
-        // The first n each fight are free, n the copies held (docs/STACKING.md 8.1); each after costs its price.
-        return { ids: [a.id, ctx.defender.id], data: { kind: 'withdraw', lantern: true, n: used + 1, paid: used >= Math.max(1, Engine.copies(s.mods[side], 'lanternBack')) } };
+        // The first three each fight are free, three a copy held (docs/STACKING.md 8.1; the relic audit, docs/RELIC_AUDIT.md,
+        // took the Regulars' Manual's free draw-backs into it); each after costs its price.
+        return { ids: [a.id, ctx.defender.id], data: { kind: 'withdraw', lantern: true, n: used + 1, paid: used >= Engine.lanternFree(s.mods[side]) } };
       },
     });
     /* Whether piece p (of s or its owner's view) would draw back from an attack whose result would be `result`
@@ -712,10 +716,10 @@
       },
     });
 
-    // The Draft Wheel: every third piece of the holder's that falls (the third, the sixth, the ninth...), its
+    // The Draft Wheel: every second piece of the holder's that falls (the second, the fourth, the sixth...), its
     // lowest-ranked fallen 1 or 2 stands up again, face up, on the empty square of its back row nearest where it fell.
     // Face up because both sides saw it fall. No count of uses (no caps, the owner's decision of 1 December 2026):
-    // each rising is paid for by three falls. With the back row full, or no 1 or 2 fallen, the rising is owed and
+    // each rising is paid for by two falls. With the back row full, or no 1 or 2 fallen, the rising is owed and
     // comes with a later fall. Among several of the lowest rank, the piece that has just fallen, else the first by id.
     const RISERS = Engine.TYPES.filter(t => INFO[t].mover && (INFO[t].rank === 1 || INFO[t].rank === 2));
     // Whether Drowned will stand this fallen piece up again (read by Drowned, and by the Draft Wheel so as not to spend a
@@ -727,7 +731,8 @@
       const used = (s.memo[side] && s.memo[side].drowned) || [];
       return used.filter(x => x === p.id).length < Math.min(Engine.fightBound(s, side), Engine.quirkN(s, p, 'drowned'));
     }
-    const CONSCRIPT_EVERY = 3;
+    // Every second fall (the relic audit made the Draft Wheel an uncommon, by twos: docs/RELIC_AUDIT.md).
+    const CONSCRIPT_EVERY = 2;
     defineRule({
       id: 'conscription', seen: 'all',
       on: {
@@ -739,7 +744,7 @@
           // earned and not yet stood up.
           const cm = (s.memo && s.memo[side] && s.memo[side].conscription) || null;
           const falls = ((cm && cm.falls) || 0) + 1;
-          // Each third fall owes one rising for each copy held (docs/STACKING.md 8.1), stored within what a fight could use.
+          // Each second fall owes one rising for each copy held (docs/STACKING.md 8.1), stored within what a fight could use.
           const per = Math.min(Engine.fightBound(s, side), Engine.copies(s.mods[side], 'conscription'));
           let owed = Math.min(Engine.fightBound(s, side), ((cm && cm.owed) || 0) + (falls % CONSCRIPT_EVERY === 0 ? per : 0));
           fx.memo(side, 'conscription', { falls, owed });
@@ -916,7 +921,8 @@
     // other side keeps "one of these two is the revealed rank" (a zone), what it knew of both, and the partner rule
     // itself (neither is a trap or the Volume: opts.known). It differs from the Burglars' sleight, which never
     // touches a revealed piece.
-    defineRule({ id: 'counterintel', seen: 'all', uses: m => Engine.copies(m, 'counterintel') });
+    // Twice a fight a copy (the relic audit took the Painted-Over Portrait into it: docs/RELIC_AUDIT.md).
+    defineRule({ id: 'counterintel', seen: 'all', uses: m => Math.min(Engine.MANY, 2 * Engine.copies(m, 'counterintel')) });
     const CI_NOT = ['mine', 'banner'];
     // The partner stands within two squares, counting steps (roguelike pass 5, bot stage: beside it alone, the bot
     // found a partner in under a fight in five; within two, in one in three; HANDOFF.md).

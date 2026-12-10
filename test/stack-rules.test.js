@@ -52,10 +52,10 @@ const moveTo = (s, id, r, c) => Engine.applyMove(s, { pieceId: id, r, c });
 const turnTo = (s, side) => { s.turn = side; s.movedThisTurn = { player: [], enemy: [] }; s.extra = { player: null, enemy: null }; };
 
 /* ---------- Stage 3: uses and charges ---------- */
-test('the use relics: n copies give n uses a fight (the Informer’s Letters, the Coal-Hole Cover, the False-Bottomed Valise, the Pilot’s Sounding Lead), on both sides', () => {
+test('the use relics: n copies give n uses a fight (the Informer’s Letters two a copy, the False-Bottomed Valise, the Pilot’s Sounding Lead), on both sides', () => {
   for (const side of ['player', 'enemy']) {
-    const s = hand([['banner', 7, 0]], [['banner', 0, 0]], { [side]: { counterintel: 3, coveredPit: 2, elasticDefense: 2, survey: 4, fortify: 2, saltCircle: 2 } });
-    assert.deepEqual([s.uses[side].counterintel, s.uses[side].coveredPit, s.uses[side].elasticDefense, s.uses[side].survey, s.uses[side].fortify, s.uses[side].saltCircle], [3, 2, 2, 4, 2, 2]);
+    const s = hand([['banner', 7, 0]], [['banner', 0, 0]], { [side]: { counterintel: 3, elasticDefense: 2, survey: 4, fortify: 2, saltCircle: 2 } });
+    assert.deepEqual([s.uses[side].counterintel, s.uses[side].elasticDefense, s.uses[side].survey, s.uses[side].fortify, s.uses[side].saltCircle], [6, 2, 4, 2, 2]);
   }
 });
 
@@ -129,17 +129,18 @@ test('The Masonry Lens x2: each Eye shows two hidden pieces before it closes; th
   assert.ok(Engine.ACTIONS.eyes.held({ mirror: 2 }) && !Engine.ACTIONS.eyes.held({ mirror: 1 }));
 });
 
-test('the Lantern x2: the first two draw-backs a fight are free, the third is paid; both sides', () => {
+test('the Lantern x2: the first six draw-backs a fight are free (three a copy), the seventh is paid; both sides', () => {
+  assert.equal(Engine.LANTERN_FREE, 3);
   both([['major', 5, 0], ['major', 5, 1], ['major', 5, 7], ['banner', 7, 3]], [['captain', 4, 0], ['captain', 4, 1], ['captain', 4, 7], ['banner', 0, 3]],
     { player: { lanternBack: 2 } }, (s, me, them, P) => {
       const paid = [];
-      for (const k of [0, 1, 2]) {
+      for (let k = 0; k < 7; k++) {
         turnTo(s, me);
-        const p = byId(s, P + k), q = s.pieces.find(x => x.owner === them && x.c === p.c && x.type === 'captain');
+        const p = byId(s, P + (k % 3)), q = s.pieces.find(x => x.owner === them && x.c === p.c && x.type === 'captain');
         const ev = moveTo(s, p.id, q.r, q.c);
         paid.push(fired(ev, 'lanternBack')[0].data.paid);
       }
-      assert.deepEqual(paid, [false, false, true]);
+      assert.deepEqual(paid, [false, false, false, false, false, false, true]);
     });
 });
 
@@ -184,7 +185,7 @@ test('The Wreckers’ False Light x2: two traps may wear the Lullaby\'s face whi
   assert.equal(notes.filter(n => n.kind === 'maskBroken').length, 2);
 });
 
-test('The Draft Wheel x2: on the third fall, the two lowest fallen 1s and 2s stand up, face up, on two squares of the back row; both sides', () => {
+test('The Draft Wheel x2: on the second fall, the two fallen 1s and 2s stand up, face up, on two squares of the back row; the third raises none; both sides', () => {
   both([['assassin', 4, 0], ['runner', 4, 1], ['martyr', 4, 6], ['banner', 7, 3], ['major', 7, 7]], [['captain', 3, 0], ['captain', 3, 1], ['captain', 3, 6], ['banner', 0, 3], ['major', 0, 7]],
     { player: { conscription: 2 } }, (s, me, them, P) => {
       for (const k of [0, 1, 2]) {
@@ -196,7 +197,19 @@ test('The Draft Wheel x2: on the third fall, the two lowest fallen 1s and 2s sta
       assert.equal(up.length, 2);
       assert.ok(up.every(p => p.revealed));
       assert.notEqual(up[0].c, up[1].c);
-      assert.deepEqual(up.map(p => INFO[p.type].rank).sort(), [1, 1]);
+      assert.deepEqual(up.map(p => INFO[p.type].rank).sort(), [1, 2]);
+      assert.equal(byId(s, P + '2').alive, false, 'the third fall is not a second one: the 1 stays down');
+    });
+  // One copy: on the second fall only the lowest of the fallen stands up.
+  both([['assassin', 4, 0], ['runner', 4, 1], ['banner', 7, 3], ['major', 7, 7]], [['captain', 3, 0], ['captain', 3, 1], ['banner', 0, 3], ['major', 0, 7]],
+    { player: { conscription: 1 } }, (s, me, them, P) => {
+      for (const k of [1, 0]) {
+        turnTo(s, me);
+        const p = byId(s, P + k), q = s.pieces.find(x => x.owner === them && x.c === p.c && x.type === 'captain');
+        moveTo(s, p.id, q.r, q.c);
+      }
+      const up = s.pieces.filter(p => p.owner === me && p.alive && p.r === Engine.backRow(s, me) && p.type !== 'banner' && p.type !== 'major');
+      assert.deepEqual(up.map(p => INFO[p.type].rank), [1]);
     });
 });
 

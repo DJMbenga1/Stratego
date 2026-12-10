@@ -629,8 +629,8 @@ Every relic has its verdict in **docs/RELIC_AUDIT.md**, written by `node tools/r
 `tools/relic-lab/audit.js`, which the Relic Lab also reads (each card shows "Audit: ...", and the Review filter lists
 the relics by verdict). Of 286: 91 kept, 41 reworked, 61 merged into another, 84 retired, and 9 that are never on the
 screens (the provisions, the Dig's artefacts, the start relic); and the seven new relics of section 9.4. That leaves 139
-on the screens: 96 any expedition may draw, 35 the expeditions' own (three to eight each), 10 evolutions. A descent's draw
-holds about 100, the 80 to 100 of decision 5 counted from the player's side. None is common: 35 uncommon, 69 rare, 35
+on the screens: 97 any expedition may draw, 35 the expeditions' own (three to eight each), 9 evolutions (the Book of
+Cowards is no longer one: its base merged into it). A descent's draw holds about 100, the 80 to 100 of decision 5 counted from the player's side. None is common: 35 uncommon, 69 rare, 35
 legendary.
 
 What goes: the flat trickles of silver and sanity (they merge into Inspector Hale's Reward, at the owner's +5 a horror,
@@ -642,6 +642,17 @@ commons, each made an uncommon or merged. Every expedition keeps three to eight 
 
 Built in two parts: **5b** retires and merges (no new rule: a merge either sums the merged relics' rules, or gives the
 holder the relic it went into) and changes the numbers and rarities; **5c** builds the new rules and the new relics.
+
+**5b, built 10 Dec 2026.** The 145 relics retired or merged left `C.RELICS`: a retired one is in `C.RETIRED_RELICS`
+(a save that held it is paid its price in silver, as before), a merged one in `C.RELIC_MERGES` (a save that held it,
+an offer that named it, an event that gave it, all give the relic it went into: `Run.sanitize`, `giveRelic`). The 31
+sums took the merged relics' rules as they were, the numbers changed (the Lantern's three free draw-backs, the Draft
+Wheel every second fall, the Informer's Letters twice a fight, the Casting Die one forward trap for every two, no cap on
+the Buried Hoard and the Black Estuary), and the rarities moved. The nineteen relic accessions among them left the
+Register with them (docs/ACCESSIONS.md). Each card reads as the audit page prints it (`tools/relic-lab/before.js` keeps
+the relics as the audit found them, so the page stays as decided). The retired rules are still in the engine, held by
+nothing; the ten rules the audit rewrites (the Reward, the Notebook, the Pincers, the Soft Shoes, the Empty Uniform, the
+Reserve Roll, the Oilcloth Will, Captured Orders, the Ordered Mind, the Crooked Purse) keep their old rule until 5c.
 
 ## 10. The occult: the world of exceptions
 
@@ -783,7 +794,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **2. Tactics** (built) | `C.TACTICS`, the kit in the HUD row, save and load; the combo relics become tactics; the eight starting tactics | a descent plays with tactics; the bots use them |
 | **3. Rewards and shops** (built) | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** (built: section 9.6, and section 4.5's tactics) | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
-| **5. The relic audit** (5a decided: section 9.7, docs/RELIC_AUDIT.md) | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
+| **5. The relic audit** (5a decided, 5b built: section 9.7, docs/RELIC_AUDIT.md) | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
 | **6. Drill and the occult** | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
 

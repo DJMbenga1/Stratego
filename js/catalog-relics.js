@@ -334,7 +334,8 @@
     defineRule({
       id: 'cartographersEye', seen: 'all',
       on: { fightStart(s, ctx, side, fx) {
-        const want = 2 * n(s, side, 'cartographersEye');
+        // Three a copy (the relic audit, docs/RELIC_AUDIT.md).
+        const want = 3 * n(s, side, 'cartographersEye');
         const going = fx.pending();
         const pool = s.pieces.filter(p => p.owner !== side && p.alive && !p.revealed && INFO[p.type] && INFO[p.type].mover && going.indexOf(p.id) < 0);
         const ids = [];
@@ -1650,14 +1651,15 @@
      * buried finds (js/run.js digAt, endFight), which no side's view holds. */
     const dugSquare = (ctx, side) => ctx && ctx.side === side && ctx.action === 'demolish' && ctx.target ? [ctx.target.r, ctx.target.c] : null;
     const counted = (list, at) => (list || []).some(x => x[0] === at[0] && x[1] === at[1]);
-    // The Bricked-Up Tin Trunk: the first three different squares dug out in each fight, a copy, pay 8 silver each.
+    // The Bricked-Up Tin Trunk's rule, held by the Navvy's Pick since the relic audit (docs/RELIC_AUDIT.md): every different
+    // square dug out in each fight pays 8 silver a copy, with no count of the fight.
     defineRule({
       id: 'buriedHoard', seen: 'owner',
       on: { acted(s, ctx, side, fx) {
         const at = dugSquare(ctx, side), m = memoOf(s, side).buriedHoard || { sq: [] };
-        if (!at || s.phase !== 'battle' || counted(m.sq, at) || m.sq.length >= 3 * n(s, side, 'buriedHoard')) return;
+        if (!at || s.phase !== 'battle' || counted(m.sq, at)) return;
         fx.memo(side, 'buriedHoard', { sq: m.sq.concat([at]) });
-        return { ids: [ctx.target.by], data: { silver: 8, at } };
+        return { ids: [ctx.target.by], data: { silver: Math.min(Engine.MANY, 8 * n(s, side, 'buriedHoard')), at } };
       } },
     });
     // The Navvy’s Pick: every second different square dug out gives back a use of Pick and shovel a copy, never past what
@@ -1841,17 +1843,17 @@
         return { ids: [p.id], data: { kind: why } };
       } },
     });
-    // The Inked Tide Chart: the first horror drowned in your flood in each fight, a copy each, gives back a use of Raise.
+    // The Inked Tide Chart's rule, held by the Drowned Rosary since the relic audit (docs/RELIC_AUDIT.md): every horror
+    // drowned in your flood gives back a use of Raise a copy.
     defineRule({
       id: 'blackEstuary', seen: 'owner',
       on: {
         killed(s, ctx, side, fx) {
           if (!drownedHorror(s, ctx, side)) return;
-          const was = memoOf(s, side).blackEstuary || 0;
-          if (was >= n(s, side, 'blackEstuary')) return;
+          const was = memoOf(s, side).blackEstuary || 0, k = n(s, side, 'blackEstuary');
           fx.memo(side, 'blackEstuary', was + 1);
-          const r = raiseBack(s, side, fx, 1, 'estuaryOwed');
-          return { ids: [ctx.piece.id], data: { kind: r.given ? 'given' : 'owed', n: 1 } };
+          const r = raiseBack(s, side, fx, k, 'estuaryOwed');
+          return { ids: [ctx.piece.id], data: { kind: r.given ? 'given' : 'owed', n: k } };
         },
         acted: (s, ctx, side, fx) => raiseOwed(s, ctx, side, fx, 'estuaryOwed'),
       },

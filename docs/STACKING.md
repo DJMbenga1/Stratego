@@ -1,5 +1,7 @@
 # Stacking: relics and abilities without limit, and the two doublers
 
+> Since the relic audit (10 Dec 2026, docs/RELIC_AUDIT.md) many relics this page names are retired or merged into another (the Planchette and the Annotated Catalogue into the Bull’s-eye Lantern, the Hand Mirror into the Masonry Lens, St. Wren’s Candle Stubs and the Coal-Hole Cover retired...); the audit page lists each one's fate. The stacking rules stand as written.
+
 > Copied into the repository on 2 December 2026 (the design's working files are kept in `docs/design-support/`: `ai-fast6.js`, `hsearch.js`, `bsearch.js`, `audit-ai2.js`, `audit-harness.js`, `STACKING-ARCH.md`, `modreads.txt`; line numbers refer to the commit named here, not to today's code).
 
 The final design for the owner's decision of 2 December 2026. This copy (`stack/STACKING.md`) is the reviewed one: the skeptic's review (section 16) changed it in place, and the original at `design/STACKING.md` is left as it was. It is built on the architecture in `stack/ARCH.md` and the item team's per-item specifications, read against the frozen copy at commit 1e211bd (mid pass 6). Line numbers are that copy's. Where this document and ARCH.md differ, this document stands; section 9 lists every place where it changed an item's specification and why.

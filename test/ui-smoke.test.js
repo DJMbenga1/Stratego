@@ -845,14 +845,16 @@ test('trader prices and shortcuts stay clear after a keyboard purchase', async t
   } finally { await browser.close(); }
 });
 
-test('the fight screen renders and starts with every action relic held, and the Eyes switch shows for the Mirror x2', async t => {
+test('the fight screen renders and starts with every action relic held, and the Eyes switch shows for the Masonry Lens', async t => {
   let browser = null;
   if (chromium) { try { browser = await chromium.launch(); } catch (e) { browser = null; } }
   if (!browser) { t.skip('Playwright or Chromium not installed'); return; }
   try {
     const cases = [
-      [['deep_recon'], false], [['scout_report'], false], [['turned_eye'], true], [['engineers_kit'], false], [['last_dispatch'], false],
-      [['psalm', 'psalm'], true], [['psalm', 'twin_glass'], true], [['psalm'], false],
+      [['prodding_rod'], false], [['scout_report'], false], [['turned_eye'], true], [['engineers_kit'], false],
+      [['turned_eye', 'turned_eye'], true], [['turned_eye', 'twin_glass'], true],
+      // A save that held the Hand Mirror (merged into the Masonry Lens by the relic audit) holds the Lens, switch and all.
+      [['psalm'], true], [['deep_recon'], false],
     ];
     for (const [relics, eyes] of cases) {
       const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });

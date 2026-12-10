@@ -99,6 +99,14 @@ horrors, over every descent.
 | Skins | Two skins for each expedition (the Bronze Memorial, the Ghost Regiment; the Terracotta Host, Sealed in Amber; the Shadow Play, the Engraver's Plate; the Drowned, the Chapel Window; the Plague Year, the Taxidermist's Case; the Inkblot Test, the Porcelain Ward; the Blueprint, the Pour; Gaslight, the Silver Print) and two for the horrors (the Pale Congregation, the Ink Below) | `C.SKINS` (`js/content.js`), `js/skins.js` (the painters), `js/sprites.js` (`name~skin`), `js/ui.js` (the wheel's Skin, Settings, the Register), `test/skins.test.js`; `docs/SKINS.md` |
 | E | The eight variants (the Colour Party, the Excavation, the Long Firm, the Hollow Choir, the Rat Pit, Bedlam, the Foundry, the Lamplighters); the Regimental Reunion, the Locked Reading Case, the Seized Boiler (rooms); each expedition's gilt badges and its page of lore (the Regimental History, the Site Notebook, the Fence's Daybook, the Tide Tables, the Stud Book, Dr. Fenwick's Casebook, the Pattern Book, the Night Roster) | `C.VARIANTS` and `C.startOf` (`js/content.js`), `js/accessions.js` (the Hollow Choir, Bedlam), `js/run.js` (the descent), `js/skin.js` (`rkg-*`), `test/variants.test.js`, `test/accessions-e.test.js` |
 
+**The relic audit** (phase 5 of the engine rework, 10 Dec 2026; docs/RELIC_AUDIT.md) took nineteen of these relics out of
+the game with their accessions: the Curator's Shelf-Mark, the Watchman's Lamp, the Follower's Glass, the Mourning Ring,
+the Trespass Warrant, the Broken Colours, the Stack Key, the Copyist's Gloves, the Sealed Muster-Roll, the Warded Tome
+(merged into Salt Circle), the Parley Flag, the Quartermaster's Chit, the Bell-Rope, the Gambler's Rosary, the Burial
+Club Card, the Hearth-Stone and the Plumb-Line (batch B), the Lodger's Rent-Book and the Garrison Diary (batch C). Their
+deeds open nothing now; a record that holds one keeps it, and a save that held the relic is paid back or given the
+relic it merged into. Nine relic accessions stay. The notes below describe the batches as they were built.
+
 Notes on batch B:
 
 - The Shelf-Mark, the Lamp and the Follower's Glass are paid as the Dig's artefacts are (`Run.ARTEFACT_PRICE`: 5, 4

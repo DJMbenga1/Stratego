@@ -33,14 +33,14 @@ test('deeds: kept only in a descent, counted, and the most kept where it is a be
 
 test('the meta: a descent\'s deeds and the seals open their accessions, won or lost, once', () => {
   let meta = { terrors: {}, unlocked: {} };
-  meta = Run.metaAfterEnd(meta, { startId: 'grandarmy', terror: 0, won: false, act: 2, deeds: { 'slay:curator': 1, stroke: 1 } });
-  for (const k of ['curators_shelfmark', 'reapers_ledger', 'manyMouths']) assert.equal(meta.accessions[k], 1, k);
-  assert.deepEqual(meta.lastAccessioned.slice().sort(), ['curators_shelfmark', 'manyMouths', 'reapers_ledger']);
+  meta = Run.metaAfterEnd(meta, { startId: 'grandarmy', terror: 0, won: false, act: 2, deeds: { 'slay:restorer': 1, stroke: 1 } });
+  for (const k of ['restorers_thread', 'takenMantle', 'reapers_ledger', 'manyMouths']) assert.equal(meta.accessions[k], 1, k);
+  assert.deepEqual(meta.lastAccessioned.slice().sort(), ['manyMouths', 'reapers_ledger', 'restorers_thread', 'takenMantle']);
   // A win at Terror 3 with the Grand Army: its Terror 1 event, its Terror 3 variant and the Hunter's Covenant (any seal).
   meta = Run.metaAfterEnd(meta, { startId: 'grandarmy', terror: 3, won: true, act: 6, deeds: {} });
   for (const k of ['event:regimentalReunion', 'variant:grandarmy', 'huntersCovenant']) assert.equal(meta.accessions[k], 1, k);
   assert.ok(!meta.accessions['gilt:grandarmy']);
-  assert.ok(!meta.lastAccessioned.includes('curators_shelfmark'), 'what was open is not opened again');
+  assert.ok(!meta.lastAccessioned.includes('restorers_thread'), 'what was open is not opened again');
 });
 
 test('a fight\'s end writes its deeds: the Breach inside ten rounds, a master slain awake under a glass', () => {
@@ -67,7 +67,8 @@ test('a fight\'s end writes its deeds: the Breach inside ten rounds, a master sl
 
 test('the draws: a sealed accession is dealt only once it is open (the owner plays with every one open)', () => {
   const sealedRelics = Object.values(C.ACCESSIONS).filter(A => A.family === 'relic' && C.RELICS[A.id]).map(A => A.id);
-  assert.ok(sealedRelics.length >= 20, 'the register seals the batch-B relics');
+  // Nine since the relic audit took nineteen of them out of the game with their relics (docs/ACCESSIONS.md).
+  assert.ok(sealedRelics.length >= 8, 'the register seals its relics');
   const closed = Run.newRun({ seed: 2, start: 'grandarmy' }), open = Run.newRun({ seed: 2, start: 'grandarmy', unlocks: 'all' });
   closed.act = open.act = 4;
   const poolClosed = Run.relicPool(closed), poolOpen = Run.relicPool(open);

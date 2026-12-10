@@ -13,7 +13,8 @@ const Players = require('../tools/playbot/players.js');
 const Sim = require('../tools/playbot/sim.js');
 const { INFO } = Engine;
 
-const NINE = ['transmission', 'tripwire', 'captured_orders', 'prodding_rod', 'soft_shoes', 'pincer', 'forced_march', 'conscription', 'vengeance'];
+// The Last Telegram (transmission) merged into Captured Orders in the relic audit's part 5b: eight are left of the nine.
+const NINE = ['tripwire', 'captured_orders', 'prodding_rod', 'soft_shoes', 'pincer', 'forced_march', 'conscription', 'vengeance'];
 
 /* A hand-set fight, as in tools.test.js: each side's army is exactly what stands. */
 function hand(player, enemy, mods) {
@@ -54,9 +55,13 @@ test('a relic is worth less to an army that cannot feed its rule, and more besid
   // No 3 to prod with: 3 less, though the Dig's expedition is on its Works with line (half a point).
   assert.equal(Players.relicWorth('prodding_rod', noSappers), Players.RELIC_WORTH.prodding_rod - 3 + 0.5, 'no 3 to prod with');
   assert.ok(rod > Players.relicWorth('prodding_rod', noSappers));
-  // Captured Orders shares "intel" with the Last Telegram and names it on its Works with line: a point more.
+  // Captured Orders shares "intel" with the Gamekeeper’s Tripwire (half a point) and names the Silver Dagger on its
+  // Works with line (half a point): a point more.
   const co = Players.relicWorth('captured_orders', run);
-  assert.equal(Players.relicWorth('captured_orders', Object.assign({}, run, { relics: run.relics.concat(['transmission']) })), co + 1);
+  const plus = add => Players.relicWorth('captured_orders', Object.assign({}, run, { relics: run.relics.concat(add) }));
+  assert.equal(plus(['tripwire']), co + 0.5, 'a shared tag');
+  assert.equal(plus(['silver_dagger']), co + 0.5, 'a link');
+  assert.equal(plus(['tripwire', 'silver_dagger']), co + 1);
   // A doctrine's own tags add nothing: Take Up the Sword (tempo, elite) beside Soft Shoes (deceive, tempo) adds half a point
   // to the Dig, none to the Grand Army, whose Forward! is already tempo.
   const ga = Run.newRun({ seed: 3, start: 'grandarmy' });
@@ -65,7 +70,7 @@ test('a relic is worth less to an army that cannot feed its rule, and more besid
   assert.equal(shoes(Object.assign({}, run, { relics: [], tactics: ['vengeance'] })), shoes(Object.assign({}, run, { relics: [], tactics: [] })) + 0.5);
   assert.equal(shoes(Object.assign({}, ga, { relics: [], tactics: ['vengeance'] })), shoes(Object.assign({}, ga, { relics: [], tactics: [] })));
   // The affinity is capped (and so are the links).
-  const many = Object.assign({}, run, { relics: ['transmission', 'captured_orders', 'tripwire', 'prodding_rod', 'vengeance'] });
+  const many = Object.assign({}, run, { relics: ['silver_dagger', 'captured_orders', 'tripwire', 'prodding_rod', 'scout_report', 'vengeance'] });
   assert.ok(Players.relicWorth('captured_orders', many) - Players.relicWorth('captured_orders', Object.assign({}, run, { relics: [] })) <= 3);
 });
 
@@ -200,11 +205,11 @@ test('with Take Up the Sword an officer with a mover beside it is worth a little
 });
 
 /* ---------- Forced-hold fights ---------- */
-test('a forced-hold fight with all nine relics: every rule held, no illegal choice, telemetry recorded', () => {
+test('a forced-hold fight with all eight relics: every rule held, no illegal choice, telemetry recorded', () => {
   for (let i = 0; i < 2; i++) {
     const t = Sim.playFloorFight(800 + i, 3, 'smart', { samples: 1, depth: 2, width: 3, relics: NINE });
     assert.ok(typeof t.won === 'boolean');
-    for (const id of ['transmission', 'tripwire', 'capturedOrders', 'prod', 'softShoes', 'pincer', 'forcedMarch', 'conscription', 'vengeance']) {
+    for (const id of ['tripwire', 'capturedOrders', 'prod', 'softShoes', 'pincer', 'forcedMarch', 'conscription', 'vengeance']) {
       assert.ok(t.held.includes(id + '|player'), id + ' held');
     }
     assert.equal(t.illegal, 0, 'no illegal move or action');

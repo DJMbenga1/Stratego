@@ -10,9 +10,10 @@ const { Engine, hand, hidden, go, fired } = require('./helpers/catalog.js');
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
+// The Mercy Ledger's and the Gamekeeper's Tripwire's branches left with the relic audit, part 5b: the Book of Pardons and the
+// Wireman's Purse were retired, the Listening Wire merged into the Tripwire, and the Book of Cowards (which took the Mercy
+// Ledger) is a relic of its own, no evolution.
 const E1 = {
-  book_of_pardons: ['mercy_ledger', 'bookOfPardons'], book_of_cowards: ['mercy_ledger', 'bookOfCowards'],
-  listening_wire: ['tripwire', 'listeningWire'], wiremans_purse: ['tripwire', 'wiremansPurse'],
   peoples_muster: ['conscription', 'peoplesMuster'], chosen_muster: ['conscription', 'chosenMuster'],
   wandering_bastion: ['engineers_kit', 'wanderingBastion'], iron_bastion: ['engineers_kit', 'ironBastion'],
 };
@@ -63,6 +64,8 @@ test('E1: each branch has its base, its flag in the catalog group, an icon, a st
   }
   assert.deepEqual(C.EVOLUTIONS.silver_dagger, ['red_fuse', 'black_powder'], 'the Quarrymen’s Dynamite’s branches as they were');
   for (const base of Object.keys(C.EVOLUTIONS)) assert.ok(C.RELICS[base], base + ' is a relic');
+  assert.ok(!C.EVOLUTIONS.mercy_ledger && !C.EVOLUTIONS.tripwire, 'no branches for the Mercy Ledger or the Tripwire');
+  assert.ok(C.RELICS.book_of_cowards && !C.RELICS.book_of_cowards.evolution, 'the Book of Cowards is a relic of its own');
 });
 
 test('E1: a branch is never dealt by a pool, a trader, the fence, the Antiquary or an event, flags on or off', () => {
@@ -75,7 +78,7 @@ test('E1: a branch is never dealt by a pool, a trader, the fence, the Antiquary 
     for (const id of Object.keys(E1)) assert.equal(Run.relicOpen(run, C.RELICS[id]), false, id);
   }
   // The fence will not take one, as it will not take the Quarrymen’s Dynamite’s.
-  const run = descent(['mercy_ledger', 'book_of_pardons'], { start: 'burglars' });
+  const run = descent(['conscription', 'peoples_muster'], { start: 'burglars' });
   for (const id of Object.keys(E1)) assert.equal(Run.sellWhy(run, id), 'An evolution stays with the descent.', id);
 });
 
@@ -113,47 +116,48 @@ test('E1: a held base offers its two branches on the same rooms; with several ba
     const got = cards(run).filter(Boolean);
     assert.ok(got.length > 5, base + ': the card falls due');
     for (const c of got) { assert.equal(c.evolution, true); assert.equal(c.kind, 'relic'); assert.deepEqual(ids(c), branches); }
-    // Each branch's own flag: one flag off leaves the other alone on the card.
-    const one = descent([base], { start, flags: ['-' + C.RELICS[branches[1]].flag] });
-    assert.ok(cards(one).filter(Boolean).every(c => ids(c).join() === branches[0]));
+    // Each branch's own flag: one flag off leaves the other alone on the card (a base of one branch, none).
+    const one = descent([base], { start, flags: ['-' + C.RELICS[branches[branches.length - 1]].flag] });
+    if (branches.length > 1) assert.ok(cards(one).filter(Boolean).every(c => ids(c).join() === branches[0]));
+    else assert.ok(cards(one).every(c => c === null), base + ': its only branch off, no card');
   }
   // Several bases held: the same rooms as with one, a base chosen by a hash of the seed, the floor and the room, never
   // the run's stream (the stream is as it was after every draw).
-  const run = descent(['silver_dagger', 'mercy_ledger', 'tripwire', 'conscription', 'engineers_kit']);
+  const run = descent(['silver_dagger', 'funeral_bell', 'conscription', 'engineers_kit']);
   const rng = JSON.stringify(run.rng);
   const got = cards(run);
   assert.equal(JSON.stringify(run.rng), rng, 'no draw from the run’s stream');
-  assert.deepEqual(got.map(Boolean), cards(descent(['mercy_ledger'])).map(Boolean), 'the same rooms');
+  assert.deepEqual(got.map(Boolean), cards(descent(['conscription'])).map(Boolean), 'the same rooms');
   const seen = new Set(got.filter(Boolean).map(c => C.RELICS[c.choices[0].id].evolution));
   assert.ok(seen.size >= 3, 'the base varies with the room: ' + [...seen].join(', '));
-  assert.deepEqual(cards(descent(['silver_dagger', 'mercy_ledger', 'tripwire', 'conscription', 'engineers_kit'])).map(ids), got.map(ids), 'the same seed, the same cards');
+  assert.deepEqual(cards(descent(['silver_dagger', 'funeral_bell', 'conscription', 'engineers_kit'])).map(ids), got.map(ids), 'the same seed, the same cards');
 });
 
 test('E1: the branches exclude each other; a base evolved offers no more; the card survives a save and a load', () => {
-  const run = descent(['tripwire', 'mercy_ledger']);
+  const run = descent(['engineers_kit', 'conscription']);
   let card = null;
   for (let i = 0; i < 60 && !card; i++) {
     run.pos = 'boss-' + i;
     const c = Run.evolutionCard(run, false);
-    if (c && C.RELICS[c.choices[0].id].evolution === 'tripwire') card = c;
+    if (c && C.RELICS[c.choices[0].id].evolution === 'engineers_kit') card = c;
   }
-  assert.ok(card, 'the Gamekeeper’s Tripwire card');
+  assert.ok(card, 'the Engineer’s Kit card');
   run.screen = 'reward';
   run.pending = { mixedReward: true, options: [card] };
   const loaded = Run.sanitize(JSON.parse(JSON.stringify(run)));
   assert.equal(loaded.pending.options.length, 1);
   assert.equal(loaded.pending.options[0].evolution, true);
-  assert.deepEqual(ids(loaded.pending.options[0]), ['listening_wire', 'wiremans_purse']);
+  assert.deepEqual(ids(loaded.pending.options[0]), ['wandering_bastion', 'iron_bastion']);
   // Take the second branch from the loaded run.
   assert.ok(Run.chooseReward(loaded, 0, 1));
-  assert.ok(loaded.relics.indexOf('wiremans_purse') >= 0 && loaded.relics.indexOf('listening_wire') < 0);
-  assert.equal(Run.offerWhy(loaded, { kind: 'relic', id: 'listening_wire' }), 'The original relic must be held with no evolution yet.');
-  // The Gamekeeper’s Tripwire offers no more; the Mercy Ledger still may.
+  assert.ok(loaded.relics.indexOf('iron_bastion') >= 0 && loaded.relics.indexOf('wandering_bastion') < 0);
+  assert.equal(Run.offerWhy(loaded, { kind: 'relic', id: 'wandering_bastion' }), 'The original relic must be held with no evolution yet.');
+  // The Engineer’s Kit offers no more; the Draft Wheel still may.
   const left = cards(loaded).filter(Boolean);
-  assert.ok(left.length && left.every(c => C.RELICS[c.choices[0].id].evolution === 'mercy_ledger'));
+  assert.ok(left.length && left.every(c => C.RELICS[c.choices[0].id].evolution === 'conscription'));
   // Without the base, a branch cannot be taken.
   const bare = descent([]);
-  assert.equal(Run.offerWhy(bare, { kind: 'relic', id: 'book_of_pardons' }), 'The original relic must be held with no evolution yet.');
+  assert.equal(Run.offerWhy(bare, { kind: 'relic', id: 'peoples_muster' }), 'The original relic must be held with no evolution yet.');
 });
 
 test('E1: a master’s spoils, classic and under the reward economy, carry the card first', () => {
@@ -201,34 +205,6 @@ test('The Book of Pardons: each soldier’s first draw-back in a fight restores 
   assert.equal(fired(go(t, 'p0', 3, 2), 'bookOfPardons').length, 0);
   const u = hand([['major', 4, 2], ['banner', 5, 5]], [['sapper', 3, 2], ['banner', 0, 0]], { player: M('bookOfPardons') });
   assert.equal(fired(go(u, 'p0', 3, 2), 'bookOfPardons').length, 0);
-});
-
-test('The Book of Pardons in a descent: the sanity is paid, and two fights of draw-backs teach an ability a copy', () => {
-  for (const k of [1, 2]) {
-    const relics = ['mercy_ledger'].concat(Array(k).fill('book_of_pardons'));
-    const run = descent(relics);
-    Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
-    assert.ok(Run.lockLineup(run), Run.lockWhy(run));
-    const g = run.fight.game;
-    assert.equal(g.mods.player.bookOfPardons, k);
-    const p = g.pieces.find(q => q.owner === 'player' && q.unit && Engine.INFO[q.type].mover);
-    const u = run.army.find(x => x.uid === p.unit);
-    // The fight's entry pays through the catalog's purse.
-    run.sanity = Math.max(0, run.maxSanity - 10);
-    const before = run.sanity;
-    Run.catalogPay(run, { fired: [{ rule: 'bookOfPardons', side: 'player', ids: [p.id], data: { kind: 'sanity', sanity: k } }] });
-    assert.equal(run.sanity - before, k);
-    const had = u.quirks.length;
-    g.memo.player.bookOfPardons = { [p.id]: 1 };
-    const sum = { quirks: [] };
-    Run.catalogAfterFight(run, g, true, sum);
-    assert.equal(u.quirks.length, had, 'one fight: nothing yet');
-    assert.equal(u.dev.pardons, 1);
-    Run.catalogAfterFight(run, g, false, sum);
-    assert.equal(u.dev.pardons, 0, 'the count begins again');
-    assert.ok(u.quirks.length > had && u.quirks.length <= had + k, 'an ability a copy, where one fits');
-    assert.ok(sum.quirks.every(x => x.by === 'bookOfPardons'));
-  }
 });
 
 /* ---------- The Book of Cowards ---------- */
@@ -313,16 +289,21 @@ test('The Wireman’s Purse: a trap that destroys its attacker pays 8 silver a c
 });
 
 /* ---------- The Draft Wheel’s branches ---------- */
-// Two of yours lie fallen (a 1 and another 1); your 2 attacks a captain and falls: The Draft Wheel’s third fall.
-function third(mods, memo) {
+// Two of yours lie fallen (a 1 and another 1; the Draft Wheel has counted one fall); your 2 attacks a captain and falls: the
+// Draft Wheel’s second fall, which stands a conscript up (every second one since the relic audit, part 5b). With falls 2
+// counted, the attack is the third fall, which stands no one up.
+function third(mods, memo, falls) {
   const s = hand([['runner', 4, 3], ['martyr', 3, 0, { alive: false }], ['assassin', 2, 0, { alive: false }], ['banner', 5, 5]],
     [['captain', 3, 3], ['banner', 0, 0]], { player: mods });
-  s.memo.player = Object.assign(s.memo.player || {}, { conscription: { falls: 2 } }, memo || {});
+  s.memo.player = Object.assign(s.memo.player || {}, { conscription: { falls: falls == null ? 1 : falls } }, memo || {});
   const ev = go(s, 'p0', 3, 3);
   assert.equal(ev.attack.result, 'defender');
   return { s, ev };
 }
 test('The Spare Slips: each conscript stands up with the next lowest of your fallen 1s and 2s, a copy each', () => {
+  assert.equal(Engine.CONSCRIPT_EVERY, 2, 'every second fall');
+  const odd = third({ conscription: 1, peoplesMuster: 1 }, null, 2);
+  assert.equal(fired(odd.ev, 'conscription').length + fired(odd.ev, 'peoplesMuster').length, 0, 'the third fall stands no one up');
   const plain = third({ conscription: 1 });
   assert.deepEqual(fired(plain.ev, 'conscription').map(e => e.ids[0]), ['p1']);
   assert.ok(B(plain.s, 'p1').alive && !B(plain.s, 'p2').alive && !B(plain.s, 'p0').alive);
@@ -343,7 +324,7 @@ test('The Spare Slips: each conscript stands up with the next lowest of your fal
   // No room on the back row: the muster waits for none.
   const full = hand([['runner', 4, 3], ['martyr', 3, 0, { alive: false }], ['assassin', 2, 0, { alive: false }], ['banner', 5, 5],
     ['mine', 5, 0], ['mine', 5, 1], ['mine', 5, 2], ['mine', 5, 3]], [['captain', 3, 3], ['banner', 0, 0]], { player: { conscription: 1, peoplesMuster: 1 } });
-  full.memo.player = Object.assign(full.memo.player || {}, { conscription: { falls: 2 } });
+  full.memo.player = Object.assign(full.memo.player || {}, { conscription: { falls: 1 } });
   const ev = go(full, 'p0', 3, 3);
   assert.equal(fired(ev, 'conscription').length, 1);
   assert.equal(fired(ev, 'peoplesMuster').length, 0);

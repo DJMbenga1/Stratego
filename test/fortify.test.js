@@ -492,10 +492,9 @@ test('the three relics: records, rarity, icons ported from Wrenhaven, FIRED with
   assert.match(C.RELICS.engineers_kit.text, /^Once a fight/); assert.match(C.RELICS.salt_circle.text, /^Once a fight/);
   assert.doesNotMatch(C.RELICS.walking_wards.text, /(once|twice|three times) (a|per) fight|up to/i, 'no count (the owner’s no-caps rule)');
   assert.match(C.RELICS.engineers_kit.howto, /\(J\)/);
-  // The printed anti-synergies: St. Wren’s Candle Stubs against Barbed traps, Salt Circle against the False-Bottomed Valise, the Gull Row Wards and Chalk.
-  assert.match(C.RELICS.elder_sign.against, /Barbed/);
+  // The printed anti-synergies: Salt Circle against the False-Bottomed Valise, the Gull Row Wards and the Pedlar’s Barrow.
+  assert.ok(C.RELICS.salt_circle.links.against.includes('elastic_defense'));
   assert.ok(C.RELICS.walking_wards.links.against.includes('dynamite') && C.RELICS.dynamite.links.against.includes('walking_wards'));
-  assert.ok(C.RELICS.elder_sign.links.with.includes('salt_circle'));
   // The pieces' own rules lines.
   const M = { player: { fortify: true, saltCircle: true, walkingWards: true }, enemy: {} };
   assert.ok(C.rules('player', 'sapper', M).some(l => l.startsWith('Engineer’s Kit:')));
@@ -518,7 +517,7 @@ test('the three relics: records, rarity, icons ported from Wrenhaven, FIRED with
   for (const n of ['Engineer’s Kit', 'barricade', 'Gull Row Wards']) assert.ok(ui.includes(n), n);
 });
 
-test('in a run: each relic gives its rule; Rules in force counts the once-a-fight two and says when the circle has held; a save mid-fight with a barricade resumes', () => {
+test('in a run: each relic gives its rule; Rules in force counts the Kit (once, and once more for each 3 fielded) and the Circle, and says when the circle has held; a save mid-fight with a barricade resumes', () => {
   const run = Run.newRun({ seed: 11, start: 'grandarmy' });
   run.act = 3; run.newFloor = false;
   for (const id of ['engineers_kit', 'salt_circle', 'walking_wards']) Run.giveRelic(run, id);
@@ -529,7 +528,11 @@ test('in a run: each relic gives its rule; Rules in force counts the once-a-figh
   const g = run.fight.game;
   assert.ok(g.mods.player.fortify && g.mods.player.saltCircle && g.mods.player.walkingWards);
   const R = () => C.rulesInForce({ g, startId: run.startId, relics: run.relics, act: run.act }).yours;
-  assert.match(R().find(x => x.name === 'Engineer’s Kit').text, /\(1 left\)/);
+  // The Kit took the Engineers’ Union in the relic audit: one more use for each 3 in the lineup.
+  const threes = g.pieces.filter(p => p.owner === 'player' && p.type === 'sapper').length;
+  assert.ok(threes >= 1, 'the lineup fields a 3');
+  assert.equal(g.uses.player.fortify, 1 + threes);
+  assert.match(R().find(x => x.name === 'Engineer’s Kit').text, new RegExp(`\\(${1 + threes} left\\)`));
   assert.match(R().find(x => x.name === 'Salt Circle').text, /\(1 left\)$/);
   g.uses.player.saltCircle = 0;
   assert.match(R().find(x => x.name === 'Salt Circle').text, /The circle has held: your book is revealed/);

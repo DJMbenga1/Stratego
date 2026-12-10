@@ -33,7 +33,8 @@ const movesOf = (s, id) => Engine.movesFor(s, Engine.byId(s, id));
 const fight = (s, a, d) => Engine.resolve(s, Engine.byId(s, a), Engine.byId(s, d));
 const ICONS = (() => { const root = { FD: {} }; new Function('self', require('fs').readFileSync(require('path').join(__dirname, '../js/art-icons.js'), 'utf8').replace(/\}\)\(typeof self[^)]*\);\s*$/, '})(self);'))(root); return root.FD.SpriteData; })();
 const NEW = ['borrowedSkin', 'echoFlesh', 'rootedFlesh', 'unseenMouth', 'impossibleAnatomy', 'borrowedLimbs', 'emptyFlesh', 'theDeathless', 'hollowCarapace', 'joinedFlesh'];
-const RELICS = ['flesh_catalogue', 'anatomists_notes', 'black_anatomy', 'flesh_remembers', 'mindless_host', 'perfect_specimen'];
+// The Flesh Catalogue merged into the Anatomist’s Notes and the Mindless Host was retired in the relic audit's part 5b.
+const RELICS = ['anatomists_notes', 'black_anatomy', 'flesh_remembers', 'perfect_specimen'];
 // The horrors' turn passes (a test's: the side's turn count has already moved as its own turn ended).
 const endTurn = s => { s.turn = 'player'; s.extra.player = null; };
 const started = s => { s.phase = 'deploy'; Engine.startBattle(s); s.phase = 'battle'; return s; };
@@ -281,24 +282,14 @@ test('the mutation relics: printed, priced, a pixel icon each, and each declares
   assert.ok(ICONS[C.LORE.unnaturalLineage.icon]);
 });
 
-test('the Flesh Catalogue takes 2 a copy off a mutation, never under 4', () => {
+// The Anatomist’s Notes hold the Flesh Catalogue's discount since the relic audit's part 5b.
+test('the Anatomist’s Notes (the Flesh Catalogue) take 2 a copy off a mutation, never under 4', () => {
   const run = Run.newRun({ seed: 7, start: 'grandarmy' });
   const base = Run.mutationPrice(run, 'gills');
-  run.relics.push('flesh_catalogue');
+  run.relics.push('anatomists_notes');
   assert.equal(Run.mutationPrice(run, 'gills'), base - 2);
-  run.relics.push('flesh_catalogue', 'flesh_catalogue', 'flesh_catalogue', 'flesh_catalogue');
+  run.relics.push('anatomists_notes', 'anatomists_notes', 'anatomists_notes', 'anatomists_notes');
   assert.equal(Run.mutationPrice(run, 'gills'), C.MUTATION.least, 'never under the floor');
-});
-
-test('the Mindless Host takes 1 a copy off the standard grief, never a mutation’s own nor the ordinary toll', () => {
-  const run = Run.newRun({ seed: 7, start: 'grandarmy' });
-  const was = Run.tollParts(run, 'major', ['broodWithin']);
-  run.relics.push('mindless_host');
-  const now = Run.tollParts(run, 'major', ['broodWithin']);
-  assert.equal(was.mutation - now.mutation, 1);
-  assert.equal(was.base, now.base);
-  run.relics.push('mindless_host', 'mindless_host', 'mindless_host');
-  assert.equal(Run.tollParts(run, 'major', ['broodWithin']).mutation, C.MUTATIONS.broodWithin.grief, 'the Brood’s own stays');
 });
 
 test('the Black Anatomy: a rank higher in attack for every two mutations a soldier holds', () => {

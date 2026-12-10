@@ -61,10 +61,11 @@ test('the plan’s numbers are in content: pity 8, legendary pity at Floor III, 
   assert.deepEqual(C.RELIC_ODDS.lane[0], [70, 26, 4, 0]);
   assert.deepEqual(C.RELIC_ODDS.lane[4], [45, 37, 16, 2]);
   assert.deepEqual(C.RELIC_ODDS.elite[1], [0, 65, 25, 10]);
-  // Section 5's re-rarity: The Spare Plaster Mask and the Bull's-eye Lantern are uncommon; Hand Mirror waits for Floor III.
-  assert.equal(rarity('many_faces'), 'uncommon');
+  // Section 5's re-rarity: the Bull's-eye Lantern is uncommon; the Spare Plaster Mask is rare since the relic audit
+  // (three disguises and two merged relics); the Masonry Lens (the Hand Mirror merged into it) waits for Floor III.
+  assert.equal(rarity('many_faces'), 'rare');
   assert.equal(rarity('lantern'), 'uncommon');
-  assert.equal(C.RELICS.psalm.floorMin, 3);
+  assert.equal(C.RELICS.turned_eye.floorMin, 3);
 });
 
 /* ---------- Pity ---------- */
@@ -345,18 +346,21 @@ test('affinity: one card a screen leans toward the tags you hold, x1.33 a tag, a
   assert.ok(!Run.heldTags(b).has('deceive'));
   assert.deepEqual(C.STARTS.grandarmy.tags, ['tempo']);
   assert.deepEqual(C.STARTS.burglars.tags, ['deceive']);
-  // Seeded: with probe relics held, the affinity card of the lane deals probe commons more often than an even draw.
+  // Seeded: with a trap relic held (the Key-Shaped Casting Die: trap, fort), the affinity card of the lane deals trap
+  // uncommons more often than an even draw. (The relic audit left three commons, none of them a probe or a trap relic,
+  // so the lean is measured on the uncommons.)
   const share = aff => {
-    const c = count(4000, s => { const r = fresh(s, 'grandarmy', 1); r.relics.push('grimoire', 'telescope'); const id = Run.relicDraw(r, 'lane', { rarity: 'common', affinity: aff }); return (C.RELICS[id].tags || []).indexOf('probe') >= 0 ? 'probe' : 'other'; });
-    return (c.probe || 0) / 4000;
+    const c = count(4000, s => { const r = fresh(s, 'grandarmy', 1); r.relics.push('iron_foundry'); const id = Run.relicDraw(r, 'lane', { rarity: 'uncommon', affinity: aff }); return (C.RELICS[id].tags || []).indexOf('trap') >= 0 ? 'trap' : 'other'; });
+    return (c.trap || 0) / 4000;
   };
-  // The held relics' other tags (intel) lean some other commons too, so the probe commons' share grows by less than x1.33.
-  assert.ok(share(true) > share(false) * 1.08, `${share(true)} against ${share(false)}`);
+  const leaned = share(true), even = share(false);
+  assert.ok(even > 0, 'trap uncommons are dealt');
+  assert.ok(leaned > even * 1.08, `${leaned} against ${even}`);
 });
 
 /* ---------- Exclusions ---------- */
-test('exclusions: Hand Mirror from Floor III, a party’s own relic, the Nerve relics, and what the doctrine already gives', () => {
-  for (let act = 1; act <= 6; act++) assert.equal(Run.relicPool(fresh(1, 'grandarmy', act)).indexOf('psalm') >= 0, act >= 3, `Hand Mirror on Floor ${act}`);
+test('exclusions: the Masonry Lens (with the Hand Mirror) from Floor III, a party’s own relic, the Nerve relics, and what the doctrine already gives', () => {
+  for (let act = 1; act <= 6; act++) assert.equal(Run.relicPool(fresh(1, 'grandarmy', act)).indexOf('turned_eye') >= 0, act >= 3, `the Masonry Lens on Floor ${act}`);
   assert.ok(Run.relicPool(fresh(1, 'grandarmy', 1)).indexOf('forced_march') >= 0);
   assert.ok(Run.relicPool(fresh(1, 'dig', 1)).indexOf('forced_march') < 0);
   withStubs({ __nerve: { rarity: 'rare', nerve: true }, __given: { rarity: 'common', mods: { tunnel: true } }, __more: { rarity: 'common', mods: { masks: 1 } } }, () => {

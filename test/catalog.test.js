@@ -176,7 +176,8 @@ test('earned contract drafts survive reload and pay out after the ordinary rewar
   run.act = 4;
   run.screen = 'reward';
   run.catalogOwed = { assassin: 1, specialist: 1 };
-  run.pending = { options: [], draft: true, spoils: [{ kind: 'relic', id: 'engineers_union' }] };
+  // (The Engineers’ Union Token merged into the Engineer’s Kit in the relic audit's part 5b.)
+  run.pending = { options: [], draft: true, spoils: [{ kind: 'relic', id: 'engineers_kit' }] };
   assert.ok(Run.chooseReward(run, null));
   assert.equal(run.pending.victorySpoils, true);
   assert.ok(Run.chooseReward(run, 0));

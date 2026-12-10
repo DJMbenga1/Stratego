@@ -143,25 +143,24 @@ function threeFalls(extra) {
     [['colonel', 4, 0], ['colonel', 4, 1], ['captain', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { conscription: true } }, 'count');
   return s;
 }
-test('The Draft Wheel: at the third fall your lowest-ranked fallen 1 or 2 stands up, face up, on the back-row square nearest where it fell', () => {
+test('The Draft Wheel: at the second fall your lowest-ranked fallen 1 or 2 stands up, face up, on the back-row square nearest where it fell', () => {
   const s = threeFalls();
-  assert.equal(s.uses.player.conscription, undefined, 'no count of uses (no caps): three falls pay for each rising');
+  assert.equal(s.uses.player.conscription, undefined, 'no count of uses (no caps): two falls pay for each rising');
   const att = (id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return mv(s, id, r, c); };
-  assert.equal(fired(att('p1', 4, 1), 'conscription').length, 0);
-  assert.equal(fired(att('p0', 4, 0), 'conscription').length, 0, 'a 1 attacking a 5 falls; two down');
+  assert.equal(fired(att('p0', 4, 0), 'conscription').length, 0, 'a 1 attacking a 5 falls; one down');
   for (const p of s.pieces) p.withdraws = 0;
-  const ev = att('p2', 4, 3);
+  const ev = att('p1', 4, 1);
   const f = fired(ev, 'conscription');
-  assert.equal(f.length, 1);
-  assert.deepEqual(f[0].data, { kind: 'conscript', type: 'assassin', at: [7, 0], falls: 3 }, 'the 1 before the 2s; the empty back square nearest a1');
+  assert.equal(f.length, 1, 'the runner falls: the second fall');
+  assert.deepEqual(f[0].data, { kind: 'conscript', type: 'assassin', at: [7, 0], falls: 2 }, 'the 1 before the 2s; the empty back square nearest a1');
   const p = Engine.byId(s, 'p0');
   assert.equal(p.alive, true); assert.equal(p.r, 7); assert.equal(p.c, 0);
   assert.equal(p.revealed, true); assert.equal(p.seen, 'rule');
   assert.equal(ev.reveals.indexOf('p0'), -1, 'nothing new is learned: both sides saw it fall');
-  assert.deepEqual(s.memo.player.conscription, { falls: 3, owed: 0 });
+  assert.deepEqual(s.memo.player.conscription, { falls: 2, owed: 0 });
   assert.equal(C.firedText(f[0], 'player', s), 'The Draft Wheel: your fallen Sharpshooter stands up again, revealed, on a1.');
   assert.equal(C.firedText(f[0], 'enemy', s), 'The Draft Wheel: their fallen Sharpshooter stands up again, revealed, on a1.');
-  // The next rising waits for the sixth fall.
+  // The next rising waits for the fourth fall.
   s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] };
   const again = mv(s, 'p0', 6, 0);
   assert.ok(again);
@@ -171,40 +170,40 @@ test('The Draft Wheel: at the third fall your lowest-ranked fallen 1 or 2 stands
 });
 
 test('The Draft Wheel owes its rising when the back row is full or no 1 or 2 has fallen, and pays it at a later fall', () => {
-  // The back row full (eight pieces on row 7): the third fall does nothing; the rising is owed.
+  // The back row full (eight pieces on row 7): the second fall does nothing; the rising is owed.
   const full = [0, 1, 2, 4, 5, 6].map(c => ['major', 7, c]);
   let s = hand([['assassin', 5, 0], ['runner', 5, 1], ['seer', 5, 3], ['runner', 6, 5], ['banner', 7, 7], ['major', 7, 3]].concat(full),
     [['colonel', 4, 0], ['colonel', 4, 1], ['captain', 4, 3], ['captain', 5, 5], ['banner', 0, 0], ['runner', 0, 7]], { player: { conscription: true } }, { player: ARMY16, enemy: ARMY16 });
   const att = (id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return mv(s, id, r, c); };
   for (const p of s.pieces) p.withdraws = 0;
-  att('p0', 4, 0); att('p1', 4, 1);
-  assert.equal(fired(att('p2', 4, 3), 'conscription').length, 0, 'no room on the back row');
-  assert.deepEqual(s.memo.player.conscription, { falls: 3, owed: 1 }, 'the rising is owed');
-  // A square frees on the back row: the fourth fall brings the 1 back.
+  att('p0', 4, 0);
+  assert.equal(fired(att('p1', 4, 1), 'conscription').length, 0, 'no room on the back row');
+  assert.deepEqual(s.memo.player.conscription, { falls: 2, owed: 1 }, 'the rising is owed');
+  // A square frees on the back row: the third fall brings the 1 back.
   Engine.byId(s, 'p6').alive = false;
-  const ev = att('p3', 5, 5);
+  const ev = att('p2', 4, 3);
   assert.equal(fired(ev, 'conscription').length, 1);
   assert.equal(Engine.byId(s, 'p0').alive, true);
-  // Nothing of rank 1 or 2 among the fallen: three officers fall, nobody stands up.
+  // Nothing of rank 1 or 2 among the fallen: two officers fall, nobody stands up.
   s = hand([['major', 5, 0], ['major', 5, 1], ['sapper', 5, 3], ['runner', 6, 6], ['banner', 7, 7]],
     [['colonel', 4, 0], ['colonel', 4, 1], ['captain', 4, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { conscription: true } }, { player: ARMY16, enemy: ARMY16 });
-  att('p0', 4, 0); att('p1', 4, 1);
-  assert.equal(fired(att('p2', 4, 3), 'conscription').length, 0);
-  assert.deepEqual(s.memo.player.conscription, { falls: 3, owed: 1 });
+  att('p0', 4, 0);
+  assert.equal(fired(att('p1', 4, 1), 'conscription').length, 0);
+  assert.deepEqual(s.memo.player.conscription, { falls: 2, owed: 1 });
 });
 
-test('The Draft Wheel has no count: every third fall stands one up (the third, the sixth), and the falls between bring nobody', () => {
+test('The Draft Wheel has no count: every second fall stands one up (the second, the fourth), and the falls between bring nobody', () => {
   // Six of yours walk into horrors that beat them; a 1 and a runner fall first, so a 1 or 2 is always there to rise.
   const s = hand([['assassin', 5, 0], ['runner', 5, 1], ['seer', 5, 3], ['major', 5, 4], ['major', 5, 6], ['major', 5, 7], ['banner', 7, 7]],
     [['colonel', 4, 0], ['colonel', 4, 1], ['captain', 4, 3], ['captain', 4, 4], ['captain', 4, 6], ['captain', 4, 7], ['banner', 0, 0], ['runner', 0, 7]],
     { player: { conscription: true } }, { player: ARMY16, enemy: ARMY16 });
   for (const p of s.pieces) p.withdraws = 0;
   const att = (id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return fired(mv(s, id, r, c), 'conscription').length; };
-  assert.deepEqual([att('p0', 4, 0), att('p1', 4, 1), att('p2', 4, 3)], [0, 0, 1], 'the third fall: the 1 stands up');
-  assert.deepEqual([att('p3', 4, 4), att('p4', 4, 6)], [0, 0], 'the fourth and fifth bring nobody');
-  assert.equal(att('p5', 4, 7), 1, 'the sixth stands another up');
+  assert.deepEqual([att('p0', 4, 0), att('p1', 4, 1)], [0, 1], 'the second fall: the 1 stands up');
+  assert.equal(att('p2', 4, 3), 0, 'the third brings nobody');
+  assert.equal(att('p3', 4, 4), 1, 'the fourth stands another up');
   assert.equal(Engine.byId(s, 'p1').alive, true, 'the runner, the lowest fallen after the 1 rose');
-  assert.deepEqual(s.memo.player.conscription, { falls: 6, owed: 0 });
+  assert.deepEqual(s.memo.player.conscription, { falls: 4, owed: 0 });
 });
 
 test('The Draft Wheel runs mirrored: a horror stands up on their back row, face up, with no new sighting', () => {
@@ -213,8 +212,7 @@ test('The Draft Wheel runs mirrored: a horror stands up on their back row, face 
   for (const p of s.pieces) p.withdraws = 0;
   const hit = (id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return mv(s, id, r, c); };
   hit('p0', 4, 0);   // the Drowned takes the colonel with it
-  hit('p1', 4, 1);
-  const ev = hit('p2', 4, 3);
+  const ev = hit('p1', 4, 1);
   const f = fired(ev, 'conscription');
   assert.equal(f.length, 1);
   assert.equal(f[0].side, 'enemy');
@@ -317,7 +315,9 @@ test('Take Up the Sword is not set off by a 4 or below, nor by an officer with n
 
 /* ---------- The pass's relics ---------- */
 // Take Up the Sword (vengeance) was the ninth; it became a tactic in phase 4 (docs/ENGINE_REWORK.md section 4) and is checked as one below.
-const NINE = { transmission: 'common', tripwire: 'common', prodding_rod: 'common', soft_shoes: 'common', forced_march: 'common', pincer: 'common', conscription: 'common', captured_orders: 'uncommon' };
+// The pass's relics as the relic audit left them (docs/RELIC_AUDIT.md): the Last Telegram merged into Captured Orders, and
+// four commons became uncommons (the Soft Shoes and the Pincers become uncommons with their new rules).
+const NINE = { tripwire: 'uncommon', prodding_rod: 'uncommon', soft_shoes: 'common', forced_march: 'uncommon', pincer: 'common', conscription: 'uncommon', captured_orders: 'uncommon' };
 test('all nine relics of the pass: their own icon, the plan’s rarity, a rule in the registry, a coach tip, a How to play line, a FIRED sentence', () => {
   const S = sprites();
   for (const [id, rarity] of Object.entries(NINE)) {
@@ -530,22 +530,21 @@ test('Take Up the Sword lists every piece beside the fallen officer, traps and t
   assert.equal(s.turn, 'player');
 });
 
-test('The Draft Wheel counts falls, not the dead now lying: a piece raised in between does not undo one of the three', () => {
+test('The Draft Wheel counts falls, not the dead now lying: a piece raised in between does not undo one of the two', () => {
   const s = threeFalls();
   s.mods.player.raise = 1; Engine.fillUses(s);
   assert.equal(s.uses.player.raise, 1);
   const att = (id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return mv(s, id, r, c); };
   att('p1', 4, 1);
-  att('p0', 4, 0);
   for (const p of s.pieces) p.withdraws = 0;
-  // Raise the runner (a free action), then the third falls.
+  // Raise the runner (a free action), then the second falls.
   s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] };
   assert.ok(Engine.useAction(s, 'player', 'raise', 'p1'));
   assert.equal(Engine.byId(s, 'p1').alive, true);
-  assert.equal(s.pieces.filter(q => q.owner === 'player' && !q.alive).length, 1);
-  const ev = mv(s, 'p2', 4, 3);
+  assert.equal(s.pieces.filter(q => q.owner === 'player' && !q.alive).length, 0);
+  const ev = mv(s, 'p0', 4, 0);
   const f = fired(ev, 'conscription');
-  assert.equal(f.length, 1, 'the third fall still fires it');
+  assert.equal(f.length, 1, 'the second fall still fires it');
   assert.equal(f[0].data.type, 'assassin');
-  assert.deepEqual(s.memo.player.conscription, { falls: 3, owed: 0 });
+  assert.deepEqual(s.memo.player.conscription, { falls: 2, owed: 0 });
 });

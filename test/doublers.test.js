@@ -55,10 +55,11 @@ test('doublers: the Glass doubles the start relic, provisions and the Press; nev
   // The Plaster Mask under a Glass: two free disguises (and its price stays one switch).
   const e = C.relicEffects(['pallid_mask', G]);
   assert.equal(e.mods.masks, 2); assert.equal(e.mods.maskDebt, true);
-  // The Burglars (The Plaster Mask, the Spare Plaster Mask, a doctrine of one more): 3 today, 1 + (1 + 1) x 2 = 5 under a Glass.
+  // The Burglars (The Plaster Mask, the Spare Plaster Mask with three since the relic audit, a doctrine of one more):
+  // 1 + 1 + 3 = 5 today, 1 + (1 + 3) x 2 = 9 under a Glass.
   const start = C.STARTS.burglars.relics;
-  assert.equal(C.relicEffects(start, 'burglars').mods.masks, 3);
-  assert.equal(C.relicEffects(start.concat([G]), 'burglars').mods.masks, 5);
+  assert.equal(C.relicEffects(start, 'burglars').mods.masks, 5);
+  assert.equal(C.relicEffects(start.concat([G]), 'burglars').mods.masks, 9);
   // The Glass counts the Press: one of each counts abilities four times.
   assert.equal(C.relicEffects([G, PR]).mods.abilityMult, 4);
   // The Marked curse is never copied.

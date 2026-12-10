@@ -72,12 +72,17 @@
     // A descent saved before the starting tactics (docs/ENGINE_REWORK.md section 11) is given its expedition's, once.
     if (run.mode === 'run' && !run.startKit) { for (const id of startOf(run).tactics || []) if (C.TACTICS[id] && run.tactics.indexOf(id) < 0) run.tactics.push(id); run.startKit = 1; }
     const asTactic = o => {
+      // A relic the audit merged into another (C.RELIC_MERGES, docs/RELIC_AUDIT.md): the card offers the one it went into.
+      if (o && o.kind === 'relic' && o.id && !C.RELICS[o.id] && C.RELIC_MERGES[o.id]) o.id = C.RELIC_MERGES[o.id];
+      if (Array.isArray(o && o.choices)) for (const c of o.choices) if (c && c.id && !C.RELICS[c.id] && C.RELIC_MERGES[c.id]) c.id = C.RELIC_MERGES[c.id];
       if (o && o.kind === 'relic' && o.id && !C.RELICS[o.id] && C.MERGED_RELICS[o.id]) o.id = C.MERGED_RELICS[o.id];
       if (o && o.kind === 'relic' && o.id && !C.RELICS[o.id] && C.TACTICS[o.id]) o.kind = 'tactic';
       return o;
     };
     if (Array.isArray(run.relics)) {
-      // A retired relic (the Service Revolver, the Salt Line: Content.RETIRED_RELICS) is paid back at its price.
+      // A relic the audit merged into another (docs/RELIC_AUDIT.md) is held as the one it went into, a copy each.
+      run.relics = run.relics.map(id => !C.RELICS[id] && C.RELIC_MERGES[id] ? C.RELIC_MERGES[id] : id);
+      // A retired relic (the Service Revolver, the Salt Line, the audit's: Content.RETIRED_RELICS) is paid back at its price.
       for (const id of run.relics) if (C.RETIRED_RELICS[id] && !C.RELICS[id]) run.silver = (run.silver || 0) + C.RETIRED_RELICS[id].price;
       run.relics = run.relics.filter(okRelic);
     }
@@ -1060,7 +1065,10 @@
    * replaces every copy of a different order you hold (docs/ROGUELIKE.md 6), and a copy of the one you hold adds to it:
    * only ever from a card you chose. A Witch Bottle had is counted for the next one's price (run.bottlesBought). */
   function giveRelic(run, id) {
+    if (!C.RELICS[id] && C.RELIC_MERGES[id]) id = C.RELIC_MERGES[id];
     if (!C.RELICS[id] && (C.TACTICS[id] || C.MERGED_RELICS[id])) return giveTactic(run, C.MERGED_RELICS[id] || id);
+    // A retired relic (docs/RELIC_AUDIT.md) is given as its price in silver.
+    if (!C.RELICS[id] && C.RETIRED_RELICS[id]) { silver(run, C.RETIRED_RELICS[id].price); return null; }
     const R = C.RELICS[id];
     if (R && R.order) run.relics = run.relics.filter(h => h === id || !(C.RELICS[h] && C.RELICS[h].order));
     run.relics.push(id);
@@ -2710,7 +2718,8 @@
     if (pmods.ironFoundry) {
       const traps = units.filter(u => u.type === 'mine').length;
       const base = Math.min(traps, Engine.copies(pmods, 'forwardTraps'));
-      pmods.foundryTraps = Math.min(traps - base, pmods.ironFoundry * Math.floor(traps / 3));
+      // One forward for every two traps a copy (the relic audit, docs/RELIC_AUDIT.md).
+      pmods.foundryTraps = Math.min(traps - base, pmods.ironFoundry * Math.floor(traps / 2));
       pmods.forwardTraps = base + pmods.foundryTraps;
     }
     // The Masonry Lens (roguelike pass 6): switched on by default, off against a master that feels grief (the Mourner and
@@ -3418,7 +3427,8 @@
    * one fielded in it. Cards built here wait in run.catalogQueue and follow the fight's reward (nextQueuedCard). */
   const ordinaryOf = (run, u) => { const e = new Set(earnable(run)); return [...new Set((u.quirks || []).filter(q => e.has(q)))]; };
   function catalogNote(run, id, text, summary) {
-    const x = { relic: id, text };
+    // A rule a merged relic brought (docs/RELIC_AUDIT.md) is told under the relic that holds it now.
+    const x = { relic: C.RELICS[id] || !C.RELIC_MERGES[id] ? id : C.RELIC_MERGES[id], text };
     if (summary) (summary.catalog ||= []).push(x); else (run.catalogNotes ||= []).push(x);
   }
   // One random ability (common to rare) for a soldier, named on the end card, or in the next one's notes.
@@ -4285,7 +4295,7 @@
   }
   function dispatchWhy(run) {
     const g = run.fight && run.fight.game;
-    if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No Missing Courier’s Dispatch in this fight.';
+    if (!g || g.phase !== 'battle' || !g.mods.player.lastDispatch) return 'No dispatch from the Runner’s Field Notes in this fight.';
     if (!Engine.canAction(g, 'player', 'dispatch')) return 'No runner’s word to act on this turn.';
     if (run.mode === 'run' && run.sanity <= dispatchCost()) return `It takes more than ${dispatchCost()} sanity.`;
     return null;

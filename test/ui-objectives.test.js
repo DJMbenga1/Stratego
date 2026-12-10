@@ -702,7 +702,7 @@ test('keys: no two controls on the screen share one, at Arrange or in battle; an
     return all;
   };
   try {
-    // Prodding Rod (its own key K, the note key) and the Pilot’s Sounding Lead (Y, as Last setup at Arrange).
+    // Prodding Rod (its own key K, the note key) and its survey (Y, as Last setup at Arrange).
     const run = descent(SEED.none, { relics: ['prodding_rod', 'deep_recon'] });
     const g = run.fight.game, board0 = run.fight.board;
     // A remembered setup for this board, two pieces swapped: Last setup (Y) and Quick start (Q) are offered.
@@ -767,8 +767,8 @@ const KEY_TEXTS = [
   [/\b(?:Informer’s Letters|Coal-Hole Cover|Thimblerigger’s Cups|False-Bottomed Valise) \(([A-Z])[,)]/g, '[data-act="trade"], [data-act="trade-go"][data-id="1"]'],
   [/\b(?:trade them|slip aside this turn|trade places this turn) \(([A-Z])\)/g, '[data-act="trade"], [data-act="trade-go"][data-id="1"]'],
   [/\bfeint \(([A-Z])\)/g, '[data-act="trade-go"][data-id="0"]'],
-  [/\bPilot’s Sounding Lead \(([A-Z])\)/g, '[data-act="survey"]'],
-  [/\bMissing Courier’s Dispatch \(([A-Z])\)/g, '[data-act="dispatch"]'],
+  [/\b[Ss]urvey \(([A-Z])\)/g, '[data-act="survey"]'],
+  [/\b[Dd]ispatch \(([A-Z])\)/g, '[data-act="dispatch"]'],
   [/\bEngineer[’']s Kit \(([A-Z])\)/g, '[data-act="fortify"]'],
   [/\bDraw the Wire \(([A-Z])[,)]/g, '[data-act="sig"][data-id="drawWire"]'],
   [/\bPass \(([A-Z])\)/g, '[data-act="pass"]'],

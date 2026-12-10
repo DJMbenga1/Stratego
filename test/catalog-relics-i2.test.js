@@ -8,7 +8,8 @@ const { Engine, hand, mine, fired } = require('./helpers/catalog.js');
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-const BATCH = ['surveyors_journal', 'buried_hoard', 'endless_pick', 'moving_earth', 'library_beneath', 'archaeologists_folly'];
+// The Surveyor's Journal and the Bricked-Up Tin Trunk merged into the Navvy's Pick, the Pencilled Plan was retired (the relic audit, part 5b).
+const BATCH = ['endless_pick', 'library_beneath', 'archaeologists_folly'];
 const byId = (s, id) => s.pieces.find(p => p.id === id);
 // The player's turn again, its bookkeeping cleared (a test digs many times in a row).
 const again = s => { s.turn = 'player'; s.extra.player = null; s.movedThisTurn.player = []; };
@@ -58,7 +59,8 @@ test('batch I2: every relic has its flag, icon, stack line and mod defaults, and
 });
 
 /* ---------- Digging in the fight ---------- */
-test('The Bricked-Up Tin Trunk: the first three different squares dug out pay 8 silver each (six with two); a square raised again pays nothing more', () => {
+// The Bricked-Up Tin Trunk merged into the Navvy's Pick (the relic audit, part 5b), its rule with no count of the fight.
+test('The Navvy’s Pick’s silver (the Tin Trunk’s rule): every different square dug out pays 8 silver (16 with two); a square raised again pays nothing more', () => {
   const { s, evs } = dug({ buriedHoard: 1 }, ['p0', 2, 1], ['p1', 3, 4]);
   for (const ev of evs) assert.deepEqual(fired(ev, 'buriedHoard').map(e => e.data.silver), [8]);
   assert.equal(fired(evs[0], 'buriedHoard')[0].seen, 'owner');
@@ -66,16 +68,14 @@ test('The Bricked-Up Tin Trunk: the first three different squares dug out pay 8 
   raise(s, 2, 1);
   s.uses.player.demolish = 2;
   assert.deepEqual(fired(dig(s, 'p0', 2, 1), 'buriedHoard'), []);
-  // A third different square pays; a fourth does not (one copy: three a fight).
+  // A third and a fourth different square pay too: no count of the fight.
   raise(s, 2, 3); raise(s, 3, 2);
   s.uses.player.demolish = 2;
-  assert.equal(fired(dig(s, 'p0', 2, 3), 'buriedHoard').length, 1);
-  assert.equal(fired(dig(s, 'p1', 3, 2), 'buriedHoard').length, 0, 'the fourth square pays nothing');
-  // Two copies: six squares.
+  assert.deepEqual(fired(dig(s, 'p0', 2, 3), 'buriedHoard').map(e => e.data.silver), [8]);
+  assert.deepEqual(fired(dig(s, 'p1', 3, 2), 'buriedHoard').map(e => e.data.silver), [8], 'the fourth square pays');
+  // Two copies: 16 a square.
   const two = dug({ buriedHoard: 2, demolish: 8 }, ['p0', 2, 1], ['p1', 3, 4]);
-  raise(two.s, 2, 3); raise(two.s, 3, 2);
-  assert.equal(fired(dig(two.s, 'p0', 2, 3), 'buriedHoard').length, 1);
-  assert.equal(fired(dig(two.s, 'p1', 3, 2), 'buriedHoard').length, 1, 'the fourth pays with two copies');
+  for (const ev of two.evs) assert.deepEqual(fired(ev, 'buriedHoard').map(e => e.data.silver), [16]);
   // Unheld: nothing.
   assert.equal(fired(dug({}, ['p0', 2, 1]).evs[0], 'buriedHoard').length, 0);
 });
@@ -175,7 +175,8 @@ test('The Undercroft Catalogue: a second burrow of two more mouths, each mouth l
 });
 
 /* ---------- The run's finds ---------- */
-test('The Surveyor’s Journal: each find uncovered restores 3 sanity at once (6 with two); none without it', () => {
+// The Surveyor's Journal merged into the Navvy's Pick, which holds its rule (run surveyorsJournal).
+test('The Navvy’s Pick’s finds (the Surveyor’s Journal’s rule): each find uncovered restores 3 sanity at once (6 with two); none without it', () => {
   const play = relics => {
     const run = descent(relics), g = fight(run);
     run.sanity = 20;
@@ -188,11 +189,11 @@ test('The Surveyor’s Journal: each find uncovered restores 3 sanity at once (6
     assert.ok(ev, 'dug');
     return { run, ev };
   };
-  const one = play(['surveyors_journal']);
+  const one = play(['endless_pick']);
   assert.equal(one.run.fight.dug, 1);
   assert.equal(one.run.sanity, 23);
   assert.deepEqual(fired(one.ev, 'surveyorsJournal').map(e => e.data.sanity), [3]);
-  assert.equal(play(['surveyors_journal', 'surveyors_journal']).run.sanity, 26);
+  assert.equal(play(['endless_pick', 'endless_pick']).run.sanity, 26);
   assert.equal(play([]).run.sanity, 20);
 });
 

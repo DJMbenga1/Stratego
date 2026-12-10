@@ -65,7 +65,8 @@ test('an add relic: n copies give n times one copy, and no switch is left a bool
     for (const n of [2, 3, 7]) {
       const got = C.relicEffects(many(id, n));
       for (const part of ['mods', 'run']) for (const [k, v] of Object.entries(one[part])) {
-        if (k === 'relicMult' || k === 'abilityMult' || typeof v !== 'number') continue;
+        // A declared flag stays a switch at any count (the Salt Circle's warded book).
+        if (k === 'relicMult' || k === 'abilityMult' || typeof v !== 'number' || (R.stack.flags || []).indexOf(k) >= 0) continue;
         assert.equal(got[part][k], v * n, `${id} x${n}: ${part}.${k}`);
       }
     }
@@ -75,8 +76,8 @@ test('an add relic: n copies give n times one copy, and no switch is left a bool
   // The Plaster Mask’s debt stays one switch at any count.
   assert.equal(C.relicEffects(many('pallid_mask', 3)).mods.maskDebt, true);
   assert.equal(C.relicEffects(many('pallid_mask', 3)).mods.masks, 3);
-  // The party doctrine is added once, never counted as a relic.
-  assert.equal(C.relicEffects(['pallid_mask', 'many_faces'], 'burglars').mods.masks, 3);
+  // The party doctrine is added once, never counted as a relic: 1 (the Plaster Mask) + 3 (the Spare Plaster Mask) + 1.
+  assert.equal(C.relicEffects(['pallid_mask', 'many_faces'], 'burglars').mods.masks, 5);
   assert.equal(C.relicEffects(['forced_march', 'forced_march'], 'grandarmy').mods.forward, 3);
 });
 
@@ -104,6 +105,8 @@ test('counts on the engine: copies reads true as 1 and saturates at MANY; quirkC
   for (const R of Object.values(C.RELICS)) for (const k of Object.keys(R.mods || {})) {
     if ((R.stack.flags || []).indexOf(k) >= 0) continue;
     if (R.flag && (Engine.XFLAGS[R.flag] || {}).group === 'catalog') { assert.equal(typeof Engine.MOD_DEFAULTS[k], 'number', `MOD_DEFAULTS.${k}`); continue; }
+    // A catalog relic merged into a flagged one keeps its key's numeric default (the Spool of Black Wire in the Spare Spool).
+    if ((Engine.XFLAGS[k] || {}).group === 'catalog') { assert.equal(typeof Engine.MOD_DEFAULTS[k], 'number', `MOD_DEFAULTS.${k}`); continue; }
     if (R.flag) { assert.ok(!(k in Engine.MOD_DEFAULTS), `MOD_DEFAULTS.${k} (a flagged relic's key)`); assert.equal(Engine.copies({}, k), 0); continue; }
     assert.equal(typeof Engine.MOD_DEFAULTS[k], 'number', `MOD_DEFAULTS.${k}`);
   }
@@ -176,8 +179,8 @@ test('the doublers: the Glass doubles every other relic and the Press; the Press
     // The Glass never counts itself.
     assert.equal(C.effCount(many(G, 3), G), 3);
     assert.equal(C.relicMult(many(G, 3)), 8);
-    // It doubles the start relic and provisions, not the doctrine: the Burglars' masks are 1 + (1 + 1) x 2.
-    assert.equal(C.relicEffects(['pallid_mask', 'many_faces', G], 'burglars').mods.masks, 5);
+    // It doubles the start relic and provisions, not the doctrine: the Burglars' masks are 1 + (1 + 3) x 2.
+    assert.equal(C.relicEffects(['pallid_mask', 'many_faces', G], 'burglars').mods.masks, 9);
     assert.equal(C.relicEffects(['funds', G]).run.silverPerWin, 24);
     // Thirty of each: every factor saturates at MANY, never Infinity or NaN, and a save keeps it.
     const e = C.relicEffects(many(G, 30).concat(many(P, 30), ['lantern', 'counterintelligence', 'funds']));
@@ -226,9 +229,9 @@ test('saturation: uses, draw-backs and moves a turn are stored within fightBound
   for (const [k, v] of Object.entries(back.uses.player)) assert.ok(typeof v === 'number', `uses.${k} survives a save`);
 });
 
-test('The False-Bottomed Valise with two copies moves the Volume twice a fight; the Informer’s Letters, the Coal-Hole Cover, the Pilot’s Sounding Lead, the Kit and the Circle count their copies', () => {
-  const s = hand(ARMY.P, ARMY.E, { player: { elasticDefense: 2, counterintel: 2, coveredPit: 3, survey: 2, fortify: 2, saltCircle: 2 } });
-  assert.deepEqual([s.uses.player.elasticDefense, s.uses.player.counterintel, s.uses.player.coveredPit, s.uses.player.survey, s.uses.player.fortify, s.uses.player.saltCircle], [2, 2, 3, 2, 2, 2]);
+test('The False-Bottomed Valise with two copies moves the Volume twice a fight; the Informer’s Letters (twice a fight a copy), the Pilot’s Sounding Lead, the Kit and the Circle count their copies', () => {
+  const s = hand(ARMY.P, ARMY.E, { player: { elasticDefense: 2, counterintel: 2, survey: 2, fortify: 2, saltCircle: 2 } });
+  assert.deepEqual([s.uses.player.elasticDefense, s.uses.player.counterintel, s.uses.player.survey, s.uses.player.fortify, s.uses.player.saltCircle], [2, 4, 2, 2, 2]);
   const vol = s.pieces.find(p => p.owner === 'player' && p.type === 'banner');
   const partners = ['p1', 'p2', 'p3'].map(id => Engine.byId(s, id));
   // Each trade carries the Volume's type to its partner, so the next trade moves it from there.
@@ -399,23 +402,22 @@ test('the fade reaches the rarity: a held legendary is offered 0.8 as often a co
   for (let k = 0; k < 30; k++) assert.equal(Run.relicDraw(a, 'elite'), Run.relicDraw(b, 'elite'));
 });
 
-test('a copy that would change nothing is never offered: St. Wren’s Candle Stubs at 3, Smelling Salts at 4, the Gull Row Wards at 1', () => {
+test('a copy that would change nothing is never offered: Smelling Salts at 4, the Gull Row Wards at 1', () => {
   const run = fresh(3, 'grandarmy', 6);
-  run.relics.push('elder_sign', 'elder_sign', 'elder_sign', 'walking_wards');
-  assert.equal(Run.relicWeight(run, 'elder_sign'), 0);
+  run.relics.push('walking_wards');
   assert.equal(Run.relicWeight(run, 'walking_wards'), 0);
-  for (let k = 0; k < 400; k++) { const id = Run.relicDraw(run, 'lane', { rarity: 'common' }); assert.notEqual(id, 'elder_sign'); }
+  for (let k = 0; k < 400; k++) { const id = Run.relicDraw(run, 'lane', { rarity: 'legendary' }); assert.notEqual(id, 'walking_wards'); }
   run.relics.push('smelling_salts', 'smelling_salts', 'smelling_salts', 'smelling_salts');
   assert.ok(Run.provisionPool(run).indexOf('smelling_salts') < 0);
   run.relics.splice(run.relics.indexOf('smelling_salts'), 1);
   assert.ok(Run.provisionPool(run).indexOf('smelling_salts') >= 0);
 });
 
-test('events give another copy: The Spare Plaster Mask, the Leaf and the Hand Mirror are open while held', () => {
+test('events give another copy: The Spare Plaster Mask, the Leaf and the Masonry Lens are open while held', () => {
   const run = fresh(4, 'grandarmy', 3);
   run.silver = 100;
-  run.relics.push('many_faces', 'torn_page', 'psalm');
-  for (const [id, relic] of [['font', 'many_faces'], ['hearer', 'torn_page'], ['mirrorpool', 'psalm']]) {
+  run.relics.push('many_faces', 'torn_page', 'turned_eye');
+  for (const [id, relic] of [['font', 'many_faces'], ['hearer', 'torn_page'], ['mirrorpool', 'turned_eye']]) {
     run.screen = 'event'; run.pending = { id, outcome: null };
     assert.equal(Run.eventOptions(run)[0].ok, true, id);
     assert.ok(Run.eventChoose(run, 0));
@@ -521,7 +523,7 @@ test('Rules in force lists a relic once, with its effective count and its line f
   const ci = R.yours.filter(x => /^The Informer’s Letters/.test(x.name));
   assert.equal(ci.length, 1);
   assert.equal(ci[0].name, 'The Informer’s Letters x2');
-  assert.equal(ci[0].text, 'Twice a fight, a revealed piece of yours and an unmoved hidden one within two squares go face down.');
+  assert.equal(ci[0].text, '4 times a fight, a revealed piece of yours and an unmoved hidden one within two squares go face down.');
   const one = C.rulesInForce({ g: null, startId: 'grandarmy', relics: ['pallid_mask', 'lantern'], act: 1 }).yours.find(x => x.icon === 'r_lantern');
   assert.equal(one.name, C.RELICS.lantern.name);
   assert.equal(one.text, C.RELICS.lantern.text);

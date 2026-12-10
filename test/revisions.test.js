@@ -36,9 +36,14 @@ test('every revision is a flag of its own, names a relic that exists, and says w
     assert.ok(Engine.XFLAGS[id], id + ' is a flag');
     assert.equal(Engine.XFLAGS[id].group, 'relic');
     // Twelve of the revised relics became tactics (docs/ENGINE_REWORK.md 9.1): a revision names the card, relic or tactic.
-    assert.ok(Content.RELICS[f.relic] || Content.TACTICS[f.relic], id + ' names ' + f.relic);
+    // The relic audit's part 5b took two out of the game, the Grand Hunt (merged) and the Perfect Expedition (retired):
+    // their revisions are held by nothing.
+    const gone = Content.RETIRED_RELICS[f.relic] || Content.RELIC_MERGES[f.relic];
+    assert.ok(Content.RELICS[f.relic] || Content.TACTICS[f.relic] || gone, id + ' names ' + f.relic);
+    if (gone) assert.ok(!Content.RELICS[f.relic] && !Content.TACTICS[f.relic], id + ': a card gone from the game is held by nothing');
     assert.ok(f.text && f.text.length > 40, id + ' has its text');
   }
+  assert.deepEqual(ids.filter(id => !Content.RELICS[Engine.REVISIONS[id].relic] && !Content.TACTICS[Engine.REVISIONS[id].relic]).sort(), ['grandHunt', 'perfectExpedition']);
   // The run's flags swap the printed text in and out (a revised relic; one that became a tactic prints its card's line).
   const was = Content.RELICS.forced_march.text;
   Content.applyRevisions({ forcedMarch: 1 });

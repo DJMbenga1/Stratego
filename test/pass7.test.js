@@ -172,7 +172,8 @@ test('The Storming Ladder resolves before Chain, and Stay still leaves the chain
   assert.equal(t.turn, 'player');
 });
 
-test('The Lowell Mill Bell adds two places for the low ranks, and the Regulars’ Manual draws back only from a field of ten', () => {
+// The Regulars’ Manual merged into the Bull’s-eye Lantern in the relic audit's part 5b: its parts here went with it.
+test('The Lowell Mill Bell adds two places for the low ranks', () => {
   const run = Run.newRun({ seed: 4, start: 'grandarmy' });
   assert.equal(Run.fieldCap(run), 13);
   Run.giveRelic(run, 'human_wave');
@@ -186,45 +187,9 @@ test('The Lowell Mill Bell adds two places for the low ranks, and the Regulars�
   assert.match(Run.benchAddWhy(run, 'trap'), /Lowell Mill Bell/);
   assert.equal(Run.benchAddWhy(run, 'lite'), null);
   assert.equal(Run.benchAdd(run, 'lite'), true);
-  Run.giveRelic(run, 'professional_army');
-  assert.ok(!run.relics.includes('human_wave'));
-  assert.equal(Run.fieldCap(run), 13);
-  const small = Run.newRun({ seed: 5, start: 'grandarmy' });
-  Run.giveRelic(small, 'professional_army');
-  small.act = 1; small.newFloor = false; small.map.rows[0][0].kind = 'fight';
-  Run.enterNode(small, small.map.rows[0][0].id);
-  small.fight.lineup = small.fight.lineup.slice(0, 10);
-  assert.equal(Run.lockLineup(small), true);
-  Run.beginFight(small);
-  assert.equal(small.fight.game.mods.player.armyWithdraw, 3);
-  const wide = Run.newRun({ seed: 6, start: 'grandarmy' });
-  while (wide.army.length <= 10) Run.addUnit(wide, 'runner');
-  Run.giveRelic(wide, 'professional_army');
-  wide.act = 1; wide.newFloor = false; wide.map.rows[0][0].kind = 'fight';
-  Run.enterNode(wide, wide.map.rows[0][0].id);
-  Run.lockLineup(wide); Run.beginFight(wide);
-  assert.equal(Engine.copies(wide.fight.game.mods.player, 'armyWithdraw'), 0);
-  const lost = hand(
-    [['major', 4, 2], ['banner', 5, 5]],
-    [['captain', 3, 2], ['runner', 0, 1], ['banner', 0, 5]],
-    { player: { armyWithdraw: 3 } });
-  const ev = go(lost, 'p0', 3, 2);
-  assert.equal(ev.attack.result, 'withdrew');
-  assert.equal(lost.uses.player.armyWithdraw, 2);
-  assert.equal(Engine.byId(lost, 'p0').alive, true);
-  const trap = hand(
-    [['major', 4, 2], ['banner', 5, 5]],
-    [['mine', 3, 2], ['runner', 0, 1], ['banner', 0, 5]],
-    { player: { armyWithdraw: 3 } });
-  const tv = go(trap, 'p0', 3, 2);
-  assert.equal(tv.attack.result, 'defender');
-  assert.equal(trap.uses.player.armyWithdraw, 3);
-  assert.equal(C.RELICS.pinning_fire.stack.line(2), 'The Gatling Crank x2: diagonal pairs pin too, and only a side\'s last mover is spared.');
+  // The Gatling Crank (pinning_fire) was retired in the relic audit's part 5b.
   // The Storming Ladder and the Signaller’s Flags became tactics (docs/ENGINE_REWORK.md 9.1).
   assert.equal(C.TACTICS.breakthrough.stack.line(2), 'Breakthrough x2: four times a fight, a piece that destroys a horror by attacking gets a maneuver.');
   assert.equal(C.TACTICS.chain_of_command.stack.line(2), 'Chain of Command x2: six times a fight, a horror destroyed by attacking gives a piece a tactical action.');
   assert.match(C.RELICS.human_wave.stack.line(2), /two places beyond your usual line, open to your 1s, 2s and 3s/);
-  assert.equal(C.RELICS.professional_army.stack.line(2), 'The Regulars’ Manual x2: field 10 or fewer, and six times a fight a losing attack draws back.');
-  Run.giveRelic(small, 'professional_army');
-  assert.equal(small.relics.filter(id => id === 'professional_army').length, 2);
 });

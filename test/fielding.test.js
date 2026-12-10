@@ -114,7 +114,7 @@ test('a lineup’s style follows what fills its places', () => {
   assert.equal(Players.styleOf(u(...base), [], 3), 'liars');
   assert.equal(Players.styleOf(u(...base), ['pallid_mask'], 1), 'line', 'the start\u2019s one disguise is not a style');
   assert.equal(Players.styleOf(u(...base), ['pincer', 'vengeance'], 0), 'raiders');
-  assert.equal(Players.styleOf(u(...base), ['transmission', 'captured_orders'], 0), 'scouts');
+  assert.equal(Players.styleOf(u(...base), ['scout_report', 'captured_orders'], 0), 'scouts');
 });
 
 test('analyze prints fielding per floor and flags a style that stalls', () => {
@@ -164,13 +164,15 @@ test('with cfg.hunt, late in a fight the search also looks at the moves that go 
   assert.ok(d(step.m.r, step.m.c) < d(me.r, me.c));
 });
 
+// The relic audit's part 5b: the Engineers’ Union Token merged into the Engineer’s Kit (a Fortify use for each 3 fielded,
+// a copy) and Surveyor’s Pegs into the Key-Shaped Casting Die (one forward trap for every two traps fielded, a copy).
 test('composition relics read the actual deployment, stack through Twin Glass, and survive reload', () => {
   const run = Run.newRun({ seed: 114, start: 'grandarmy' });
-  for (const id of ['engineers_union', 'iron_foundry']) assert.ok(!Run.relicPool(run, 'rare').includes(id));
+  assert.ok(!Run.relicPool(run, 'rare').includes('iron_foundry'));
   run.act = 4;
-  for (const id of ['engineers_union', 'iron_foundry']) assert.ok(Run.relicPool(run, 'rare').includes(id));
+  assert.ok(Run.relicPool(run, 'rare').includes('iron_foundry'));
   for (const type of ['sapper', 'sapper', 'mine', 'mine', 'mine']) Run.addUnit(run, type);
-  for (const id of ['engineers_union', 'engineers_union', 'iron_foundry', 'engineers_kit', 'surveyors_pegs', 'twin_glass', 'copying_press']) Run.giveRelic(run, id);
+  for (const id of ['engineers_kit', 'engineers_kit', 'iron_foundry', 'twin_glass', 'copying_press']) Run.giveRelic(run, id);
   Run.setupFight(run, { id: 'payoff', kind: 'fight' });
   const host = Run.hostFor(run);
   const start = Run.armyProgress(run);
@@ -178,10 +180,12 @@ test('composition relics read the actual deployment, stack through Twin Glass, a
   assert.equal(start.owned, 11);
   const preview = Run.previewGame(run);
   assert.equal(preview.mods.player.abilityMult, 4);
+  // Two Kits doubled by the Glass: four copies, so 4 a 3 fielded (three 3s) and the Kit's own 4.
   assert.equal(preview.mods.player.unionFortify, 12);
-  assert.equal(preview.mods.player.fortify, 14);
+  assert.equal(preview.mods.player.fortify, 16);
+  // One Die doubled: two forward for every two of the four traps fielded.
   assert.equal(preview.mods.player.forwardTraps, 4);
-  assert.equal(preview.mods.player.foundryTraps, 2);
+  assert.equal(preview.mods.player.foundryTraps, 4);
   const saved = Run.sanitize(JSON.parse(JSON.stringify(run)));
   const remove = saved.army.filter(u => u.type === 'sapper' || u.type === 'mine').slice(0, 3);
   for (const u of remove) assert.ok(Run.benchRemove(saved, u.uid));
@@ -189,6 +193,9 @@ test('composition relics read the actual deployment, stack through Twin Glass, a
   const changed = Run.previewGame(saved);
   assert.ok(changed.mods.player.unionFortify < preview.mods.player.unionFortify);
   assert.ok(changed.mods.player.forwardTraps < preview.mods.player.forwardTraps);
+  // Two 3s and a trap left the field: one 3 (4 uses) and three traps (one pair: two forward).
+  assert.equal(changed.mods.player.unionFortify, 4);
+  assert.equal(changed.mods.player.forwardTraps, 2);
   assert.ok(Run.lockLineup(run));
   const game = run.fight.game;
   const trap = game.pieces.find(p => p.owner === 'player' && p.type === 'mine');
@@ -198,7 +205,7 @@ test('composition relics read the actual deployment, stack through Twin Glass, a
   assert.ok(to && Engine.swapInZone(game, 'player', from, to));
   Run.beginFight(run);
   assert.equal(trap.revealed, true);
-  assert.equal(game.uses.player.fortify, 14);
+  assert.equal(game.uses.player.fortify, 16);
   const view = Engine.viewFor(game, 'enemy');
   assert.equal(Engine.byId(view, trap.id).type, 'mine');
 });

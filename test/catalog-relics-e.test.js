@@ -8,9 +8,10 @@ const { Engine, hand, hidden, go, mine, fired, clash, fireOn } = require('./help
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-const BATCH = ['last_recruit', 'abandoned_face', 'inverted_crown', 'pendulum', 'broken_hierarchy', 'empty_barracks', 'blind_general', 'glass_coffin',
-  'bloodied_crown', 'crown_of_delirium', 'last_man_standing', 'second_law', 'false_king', 'pact_of_equals', 'last_among_men', 'immortal_coward',
-  'order_of_no_retreat', 'colours_old_regiment', 'rat_kings_crown'];
+// The relics of the batch that stay after the relic audit (docs/RELIC_AUDIT.md); the rest were retired or merged, their
+// rules still tested below through their mods.
+const BATCH = ['inverted_crown', 'pendulum', 'broken_hierarchy', 'empty_barracks', 'blind_general', 'glass_coffin',
+  'bloodied_crown', 'crown_of_delirium', 'last_man_standing', 'false_king', 'order_of_no_retreat', 'colours_old_regiment', 'rat_kings_crown'];
 // One attack: the player's piece at (4,2) on the horror at (3,2), with a hand-built state's own extras.
 function duel(att, def, mods, extra) {
   const s = hand([[att, 4, 2, (extra && extra.att) || {}], ['banner', 5, 5]], [[def, 3, 2, (extra && extra.def) || {}], ['banner', 0, 0]], { player: mods });
@@ -30,11 +31,9 @@ test('batch E: every relic has its flag, icon, stack line and a mod default, and
   const on = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['group:catalog'] });
   on.act = 3;
   const pool = Run.relicPool(on);
-  // The Kennel's crown is the Kennel's; the Boy’s Enlistment Card waits for a relic that calls reserves up.
-  for (const id of BATCH.filter(x => x !== 'rat_kings_crown' && x !== 'last_recruit')) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
-  assert.ok(pool.indexOf('rat_kings_crown') < 0 && pool.indexOf('last_recruit') < 0);
-  on.relics.push('reserve_battalion');
-  assert.ok(Run.relicPool(on).indexOf('last_recruit') >= 0);
+  // The Kennel's crown is the Kennel's.
+  for (const id of BATCH.filter(x => x !== 'rat_kings_crown')) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
+  assert.ok(pool.indexOf('rat_kings_crown') < 0);
   // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
   assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), []);
   for (const id of BATCH) {

@@ -24,8 +24,8 @@ every verdict (the owner, 9 Dec 2026: lean stronger, send only the cards whose p
 | not on the screens (provisions, the Dig's artefacts, the start relic) | 9 |
 | **new** (section 9.4) | 7 |
 
-After the audit **139 relics** are dealt on the screens: 96 any expedition may draw, 35 an expedition's own (four or so
-each), and 10 evolutions, offered only to the holder of their base. A descent's draw holds about 100: the shared relics
+After the audit **139 relics** are dealt on the screens: 97 any expedition may draw, 35 an expedition's own (four or so
+each), and 9 evolutions, offered only to the holder of their base. A descent's draw holds about 101: the shared relics
 and its own expedition's. By rarity: 35 uncommon, 69 rare, 35 legendary; none common.
 
 By build (the relics that stay, and the new ones):
@@ -100,7 +100,7 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Stairwell Pendulum (`pendulum`) | rare | keep | The attack swings with the turns: plan the turn you strike on. |
 | The Struck-Through Roll (`company_of_one`) | legendary | keep | A champion holds an ability from every reserve mover. |
 | The Victory Banquet Menu (`feast_of_victory`) | legendary | keep | An ability every win, for the rest sites’ sanity. |
-| Crane’s Duelist’s Purse (`duelists_purse`) | uncommon | rework, rare (sum, number) | The upset’s relic: a bounty worth building toward, with the Mess Wager Book’s lessons. **Card:** Each attack of yours that destroys a higher printed rank pays 15 silver; every third such win teaches the attacker an ability. |
+| Crane’s Duelist’s Purse (`duelists_purse`) | uncommon | rework, rare (sum, number) | The upset’s relic: a bounty worth building toward, with the Mess Wager Book’s lessons. **Card:** Each attack of yours that destroys a higher printed rank, and stands, pays 15 silver; every third such win teaches the attacker an ability. |
 | Crane’s Blank Coin (`masters_duel`) | rare | merge into Crane’s Duelist’s Purse | The Purse’s evolution: an ability every third upset, now the Purse’s own. |
 | Crane’s Gold-Stitched Purse (`gilded_duel`) | rare | merge into Crane’s Duelist’s Purse | The Purse’s evolution: the bounty twice, now the Purse’s own. |
 | The Foolscap Pact (`pact_of_equals`) | rare | merge into The Cannon-Bronze Star | The first tie a fight: the Cannon-Bronze Star does it for every tie. |
@@ -120,7 +120,7 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Speaker’s Gavel (`parliament_fools`) | rare | keep | An ability for every low mover, by threes. |
 | The Two Extra Mess Tins (`forbidden_muster`) | rare | keep | Two more pieces in every fight, for sanity. |
 | The Wrenhaven Spirit Level (`great_leveller`) | rare | keep | Two ranks apart is a tie: with the Star, your pieces beat ranks two above them. |
-| The Draft Wheel (`conscription`) | common | rework, uncommon (number) | The fallen 1s and 2s stand again: a swarm’s relic, made an uncommon, by twos. **Card:** Every second piece of yours that falls, your lowest-ranked fallen 1 or 2 stands up again, revealed, on your back row. |
+| The Draft Wheel (`conscription`) | common | rework, uncommon (number) | The fallen 1s and 2s stand again: a swarm’s relic, made an uncommon, by twos. **Card:** Every second piece of yours that falls (the second, the fourth, the sixth…), your lowest-ranked fallen 1 or 2 stands up again, revealed, on the empty square of your back row nearest where it fell. |
 | The Netmender’s Pincers (`pincer`) | common | rework, uncommon (rule) | Section 9.4’s swarm draft takes the Pincers’ place: a horror surrounded is a horror weakened. **Card:** A horror with two or more of your pieces beside it fights two ranks lower. |
 
 ### Fortress
@@ -133,12 +133,12 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Gull Row Wards (`walking_wards`) | legendary | keep | Traps run: the fortress walks. |
 | The Medal for Gallantry (`gallantry_medal`) | uncommon | keep | An exception: a held line pays. |
 | The Unpicker’s Needle (`unpickers_needle`) | rare | keep | Horrors beside a seen trap must attack: the fortress bites. |
-| Engineer’s Kit (`engineers_kit`) | uncommon | rework (sum) | The 3’s barricade, one for every 3 you field: the Union Token merges in. **Card:** Once a fight, and once more for each 3 you field, instead of moving, a 3 raises a barricade beside it or clears a square of shelving, water or barricade. The 3 is revealed. |
-| The Gamekeeper’s Tripwire (`tripwire`) | common | rework, uncommon (sum) | Its evolution, the Listening Wire, becomes the relic, an uncommon; the Handbell merges in. **Card:** When one of your traps destroys a horror, the two hidden horrors that move nearest the square it came from are revealed. |
+| Engineer’s Kit (`engineers_kit`) | uncommon | rework (sum) | The 3’s barricade, one for every 3 you field: the Union Token merges in. **Card:** Once a fight, and once more for each 3 you field, instead of moving, a 3 raises a barricade on an empty square beside it, or clears a square of shelving, water or barricade beside it. Never an Eye, never in either side’s two rows, never a barricade that cuts the board in two. The 3 is revealed. |
+| The Gamekeeper’s Tripwire (`tripwire`) | common | rework, uncommon (sum) | Its evolution, the Listening Wire, becomes the relic, an uncommon; the Handbell merges in. **Card:** When one of your traps destroys a horror that attacked it, the two hidden horrors nearest the square it attacked from are revealed, and you learn of the others beside it whether each is 4 or higher. |
 | The Key-Shaped Casting Die (`iron_foundry`) | rare | rework (number) | Traps set forward: Whitlock’s Pegs merge in, one for every two. **Card:** For every two traps you set out, you may place one in the middle rows. Forward traps start revealed. |
-| The Pedlar’s Barrow (`dynamite`) | common | rework, uncommon | Section 9.4’s draft is already its rule; an uncommon now. **Card:** Your traps may step one square at a time, as often as you like. They never attack. The horrors will take a trap that walks for something that fights. |
-| Prodding Rod (`prodding_rod`) | common | rework, uncommon (sum) | The 3’s reading of the ground, an uncommon: the Sounding Lead and the Surveyor’s Chain merge in. **Card:** Instead of moving, a 3 prods a hidden horror beside it (a trap is revealed, anything else marked not a trap), or once a fight counts the traps in their rows. |
-| Salt Circle (`salt_circle`) | uncommon | rework (sum) | The book’s relic: the Warded Tome and the Fourth Clasp merge in. **Card:** The first horror to attack your book in each fight is destroyed (a 3 takes it as usual), and every striking 1 that attacks it falls. |
+| The Pedlar’s Barrow (`dynamite`) | common | rework, uncommon | Section 9.4’s draft is already its rule; an uncommon now. **Card:** Your traps may be moved one square at a time, as often as you like. They never attack. The horrors will take a trap that walks for something that fights. |
+| Prodding Rod (`prodding_rod`) | common | rework, uncommon (sum) | The 3’s reading of the ground, an uncommon: the Sounding Lead and the Surveyor’s Chain merge in. **Card:** Instead of moving, your 3 prods one hidden horror beside it: a trap is revealed, anything else is marked “not a trap”. Once a fight, it may instead count the traps among the hidden horrors of their front row and of their back row. Either reveals your 3. |
+| Salt Circle (`salt_circle`) | uncommon | rework (sum) | The book’s relic: the Warded Tome and the Fourth Clasp merge in. **Card:** Once a fight, the first horror to attack your book is destroyed, unless it is a 3, which takes it as usual. Every striking 1 that attacks your book falls, and your book stands. The attack reveals your book. |
 | The Engineers’ Union Token (`engineers_union`) | rare | merge into Engineer’s Kit | A Fortify use for each 3. |
 | The Listening Wire (`listening_wire`) | rare | merge into The Gamekeeper’s Tripwire | The Tripwire’s evolution, now its rule. |
 | The Miskatonic Handbell (`pavlovs_bell`) | common | merge into The Gamekeeper’s Tripwire | A reveal at a trap’s first kill. |
@@ -169,10 +169,10 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Flesh Remembers (`flesh_remembers`) | rare | keep | Recruits take a mutation: the flesh spreads. |
 | The Hathorne Hill Well (`well_of_madness`) | rare | keep | Spend sanity, take mutations: a purse inverted. |
 | The Spliced Portrait (`shattered_self`) | rare | keep | Every mutation an ability too. |
-| The Anatomist’s Notes (`anatomists_notes`) | rare | rework (sum) | A free mutation for every three, and the Flesh Catalogue’s discount merges in. **Card:** For every three mutations your pieces take, choose a mutation for a piece, free, once a floor. Mutations cost 2 sanity less in the Reading Room. |
-| The Broken Seal (`broken_seal`) | rare | rework (sum) | The Shaken mind’s relic: the Unquiet Champion merges in. **Card:** While you are Shaken or Broken, your mutated pieces attack one rank higher, and those with three mutations or more defend two higher. |
+| The Anatomist’s Notes (`anatomists_notes`) | rare | rework (sum) | A free mutation for every three, and the Flesh Catalogue’s discount merges in. **Card:** For every three mutations your pieces take, choose a mutation for a piece, free, once a floor. Each mutation costs 2 sanity less in the Reading Room, never under 4. |
+| The Broken Seal (`broken_seal`) | rare | rework (sum) | The Shaken mind’s relic: the Unquiet Champion merges in. **Card:** While Shaken or Broken, your pieces with a mutation attack one rank higher, and those with three mutations or more defend two ranks higher. |
 | The Ordered Mind (`ordered_mind`) | rare | rework (rule) | The Lucid mind’s relic: its kept action goes (a tactic’s work), and a rank for the officers comes. **Card:** While you are Lucid, your pieces of rank 4 or higher fight one rank higher. |
-| The Unburnt Margin (`unburnt_margin`) | rare | rework (sum) | A reading more, and the Gibbering Idol’s free rite merges in. **Card:** One more reading in each fight. Under a quarter of your sanity, the first rite you read in each fight is paid back in full. |
+| The Unburnt Margin (`unburnt_margin`) | rare | rework (sum) | A reading more, and the Gibbering Idol’s free rite merges in. **Card:** There is room for one more reading in each fight. While under a quarter of your sanity, the first rite you read in each fight is paid back in full. |
 | The Flesh Catalogue (`flesh_catalogue`) | uncommon | merge into The Anatomist’s Notes | Mutations 2 sanity cheaper: a discount alone. |
 | The Gibbering Idol (`gibbering_idol`) | uncommon | merge into The Unburnt Margin | A rite paid back once a fight, under a quarter. |
 | The Unquiet Champion (`unquiet_champion`) | rare | merge into The Broken Seal | Two ranks in defence for a piece of three mutations. |
@@ -205,12 +205,12 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Moth-Mother’s Wick (`mothmothers_wick`) | uncommon | keep | Every fall lights the squares round it: trade pieces for sight. |
 | The Sounding Cane (`sounding_cane`) | uncommon | keep | The owner kept its Probe. |
 | The Spirit Trumpet (`spirit_trumpet`) | legendary | keep | A reveal a turn: the owner’s legendary. |
-| The Book of Cowards (`book_of_cowards`) | rare | rework (sum) | No longer an evolution: every piece that draws back comes on stronger, and the Mercy Ledger and the Bugle merge in. **Card:** The first time each piece of yours draws back in a fight, it fights two ranks higher for the rest of the fight. Recover 2 sanity the first time each fight. |
-| Bull’s-eye Lantern (`lantern`) | uncommon | rework (sum, number) | The draw-back relic: the Planchette’s, the Catalogue’s and the Manual’s free draw-backs merge into it. **Card:** Every attack of yours that would lose draws back instead (a trade still trades). Your 3s and seers draw back free; the rest, the first three each fight, then 2 sanity each. |
+| The Book of Cowards (`book_of_cowards`) | rare | rework (sum) | No longer an evolution: every piece that draws back comes on stronger, and the Mercy Ledger and the Bugle merge in. **Card:** The first time each piece of yours draws back in a fight, it fights two ranks higher for the rest of the fight. The first draw-back each fight restores 2 sanity. |
+| Bull’s-eye Lantern (`lantern`) | uncommon | rework (sum, number) | The draw-back relic: the Planchette’s, the Catalogue’s and the Manual’s free draw-backs merge into it. **Card:** Every attack of yours that would lose draws back instead (a trade still trades); both pieces are revealed. Your 3s and seers draw back free; of the rest, the first three each fight are free, each after costs 2 sanity. |
 | Captured Orders (`captured_orders`) | uncommon | rework (rule) | The comparisons that follow a clash merge into one relic for every clash. **Card:** When a horror falls to your attack, or one of yours falls to theirs, you learn for each hidden horror beside the square whether it outranks the piece that fell. |
 | The Cartographer’s Eye (`cartographers_eye`) | common | rework, uncommon (number) | Made an uncommon, three horrors shown; the Shelf-List merges in. **Card:** As each fight starts, three hidden horror movers are revealed (never a trap or their book). Each sighting costs its usual sanity. |
-| The Masonry Lens (`turned_eye`) | rare | rework, uncommon (sum) | The Eyes in the Wall turned and shut, an uncommon now the Hand Mirror merges in. **Card:** The Eyes in the Wall never see your pieces or stare. Each Eye reveals the first hidden horror beside it, for 2 sanity, then closes. |
-| The Runner’s Field Notes (`scout_report`) | common | rework, uncommon (sum) | The runners’ relic, made an uncommon; the Courier’s Dispatch merges in. **Card:** As each fight starts, learn of a hidden horror in their front row for each runner you field whether it is 4 or higher. A runner of yours that falls lets you reveal a hidden horror within two squares of it, for 2 sanity. |
+| The Masonry Lens (`turned_eye`) | rare | rework, uncommon (sum) | The Eyes in the Wall turned and shut, an uncommon now the Hand Mirror merges in. **Card:** The Eyes in the Wall never see your pieces or stare. Switched on as you place your pieces, each Eye reveals the first hidden horror beside it, for 2 sanity, then closes for the fight. |
+| The Runner’s Field Notes (`scout_report`) | common | rework, uncommon (sum) | The runners’ relic, made an uncommon; the Courier’s Dispatch merges in. **Card:** As you place your pieces, pick a hidden horror in their front row for each runner you field: as the fight starts, you learn whether each is 4 or higher. When a runner of yours falls, you may pay 2 sanity to reveal a hidden horror within two squares of it. |
 | Annotated Catalogue (`grimoire`) | common | merge into Bull’s-eye Lantern | Free draw-backs for 3s: the Lantern’s, for one rank. |
 | The Flat-Noted Bugle (`false_retreat`) | uncommon | merge into The Book of Cowards | Two ranks after a draw-back: the Book of Cowards’ rule, once. |
 | Hand Mirror (`psalm`) | common | merge into The Masonry Lens | The Eyes shut: the Masonry Lens turns them instead. |
@@ -231,8 +231,8 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Inkless Contract (`contract_silence`) | rare | keep | The horrors learn nothing from your moves, and you take no look. |
 | The Thimblerigger’s Cups (`shell_game`) | legendary | keep | A revealed piece slips away into the hidden. |
 | The Wreckers’ False Light (`false_colors`) | uncommon | keep | Traps in disguise, one as your book. |
-| The Informer’s Letters (`counterintelligence`) | uncommon | rework (number) | Hide what they have seen: the Painted-Over Portrait merges in, twice a fight. **Card:** Twice in each fight, free: a revealed piece of yours and an unmoved hidden one within two squares go face down, and you choose unseen whether they trade places. |
-| The Spare Plaster Mask (`many_faces`) | uncommon | rework, rare (sum) | The disguise relic: four of a kind merge into one, three disguises more and a sting. **Card:** Three more free disguises in each fight, one more for each striking 1 you field. A piece whose disguise comes off fights two ranks higher in its next attack. |
+| The Informer’s Letters (`counterintelligence`) | uncommon | rework (number) | Hide what they have seen: the Painted-Over Portrait merges in, twice a fight. **Card:** Twice a fight, free of your turn, a revealed piece of yours and an unmoved hidden piece of yours within two squares of it go face down, and you choose, unseen, whether they trade places. Neither may be a trap or your book. |
+| The Spare Plaster Mask (`many_faces`) | uncommon | rework, rare (sum) | The disguise relic: four of a kind merge into one, three disguises more and a sting. **Card:** Three more free disguises a fight, and one more for each striking 1 you field. A piece whose disguise comes off fights two ranks higher in its next attack. |
 | The Boston Calling Card (`boston_calling_card`) | common, burglars | merge into The Spare Plaster Mask | A disguise back after a backstab, once a fight. |
 | The Costumier’s Trunk (`black_company`) | rare | merge into The Spare Plaster Mask | A disguise for each striking 1. |
 | The Painted-Over Portrait (`forgotten_face`) | common | merge into The Informer’s Letters | A revealed piece hidden once a fight. |
@@ -276,8 +276,8 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | --- | --- | --- | --- |
 | The Colonel’s Will (`colonels_will`) | legendary, grandarmy | keep | A veteran’s lessons taught twice. |
 | The Nailed General Order (`order_of_no_retreat`) | legendary, grandarmy | keep | The Grand Army never draws back, and the horror that beat it weakens. |
-| Colours of the Old Regiment (`colours_old_regiment`) | uncommon, grandarmy | rework (sum) | The veterans’ relic: the Epaulettes merge in. **Card:** Your veterans learn at the 3rd, 13th and 23rd kill, and a piece beside a veteran fights one rank higher. |
-| The Hobnailed Boots (`forced_march`) | common, grandarmy | rework, uncommon | The Grand Army’s exception, an uncommon now. **Card:** One more Forward! a fight. Your Forward! may move the same piece twice if its first move is not an attack. |
+| Colours of the Old Regiment (`colours_old_regiment`) | uncommon, grandarmy | rework (sum) | The veterans’ relic: the Epaulettes merge in. **Card:** A piece beside one of your veterans fights one rank higher, and your veterans learn their abilities two kills sooner: at the 3rd, 13th and 23rd kill. |
+| The Hobnailed Boots (`forced_march`) | common, grandarmy | rework, uncommon | The Grand Army’s exception, an uncommon now. **Card:** One more Forward! a fight. Twice a fight, before your turn’s first move, you may call a march: if that move does not attack, the same piece gets another maneuver. Each copy adds two marches. |
 | The Colonel’s Epaulettes (`colonels_epaulettes`) | uncommon, grandarmy | merge into Colours of the Old Regiment | Veterans two kills sooner. |
 | The Broken Colour-Staff (`broken_standard`) | rare, grandarmy | retire | A veteran’s lessons once a floor; the Oilcloth Will teaches for every fall. |
 
@@ -286,8 +286,8 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | Relic | Was | Verdict | Why, and the card |
 | --- | --- | --- | --- |
 | The Night Nurse’s Report (`collective_delusion`) | legendary, asylum | keep | Restrain every surrounded horror at once. |
-| The Admission Ledger (`admission_ledger`) | uncommon, asylum | rework, rare (sum) | The former horrors’ relic: the Case File and the Thesis merge in. **Card:** A horror admitted gives back its price and 2 sanity. Your former horrors restore 3 sanity at their first kill each fight, and learn every third. |
-| The Leather Restraints (`leather_restraints`) | uncommon, asylum | rework (sum) | The Asylum’s holds: a Seize and a sight merge in. **Card:** One more Restraint in each fight, and one more Seize under half your sanity. The first horror you restrain each fight reveals the two nearest. |
+| The Admission Ledger (`admission_ledger`) | uncommon, asylum | rework, rare (sum) | The former horrors’ relic: the Case File and the Thesis merge in. **Card:** A horror admitted for good gives back the sanity it cost, and 2 more. A former horror of yours restores 3 sanity at its first kill in each fight, and learns an ability at every third. |
+| The Leather Restraints (`leather_restraints`) | uncommon, asylum | rework (sum) | The Asylum’s holds: a Seize and a sight merge in. **Card:** One more Restraint in each fight, and one more Seize while under half your sanity. The first horror you restrain in each fight reveals the two hidden horrors that move nearest it. |
 | The Clawed Case File (`reversal_diagnosis`) | rare, asylum | merge into The Admission Ledger | The former horrors’ sanity and lessons. |
 | The Day-Room Clock (`lucid_interval`) | uncommon, asylum | merge into The Leather Restraints | One more Seize under half. |
 | The Doctor’s Thesis (`doctors_thesis`) | rare, asylum | merge into The Admission Ledger | Sanity off a Seize for horrors learned. |
@@ -301,7 +301,7 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Turncoats’ Ledger (`price_of_loyalty`) | legendary, burglars | keep | A bribed horror joins for good. |
 | The Crooked Purse (`crooked_purse`) | uncommon, burglars | rework (rule) | Every kill a bribe makes pays, not the first. **Card:** Each horror destroyed by a horror you bribed gives back half that bribe in silver. |
 | The Subscribers’ Book (`benefactor`) | rare | rework (sum) | Kept by the owner for the Burglars; it grows by the Shipping Office Articles. **Card:** Every 100 silver you spend at the trader adds a relic reward after your next win; every third recruit you buy, a specialist draft. |
-| The Unpriced Auction Catalogue (`black_auction`) | rare, burglars | rework (sum) | The fence’s relic: the Key to Tallow Court merges in. **Card:** Each relic you sell to the fence offers a choice of relics one rarity lower; every third relic fenced adds a rare relic reward after your next win. |
+| The Unpriced Auction Catalogue (`black_auction`) | rare, burglars | rework (sum) | The fence’s relic: the Key to Tallow Court merges in. **Card:** Each relic you sell to the fence offers a choice of relics one rarity lower. Every third relic fenced adds a rare relic reward after your next win. A relic won from the fence can never be sold. |
 | The Key to Tallow Court (`black_market`) | rare, burglars | merge into The Unpriced Auction Catalogue | A rare draft every third relic fenced: section 9.3’s example of a count too rare alone. |
 | The Shipping Office Articles (`mercenary_charter`) | rare | merge into The Subscribers’ Book | Every third recruit bought: a count too rare to plan around alone. |
 | The Stolen Signet (`stolen_inheritance`) | rare, burglars | retire | An ability once a fight behind a narrow strike. |
@@ -325,7 +325,7 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Breeding Cage (`breeding_cage`) | uncommon, kennel | keep | A Terrier for every third dog down. |
 | The Rat King’s Crown (`rat_kings_crown`) | legendary, kennel | keep | A pile of dogs fights as one. |
 | The Whelping Basket (`endless_litter`) | rare, kennel | keep | The pack grows by winning. |
-| The Gnawed Whistle (`gnawed_whistle`) | uncommon, kennel | rework (sum) | The pack’s action: the Nesting Box merges in. **Card:** When a dog of yours destroys a horror, another dog within two squares keeps a maneuver for later. A dog that comes out from under a fallen dog keeps a tactical action. |
+| The Gnawed Whistle (`gnawed_whistle`) | uncommon, kennel | rework (sum) | The pack’s action: the Nesting Box merges in. **Card:** When a dog of yours destroys a horror on your turn, another dog within two squares keeps a maneuver for later (J). A dog that comes out from under a fallen dog keeps a tactical action for later. |
 | The Kennel’s Nesting Box (`nesting_instinct`) | common, kennel | merge into The Gnawed Whistle | A kept action for a dog that comes out from under. |
 | The Alpha’s Studded Collar (`alphas_death`) | rare, kennel | retire | A dog’s lessons once a floor; the Oilcloth Will teaches for every fall. |
 | The Old Collar (`old_collar`) | uncommon, kennel | retire | An ability after three wins: small. |
@@ -349,8 +349,8 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Fever Ward Bell (`bell_without_end`) | legendary, watch | keep | Every trap kill sets another snare. |
 | The Watch-House Roster (`watch_never_ends`) | rare, watch | keep | The wire draws itself again. |
 | The Wrenhaven Guillotine (`wrenhaven_guillotine`) | legendary, watch | keep | The wire cuts down a line. |
-| The Spare Spool (`spare_spool`) | uncommon, watch | rework (sum) | The wire’s relic: the Black Wire and the Reel merge in. **Card:** Draw the Wire twice more in each fight; once drawn, draw a further segment between two other aligned traps. |
-| The Watch-House Map (`invisible_labyrinth`) | common, watch | rework, uncommon (sum) | The snares’ relic: the Salvager’s Hook merges in. **Card:** Two more Bell Snares in each fight, a salvage each, set free of the turn. Every second horror your traps or wire destroy gives a salvage. |
+| The Spare Spool (`spare_spool`) | uncommon, watch | rework (sum) | The wire’s relic: the Black Wire and the Reel merge in. **Card:** Draw the Wire may be drawn twice more in each fight; once your wire is drawn, draw it once more as a further segment between two other aligned traps. Each segment breaks alone when one of its traps falls. |
+| The Watch-House Map (`invisible_labyrinth`) | common, watch | rework, uncommon (sum) | The snares’ relic: the Salvager’s Hook merges in. **Card:** Two more traps in each fight: a piece of yours sets a Bell Snare on an empty dry square beside it, revealed, for one salvage, at no move. Every second different horror your traps or wire destroy puts a salvage in your trap bag. |
 | The Salvager’s Hook (`salvagers_hook`) | uncommon, watch | merge into The Watch-House Map | A salvage every second kill. |
 | Spool of Black Wire (`spool_black_wire`) | common, watch | merge into The Spare Spool | Two more draws. |
 | The Watchman’s Reel (`watchmans_reel`) | uncommon, watch | merge into The Spare Spool | A draw for every second trap move. |
@@ -366,7 +366,7 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
 | The Model Engine Under Glass (`perpetual_engine`) | legendary, works | keep | An engine that wins keeps its steam. |
 | The Spring-Latched Firebox (`central_furnace`) | legendary, works | keep | The Spring’s evolution. |
 | The Spring-Loaded Valve (`divided_current`) | rare, works | keep | The Spring’s evolution. |
-| The Patent Drawing of a Man (`patent_immortality`) | rare, works | rework (sum) | The Overhaul’s relic: the Salvager’s Patent and the Gear merge in. **Card:** A machine the Overhaul restores comes back with a steam and a Workshop fitting it lacks, for that fight. Fittings bought at full parts make the next half. |
+| The Patent Drawing of a Man (`patent_immortality`) | rare, works | rework (sum) | The Overhaul’s relic: the Salvager’s Patent and the Gear merge in. **Card:** A machine the Overhaul restores comes back with a steam and takes a Workshop fitting it lacks, for that fight. At the Workshop, a fitting bought at full parts makes the next cost half. |
 | The Interchangeable Gear (`interchangeable_gear`) | common, works | merge into The Patent Drawing of a Man | Half-price fittings at the Workshop. |
 | The Salvager’s Patent (`salvagers_patent`) | uncommon, works | merge into The Patent Drawing of a Man | A steam for a restored machine. |
 
@@ -473,11 +473,6 @@ relics' rules as they are, **number** changes a count or a price, **rule** is a 
   becomes a relic of its own. A retired relic's rule stays in the engine where a master's doctrine or a test still
   uses it; the accessions of the retired relics leave the Register.
 - **Part 5c** (new rules): the reworks marked **rule**, and the seven new relics.
-
-The Register loses the 19 accessions whose relics retire or merge: The Curator’s Shelf-Mark, The Watchman’s Lamp, The
-Lodger’s Rent-Book, The Follower’s Glass, The Mourning Ring, The Trespass Warrant, The Broken Colours, The Stack Key,
-The Copyist’s Gloves, The Sealed Muster-Roll, The Warded Tome, The Parley Flag, The Quartermaster’s Chit, The Garrison
-Diary, The Bell-Rope, The Gambler’s Rosary, The Burial Club Card, The Hearth-Stone, The Plumb-Line.
 
 ## Asked
 

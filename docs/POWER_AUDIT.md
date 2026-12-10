@@ -10,15 +10,15 @@ section 3); "convertible" a rank that could become an action, not built.
 
 | Dimension | Relics | Abilities | Mutations | Rites |
 | --- | --- | --- | --- | --- |
-| printed rank | 55 | 0 | 0 | 0 |
-| effective strength | 9 | 57 | 9 | 16 |
+| printed rank | 28 | 0 | 0 | 0 |
+| effective strength | 5 | 57 | 9 | 16 |
 | horizontal development | 0 | 0 | 0 | 0 |
-| army size | 23 | 2 | 1 | 0 |
-| action generation | 26 | 26 | 2 | 4 |
-| information | 71 | 32 | 10 | 7 |
-| battlefield control | 47 | 5 | 0 | 3 |
+| army size | 13 | 2 | 1 | 0 |
+| action generation | 17 | 26 | 2 | 4 |
+| information | 29 | 32 | 10 | 7 |
+| battlefield control | 26 | 5 | 0 | 3 |
 | mobility | 0 | 4 | 1 | 1 |
-| survivability | 49 | 5 | 3 | 2 |
+| survivability | 17 | 5 | 3 | 2 |
 | economy | 6 | 2 | 0 | 0 |
 
 Thin dimensions (no relic or no ability leads with them): printed rank, horizontal development, mobility.
@@ -28,166 +28,81 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | Name | Primary | Secondary | Verdict | Flag | Note |
 | --- | --- | --- | --- | --- | --- |
 | A Capstone of the Sea-Wall | battlefield control | effective strength | preserve | – | Defensive rank: no action form fits a defender (the defender has no turn). |
-| Annotated Catalogue | battlefield control | information | preserve | – |  |
 | Bull’s-eye Lantern | information | survivability | preserve | – | Survivability; its overlap with Steel is the Grand Army's (docs/ACTION_ECONOMY.md section 6). |
 | Captured Orders | information | printed rank | preserve | – |  |
-| Colonel Vane’s Field Baton | printed rank | action generation | preserve | – |  |
 | Colours of the Old Regiment | effective strength | printed rank | preserve | – |  |
-| Crane’s Blank Coin | printed rank | information | preserve | – |  |
 | Crane’s Duelist’s Purse | effective strength | survivability | preserve | – |  |
-| Crane’s Gold-Stitched Purse | effective strength | survivability | preserve | – |  |
-| Dead Man’s Wire | battlefield control | survivability | preserve | – |  |
-| Dr. Fenwick’s Anatomical Studies | information | effective strength | preserve | – |  |
 | Engineer’s Kit | battlefield control | information | preserve | – |  |
-| Hand Mirror | information | battlefield control | preserve | – |  |
 | Inspector Hale’s Reward | information | economy | preserve | – |  |
 | Laudanum | economy | – | preserve | – |  |
 | Leaf of the Forty-first Volume | information | – | preserve | – |  |
-| Planchette | information | survivability | preserve | – |  |
 | Prodding Rod | battlefield control | information | preserve | – |  |
 | Salt Circle | battlefield control | information | preserve | – |  |
-| Sister Hester’s Mercy Ledger | information | survivability | preserve | – |  |
 | Smelling Salts | economy | – | preserve | – |  |
 | Soft Shoes | information | action generation | preserve | – |  |
-| Spool of Black Wire | battlefield control | – | preserve | – |  |
-| St. Wren’s Candle Stubs | battlefield control | – | preserve | – |  |
-| Surveyor’s Chain | information | battlefield control | preserve | – |  |
-| The Admission Ledger | survivability | – | preserve | – |  |
-| The Almshouse Crown | army size | information | preserve | – |  |
-| The Alpha’s Studded Collar | army size | survivability | preserve | – |  |
-| The Anatomist’s Lens | information | printed rank | preserve | – |  |
+| The Admission Ledger | survivability | information | preserve | – |  |
 | The Anatomist’s Notes | printed rank | – | preserve | – |  |
 | The Annotated Floor-Plan | action generation | – | preserve | – |  |
 | The Archaeologist’s Monograph | battlefield control | survivability | preserve | – |  |
 | The Asylum Circlet | printed rank | effective strength | preserve | – |  |
 | The Barracks Door | printed rank | army size | preserve | – |  |
 | The Beetle Drawer | printed rank | – | preserve | – |  |
-| The Bell Tower’s Fee Box | survivability | economy | preserve | – |  |
-| The Bell-Rope | survivability | – | preserve | – |  |
-| The Bench by Twin Graves | survivability | – | preserve | – |  |
-| The Binder’s Fourth Clasp | battlefield control | information | preserve | – |  |
 | The Black Anatomy | printed rank | effective strength | preserve | – |  |
 | The Black Glass Chalice | action generation | – | preserve | – |  |
 | The Black Powder | army size | action generation | migrate | `blackPowder` | A rank on adjacent assassins (convertible). Flagged: a second blade strikes. |
 | The Blank Accession Book | information | survivability | preserve | – |  |
-| The Blank Commission | printed rank | information | preserve | – |  |
-| The Book of Aliases | information | – | preserve | – |  |
 | The Book of Cowards | information | printed rank | preserve | – |  |
-| The Book of Pardons | information | survivability | preserve | – |  |
-| The Borrowed Uniform | survivability | effective strength | preserve | – |  |
-| The Boston Calling Card | information | – | preserve | – |  |
-| The Boy’s Enlistment Card | survivability | effective strength | preserve | – |  |
 | The Breakwater Crown | battlefield control | – | preserve | – |  |
 | The Breeding Cage | army size | survivability | preserve | – |  |
-| The Bricked-Up Tin Trunk | battlefield control | economy | preserve | – |  |
-| The Broken Colour-Staff | printed rank | survivability | preserve | – |  |
-| The Broken Colours | survivability | – | preserve | – |  |
-| The Broken Press | printed rank | economy | preserve | – |  |
 | The Broken Seal | printed rank | effective strength | preserve | – |  |
 | The Broken Spring | battlefield control | action generation | migrate | `brokenSpring` | Cost the roll-on it paid for (contradictory). Flagged: transfer and still roll on. |
-| The Burial Club Card | survivability | economy | preserve | – |  |
 | The Butcher’s Bill | action generation | survivability | preserve | – |  |
 | The Cannon-Bronze Star | printed rank | – | preserve | – |  |
-| The Cape Hunt’s Game Book | survivability | action generation | migrate | `grandHunt` | Paid for extermination, the slowest win (contradictory). Flagged: pays for the Volume or an objective. |
 | The Cartographer’s Eye | information | battlefield control | preserve | – |  |
-| The Clawed Case File | printed rank | information | preserve | – |  |
-| The Clerk’s Carbon | information | effective strength | preserve | – |  |
-| The Coal-Hole Cover | battlefield control | information | preserve | – |  |
-| The Colonel’s Epaulettes | printed rank | information | preserve | – |  |
 | The Colonel’s Will | printed rank | information | preserve | – |  |
 | The Copying Press | printed rank | horizontal development | preserve | – | Doubles every ability: tested against the grant ceilings (test/revisions.test.js). |
-| The Copyist’s Gloves | information | – | preserve | – |  |
-| The Coroner’s Lantern | information | survivability | preserve | – |  |
-| The Costumier’s Trunk | information | effective strength | preserve | – |  |
-| The County Hangman’s Contract | effective strength | army size | preserve | – |  |
 | The Coupling Pin | battlefield control | action generation | preserve | – |  |
-| The Coward’s Medal | information | survivability | preserve | – |  |
-| The Cracked Alembic | printed rank | economy | preserve | – |  |
-| The Cracked Mirror | printed rank | – | preserve | – |  |
 | The Crooked Purse | information | economy | preserve | – |  |
-| The Curator’s Shelf-Mark | information | – | preserve | – |  |
 | The Dark Assembly | army size | survivability | preserve | – |  |
-| The Day-Room Clock | action generation | – | preserve | – |  |
-| The Deserter’s Discharge Paper | information | effective strength | preserve | – |  |
 | The Dissection Notebook | information | – | preserve | – |  |
-| The Doctor’s Thesis | information | – | preserve | – |  |
 | The Dormitory Key | printed rank | effective strength | preserve | – |  |
 | The Draft Wheel | survivability | army size | preserve | – |  |
 | The Drowned Rosary | survivability | – | preserve | – |  |
-| The Drummer Boys’ Sticks | army size | effective strength | preserve | – |  |
-| The Duelling Pistol Case | printed rank | information | preserve | – |  |
-| The Edge of Madness | survivability | economy | preserve | – |  |
-| The Empty Sheath | information | – | preserve | – |  |
 | The Empty Uniform | survivability | information | preserve | – |  |
 | The Engineer’s Iron Mantlet | battlefield control | effective strength | preserve | – |  |
 | The Engineer’s Wheeled Gabion | battlefield control | action generation | preserve | – |  |
-| The Engineers’ Union Token | battlefield control | – | preserve | – |  |
-| The Eye-Struck Penny | information | economy | preserve | – |  |
 | The False-Bottomed Valise | information | battlefield control | preserve | – |  |
 | The Fever Ward Bell | battlefield control | army size | preserve | – |  |
-| The Field Brevet | army size | survivability | preserve | – |  |
-| The Flat-Noted Bugle | action generation | information | preserve | – |  |
-| The Flesh Catalogue | printed rank | – | preserve | – |  |
 | The Flesh Remembers | printed rank | army size | preserve | – |  |
-| The Flour-Sack Flag | army size | – | preserve | – |  |
-| The Follower’s Glass | information | – | preserve | – |  |
-| The Foolscap Pact | survivability | effective strength | preserve | – |  |
 | The Foundry Plan | battlefield control | army size | preserve | – |  |
 | The Funeral Bell | survivability | – | preserve | – |  |
 | The Funeral Bell’s Rope | survivability | action generation | preserve | – |  |
-| The Gambler’s Rosary | printed rank | – | preserve | – |  |
 | The Gamekeeper’s Tripwire | information | battlefield control | preserve | – |  |
-| The Garrison Collection Plate | survivability | – | preserve | – |  |
-| The Garrison Diary | printed rank | information | preserve | – |  |
-| The Gatling Crank | effective strength | army size | preserve | – |  |
 | The General’s Dark Spectacles | action generation | printed rank | preserve | – |  |
-| The Gibbering Idol | action generation | – | preserve | – |  |
 | The Gilt-Collared Sword-Cane | effective strength | economy | preserve | – |  |
 | The Glass Coffin | printed rank | information | preserve | – |  |
 | The Gnawed Whistle | army size | effective strength | preserve | – |  |
 | The Gull Row Wards | battlefield control | mobility | preserve | – |  |
-| The Half-Drawn Mechanism | battlefield control | economy | preserve | – |  |
 | The Hand of Glory | information | – | preserve | – |  |
-| The Harbor-Master’s Grant | battlefield control | – | preserve | – |  |
 | The Hathorne Hill Well | printed rank | – | preserve | – |  |
-| The Hearth-Stone | survivability | – | preserve | – |  |
 | The Hobnailed Boots | action generation | – | migrate | `forcedMarch` | Rode on Forward!'s lock. Flagged: a march of its own, the same soldier, no attack. |
 | The Informer’s Letters | information | mobility | preserve | – |  |
-| The Inked Tide Chart | survivability | battlefield control | preserve | – |  |
 | The Inkless Contract | information | mobility | preserve | – |  |
-| The Interchangeable Gear | battlefield control | economy | preserve | – |  |
-| The Kennel’s Nesting Box | army size | action generation | preserve | – |  |
-| The Key to Tallow Court | information | – | preserve | – |  |
 | The Key-Shaped Casting Die | battlefield control | information | preserve | – |  |
-| The Last Telegram | information | battlefield control | preserve | – |  |
-| The Laughing Saint | survivability | – | preserve | – |  |
 | The Lead Curse Tablet | printed rank | effective strength | preserve | – |  |
-| The Leather Restraints | action generation | – | preserve | – |  |
+| The Leather Restraints | action generation | information | preserve | – |  |
 | The Library’s Quarterly Draft | economy | – | preserve | – |  |
-| The Library’s Shelf-List | information | – | preserve | – |  |
-| The Listening Wire | information | battlefield control | preserve | – |  |
 | The Locomotive Builder’s Plate | action generation | battlefield control | preserve | – |  |
-| The Lodger’s Rent-Book | information | – | preserve | – |  |
 | The Lowell Mill Bell | army size | battlefield control | preserve | – | Army size: the field exception the owner likes. |
-| The Many-Named Anatomy Chart | printed rank | survivability | preserve | – |  |
 | The Many-Pupilled Glass Eye | information | – | preserve | – |  |
 | The Mare’s Bridle | action generation | information | preserve | – |  |
-| The Martyr’s Finger | survivability | information | preserve | – |  |
 | The Masonry Lens | information | battlefield control | preserve | – |  |
-| The Mass Grave Register | survivability | information | preserve | – |  |
 | The Medal for Gallantry | printed rank | – | preserve | – |  |
-| The Mess Wager Book | printed rank | horizontal development | preserve | – |  |
-| The Mindless Host | survivability | economy | preserve | – |  |
 | The Miner’s Lamp | information | – | preserve | – |  |
-| The Misfits’ Tintype | printed rank | army size | preserve | – |  |
-| The Miskatonic Handbell | battlefield control | information | preserve | – |  |
-| The Missing Courier’s Dispatch | information | survivability | preserve | – |  |
 | The Model Engine Under Glass | battlefield control | action generation | preserve | – |  |
 | The Moth-Mother’s Wick | information | survivability | preserve | – |  |
 | The Mourner’s Duplicate Leaf | survivability | army size | preserve | – |  |
-| The Mourning Ring | information | – | preserve | – |  |
 | The Mummer’s Crown | army size | effective strength | preserve | – |  |
-| The Museum’s Bell Jar | printed rank | – | preserve | – |  |
 | The Nailed General Order | survivability | effective strength | preserve | – |  |
 | The Navvy’s Pick | battlefield control | action generation | preserve | – |  |
 | The Netmender’s Pincers | effective strength | army size | preserve | – | Overlaps support (both reward a second attacker beside the target); kept: The Netmender’s Pincers is the flank build's core. |
@@ -195,65 +110,32 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Night-Ward Speaking Tube | action generation | – | preserve | – |  |
 | The Officers’ Pier Glass | printed rank | information | preserve | – |  |
 | The Oilcloth Will | survivability | horizontal development | preserve | – |  |
-| The Old Collar | army size | information | preserve | – |  |
 | The Old Post’s Standard | printed rank | survivability | preserve | – |  |
 | The Ordered Mind | printed rank | action generation | preserve | – |  |
-| The Orphanage Banner | army size | action generation | preserve | – |  |
-| The Overdue Notice | information | economy | preserve | – |  |
-| The Painted-Over Portrait | information | – | preserve | – |  |
 | The Paper-Crowned Strongbox | printed rank | economy | preserve | – |  |
-| The Papier-Mache Mask | information | effective strength | preserve | – |  |
 | The Parade Mace | action generation | army size | preserve | – |  |
-| The Parley Flag | information | – | preserve | – |  |
 | The Paste Crown | printed rank | information | preserve | – |  |
 | The Patent Drawing of a Man | battlefield control | survivability | preserve | – |  |
 | The Patron’s Engraved Card | printed rank | – | preserve | – |  |
-| The Pawnbroker’s Ticket | survivability | information | preserve | – |  |
 | The Pedlar’s Barrow | battlefield control | information | preserve | – |  |
-| The Pencilled Plan | battlefield control | mobility | preserve | – |  |
-| The Physician’s Lantern | survivability | – | preserve | – |  |
 | The Picked Slips | survivability | action generation | preserve | – |  |
-| The Pilot’s Sounding Lead | information | battlefield control | preserve | – |  |
 | The Plaster Mask | information | – | preserve | – |  |
-| The Plumb-Line | survivability | – | preserve | – |  |
-| The Poacher’s Glove | battlefield control | action generation | preserve | – |  |
 | The Post’s Reserve Roll | army size | survivability | preserve | – |  |
-| The Post’s Standing Orders | action generation | – | preserve | – | A forced movement (automatic); kept as is. |
-| The Private’s Pay Book | survivability | army size | preserve | – |  |
-| The Probate Stamps | survivability | economy | preserve | – |  |
 | The Quarrymen’s Dynamite | army size | – | preserve | – |  |
-| The Quartermaster’s Chit | action generation | information | preserve | – |  |
-| The Quartermaster’s Requisitions | printed rank | economy | preserve | – |  |
-| The Rally Drum | survivability | – | preserve | – |  |
 | The Rat King’s Crown | army size | effective strength | preserve | – |  |
-| The Ratcatcher’s Hunting Ledger | information | effective strength | preserve | – |  |
 | The Ratcatcher’s Tally Stick | economy | – | preserve | – |  |
 | The Recruiting Sergeant’s Handbill | army size | – | preserve | – |  |
 | The Red Fuse | action generation | effective strength | preserve | – |  |
 | The Redrawn Order of Battle | effective strength | printed rank | preserve | – |  |
 | The Regimental History’s Last Page | printed rank | army size | preserve | – |  |
-| The Regulars’ Manual | printed rank | survivability | preserve | – |  |
-| The Reliquary of Flesh | printed rank | – | preserve | – |  |
 | The Restorer’s Thread | survivability | – | preserve | – |  |
-| The Runner’s Field Notes | information | effective strength | preserve | – |  |
-| The Salt-Stained Altar | survivability | – | preserve | – |  |
-| The Salvager’s Hook | battlefield control | survivability | preserve | – |  |
-| The Salvager’s Patent | battlefield control | survivability | preserve | – |  |
-| The Schoolroom Slate | printed rank | horizontal development | preserve | – |  |
+| The Runner’s Field Notes | information | mobility | preserve | – |  |
 | The Scratched Photograph | survivability | effective strength | preserve | – |  |
-| The Sealed Muster-Roll | information | economy | preserve | – |  |
 | The Seawater Gospel | survivability | printed rank | preserve | – |  |
-| The Self-Annotating Octavo | information | – | preserve | – |  |
-| The Sexton’s Burial Book | survivability | – | preserve | – |  |
-| The Shipping Office Articles | action generation | army size | preserve | – |  |
-| The Silver Pyx | printed rank | survivability | preserve | – |  |
-| The Sitter’s Sketch | printed rank | information | preserve | – |  |
 | The Skirmisher’s Greatcoat | action generation | – | preserve | – |  |
-| The Slinger’s Pebble | information | effective strength | preserve | – |  |
 | The Smoked Mirror | information | – | preserve | – |  |
 | The Sounding Cane | information | – | preserve | – |  |
-| The Spade at Twin Graves | survivability | information | preserve | – |  |
-| The Spare Plaster Mask | information | – | preserve | – |  |
+| The Spare Plaster Mask | information | effective strength | preserve | – |  |
 | The Spare Slips | survivability | army size | preserve | – |  |
 | The Spare Spool | battlefield control | – | preserve | – |  |
 | The Speaker’s Gavel | army size | horizontal development | preserve | – |  |
@@ -262,56 +144,29 @@ Thin dimensions (no relic or no ability leads with them): printed rank, horizont
 | The Spliced Portrait | printed rank | horizontal development | preserve | – |  |
 | The Spring-Latched Firebox | battlefield control | action generation | preserve | – |  |
 | The Spring-Loaded Valve | battlefield control | action generation | preserve | – |  |
-| The Stack Key | action generation | – | preserve | – |  |
 | The Stairwell Pendulum | action generation | effective strength | preserve | – |  |
-| The Stolen Signet | printed rank | information | preserve | – |  |
 | The Struck-Through Roll | printed rank | army size | preserve | – |  |
 | The Subscribers’ Book | action generation | economy | preserve | – |  |
-| The Supernumeraries’ List | army size | survivability | preserve | – |  |
-| The Surveyor’s Journal | battlefield control | survivability | preserve | – |  |
 | The Thimblerigger’s Cups | information | effective strength | preserve | – |  |
-| The Thirteen-Hour Watch | information | survivability | preserve | – |  |
-| The Three-Hand Confession | printed rank | information | preserve | – |  |
 | The Tide-Line Gospel | survivability | effective strength | preserve | – |  |
 | The Tooth-Lidded Box | printed rank | information | preserve | – |  |
-| The Town Common Bell | survivability | effective strength | preserve | – |  |
 | The Treasurer’s Scales | printed rank | economy | preserve | – |  |
-| The Trespass Warrant | effective strength | – | preserve | – |  |
 | The Turncoats’ Ledger | information | printed rank | preserve | – |  |
 | The Twice-Signed Certificate | survivability | information | preserve | – |  |
 | The Twice-Told Tale | action generation | – | preserve | – |  |
-| The Twice-Written Muster Book | printed rank | army size | preserve | – |  |
 | The Twin Glass | economy | – | preserve | – | Doubles every relic: tested against the grant ceilings. |
 | The Two Extra Mess Tins | army size | – | preserve | – |  |
-| The Two-Handed Bill of Sale | information | economy | preserve | – |  |
 | The Unburnt Margin | action generation | – | preserve | – |  |
 | The Undercroft Catalogue | battlefield control | action generation | preserve | – |  |
-| The Underlined Primer | survivability | printed rank | preserve | – |  |
-| The Unfinished Breviary | action generation | – | preserve | – |  |
-| The Unfinished Casebook | information | – | preserve | – |  |
-| The Unmarked Casualty Return | survivability | action generation | migrate | `perfectExpedition` | No casualty at all (near-impossible past Floor III: weak). Flagged: forgives one. |
 | The Unpicker’s Needle | battlefield control | – | preserve | – |  |
-| The Unposted Letter | information | survivability | preserve | – |  |
 | The Unpriced Auction Catalogue | information | – | preserve | – |  |
-| The Unquiet Champion | printed rank | battlefield control | preserve | – |  |
-| The Unsigned Statement | information | printed rank | preserve | – |  |
 | The Victory Banquet Menu | printed rank | horizontal development | preserve | – |  |
-| The Volunteers’ Roll | army size | survivability | preserve | – |  |
-| The Warded Tome | battlefield control | – | preserve | – |  |
 | The Watch-House Map | battlefield control | information | preserve | – |  |
 | The Watch-House Roster | battlefield control | information | preserve | – |  |
-| The Watchman’s Lamp | information | – | preserve | – |  |
-| The Watchman’s Reel | battlefield control | – | preserve | – |  |
 | The Whelping Basket | army size | – | preserve | – |  |
-| The Whispering Dark | action generation | – | preserve | – |  |
-| The Will on the Casualty List | survivability | information | preserve | – |  |
-| The Wireman’s Purse | battlefield control | survivability | preserve | – |  |
 | The Wreckers’ False Light | information | battlefield control | preserve | – |  |
 | The Wrenhaven Guillotine | battlefield control | survivability | preserve | – |  |
 | The Wrenhaven Spirit Level | survivability | army size | preserve | – |  |
-| Tide-stained Psalter | survivability | army size | preserve | – |  |
-| Twin Graves | survivability | economy | preserve | – |  |
-| Whitlock’s Surveyor’s Pegs | battlefield control | information | preserve | – |  |
 | Witch Bottle | economy | – | preserve | – |  |
 
 ## Abilitys

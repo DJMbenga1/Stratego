@@ -33,7 +33,9 @@ const bank = (g, src) => ((g.memo.player && g.memo.player.bank) || []).filter(b 
 const LUCID = [36, 40], STEADY = [20, 40], SHAKEN = [5, 40];
 const ICONS = (() => { const root = { FD: {} }; new Function('self', require('fs').readFileSync(require('path').join(__dirname, '../js/art-icons.js'), 'utf8').replace(/\}\)\(typeof self[^)]*\);\s*$/, '})(self);'))(root); return root.FD.SpriteData; })();
 const PACTS = ['endlessMuster', 'choirBelow', 'fleshCovenant', 'namelessLegion', 'borrowedRegiment', 'hollowThrone', 'debtOfBlood', 'unseenPatron', 'borrowedHourglass', 'circleBelow', 'lastCovenant'];
-const RELICS = ['ordered_mind', 'physicians_lantern', 'whispering_dark', 'broken_seal', 'edge_of_madness', 'dark_assembly', 'unquiet_champion'];
+// The relic audit's part 5b: the Physician’s Lantern merged into the Notes on Dissection and the Unquiet Champion into the
+// Broken Seal; the Whispering Dark and the Edge of Madness were retired. Three of the seven are left.
+const RELICS = ['ordered_mind', 'broken_seal', 'dark_assembly'];
 
 // A run in its first fight, begun (the game is the real one, set up by beginFight), with what it holds.
 function begun(opts) {
@@ -82,7 +84,7 @@ test('every pact prints its upkeep, when it pays and a pixel seal; each declares
   for (const id of ['hungryShelf', 'longTable', 'borrowedHours']) assert.equal(C.PACTS[id].when, 'fight', id + ' pays from the next fight');
 });
 
-test('the Clear Flame and the Last Thought are lore with a limit of 4; the seven relics print, stack and draw', () => {
+test('the Clear Flame and the Last Thought are lore with a limit of 4; the three relics left print, stack and draw', () => {
   for (const id of ['clearFlame', 'lastThought']) {
     const L = C.LORE[id];
     assert.ok(L && L.text && ICONS[L.icon], id + ' printed with its icon');
@@ -94,9 +96,10 @@ test('the Clear Flame and the Last Thought are lore with a limit of 4; the seven
     assert.ok(r && r.text && ICONS[r.icon], id + ' printed with its icon');
     assert.ok(r.stack && r.stack.line(2), id + ' stacks');
   }
-  for (const id of ['whispering_dark', 'broken_seal', 'unquiet_champion']) assert.equal(C.RELICS[id].needs, 'mutations', id + ' waits for the flesh');
-  for (const id of ['ordered_mind', 'broken_seal', 'dark_assembly', 'unquiet_champion']) assert.equal(C.RELICS[id].rarity, 'rare', id);
-  for (const id of ['physicians_lantern', 'whispering_dark', 'edge_of_madness']) assert.equal(C.RELICS[id].rarity, 'uncommon', id);
+  assert.equal(C.RELICS.broken_seal.needs, 'mutations', 'the Broken Seal waits for the flesh');
+  for (const id of RELICS) assert.equal(C.RELICS[id].rarity, 'rare', id);
+  // The Broken Seal holds the Unquiet Champion's rule as well.
+  assert.equal(C.RELICS.broken_seal.mods.unquietChampion, 1);
 });
 
 /* ---------- The minds in the fight (js/minds.js) ---------- */
@@ -197,22 +200,6 @@ test('the Circle Below: your trap nearest the horrors keeps a free step a copy',
   assert.equal(trap.r, Math.min(...traps.map(p => p.r)), 'the nearest the horrors');
 });
 
-test('the Whispering Dark: the first fall under half in a fight, each mutated soldier keeps a move without attacking; never refreshed', () => {
-  const mutate = run => { const u = run.army.find(x => x.type === 'major'); u.quirks.push('gills'); };
-  const run = begun({ relics: ['whispering_dark'], army: mutate });
-  assert.equal(bank(run.fight.game, 'whisperingDark').length, 0, 'over half');
-  Run.sanityParts(run, [{ kind: 'loss', src: 'test', n: -(run.sanity - 10) }]);
-  const kept = bank(run.fight.game, 'whisperingDark');
-  assert.ok(kept.length >= 1 && kept.every(b => b.type === 'move' && b.noAttack));
-  assert.ok(kept.every(b => Engine.mutationsOf(Engine.byId(run.fight.game, b.by)) > 0));
-  // Healed over half and fallen again: nothing more.
-  Run.sanityParts(run, [{ kind: 'recovery', src: 'test', n: 20 }]);
-  Run.sanityParts(run, [{ kind: 'loss', src: 'test', n: -20 }]);
-  assert.equal(bank(run.fight.game, 'whisperingDark').length, kept.length);
-  // Under half as the fight begins.
-  assert.ok(bank(begun({ relics: ['whispering_dark'], army: mutate, sanity: [15, 40] }).fight.game, 'whisperingDark').length >= 1);
-});
-
 /* ---------- The purse ---------- */
 
 test('the Last Thought: while Shaken, the first payment of your own will in a fight returns 2 of it, never the last 1', () => {
@@ -278,17 +265,6 @@ test('the Borrowed Hourglass reads once more a copy; the Hollow Throne arms the 
   const base = begun({ army: book }).fight.game.mods.player.rite;
   assert.equal(begun({ army: book, pacts: ['borrowedHourglass', 'borrowedHourglass'] }).fight.game.mods.player.rite, base + 2);
   assert.equal(begun({ pacts: ['hollowThrone'] }).fight.game.mods.player.hollowThrone, 1);
-});
-
-test('the Physician’s Lantern pays 2 more with the roll call while Lucid; the Edge of Madness 8 silver for a win under a quarter', () => {
-  const plain = won(begun({}));
-  const lit = won(begun({ relics: ['physicians_lantern'] }));
-  assert.ok(plain.rollCall > 0, 'the roll call pays');
-  assert.equal(lit.lantern, 2);
-  assert.equal(won(begun({ relics: ['physicians_lantern'], sanity: [20, 40] })).lantern, undefined, 'Steady');
-  const edge = won(begun({ relics: ['edge_of_madness', 'edge_of_madness'], sanity: [5, 40] }));
-  assert.equal(edge.edge, 16, 'a copy each');
-  assert.equal(won(begun({ relics: ['edge_of_madness'], sanity: [20, 40] })).edge, undefined, 'over a quarter');
 });
 
 /* ---------- The gifts on the map ---------- */

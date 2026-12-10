@@ -8,9 +8,11 @@ const { Engine, hand, hidden, go, mine, fired, fireOn } = require('./helpers/cat
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-const BATCH = ['thirteenth_hour', 'empty_sheath', 'poachers_glove', 'dead_mans_wire', 'unbroken_line', 'nesting_instinct', 'false_retreat',
-  'locksmiths_hand', 'common_man', 'black_communion', 'gnawed_whistle', 'funeral_procession', 'other_voice', 'generals_last_order',
-  'surveyors_compass', 'living_perimeter', 'moving_fortress', 'great_locomotive'];
+// The relic audit (docs/RELIC_AUDIT.md) retired the Thirteen-Hour Watch, the Empty Sheath, the Poacher's Glove and the
+// Dead Man's Wire, and merged the Nesting Instinct and the False Retreat into other relics; their rules are still tested
+// below through their mods.
+const BATCH = ['unbroken_line', 'locksmiths_hand', 'common_man', 'black_communion', 'gnawed_whistle', 'funeral_procession', 'other_voice',
+  'generals_last_order', 'surveyors_compass', 'living_perimeter', 'moving_fortress', 'great_locomotive'];
 // Seven of the batch became tactics, two of them merged into another (docs/ENGINE_REWORK.md 9.1): a card is either.
 const card = id => C.RELICS[id] || C.TACTICS[id] || C.TACTICS[C.MERGED_RELICS[id]];
 const dealt = (run, id) => (C.RELICS[id] ? Run.relicPool(run).indexOf(id) >= 0 : Run.tacticOpen(run, card(id)));
@@ -46,14 +48,14 @@ test('batch F: every relic has its flag, icon, stack line and a mod default, and
     assert.ok(!/(once|twice|three times) (a|per) fight/i.test(R.text), id + ': no cap a fight in its text');
   }
   // Each party's relics go to its own expedition only; the rest wait for what they need.
-  const PARTY = { unbroken_line: 'grandarmy', generals_last_order: 'grandarmy', nesting_instinct: 'kennel', gnawed_whistle: 'kennel',
+  const PARTY = { unbroken_line: 'grandarmy', generals_last_order: 'grandarmy', gnawed_whistle: 'kennel',
     surveyors_compass: 'dig', living_perimeter: 'watch', moving_fortress: 'watch', great_locomotive: 'works' };
   for (const [id, party] of Object.entries(PARTY)) assert.equal(card(id).party, party, id);
   const on = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['group:catalog'] });
   on.act = 3;
-  for (const id of ['thirteenth_hour', 'empty_sheath', 'unbroken_line', 'false_retreat', 'funeral_procession', 'other_voice', 'generals_last_order'])
+  for (const id of ['unbroken_line', 'funeral_procession', 'other_voice', 'generals_last_order'])
     assert.ok(dealt(on, id), id + ' dealt to the Grand Army on floor III');
-  for (const id of ['nesting_instinct', 'gnawed_whistle', 'surveyors_compass', 'living_perimeter', 'moving_fortress', 'great_locomotive'])
+  for (const id of ['gnawed_whistle', 'surveyors_compass', 'living_perimeter', 'moving_fortress', 'great_locomotive'])
     assert.ok(!dealt(on, id), id + ' is another expedition’s');
   // The Black Glass Chalice waits for a rite to read.
   assert.ok(!dealt(on, 'black_communion'));

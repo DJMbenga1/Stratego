@@ -316,7 +316,7 @@ test('the report tells a won attack, a trade, another rule’s draw-back and a t
   ev = Run.playerMove(run, { pieceId: 'p0', r: 3, c: 3 });
   assert.equal(ev.attack.result, 'withdrew'); assert.ok(!ev.attack.bySteel);
   assert.equal(ev.steelSpent, 'other'); assert.equal(ev.steelBy, 'planchette');
-  assert.equal(C.steelSpentText(ev.steelSpent, ev.steelBy), 'Steel spent: the Planchette drew the attack back first.');
+  assert.equal(C.steelSpentText(ev.steelSpent, ev.steelBy), 'Steel spent: the Bull’s-eye Lantern drew the attack back first.');
   // Steel that saves the attack is not "spent" in the report: the clash says it.
   run = runOn([['runner', 4, 3], ['banner', 7, 0], ['major', 7, 7]], [['captain', 3, 3], ['banner', 0, 0], ['major', 0, 7]]);
   Run.useAction(run, 'steel', null);

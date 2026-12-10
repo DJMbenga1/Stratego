@@ -12,20 +12,27 @@ const C = require('../js/content.js');
 global.self = global;
 require('./relic-lab/rounds.js');
 require('./relic-lab/audit.js');
+require('./relic-lab/before.js');
 const Lab = global.RelicLab;
 const A = Lab.AUDIT, NEW = Lab.NEW;
 
 const RETIRED = C.RETIRED_RELICS || {};
-const rec = id => C.RELICS[id] || RETIRED[id] || {};
-const nameOf = id => rec(id).name || (NEW[id] && NEW[id].name) || id;
+// rec: the relic as it is now (the counts after the audit); was: as the audit found it (its rows), from Lab.BEFORE for
+// every relic it retired, merged or moved to another rarity.
+const BEFORE = Lab.BEFORE || {};
+const rec = id => C.RELICS[id] || BEFORE[id] || RETIRED[id] || {};
+const was = id => BEFORE[id] || C.RELICS[id] || RETIRED[id] || {};
+const nameOf = id => was(id).name || (NEW[id] && NEW[id].name) || id;
 const RAR = { common: 'common', uncommon: 'uncommon', rare: 'rare', legendary: 'legendary', provision: 'provision', start: 'start' };
 const PARTY = { grandarmy: 'the Grand Army', asylum: 'the Asylum', burglars: 'the Burglars', dig: 'the Dig', kennel: 'the Kennel', order: 'the Order', watch: 'the Watch', works: 'the Works' };
 const cell = s => String(s == null ? '' : s).replace(/\|/g, '\\|');
 
 const missing = Object.keys(C.RELICS).filter(id => !A[id] && !NEW[id]);
 const unknown = Object.keys(A).filter(id => !C.RELICS[id] && !RETIRED[id] && !(C.RELIC_MERGES || {})[id]);
+// Every relic that left the game must be paid back or merged, and keep its record in Lab.BEFORE.
+const gone = Object.keys(A).filter(id => !C.RELICS[id] && (!BEFORE[id] || !(RETIRED[id] || (C.RELIC_MERGES || {})[id])));
 if (process.argv.includes('--check')) {
-  if (missing.length || unknown.length) { console.error('no verdict:', missing.join(' ') || '-', '| no relic:', unknown.join(' ') || '-'); process.exit(1); }
+  if (missing.length || unknown.length || gone.length) { console.error('no verdict:', missing.join(' ') || '-', '| no relic:', unknown.join(' ') || '-', '| gone without a record:', gone.join(' ') || '-'); process.exit(1); }
   console.log('every relic has a verdict');
   process.exit(0);
 }
@@ -119,9 +126,9 @@ for (const g of order) {
   for (const [id, a] of list) {
     const [v, why, more] = a, m = more || {};
     const how = [m.sum ? 'sum' : '', m.number ? 'number' : '', m.rule ? 'rule' : ''].filter(Boolean).join(', ');
-    const verdict = v === 'merge' ? `merge into ${nameOf(m.into)}` : v === 'rework' ? `rework${m.rarity && m.rarity !== rec(id).rarity ? ', ' + m.rarity : ''}${how ? ' (' + how + ')' : ''}` : v === 'shelf' ? 'stays off the screens' : v;
+    const verdict = v === 'merge' ? `merge into ${nameOf(m.into)}` : v === 'rework' ? `rework${m.rarity && m.rarity !== was(id).rarity ? ', ' + m.rarity : ''}${how ? ' (' + how + ')' : ''}` : v === 'shelf' ? 'stays off the screens' : v;
     const card = m.text ? ` **Card:** ${m.text}` : '';
-    L.push(`| ${cell(nameOf(id))} (\`${id}\`) | ${RAR[rec(id).rarity] || rec(id).rarity || ''}${rec(id).party ? ', ' + rec(id).party : ''} | ${cell(verdict)} | ${cell(why + card)} |`);
+    L.push(`| ${cell(nameOf(id))} (\`${id}\`) | ${RAR[was(id).rarity] || was(id).rarity || ''}${was(id).party ? ', ' + was(id).party : ''} | ${cell(verdict)} | ${cell(why + card)} |`);
   }
 }
 L.push('');

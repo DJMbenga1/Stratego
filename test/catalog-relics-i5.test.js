@@ -10,7 +10,9 @@ const { Engine, hand, mine, fired, fireOn } = require('./helpers/catalog.js');
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-const BATCH = ['unfinished_casebook', 'admission_ledger', 'leather_restraints', 'lucid_interval', 'doctors_thesis', 'reversal_diagnosis', 'collective_delusion'];
+// The Unfinished Casebook and the Day-Room Clock merged into the Leather Restraints, the Doctor's Thesis and the Clawed Case
+// File into the Admission Ledger (the relic audit, part 5b); their rules' keys stay in KEYS.
+const BATCH = ['admission_ledger', 'leather_restraints', 'collective_delusion'];
 const KEYS = ['unfinishedCasebook', 'admissionLedger', 'leatherRestraints', 'lucidInterval', 'doctorsThesis', 'reversalDiagnosis', 'collectiveDelusion'];
 const byId = (s, id) => s.pieces.find(p => p.id === id);
 const again = s => { s.turn = 'player'; s.extra.player = null; s.movedThisTurn.player = []; };
@@ -385,8 +387,9 @@ test('The Clawed Case File: a former horror’s first kill in each fight restore
   assert.equal(run.sanity, 23);
 });
 
-test('The Clawed Case File in a descent: the fight starts with the admitted horrors written down; every third kill teaches', () => {
-  const run = descent(['reversal_diagnosis']);
+// The Clawed Case File merged into the Admission Ledger, which holds its rule (mods reversalDiagnosis).
+test('The Admission Ledger’s Case File in a descent: the fight starts with the admitted horrors written down; every third kill teaches', () => {
+  const run = descent(['admission_ledger']);
   run.screen = 'reward';
   run.result = { admissions: [{ id: 'e9', type: 'runner' }] };
   run.sanity = run.maxSanity;

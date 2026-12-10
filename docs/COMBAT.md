@@ -64,7 +64,7 @@ Lullaby on the screen. The code is in section 19.
 
 ## 3. Turn actions, gates, and when a turn passes
 
-**Turn actions.** An action made instead of moving: Prod (K, the Prodding Rod), Survey (Y, the Pilot’s Sounding Lead),
+**Turn actions.** An action made instead of moving: Prod (K, the Prodding Rod), Survey (Y, the Prodding Rod),
 Fortify (J, Engineer's Kit), Pick and shovel (J, the Dig), Burrow (L), and the signatures the Shaft and the Whistle
 (G).
 - Each is the turn's tactical action. It may open the turn, as in the classic rules, or follow the maneuver, made by
@@ -74,7 +74,7 @@ Fortify (J, Engineer's Kit), Pick and shovel (J, the Dig), Burrow (L), and the s
 - An armed extra move comes first: no turn action is offered while one waits.
 
 **What takes no action.** The Probe, End turn, Decline, Stand down, Stay, Steel and the free signatures (the Jemmy, the
-Hymn, the Restraint, Overhaul, Draw the Wire), Sleight and the other trades, Raise, a rite, the Missing Courier’s Dispatch and the
+Hymn, the Restraint, Overhaul, Draw the Wire), Sleight and the other trades, Raise, a rite, the Runner’s Field Notes' dispatch and the
 like. Forward! and the Curator’s Red Catalogue are free too: each primes a follow-up that arms after the turn's next move, and
 is used first, as before. Forward! gives one extra move, so under two actions a turn its turn has three moves. The
 Asylum's seize moves a horror outside the two actions; it is no action of either side.
@@ -86,8 +86,7 @@ Asylum's seize moves a horror outside the two actions; it is no action of either
 - Weary Feet: a piece that moved on your last turn rests this one (both pieces of a two-action turn rest the next);
 - No Retreat: forward and sideways only;
 - the Undertow: while a piece of yours that has moved stands beside a horror, your move must be an attack;
-- the Rider: the ridden piece makes the turn's first move;
-- The Gatling Crank: a pinned piece may only attack the pieces that pin it.
+- the Rider: the ridden piece makes the turn's first move.
 
 The second action is a move the gates allow. The gates give way only when they alone leave the side no move, as in the
 classic rules, never because the first action used a piece, so what a give-way tells the other side stays true. While
@@ -362,7 +361,7 @@ Every way a fight ends is one entry of `Engine.defineVictory({ id, order, mod?, 
 | `movers` | after a move | 20 | a side has no mover left: the other side (neither has one: a draw) |
 | `rout` | after a move | 30 | the Breaking (section 13) |
 | `breach` | at a turn's end | 5 | the Breach (section 13) |
-| `turns` | at a turn's end | 10 | two passes in a row (the Gatling Crank’s Pass): the larger share of opening strength still standing, higher ranks weighing more; equal shares a draw |
+| `turns` | at a turn's end | 10 | two passes in a row (the Pass, which only a pinned side may take; the Gatling Crank gave it until the relic audit retired it): the larger share of opening strength still standing, higher ranks weighing more; equal shares a draw |
 | `stuck` | at a turn's end | 40 | the side whose turn begins has no legal move: the other side wins |
 | `apart` | at a turn's end | 50 | no mover of either side has been able to reach the other side for 12 rounds running (`APART_ROUNDS`): scored as two passes are |
 
@@ -475,16 +474,16 @@ each as long as it matters, read only from the event's own record (`js/ui.js`, "
    for one that shows a horror, fells a piece or gives a move; violet for theirs; violet and brass for a rare one: a
    raising, a doubler, a legendary relic). Minor names on one soldier share a card; at most four cards an event.
    A relic of yours lights on the bar as it acts: found by its rule's engine mod, by the mod a shared rule's entry
-   names (the catalogue's and the reserve's: such a card carries the relic's own name, the Post’s Standing Orders or the
-   Supernumeraries’ List, not the shared rule's), by the relic a revision's flag names (with every new rule on, the
+   names (the catalogue's and the reserve's: such a card carries the relic's own name, the Post’s Reserve Roll's for
+   instance, not the shared rule's), by the relic a revision's flag names (with every new rule on, the
    Column Drill-Book, the Curator’s Red Catalogue, the Half-Signed Will and the Uncleaned Bayonet act under their
    revisions' own rules), by the grant a kept action came from (a step drawn with J is named by
-   the relic that kept it, the Unranked Ration Card), or by its rule's icon (the Clerk's Carbon, the Duelist's Purse,
-   the Mercy Ledger). A relic that gives an action more uses lights whenever the action is used: the Leather
-   Restraints, the Day-Room Clock, the Undercroft Catalogue and the Engineer’s Wheeled Gabion by the action's own count
-   without them; the Engineers’ Union Token, Colonel Whitlock’s Commission, the Spool of Black Wire, the Watchman’s Reel
-   and the Spare Spool as listed. A relic of yours that bends a horror's rank (the Martyr’s Finger, the Blank Accession
-   Book) lights with that step, and one that decides a clash no one won (the Wrenhaven Spirit Level's tie) with its tag,
+   the relic that kept it, the Unranked Ration Card), or by its rule's icon (the Duelist's Purse,
+   the Book of Cowards). A rule a relic took in by a merge (docs/RELIC_AUDIT.md) acts under the relic that holds it
+   now (`C.MERGED_RULES`): the Planchette's under the Bull's-eye Lantern, the survey under the Prodding Rod. A relic that gives an action more uses lights whenever the action is used: the Leather
+   Restraints, the Undercroft Catalogue and the Engineer’s Wheeled Gabion by the action's own count without them;
+   Engineer's Kit and the Spare Spool as listed. A relic of yours that bends a horror's rank (the Blank Accession Book)
+   lights with that step, and one that decides a clash no one won (the Wrenhaven Spirit Level's tie) with its tag,
    unless the horrors hold the same rule. The relics that act as a fight begins (the Cartographer’s Eye, the Unranked
    Ration Card) light one after another as it starts; the Ratcatcher’s Tally Stick lights with the Ambush card; a trap
    of yours that walks lights the relic that lets it. A relic that only shapes the setup (a free disguise, a setup

@@ -112,18 +112,13 @@ test('the horrors weigh a face the Wreckers’ False Light makes them doubt as a
   assert.notEqual(score(make(true)), score(make(false)));
 });
 
-test('relicWorth prices the five by tags and what feeds them: The Coal-Hole Cover is worth less over a lone trap', () => {
-  for (const id of ['false_colors', 'counterintelligence', 'covered_pit', 'elastic_defense', 'shell_game']) assert.ok(Players.relicWorth(id) > 0, id);
+test('relicWorth prices the four by tags and what feeds them', () => {
+  for (const id of ['false_colors', 'counterintelligence', 'elastic_defense', 'shell_game']) assert.ok(Players.relicWorth(id) > 0, id);
   assert.ok(Players.relicWorth('shell_game') > Players.relicWorth('counterintelligence'), 'a legendary is worth more');
-  const run = Run.newRun({ seed: 3, start: 'grandarmy' });
-  const traps = run.army.filter(u => u.type === 'mine').length;
-  const one = Players.relicWorth('covered_pit', run);
-  Run.addUnit(run, 'mine');
-  if (traps <= 1) assert.ok(Players.relicWorth('covered_pit', run) > one, 'a second trap feeds it');
 });
 
-test('forced-hold fights with each of the five relics, and with the Thimblerigger’s Cups against a reveal master, run with nothing illegal', () => {
-  const sets = [['counterintelligence'], ['false_colors'], ['covered_pit'], ['shell_game'], ['elastic_defense']];
+test('forced-hold fights with each of the four relics, and with the Thimblerigger’s Cups against a reveal master, run with nothing illegal', () => {
+  const sets = [['counterintelligence'], ['false_colors'], ['shell_game'], ['elastic_defense']];
   sets.forEach((relics, i) => {
     const r = Sim.playFloorFight(700 + i, 3, 'smart', Object.assign({ samples: 1, depth: 2, width: 3, relics }, relics[0] === 'elastic_defense' ? { start: 'burglars' } : {}));
     assert.equal(r.illegal, 0, relics[0]);

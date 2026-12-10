@@ -349,10 +349,13 @@ test('a retired relic held in a save is paid back at its price', () => {
 });
 
 test('the six relics the owner brought back are dealt again, and Inspector Hale’s Reward pays 10 silver', () => {
-  for (const id of ['notes_dissection', 'all_seeing_coin', 'mercenary_charter', 'benefactor', 'gilded_blade', 'investigators_reward']) {
+  for (const id of ['notes_dissection', 'benefactor', 'gilded_blade', 'investigators_reward']) {
     assert.ok(C.RELICS[id], id);
     assert.equal(C.RETIRED_RELICS[id], undefined, id);
   }
+  // Two of the six merged in the relic audit (docs/RELIC_AUDIT.md): the Coin into the Reward, the Charter into the Benefactor.
+  assert.equal(C.RELIC_MERGES.all_seeing_coin, 'investigators_reward');
+  assert.equal(C.RELIC_MERGES.mercenary_charter, 'benefactor');
   assert.match(C.RELICS.investigators_reward.text, /10 silver/);
   for (const n of [1, 2]) {
     // A revealed horror runner destroyed by attacking: 10 silver a copy, paid when the fight is won.

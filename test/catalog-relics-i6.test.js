@@ -9,7 +9,9 @@ const { Engine, hand, mine, fired } = require('./helpers/catalog.js');
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-const BATCH = ['interchangeable_gear', 'salvagers_patent', 'coupling_pin', 'factory_below', 'patent_immortality', 'perpetual_engine'];
+// The Interchangeable Gear and the Salvager's Patent merged into the Patent Drawing of a Man (the relic audit, part 5b),
+// which holds their rules (mods salvagersPatent, run interchangeableGear).
+const BATCH = ['coupling_pin', 'factory_below', 'patent_immortality', 'perpetual_engine'];
 const FIGHT_KEYS = ['salvagersPatent', 'couplingPin', 'patentImmortality', 'perpetualEngine'];
 const WORKS = { steam: true, engineFive: true, engines: ['warlord', 'captain'], overhaul: ['warlord', 'captain', 'colonel', 'runner', 'seer', 'assassin'], train: true };
 const byId = (s, id) => s.pieces.find(p => p.id === id);
@@ -200,14 +202,14 @@ test('The Salvager’s Patent: a restored engine starts with a steam a copy; the
   assert.equal(fired(mine(v, 'p0', 3, 2), 'salvagersPatent').length, 0);
   assert.ok(!('salvagersPatent' in (Engine.viewFor(s, 'enemy').memo.player || {})));
 });
-test('The Salvager’s Patent: the run adds the banked parts as the fight is won', () => {
-  const run = descent(['salvagers_patent']);
+test('The Salvager’s Patent (held by the Patent Drawing of a Man): the run adds the banked parts as the fight is won, told under the Drawing', () => {
+  const run = descent(['patent_immortality']);
   const g = fight(run);
   g.memo.player.salvagersPatent = { restored: ['x'], paid: ['x'], parts: 4 };
   const before = run.parts || 0;
   const sm = win(run);
   assert.equal(run.parts, before + 4);
-  assert.ok((sm.catalog || []).some(x => x.relic === 'salvagers_patent'));
+  assert.ok((sm.catalog || []).some(x => x.relic === 'patent_immortality'));
 });
 test('The Patent Drawing of a Man: a restored machine takes a fitting it lacks and can hold, for the fight, the first restoration a copy', () => {
   const s = hand(SHOP(), SHOP_FOES(), works({ patentImmortality: 1 }));
@@ -267,8 +269,8 @@ function workshop(relics) {
   return run;
 }
 const movers = run => run.army.filter(u => Engine.INFO[u.type].mover);
-test('The Interchangeable Gear: a fitting at full parts makes the next one at the rest site cost half; one at half makes none cheaper', () => {
-  const run = workshop(['interchangeable_gear']);
+test('The Interchangeable Gear (held by the Patent Drawing of a Man): a fitting at full parts makes the next one at the rest site cost half; one at half makes none cheaper', () => {
+  const run = workshop(['patent_immortality']);
   const [a, b] = movers(run);
   assert.equal(Run.fitPrice(run, 'armour'), 3);
   assert.ok(Run.fit(run, a.uid, 'armour'));
@@ -284,7 +286,7 @@ test('The Interchangeable Gear: a fitting at full parts makes the next one at th
   run.pos = 'rest-b';
   assert.equal(Run.fitPrice(run, 'plating'), 6);
   // Two copies: the next two cost half.
-  const two = workshop(['interchangeable_gear', 'interchangeable_gear']);
+  const two = workshop(['patent_immortality', 'patent_immortality']);
   const [c, d] = movers(two);
   Run.fit(two, c.uid, 'armour');
   Run.fit(two, d.uid, 'armour');
@@ -294,7 +296,7 @@ test('The Interchangeable Gear: a fitting at full parts makes the next one at th
   Run.fit(none, movers(none)[0].uid, 'armour');
   assert.equal(Run.fitPrice(none, 'armour'), 3);
   // The price the Workshop asks is the one it checks.
-  const poor = workshop(['interchangeable_gear']);
+  const poor = workshop(['patent_immortality']);
   poor.parts = 5;
   Run.fit(poor, movers(poor)[0].uid, 'armour');
   assert.equal(poor.parts, 2);

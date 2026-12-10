@@ -35,20 +35,19 @@ function hand(player, enemy, mods, army) {
 const fired = (ev, rule) => ev.fired.filter(e => e.rule === rule);
 const att = (s, id, r, c) => { s.turn = 'player'; s.movedThisTurn = { player: [], enemy: [] }; return Engine.applyMove(s, { pieceId: id, r, c }); };
 
-// The once-a-fight actions the owner kept (1 December 2026): The Informer’s Letters (roguelike pass 5) is one, once a
-// fight and no more. Pass 7's Storming Ladder, the Signaller’s Flags and the Regulars’ Manual keep a count that grows with
-// copies (docs/STACKING.md 8.4); the Regulars’ Manual’s pool is set when the lineup locks, not by the relic's mod.
-const ONCE_A_FIGHT = { counterintelligence: 'counterintel', covered_pit: 'coveredPit', elastic_defense: 'elasticDefense', deep_recon: 'survey', engineers_kit: 'fortify', salt_circle: 'saltCircle',
-  // The accessions (js/accessions.js): once a fight a copy.
-  curators_shelfmark: 'shelfMark', watchmans_lamp: 'watchLamp', followers_glass: 'followersGlass', parley_flag: 'parleyFlag', stack_key: 'stackKey' };
-// The Pawnbroker’s Ticket (the revised catalog, batch H2): one exchange a copy, counted as the Storming Ladder’s are; the
-// Night Nurse’s Report (batch I5) one use a copy.
-const COUNTED = { breakthrough: ['breakthrough', 2], chain_of_command: ['chain', 3], the_opening: ['theOpening', 1], red_fuse: ['redFuse', 0], cursed_exchange: ['cursedExchange', 1], collective_delusion: ['collectiveDelusion', 1],
+// The once-a-fight actions the owner kept (1 December 2026). The relics the audit took out (docs/RELIC_AUDIT.md) are no
+// longer listed; the relics they merged into carry their counts (the Prodding Rod the Sounding Lead's survey).
+const ONCE_A_FIGHT = { elastic_defense: 'elasticDefense', engineers_kit: 'fortify', salt_circle: 'saltCircle' };
+// The Night Nurse’s Report (batch I5) one use a copy.
+const COUNTED = { red_fuse: ['redFuse', 0], collective_delusion: ['collectiveDelusion', 1],
   // The Watch's catalog relics (batch I7): two traps set a copy, and the Guillotine's first sweep a copy.
-  invisible_labyrinth: ['invisibleLabyrinth', 2], wrenhaven_guillotine: ['guillotine', 1] };
-const CARD_COUNT = new Set(['breakthrough', 'chain_of_command', 'professional_army', 'reserve_battalion', 'second_line', 'emergency_commission', 'final_muster']);
+  invisible_labyrinth: ['invisibleLabyrinth', 2], wrenhaven_guillotine: ['guillotine', 1],
+  // The Informer’s Letters: twice a fight a copy since the relic audit. The Prodding Rod: its prod has no count, and the
+  // survey it took from the Pilot’s Sounding Lead is once a fight.
+  counterintelligence: ['counterintel', 2], prodding_rod: ['survey', 1] };
+const CARD_COUNT = new Set(['reserve_battalion']);
 // These passive triggers record each successful effect in per-fight memo.
-const MEMO_COUNT = new Set(['surveyors_chain', 'unposted_letter', 'counterfeit_obituary', 'lullaby_legs']);
+const MEMO_COUNT = new Set(['counterfeit_obituary']);
 // A once-a-fight action whose relic's own rule gives the use as the fight starts: the Sounding Cane's Probe (the Probe
 // left the base rules, the owner, 9 Dec 2026, so no mod seeds it as the game is made; js/accessions.js).
 const START_COUNT = { sounding_cane: 'probe' };
@@ -72,6 +71,8 @@ test('only declared counted relics and once-a-fight actions fill a uses entry', 
     if (CARD_COUNT.has(id)) continue;
     assert.doesNotMatch(R.text, /(once|twice|three times) (a|per) fight/i, R.name + ': no count on the card');
   }
+  assert.match(C.RELICS.counterintelligence.text, /^Twice a fight/);
+  assert.match(C.RELICS.prodding_rod.text, /Once a fight, it may instead count the traps/);
   // Forward! is a once-a-fight action; the Hobnailed Boots adds one more (the owner kept once-a-fight actions).
   const s = hand([['major', 5, 3], ['runner', 6, 0], ['banner', 7, 7]], [['major', 0, 3], ['banner', 0, 0]], { player: { forward: 2, forcedMarch: true } });
   assert.equal(s.uses.player.forward, 2);
@@ -113,7 +114,7 @@ test('the Planchette and the Annotated Catalogue: every losing attack of a seer,
   assert.match(C.doctrineLines({ sapperWithdraw: true }).join(' '), /one losing attack a fight/);
 });
 
-test('the Bull’s-eye Lantern: every losing attack draws back; the first is free, each after costs sanity in a run', () => {
+test('the Bull’s-eye Lantern: every losing attack draws back; the first three are free, each after costs sanity in a run', () => {
   const s = hand([['major', 5, 0], ['major', 5, 1], ['runner', 6, 1], ['sapper', 7, 0], ['banner', 7, 7]],
     [['captain', 4, 0], ['captain', 4, 1], ['runner', 1, 3], ['runner', 1, 4], ['banner', 0, 0], ['runner', 0, 7]], { player: { lanternBack: true } }, { player: ARMY16, enemy: ARMY16 });
   let ev = att(s, 'p0', 4, 0);
@@ -126,22 +127,22 @@ test('the Bull’s-eye Lantern: every losing attack draws back; the first is fre
     ev = att(s, k % 2 ? 'p0' : 'p1', 4, k % 2 ? 0 : 1);
     assert.equal(ev.attack.result, 'withdrew', 'draw-back ' + k);
     f = fired(ev, 'lanternBack')[0];
-    assert.equal(f.data.paid, true);
+    assert.equal(f.data.paid, k > Engine.LANTERN_FREE, 'draw-back ' + k + ': the first three are free');
     assert.equal(f.data.n, k);
   }
   assert.equal(C.firedText(f, 'player', s), `Lantern: your ${C.short('player', 'major')} draws back, for ${C.LANTERN_SANITY} sanity.`);
   assert.ok(C.firedText(f, 'enemy', s).length <= 100);
   assert.deepEqual(s.memo.player.lanternBack, { used: 5 });
   assert.equal(Engine.byId(s, 'p0').alive && Engine.byId(s, 'p1').alive, true);
-  // Rules in force says whether the free one is spent; there is no count.
+  // Rules in force says whether the free ones are spent; there is no count.
   const R = C.rulesInForce({ g: s, startId: 'grandarmy', relics: ['lantern'], act: 1 });
   const lamp = R.yours.find(x => x.name === C.RELICS.lantern.name);
-  assert.match(lamp.text, /\(the free draw-back is spent\)$/);
+  assert.match(lamp.text, /\(the free draw-backs are spent\)$/);
   assert.doesNotMatch(lamp.text, / left\)/);
   assert.match(C.RELICS.lantern.text, new RegExp(`costs ${C.LANTERN_SANITY} sanity`));
 });
 
-test('the Lantern in a run: the run pays its sanity for each draw-back after the first, and says so', () => {
+test('the Lantern in a run: the run pays its sanity for each draw-back after the first three, and says so', () => {
   // The classic rules (combat {}): each attack is its turn. The combat rules (the game's): the draw-back is the turn's
   // tactical action, the turn goes on to a maneuver by another piece, and End turn ends it; the price is the same.
   for (const combat of [{}, null]) {
@@ -159,13 +160,13 @@ test('the Lantern in a run: the run pays its sanity for each draw-back after the
       sq = me && Engine.DIRS.map(([dr, dc]) => [me.r + dr, me.c + dc]).find(([r, c]) => Engine.inBounds(g, r, c) && !Engine.isLake(g, r, c) && !Engine.pieceAt(g, r, c));
     }
     assert.equal(g.mods.player.lanternBack, 1);   // one copy held (stacking)
-    // Set a 4 of yours before a known 6 and let it attack three times.
+    // Set a 4 of yours before a known 6 and let it attack four times.
     const foe = g.pieces.find(p => p.owner === 'enemy' && p.alive && p.type !== 'banner' && p.type !== 'mine');
     assert.ok(sq);
     foe.type = 'captain'; foe.r = sq[0]; foe.c = sq[1];
     g.armies.enemy.captain = (g.armies.enemy.captain || 0) + 1;
     const costs = [];
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 4; k++) {
       g.turn = 'player'; g.movedThisTurn = { player: [], enemy: [] }; g.extra = { player: null, enemy: null };
       const before = run.sanity;
       const ev = Run.playerMove(run, { pieceId: me.id, r: foe.r, c: foe.c, attack: foe.id });
@@ -180,7 +181,7 @@ test('the Lantern in a run: the run pays its sanity for each draw-back after the
         assert.equal(g.turn, 'enemy');
       }
     }
-    assert.deepEqual(costs, [0, C.LANTERN_SANITY, C.LANTERN_SANITY]);
+    assert.deepEqual(costs, [0, 0, 0, C.LANTERN_SANITY]);
   }
 });
 
@@ -284,9 +285,9 @@ test('The Plaster Mask in the engine: with none bare left, a disguised piece pay
 });
 
 test('the relics’ How to play lines and coach tips say there is no count, and every new firing has a name, kind, icon and tip', () => {
-  for (const id of ['pallid_mask', 'lantern', 'dynamite', 'grimoire', 'telescope', 'prodding_rod', 'conscription']) assert.ok(C.RELICS[id].howto, id + ' has a How to play line');
+  for (const id of ['pallid_mask', 'lantern', 'dynamite', 'prodding_rod', 'conscription']) assert.ok(C.RELICS[id].howto, id + ' has a How to play line');
   assert.match(C.RELICS.prodding_rod.howto, /as often as you like/);
-  assert.match(C.RELICS.conscription.howto, /every third piece/i);
+  assert.match(C.RELICS.conscription.howto, /every second piece/i);
   for (const id of ['planchette', 'catalogue', 'lanternBack', 'maskDebt']) {
     assert.ok(C.RULE_NAMES[id], id + ' name');
     assert.equal(typeof C.RULE_TIPS[id], 'string', id + ' tip');
@@ -403,5 +404,7 @@ test('the Lantern, the Planchette and the Catalogue draw back from a loss, never
   assert.equal(w.ev.attack.result, 'withdrew', 'its own draws it back from a tie');
   assert.equal(fired(w.ev, 'withdraw').length, 1);
   // The Lantern still comes after a piece's own (the test above), and the relic says a trade still trades.
-  for (const id of ['lantern', 'telescope', 'grimoire']) assert.match(C.RELICS[id].text + C.RELICS[id].howto, /trade still trades/, id);
+  assert.match(C.RELICS.lantern.text + C.RELICS.lantern.howto, /trade still trades/);
+  // The Lantern carries the Planchette's and the Catalogue's rules since the relic audit.
+  assert.ok(C.RELICS.lantern.mods.planchette && C.RELICS.lantern.mods.catalogue);
 });

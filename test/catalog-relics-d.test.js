@@ -10,8 +10,9 @@ const C = require('../js/content.js');
 
 // The Unopened Dispatch Case was retired (docs/COMBOS.md section 5); its rule stays below, read by no relic. The
 // Eye-Struck Penny and the Dissection Notebook were retired with it and brought back by the owner the same day.
-const BATCH = ['davids_stone', 'pavlovs_bell', 'all_seeing_coin', 'notes_dissection', 'price_of_knowledge', 'the_witness',
-  'empty_catalogue', 'book_reads_back', 'omniscient_eye', 'forbidden_index', 'forgotten_face', 'anatomists_lens'];
+// The relic audit (docs/RELIC_AUDIT.md) retired or merged the rest of the batch; their rules are still tested below
+// through their mods.
+const BATCH = ['notes_dissection', 'empty_catalogue', 'omniscient_eye'];
 // A board with six hidden horror movers, a hidden trap and the Volume; the player's major waits at (5,0).
 function field(mods) {
   return hand([['major', 5, 0], ['banner', 5, 5]],
@@ -36,7 +37,7 @@ test('batch D: every relic has its flag, icon, stack line and a mod default', ()
   const on = Run.newRun({ seed: 3, start: 'grandarmy', flags: ['group:catalog'] });
   on.act = 3;
   const pool = Run.relicPool(on);
-  for (const id of BATCH.filter(x => x !== 'pavlovs_bell' || on.army.some(u => u.type === 'mine'))) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
+  for (const id of BATCH) assert.ok(pool.indexOf(id) >= 0, id + ' dealt on floor III');
   // Under the classic rules none is dealt; in the base game each waits for its own flag (named off, it is not dealt).
   assert.deepEqual(Run.relicPool(Run.newRun({ seed: 3, start: 'grandarmy', flags: ['classic'] })).filter(id => BATCH.indexOf(id) >= 0), []);
   for (const id of BATCH) {
@@ -197,36 +198,4 @@ test('The Painted-Over Portrait: a shown soldier is hidden again and forgotten, 
   const t = hand([['major', 4, 2], ['captain', 4, 3], ['banner', 5, 5]], [['major', 0, 3], ['banner', 0, 0]], { player: { forgottenFace: 2 } });
   Engine.useAction(t, 'player', 'forgottenFace', 'p0');
   assert.ok(Engine.canAction(t, 'player', 'forgottenFace'));
-});
-
-test('The Library’s Shelf-List: before you arrange three horror movers are shown; the horrors see three of yours as the fight starts', () => {
-  const s = hand([['major', 5, 0, hidden], ['captain', 5, 1, hidden], ['colonel', 5, 2, hidden], ['sapper', 5, 3, hidden], ['mine', 4, 3, hidden], ['banner', 5, 5, hidden]],
-    [['major', 0, 3], ['banner', 0, 0]], { player: { forbiddenIndex: 1 } });
-  const ev = fireOn(s, 'deploy', { side: 'player', choices: s.deployChoices });
-  assert.equal(fired(ev, 'forbiddenIndex')[0].data.n, 3);
-  assert.equal(s.pieces.filter(p => p.owner === 'player' && p.revealed).length, 3);
-  assert.ok(s.pieces.filter(p => p.owner === 'player' && p.revealed).every(p => Engine.INFO[p.type].mover));
-  // The run: a lineup locked with the relic shows three of the horrors' movers before you arrange.
-  const run = Run.newRun({ seed: 21, start: 'grandarmy', flags: ['group:catalog'] });
-  run.relics.push('forbidden_index');
-  Run.enterNode(run, run.map.rows[0].find(x => x.kind === 'fight').id);
-  assert.ok(Run.lockLineup(run), Run.lockWhy(run));
-  const g = run.fight.game;
-  assert.equal(g.phase, 'deploy');
-  assert.equal(g.pieces.filter(p => p.owner === 'enemy' && p.revealed && Engine.INFO[p.type].mover).length, 3);
-  assert.equal(run.fight.indexShown.length, 3);
-});
-
-test('The Anatomist’s Lens: destroying a horror it knew counts a fight; the third teaches an ability', () => {
-  const won = clash('major', 'sapper', { anatomistsLens: 1 });
-  assert.equal(won.result, 'attacker');
-  assert.deepEqual(won.s.memo.player.anatomistsLens, { p0: 1 });
-  assert.equal(clash('major', 'sapper', { anatomistsLens: 1 }, [], hidden).s.memo.player.anatomistsLens, undefined, 'a hidden horror was not known');
-  const run = Run.newRun({ seed: 9, start: 'grandarmy', flags: ['group:catalog'] });
-  run.relics.push('anatomists_lens');
-  const u = run.army.find(x => Engine.INFO[x.type].mover), before = u.quirks.length;
-  const g = { pieces: [{ id: 'p0', owner: 'player', unit: u.uid, type: u.type, alive: true }], memo: { player: { anatomistsLens: { p0: 1 } } } };
-  for (let i = 0; i < 3; i++) Run.catalogAfterFight(run, g, i !== 1, { quirks: [] });
-  assert.equal(u.quirks.length, before + 1);
-  assert.equal(u.dev.lens, 0);
 });

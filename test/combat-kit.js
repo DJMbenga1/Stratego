@@ -8,14 +8,14 @@ const C = require('../js/content.js');
 const Run = require('../js/run.js');
 
 const BUILDS = {
-  grandarmy: { recruits: ['captain', 'colonel', 'major', 'sapper', 'seer', 'runner'], relics: ['professional_army', 'forced_march'] },
-  dig: { recruits: ['sapper', 'sapper', 'sapper', 'runner', 'seer', 'major'], relics: ['engineers_union', 'engineers_kit', 'deep_recon'], ability: ['sapper', 'wary'] },
+  grandarmy: { recruits: ['captain', 'colonel', 'major', 'sapper', 'seer', 'runner'], relics: ['lantern', 'forced_march'] },
+  dig: { recruits: ['sapper', 'sapper', 'sapper', 'runner', 'seer', 'major'], relics: ['engineers_kit', 'prodding_rod'], ability: ['sapper', 'wary'] },
   burglars: { recruits: ['assassin', 'assassin', 'runner', 'runner', 'sapper', 'seer'], relics: ['soft_shoes', 'false_colors', 'scout_report'], ability: ['assassin', 'shade'] },
   order: { recruits: ['martyr', 'martyr', 'runner', 'seer', 'sapper', 'captain'], relics: ['conscription', 'captured_orders'], rites: ['quietMind', 'lateHour'] },
   kennel: { recruits: ['runner', 'runner', 'runner', 'runner', 'assassin', 'assassin', 'seer'], relics: ['conscription', 'human_wave'], ability: ['runner', 'fleet'] },
-  asylum: { recruits: ['seer', 'seer', 'assassin', 'captain', 'sapper', 'runner'], relics: ['scout_report', 'deep_recon', 'last_dispatch'], ability: ['seer', 'wary'] },
-  works: { recruits: ['colonel', 'colonel', 'colonel', 'sapper', 'captain', 'runner'], relics: ['engineers_kit', 'engineers_union', 'breakthrough'], ability: ['sapper', 'wary'] },
-  watch: { recruits: ['mine', 'mine', 'mine', 'sapper', 'captain', 'runner'], relics: ['iron_foundry', 'surveyors_pegs', 'tripwire'], ability: ['mine', 'warden'] },
+  asylum: { recruits: ['seer', 'seer', 'assassin', 'captain', 'sapper', 'runner'], relics: ['scout_report', 'prodding_rod'], ability: ['seer', 'wary'] },
+  works: { recruits: ['colonel', 'colonel', 'colonel', 'sapper', 'captain', 'runner'], relics: ['engineers_kit', 'breakthrough'], ability: ['sapper', 'wary'] },
+  watch: { recruits: ['mine', 'mine', 'mine', 'sapper', 'captain', 'runner'], relics: ['iron_foundry', 'tripwire'], ability: ['mine', 'warden'] },
 };
 const STARTS = Object.keys(BUILDS).filter(id => C.STARTS[id]);
 const ALL = { coord: true, exploit: true, probe: true, support: true, swap: true, forwardDeploy: true, pressure: true, manuscript: true, shelves: true, intent: true };

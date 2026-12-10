@@ -243,12 +243,12 @@ test('The Thimblerigger’s Cups with the masters: the Vigil’s twist, the wake
   Engine.withEvent(w, {}, () => { Engine.reveal(w, Engine.byId(w, 'p0'), 'twist'); Engine.reveal(w, Engine.byId(w, 'p3'), 'twist'); });
   assert.deepEqual(w.memo.player.shellGame.ids, ['p0', 'p3']);
   assert.equal(Engine.RULES.shellGame.each, 'piece');
-  // An Eye's sighting readies it too ('eye'); the Hand Mirror, which shuts the Eyes, gives it nothing (its card says so).
+  // An Eye's sighting readies it too ('eye'); the Masonry Lens, which shuts the Eyes, gives it nothing (its card says so).
   const e = hand([['captain', 6, 3], ['major', 6, 4], ['banner', 7, 7], ['runner', 7, 0]], [['warlord', 1, 3], ['banner', 0, 0], ['runner', 0, 7]], { player: { shellGame: true } });
   Engine.withEvent(e, {}, () => Engine.reveal(e, Engine.byId(e, 'p0'), 'eye'));
   assert.ok(e.memo.player.shellGame);
-  assert.match(C.RELICS.shell_game.against, /Hand Mirror/);
-  assert.ok(C.RELICS.shell_game.links.against.includes('psalm'));
+  assert.match(C.RELICS.shell_game.against, /Masonry Lens/);
+  assert.ok(C.RELICS.shell_game.links.against.includes('turned_eye'), 'the Hand Mirror merged into the Masonry Lens');
   // The horrors' side, the same rule: a horror the Leaf shows trades on their turn.
   const m = hand([['warlord', 6, 3], ['banner', 7, 7], ['runner', 7, 0]], [['captain', 1, 3], ['major', 1, 4], ['banner', 0, 0], ['runner', 0, 7]], { enemy: { shellGame: true } });
   Engine.withEvent(m, {}, () => Engine.reveal(m, Engine.byId(m, 'e0'), 'start'));
@@ -283,7 +283,7 @@ test('a pair two sources offer goes to the one with no count: The Thimblerigger�
   assert.ok(targets(s, 'player').some(t => t.src === 'counterintel' && t.b === 'p1'));
   assert.deepEqual(Engine.tradePick(v, 'player', 'p0', 'p1', true), T('shellGame', 'p0', 'p1', true));
   assert.ok(Engine.useAction(s, 'player', 'trade', Engine.tradePick(v, 'player', 'p0', 'p1', true)));
-  assert.equal(s.uses.player.counterintel, 1, 'The Informer’s Letters kept');
+  assert.equal(s.uses.player.counterintel, 2, 'The Informer’s Letters kept: both its uses a fight');
 });
 
 test('a trade that would leave its holder no legal move is never offered', () => {
@@ -295,8 +295,8 @@ test('a trade that would leave its holder no legal move is never offered', () =>
 });
 
 /* ---------- Text, art, run ---------- */
-test('the three relics: cards, rules lines, doctrine lines, FIRED within 100 characters for every party, tips, How to play, icons', () => {
-  for (const [id, rule, icon, rar] of [['covered_pit', 'coveredPit', 'r_pit', 'uncommon'], ['elastic_defense', 'elasticDefense', 'r_elastic', 'rare'], ['shell_game', 'shellGame', 'r_shell', 'legendary']]) {
+test('the two relics: cards, rules lines, doctrine lines, FIRED within 100 characters for every party, tips, How to play, icons', () => {
+  for (const [id, rule, icon, rar] of [['elastic_defense', 'elasticDefense', 'r_elastic', 'rare'], ['shell_game', 'shellGame', 'r_shell', 'legendary']]) {
     const R = C.RELICS[id];
     assert.equal(R.rarity, rar, id); assert.equal(R.icon, icon);
     assert.ok(R.works && R.against && R.howto && R.tags.includes('deceive'), id);
@@ -308,41 +308,39 @@ test('the three relics: cards, rules lines, doctrine lines, FIRED within 100 cha
     assert.ok(C.TRADE_HINT[rule].a && C.TRADE_HINT[rule].b);
     assert.ok(C.doctrineLines(R.mods).some(l => l.startsWith(R.name + ':')), id + ': the horrors’ doctrine line');
   }
-  assert.match(C.RELICS.covered_pit.text, /^Once a fight/); assert.match(C.RELICS.elastic_defense.text, /^Once a fight/);
+  assert.match(C.RELICS.elastic_defense.text, /^Once a fight/);
   assert.doesNotMatch(C.RELICS.shell_game.text, /(once|twice) a fight/i, 'no count (the owner’s no-caps rule)');
   const art = fs.readFileSync(path.join(__dirname, '..', 'js', 'art-wrenhaven.js'), 'utf8');
-  for (const n of ['r_pit', 'r_elastic', 'r_shell']) assert.ok(art.includes(`"${n}"`), n);
+  for (const n of ['r_elastic', 'r_shell']) assert.ok(art.includes(`"${n}"`), n);
   // The piece's own rules lines.
-  const MP = { player: { coveredPit: true, elasticDefense: true, shellGame: true }, enemy: {} };
-  assert.ok(C.rules('player', 'mine', MP).some(l => l.startsWith('The Coal-Hole Cover:')));
+  const MP = { player: { elasticDefense: true, shellGame: true }, enemy: {} };
   assert.ok(C.rules('player', 'banner', MP).some(l => l.startsWith('The False-Bottomed Valise:')));
   assert.ok(C.rules('player', 'major', MP).some(l => l.startsWith('The Thimblerigger’s Cups:')));
   // Every party's names, every rank, both observers: one line of the report.
   for (const party of Object.keys(C.STARTS)) {
     C.setParty(party);
-    for (const rule of ['coveredPit', 'elasticDefense', 'shellGame']) for (const t of TYPES.filter(x => INFO[x].mover)) for (const side of ['player', 'enemy']) for (const o of ['player', 'enemy']) {
-      const text = C.firedText({ rule, side, ids: ['a', 'b'], data: { kind: 'trade', src: rule, shown: rule === 'shellGame' ? [t] : rule === 'coveredPit' ? ['mine'] : [], n: 2 }, seen: 'all' }, o, null);
+    for (const rule of ['elasticDefense', 'shellGame']) for (const t of TYPES.filter(x => INFO[x].mover)) for (const side of ['player', 'enemy']) for (const o of ['player', 'enemy']) {
+      const text = C.firedText({ rule, side, ids: ['a', 'b'], data: { kind: 'trade', src: rule, shown: rule === 'shellGame' ? [t] : [], n: 2 }, seen: 'all' }, o, null);
       assert.ok(text.length <= 100, `${party} ${rule} ${t}: ${text.length}: ${text}`);
       assert.doesNotMatch(text, /untraded|trade places/, 'never whether they traded');
     }
-    for (const src of ['counterintel', 'coveredPit', 'elasticDefense', 'shellGame']) for (const swap of [true, false]) assert.ok(C.tradeReport(src, 'captain', 'major', swap).startsWith(C.RULE_NAMES[src] + ':'));
+    for (const src of ['counterintel', 'elasticDefense', 'shellGame']) for (const swap of [true, false]) assert.ok(C.tradeReport(src, 'captain', 'major', swap).startsWith(C.RULE_NAMES[src] + ':'));
   }
   C.setParty('grandarmy');
 });
 
-test('in a run: each relic gives its rule, Rules in force counts the once-a-fight two, and the trade is tallied for the end card', () => {
+test('in a run: each relic gives its rule, Rules in force counts the once-a-fight one, and the trade is tallied for the end card', () => {
   const run = Run.newRun({ seed: 41, start: 'burglars' });
   Run.addUnit(run, 'mine');
-  for (const id of ['covered_pit', 'elastic_defense', 'shell_game']) Run.giveRelic(run, id);
+  for (const id of ['elastic_defense', 'shell_game']) Run.giveRelic(run, id);
   const id = Run.availableNodes(run).find(x => /fight|elite/.test(Run.nodeById(run, x).kind));
   Run.enterNode(run, id); Run.lockLineup(run);
   Run.beginFight(run);
   const g = run.fight.game;
-  assert.equal(g.uses.player.coveredPit, 1); assert.equal(g.uses.player.elasticDefense, 1);
+  assert.equal(g.uses.player.elasticDefense, 1);
   assert.ok(g.mods.player.shellGame);
   const RI = C.rulesInForce({ g, startId: 'burglars', relics: run.relics, act: 1 });
   assert.ok(RI.yours.some(x => x.name === 'The False-Bottomed Valise' && /\(1 left\)/.test(x.text)));
-  assert.ok(RI.yours.some(x => x.name === 'The Coal-Hole Cover' && /\(1 left\)/.test(x.text)));
   assert.ok(RI.yours.some(x => x.name === 'The Thimblerigger’s Cups' && !/left\)/.test(x.text)));
   const t = Engine.ACTIONS.trade.targets(Engine.viewFor(g, 'player'), 'player').find(x => x.src === 'elasticDefense' && x.swap);
   assert.ok(t, 'the Volume has a partner at the start of a fight');
@@ -502,13 +500,12 @@ test('the AI, from its view alone: the trap slips aside, the threatened Volume m
   assert.deepEqual(AI.chooseAction(Engine.viewFor(v, 'enemy'), { rng: () => 0.1 }), b);
 });
 
-test('the bot plays the three: its worth and needs, and forced-hold fights with them run with nothing illegal; the Thimblerigger’s Cups is used against the Vigil', () => {
-  for (const id of ['covered_pit', 'elastic_defense', 'shell_game']) assert.ok(Players.relicWorth(id) > 0, id);
-  assert.deepEqual(Players.RELIC_NEEDS.covered_pit, ['mine']);
+test('the bot plays the two: its worth, and forced-hold fights with them run with nothing illegal; the Thimblerigger’s Cups is used against the Vigil', () => {
+  for (const id of ['elastic_defense', 'shell_game']) assert.ok(Players.relicWorth(id) > 0, id);
   for (let i = 0; i < 3; i++) {
-    const r = Sim.playFloorFight(820 + i, 3, 'smart', { search: 0, start: 'burglars', boss: 'vigil', extra: ['mine'], relics: ['covered_pit', 'elastic_defense', 'shell_game'] });
+    const r = Sim.playFloorFight(820 + i, 3, 'smart', { search: 0, start: 'burglars', boss: 'vigil', extra: ['mine'], relics: ['elastic_defense', 'shell_game'] });
     assert.equal(r.illegal, 0);
-    for (const k of ['coveredPit|player', 'elasticDefense|player', 'trade|player']) assert.ok(r.held.includes(k), k);
+    for (const k of ['elasticDefense|player', 'trade|player']) assert.ok(r.held.includes(k), k);
   }
   // Force a real half-army wake with adjacent hidden partners, so the bot has an actual
   // chance at the Thimblerigger’s Cups regardless of what the seeded fights happen to expose.

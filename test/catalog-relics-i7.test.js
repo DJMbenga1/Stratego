@@ -9,7 +9,8 @@ const { Engine, hand, go, mine, fired } = require('./helpers/catalog.js');
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-const BATCH = ['invisible_labyrinth', 'salvagers_hook', 'watch_never_ends', 'wrenhaven_guillotine', 'bell_without_end'];
+// The Salvager's Hook merged into the Watch-House Map (the relic audit, part 5b); its rule's key stays in KEYS.
+const BATCH = ['invisible_labyrinth', 'watch_never_ends', 'wrenhaven_guillotine', 'bell_without_end'];
 const KEYS = ['invisibleLabyrinth', 'salvagersHook', 'watchNeverEnds', 'guillotine', 'bellWithoutEnd'];
 const byId = (s, id) => s.pieces.find(p => p.id === id);
 const at = (s, r, c) => s.pieces.find(p => p.alive && p.r === r && p.c === c);

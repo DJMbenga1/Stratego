@@ -11,7 +11,8 @@ const { Engine, hand, hidden, mine, fired } = require('./helpers/catalog.js');
 const Run = require('../js/run.js');
 const C = require('../js/content.js');
 
-const BATCH = ['boston_calling_card', 'crooked_purse', 'crooked_contract', 'black_auction', 'stolen_inheritance', 'price_of_loyalty'];
+// The Boston Calling Card merged into the Many Faces; the Two-Handed Bill of Sale and the Stolen Signet were retired (the relic audit, part 5b).
+const BATCH = ['crooked_purse', 'black_auction', 'price_of_loyalty'];
 function descent(relics, start, seed) {
   const run = Run.newRun({ seed: seed || 7, start: start || 'burglars', flags: ['group:catalog'] });
   run.act = 3;
@@ -203,56 +204,6 @@ test('The Crooked Purse: a bribe paid in a descent is written down by the run, a
   assert.equal((h.memo.player || {}).bribes, undefined);
 });
 
-/* ---------- The Two-Handed Bill of Sale ---------- */
-test('The Two-Handed Bill of Sale: a relic bought takes a quarter off the next recruit and a recruit a quarter off the next relic; a discounted purchase gives none', () => {
-  const run = descent(['crooked_contract']);
-  run.silver = 5000;
-  Run.openShop(run);
-  const p = run.pending;
-  assert.ok(p.units.length >= 1 && p.relics.length >= 1, 'a shelf to buy from');
-  const unitBase = Run.recruitPrice(run, p.units[0]), relicBase = p.relics[0].price;
-  assert.equal(Run.shelfPrice(run, 'unit', p.units[0]), unitBase, 'no discount before a purchase');
-  assert.equal(Run.shelfPrice(run, 'relic', p.relics[0]), relicBase);
-  let s0 = run.silver;
-  assert.ok(Run.buy(run, 'relic', 0));
-  assert.equal(s0 - run.silver, relicBase);
-  assert.equal(Run.shelfPrice(run, 'unit', p.units[0]), Math.round(unitBase * 0.75));
-  assert.deepEqual(run.contract, { unit: true, relic: false }, 'a relic bought discounts recruits, not relics');
-  s0 = run.silver;
-  assert.ok(Run.buy(run, 'unit', 0));
-  assert.equal(s0 - run.silver, Math.round(unitBase * 0.75));
-  // The discounted recruit gave nothing back, and its own discount is used.
-  assert.deepEqual(run.contract, { unit: false, relic: false });
-  // The next shelf: a recruit bought at its price discounts the next relic (and the discount waits across shelves).
-  Run.openShop(run);
-  const q = run.pending;
-  assert.ok(q.units.length >= 1 && q.relics.length >= 1, 'a second shelf');
-  const unit2 = Run.recruitPrice(run, q.units[0]);
-  assert.equal(Run.shelfPrice(run, 'unit', q.units[0]), unit2);
-  s0 = run.silver;
-  assert.ok(Run.buy(run, 'unit', 0));
-  assert.equal(s0 - run.silver, unit2);
-  assert.equal(Run.shelfPrice(run, 'relic', q.relics[0]), Math.round(q.relics[0].price * 0.75));
-  // Copies: a quarter each, all of it at four.
-  const two = descent(['crooked_contract', 'crooked_contract']);
-  two.contract = { unit: true, relic: false };
-  assert.equal(Run.contractCut(two, 'unit'), 0.5);
-  const four = descent(['crooked_contract', 'crooked_contract', 'crooked_contract', 'crooked_contract', 'crooked_contract']);
-  four.contract = { unit: true, relic: true };
-  assert.equal(Run.contractCut(four, 'relic'), 1);
-  // Without the relic, or with its flag off, nothing.
-  const plain = descent([]);
-  plain.contract = { unit: true, relic: true };
-  assert.equal(Run.contractCut(plain, 'unit'), 0);
-  // The classic rules, and the base game with only its own flag named off.
-  for (const flags of [['classic'], ['-crookedContract']]) {
-    const off = Run.newRun({ seed: 3, start: 'burglars', flags });
-    off.relics.push('crooked_contract');
-    off.contract = { unit: true, relic: true };
-    assert.equal(Run.contractCut(off, 'unit'), 0, flags.join());
-  }
-});
-
 /* ---------- The Unpriced Auction Catalogue ---------- */
 test('The Unpriced Auction Catalogue: a relic sold to the fence offers relics one rarity lower, and a relic won at auction is never sold', () => {
   const run = descent(['black_auction', 'iron_resolve', 'iron_resolve']);
@@ -283,14 +234,14 @@ test('The Unpriced Auction Catalogue: a relic sold to the fence offers relics on
   assert.ok(Run.sell(run, common));
   assert.equal(run.catalogQueue.length, 0);
   // Two copies: two cards for one sale.
-  const two = descent(['black_auction', 'black_auction', 'price_of_knowledge']);
+  const two = descent(['black_auction', 'black_auction', 'iron_resolve']);
   Run.openShop(two);
-  assert.ok(Run.sell(two, 'price_of_knowledge'));
+  assert.ok(Run.sell(two, 'iron_resolve'));
   assert.equal(two.catalogQueue.length, 2);
   // Without it, a sale is only silver.
-  const plain = descent(['price_of_knowledge']);
+  const plain = descent(['iron_resolve']);
   Run.openShop(plain);
-  assert.ok(Run.sell(plain, 'price_of_knowledge'));
+  assert.ok(Run.sell(plain, 'iron_resolve'));
   assert.ok(!(plain.catalogQueue && plain.catalogQueue.length));
 });
 
@@ -324,33 +275,6 @@ test('The Stolen Signet: an assassination of a shown horror holding an ability i
   const two = hand([['assassin', 4, 2, { unit: 'u1' }], ['banner', 5, 5]], [['warlord', 3, 2, { quirks: [Q] }], ['warlord', 3, 3, { quirks: [Q] }], ['banner', 0, 0]], { player: { stolenInheritance: 2 } });
   mine(two, 'p0', 3, 2);
   assert.equal(fired(mine(two, 'p0', 3, 3), 'stolenInheritance').length, 1);
-});
-
-test('The Stolen Signet: a won fight offers the assassin, for good, an ability of the horror it can learn', () => {
-  const run = descent(['stolen_inheritance']);
-  const u = run.army.find(x => x.type === 'assassin');
-  u.quirks = [];
-  const q = fitting(run, 'assassin')[0];
-  const curse = Object.keys(C.QUIRKS).find(k => C.QUIRKS[k].curse);
-  Run.catalogDevelop(run, ending(run, [], { stolenInheritance: [{ unit: u.uid, quirks: [q, curse] }] }, { stolenInheritance: 1 }), true, summary());
-  assert.equal(run.catalogQueue.length, 1);
-  const o = run.catalogQueue[0].options[0];
-  assert.equal(o.kind, 'teach');
-  assert.deepEqual(o.choices, [{ uid: u.uid, q }], 'never a curse');
-  Run.leave(run);
-  assert.ok(Run.chooseReward(run, 0, 0));
-  assert.ok(u.quirks.indexOf(q) >= 0);
-  // A lost fight, a soldier gone, or no relic: nothing.
-  const lost = descent(['stolen_inheritance']);
-  const a = lost.army.find(x => x.type === 'assassin');
-  Run.catalogDevelop(lost, ending(lost, [], { stolenInheritance: [{ unit: a.uid, quirks: [q] }] }, { stolenInheritance: 1 }), false, summary());
-  assert.ok(!(lost.catalogQueue && lost.catalogQueue.length));
-  Run.catalogDevelop(lost, ending(lost, [], { stolenInheritance: [{ unit: 'gone', quirks: [q] }] }, { stolenInheritance: 1 }), true, summary());
-  assert.ok(!(lost.catalogQueue && lost.catalogQueue.length));
-  const plain = descent([]);
-  const b = plain.army.find(x => x.type === 'assassin');
-  Run.catalogDevelop(plain, ending(plain, [], { stolenInheritance: [{ unit: b.uid, quirks: [q] }] }, {}), true, summary());
-  assert.ok(!(plain.catalogQueue && plain.catalogQueue.length));
 });
 
 /* ---------- The Turncoats’ Ledger ---------- */
