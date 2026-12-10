@@ -309,11 +309,15 @@
    * its mod key: a tactic drilled wider (Drill, phase 6: mods.drilled[key].wide, from run.drill) takes one more on
    * each side a step. */
   const drillOf = (mods, key) => (key && mods && mods.drilled && mods.drilled[key]) || null;
+  /* rank: a number, or the piece (a soldier of the roster: { type, quirks }) whose rank is asked. A mover with the Many
+   * Names (a mutation, phase 6b: "For your tactics that name a rank, it is every rank") is every rank. */
+  const manyNamed = (s, p) => !!(p && INFO[p.type] && INFO[p.type].mover && (s ? abilityHeld(s, p, 'manyNames') : Array.isArray(p.quirks) && p.quirks.includes('manyNames')));
   function ranksNamed(mods, rank, lo, hi, key) {
+    if (rank && typeof rank === 'object') { if (manyNamed(null, rank)) return true; rank = (INFO[rank.type] && INFO[rank.type].rank) || 0; }
     const d = drillOf(mods, key), w = copies(mods, 'brevetRibbon') + ((d && d.wide) || 0);
     return rank >= Math.max(1, lo - w) && rank <= (hi == null ? lo : hi) + w;
   }
-  const rankNamed = (s, side, rank, lo, hi, key) => ranksNamed(s && s.mods && s.mods[side], rank, lo, hi, key);
+  const rankNamed = (s, side, rank, lo, hi, key) => (rank && typeof rank === 'object' && manyNamed(s, rank)) || ranksNamed(s && s.mods && s.mods[side], rank, lo, hi, key);
   // Abilities never doubled by the Copying Press: the curses (content.js sets them from QUIRKS[q].curse at load).
   const UNDOUBLED = new Set();
   function setUndoubled(list) { UNDOUBLED.clear(); for (const q of list || []) UNDOUBLED.add(q); }
@@ -1661,12 +1665,21 @@
     // that finds it free is armed, and counted against the turn's ceiling the first time it is granted.
     if (grantMode(s, side)) {
       const fresh = !extra.gid;
+      // The Echoed Order (a rite): each action of a tactic named this turn is armed once more a reading; the twins wait.
+      const echo = fresh && GRANT_HOOKS.echoes ? GRANT_HOOKS.echoes(s, side, extra) : 0, raw = extra;
+      const twins = () => { for (let i = 0; i < echo; i++) GRANT_HOOKS.queue(s, side, GRANT_HOOKS.decorate(s, side, GRANT_HOOKS.shape ? GRANT_HOOKS.shape(s, side, Object.assign({}, raw, { echo: true })) : Object.assign({}, raw, { echo: true }))); };
       if (GRANT_HOOKS.shape) extra = GRANT_HOOKS.shape(s, side, extra);
       if (fresh && GRANT_HOOKS.markLoop) GRANT_HOOKS.markLoop(s, side, extra);
       extra = GRANT_HOOKS.decorate(s, side, extra);
       const cur = s.extra[side];
-      if (cur && (cur.armed || cur.primed)) return GRANT_HOOKS.queue(s, side, extra);
+      if (cur && (cur.armed || cur.primed)) { GRANT_HOOKS.queue(s, side, extra); twins(); return true; }
       if (fresh) GRANT_HOOKS.note(s, side, extra);
+      if (echo) {
+        if (extra.primed) s.extra[side] = Object.assign({}, extra);
+        else { s.extra[side] = Object.assign({}, extra, { armed: true }); if (s.extra[side].lock === 'different') s.extra[side].lock = { not: s.movedThisTurn[side].slice() }; }
+        twins();
+        return true;
+      }
     }
     if (extra.primed) { s.extra[side] = Object.assign({}, extra); return true; }
     s.extra[side] = Object.assign({}, extra, { armed: true });

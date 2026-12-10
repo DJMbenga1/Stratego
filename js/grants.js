@@ -248,6 +248,14 @@
       return true;
     };
     H.note = noteGrant;
+    // The Echoed Order (a rite, phase 6b; js/rites.js): a tactic named this turn arms each of its actions once more a
+    // reading (memo.echoed { key: the turn, srcs: { <tactic key>: readings } }). A twin never echoes again.
+    const ECHO_MAX = 64;
+    H.echoes = (s, side, extra) => {
+      const E = s.memo && s.memo[side] && s.memo[side].echoed;
+      if (!E || E.key !== turnKey(s, side) || !extra || extra.echo || extra.primed || !tacticSrc(extra.src)) return 0;
+      return Math.min(ECHO_MAX, (E.srcs && E.srcs[extra.src]) || 0);
+    };
 
     /* Whether a source may grant now. legacy: the rule's own test of the slot from before the grant system (an armed
      * or primed extra, a trigger that was itself an extra move, and the like), answered as it always was when the side

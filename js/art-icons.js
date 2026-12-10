@@ -3282,6 +3282,8 @@
     i_mirrored: ["............", "..hhhh.vvvv.", ".hHHHh.vVVv.", ".hHkHh.vVkV.", ".hHHHh.vVVv.", ".hhHhh.vvVv.", "..hHh...vVv.", "..hHh...vVv.", "..hhh...vvv.", "............", "....hhvv....", "............"],
     i_glass_skin: ["............", "....hhhh....", "...hHHHHh...", "..hHhhHHHh..", "..hHhHHkHh..", "..hHHHHHHh..", "..hHHkHHHh..", "..hHHHHhHh..", "...hHHHHh...", "....hhhh....", "............", "............"],
     i_many_mouths: ["............", "..vvvvvvvv..", ".vVVVVVVVVv.", ".vVkhkkhkVv.", ".vVkkkkkkVv.", ".vVVVVVVVVv.", ".vVkhkhkkVv.", ".vVkkkkkkVv.", ".vVVVVVVVVv.", "..vvvvvvvv..", "............", "............"],
+    // The Many Names (phase 6b of the engine rework): a head of flesh hung with name tags.
+    i_many_names: ["............", "...vvvvvv...", "..vVVVVVVv..", "..vVkVVkVv..", "..vVVVVVVv..", "...vVVVVv...", "..hh.vv.hh..", ".hhhh..hhhh.", ".hahh..hhah.", "..hh.hh.hh..", "....hhhh....", "....hahh...."],
     i_pact_hunter: ["....vvv.....", "..vvVVvv....", ".vVyVVyVv...", ".vVVyyVVv...", "vVVVyyVVVv..", "vVVyVVyVVv..", "vVyVVVVyVv..", ".vVVVVVVv...", ".vvVVVVvv...", "..vVVVVVv...", "...vvvVv....", ".....v......"],
     i_pact_sexton: ["....vvv.....", "..vvVVvv....", ".vVVyVVVv...", ".vVVyVVVv...", "vVVVyVVVVv..", "vVVhhhVVVv..", "vVVhhhVVVv..", ".vVVhVVVv...", ".vvVVVVvv...", "..vVVVVVv...", "...vvvVv....", ".....v......"],
     i_pact_wanderer: ["....vvv.....", "..vvVVvv....", ".vVVVVhVv...", ".vVVVhVVv...", "vVVVhVVVVv..", "vVVhVVVVVv..", "vVhVVyVVVv..", ".vVVyyyVv...", ".vvVVyVvv...", "..vVVVVVv...", "...vvvVv....", ".....v......"],

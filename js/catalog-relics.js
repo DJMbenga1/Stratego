@@ -1165,7 +1165,7 @@
       id: 'commonMan', seen: 'owner',
       on: { fightStart(s, ctx, side, fx) {
         const k = n(s, side, 'commonMan');
-        const ones = s.pieces.filter(q => q.owner === side && q.alive && !q.piled && Engine.INFO[q.type] && Engine.INFO[q.type].mover && Engine.rankNamed(s, side, rankOfType(q.type), 1, 1, 'commonMan'));
+        const ones = s.pieces.filter(q => q.owner === side && q.alive && !q.piled && Engine.INFO[q.type] && Engine.INFO[q.type].mover && Engine.rankNamed(s, side, q, 1, 1, 'commonMan'));
         keep(s, side, fx, ones.map(q => Object.assign({ src: 'commonMan', type: 'step', by: q.id, free: true }, k > 1 ? { n: k } : {})));
         if (ones.length) return { ids: ones.map(q => q.id), data: { kind: 'step', n: ones.length } };
       } },

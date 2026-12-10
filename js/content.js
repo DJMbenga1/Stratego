@@ -473,6 +473,9 @@
       text: 'The first time in a fight a trap would destroy it, it survives where it stood, and the trap stands. It attacks one rank lower.' },
     joinedFlesh: { name: 'The Joined Flesh', icon: 'i_joined', price: 10, flesh: true,
       text: 'Fights one rank higher beside another mutated piece of yours, and one rank lower with none beside it.' },
+    // The engine rework's bridge to tactics (docs/ENGINE_REWORK.md 10.3, phase 6b; read by Engine.rankNamed).
+    manyNames: { name: 'The Many Names', icon: 'i_many_names', price: 12, flesh: true,
+      text: 'For your tactics that name a rank, it is every rank: it sets each of them off, and each may give it its action.' },
     // The Register's new flesh (docs/ACCESSIONS.md, docs/UNLOCKS_AUDIT.md 5.6): each sealed until its deed is done.
     takenMantle: { name: 'The Taken Mantle', icon: 'i_mantle', price: 12, flesh: true, grief: 2,
       text: 'When its attack destroys a horror that moves and outranks it, it takes that horror’s rank for the rest of the fight. Its fall costs 2 sanity more.' },
@@ -492,6 +495,8 @@
     const q = quirks || [];
     return !q.includes(id) && !(m.excludes || []).some(x => q.includes(x)) && !q.some(x => MUTATIONS[x] && (MUTATIONS[x].excludes || []).includes(id));
   };
+  // A tactic's name by its mod key (the Echoed Order names a tactic by its key, js/rites.js). TACTICS is read when it is called.
+  if (Engine) Engine.tacticName = key => { for (const T of Object.values(TACTICS)) if (T.mods && T.mods[key] != null) return T.name; return null; };
   // The engine's rules that ask whether a soldier is mutated (the Black Glass Chalice, js/catalog-relics.js) read these.
   if (Engine) Engine.MUTATION_IDS = Object.keys(MUTATIONS);
   // Whether an ability may be held by a piece of this kind (its fits, never a curse): the engine's rules that join
@@ -2068,6 +2073,16 @@
       lore: 'What the knife changed in one of them, the others felt, and answered.',
       text: 'When a piece of yours with a mutation destroys a horror by attacking: another with a mutation gets a tactical action.',
       stack: { kind: 'add', line: n => `Kindred Flesh x${n}: when a piece of yours with a mutation destroys a horror by attacking, others with a mutation get ${n} tactical action${n === 1 ? '' : 's'}.` } },
+    // The occult's bridges (docs/ENGINE_REWORK.md section 10, phase 6b): two more for the occultist, whose Kindred Flesh
+    // asked for a kill; a mutation opens these by moving and by falling.
+    ripple_flesh: { name: 'Ripple in the Flesh', icon: 'r_flesh_of_many', rarity: 'common', flag: 'rippleFlesh', needs: 'mutations', tags: ['tempo', 'swarm'], mods: { rippleFlesh: 1 }, build: 'occultist',
+      lore: 'When one of them turned its head, the others turned theirs, a moment after, like weed in a current.',
+      text: 'When a piece of yours with a mutation moves: another with a mutation gets a maneuver.',
+      stack: { kind: 'add', line: n => `Ripple in the Flesh x${n}: when a piece of yours with a mutation moves, others with a mutation get ${n} maneuver${n === 1 ? '' : 's'}.` } },
+    flesh_answers: { name: 'The Flesh Answers', icon: 'r_reliquary_flesh', rarity: 'uncommon', flag: 'fleshAnswers', needs: 'mutations', tags: ['attrition', 'fort'], mods: { fleshAnswers: 1 }, build: 'occultist',
+      lore: 'They buried what was left of it, and that night the others would not lie still.',
+      text: 'When a piece of yours with a mutation falls: each other piece of yours with a mutation gets a tactical action first thing next turn.',
+      stack: { kind: 'add', line: n => `The Flesh Answers x${n}: when a piece of yours with a mutation falls, each other piece of yours with a mutation gets ${n} tactical action${n === 1 ? '' : 's'} first thing next turn.` } },
   };
   for (const [id, T] of Object.entries(TACTICS)) { T.id = id; T.tactic = true; T.action = true; T.combo = true; }
   /* Relics that merged into a tactic already in the kit (docs/ENGINE_REWORK.md 9.1): a save or a card that holds one holds
@@ -2450,7 +2465,9 @@
     /* The occult overhaul, Milestone 4 (docs/OCCULT_OVERHAUL.md section 6; js/rites.js): rites of three grades. An
      * ordinary rite is found from Floor I, a developed one from Floor II, a forbidden one from Floor III. */
     emptyGrave: { name: 'The Empty Grave', buy: 5, read: 6, kind: 'free', icon: 'i_rite_grave', text: 'A fallen piece of yours stands up again, face down, on your rows.' },
-    borrowedStep: { name: 'The Borrowed Step', buy: 3, read: 3, kind: 'free', icon: 'i_rite_step', text: 'Name a piece on the board: it keeps a maneuver for later in the fight.' },
+    // The engine rework (docs/ENGINE_REWORK.md 10.2, phase 6b): the Borrowed Step and the Stolen Second no longer print
+    // the Hastened Step's and the Drawn Blade's rules; each grew a rule of its own.
+    borrowedStep: { name: 'The Borrowed Step', buy: 3, read: 4, kind: 'free', icon: 'i_rite_step', text: 'Name a piece on the board: it and each other piece of yours of its rank on the board keep a maneuver for later in the fight.' },
     unwrittenRank: { name: 'The Unwritten Rank', buy: 3, read: 4, kind: 'free', icon: 'i_rite_rank', text: 'Name a piece on the board: its next attack is fought two ranks higher.' },
     borrowedFace: { name: 'The Borrowed Face', buy: 3, read: 4, kind: 'free', icon: 'i_rite_faces', text: 'A revealed piece of yours is hidden again, and the horrors forget what they knew of it.' },
     severedThread: { name: 'The Severed Thread', buy: 2, read: 2, kind: 'free', icon: 'i_rite_thread', text: 'Two pieces of yours side by side trade squares, free of the turn’s move. Both are seen to move.' },
@@ -2459,7 +2476,8 @@
     teethBeneath: { name: 'The Teeth Beneath', buy: 3, read: 3, kind: 'free', icon: 'i_rite_teeth', text: 'Name a trap of yours: it keeps two maneuvers for later in the fight.' },
     finalOffering: { name: 'The Final Offering', buy: 4, read: 3, kind: 'free', icon: 'i_rite_offering', grade: 'developed', text: 'Give up one piece on the board: another piece’s next attack is fought higher by the given piece’s rank. The fall is paid as any fall.' },
     summoning: { name: 'The Summoning', buy: 4, read: 5, kind: 'free', icon: 'i_rite_summon', grade: 'developed', text: 'A piece of your roster who is not in this fight enters on your back row.' },
-    stolenSecond: { name: 'The Stolen Second', buy: 5, read: 5, kind: 'free', icon: 'i_rite_hour', grade: 'developed', text: 'Name a piece on the board: it keeps a tactical action for later in the fight.' },
+    stolenSecond: { name: 'The Stolen Second', buy: 5, read: 5, kind: 'free', icon: 'i_rite_hour', grade: 'developed', text: 'Name a piece on the board: it keeps two tactical actions for later in the fight.' },
+    echoedOrder: { name: 'The Echoed Order', buy: 5, read: 5, kind: 'free', icon: 'i_rite_name', grade: 'developed', text: 'Name a tactic you hold: for the rest of this turn, each action it gives is given twice (an action it keeps for later is not). Read again on it: once more.' },
     unfinishedGesture: { name: 'The Unfinished Gesture', buy: 4, read: 4, kind: 'free', icon: 'i_rite_gesture', grade: 'developed', text: 'Name a piece on the board: when its next attack wins, it gets another tactical action.' },
     borrowedEye: { name: 'The Borrowed Eye', buy: 4, read: 4, kind: 'free', icon: 'i_rite_eye', grade: 'developed', text: 'Name a piece on the board: it keeps two Recons for later in the fight, each at a different horror.' },
     procession: { name: 'The Procession of the Dead', buy: 4, read: 4, kind: 'free', icon: 'i_rite_grave', grade: 'developed', text: 'For the rest of this turn, each piece of yours that stands up again keeps a maneuver for this turn.' },
@@ -2514,6 +2532,7 @@
     finalOffering: ['battle', false, null, 'a rank waits', 'a piece given, and one lifted', 'the lifted piece’s next attack'],
     summoning: ['battle', false, null, null, 'a piece of the roster not fielded', 'at once'],
     stolenSecond: ['battle', false, 'Act', null, 'a piece on the board', 'the fight'],
+    echoedOrder: ['battle', false, null, 'an order echoes', 'a tactic you hold', 'this turn'],
     unfinishedGesture: ['battle', false, 'Strike', 'a gesture waits', 'a piece on the board', 'its next attack'],
     borrowedEye: ['battle', false, 'Recon', null, 'a piece on the board', 'the fight'],
     procession: ['battle', false, 'Step', 'the dead walk', 'nothing', 'this turn'],
@@ -2532,7 +2551,7 @@
   // The copperplate print each rite shows (js/skin.js draws the six first rites'): a later rite shows its kin's.
   const PRINT_KIN = { hastenedStep: 'lateHour', drawnBlade: 'trueName', openedEye: 'exchangedFaces', emptyGrave: 'quietMind', borrowedStep: 'clearedAisle',
     unwrittenRank: 'trueName', borrowedFace: 'exchangedFaces', severedThread: 'misplacedBook', witnessBelow: 'trueName', warpedAisle: 'clearedAisle',
-    teethBeneath: 'clearedAisle', finalOffering: 'trueName', summoning: 'misplacedBook', stolenSecond: 'lateHour', unfinishedGesture: 'trueName',
+    teethBeneath: 'clearedAisle', finalOffering: 'trueName', summoning: 'misplacedBook', stolenSecond: 'lateHour', echoedOrder: 'trueName', unfinishedGesture: 'trueName',
     borrowedEye: 'exchangedFaces', procession: 'quietMind', circleOfAsh: 'quietMind', unholyMuster: 'quietMind', hourWithoutEnd: 'lateHour',
     namelessPursuit: 'clearedAisle', unnaturalHost: 'exchangedFaces', thinnedVeil: 'clearedAisle', vigilsFrost: 'lateHour', climbersRope: 'misplacedBook',
     spentDream: 'quietMind', headlessHost: 'trueName' };
@@ -4380,7 +4399,7 @@
       drawnBlade: () => 'The Drawn Blade: a piece keeps a tactical action.',
       openedEye: () => 'The Opened Eye: a piece keeps a Recon.',
       emptyGrave: () => 'The Empty Grave: a fallen piece stands up again.',
-      borrowedStep: () => 'The Borrowed Step: a piece keeps a maneuver.',
+      borrowedStep: e => `The Borrowed Step: ${e.ids.length === 1 ? 'a piece keeps a maneuver' : e.ids.length + ' pieces each keep a maneuver'}.`,
       unwrittenRank: () => 'The Unwritten Rank: a piece’s next attack is fought two ranks higher.',
       borrowedFace: () => 'The Borrowed Face: a piece is hidden again, and the horrors forget it.',
       severedThread: () => 'The Severed Thread: two pieces trade squares.',
@@ -4389,7 +4408,8 @@
       teethBeneath: () => 'The Teeth Beneath: a trap keeps two maneuvers.',
       finalOffering: e => `The Final Offering: a piece is given, and another’s next attack is fought ${e.data.rank} higher.`,
       summoning: () => 'The Summoning: a piece of your roster enters on your back row.',
-      stolenSecond: () => 'The Stolen Second: a piece keeps a tactical action.',
+      stolenSecond: () => 'The Stolen Second: a piece keeps two tactical actions.',
+      echoedOrder: e => `The Echoed Order: ${(e.data && e.data.name) || 'a tactic'} gives each action ${e.data && e.data.n > 1 ? (e.data.n + 1) + ' times' : 'twice'} this turn.`,
       unfinishedGesture: e => e.data.kind === 'again' ? 'The Unfinished Gesture: it attacks again.' : 'The Unfinished Gesture waits on a piece’s next attack.',
       borrowedEye: () => 'The Borrowed Eye: a piece keeps two Recons.',
       procession: () => 'The Procession of the Dead: this turn the dead walk.',
@@ -4785,7 +4805,8 @@
     owed: (d, e) => ({ snareFlag: 'a piece near the trap gets a tactical action first thing on your next turn.',
       fencingGlove: 'your piece holds; a lower rank near it gets a tactical action first thing on your next turn.',
       widowsPistol: 'a piece beside that horror gets a tactical action first thing on your next turn.',
-      standFast: 'your highest rank holds; it gets a tactical action first thing on your next turn.' })[e.rule] || 'a tactical action waits for your next turn.',
+      standFast: 'your highest rank holds; it gets a tactical action first thing on your next turn.',
+      fleshAnswers: 'the flesh remembers: each other piece of yours with a mutation gets a tactical action first thing on your next turn.' })[e.rule] || 'a tactical action waits for your next turn.',
     counter: d => `${d.n > 1 ? (NUM_W[d.n] || d.n) + ' pieces of yours each get' : 'a piece of yours gets'} a tactical action now (Z declines).`,
     sabre: () => 'a lower rank of yours gets a maneuver, then a tactical action.',
     whet: () => 'your 5 gets a tactical action (Z declines).',
@@ -4811,6 +4832,7 @@
     cutAndRun: () => 'your 1 gets a maneuver, then another piece of yours a tactical action (Z declines).',
     cutAndRunLost: () => 'another piece of yours gets a tactical action (Z declines).',
     kindred: () => 'another piece of yours with a mutation gets a tactical action (Z declines).',
+    ripple: () => 'another piece of yours with a mutation gets a maneuver (Z declines).',
   };
   const theirWords = t => t.replace(/ \((Z|Decline)[^)]*\)/g, '').replace(/ of yours/g, ' of theirs').replace(/\byour\b/g, 'their').replace(/\bhorror\b/g, 'piece');
   for (const R of Object.values(RELICS).concat(Object.values(TACTICS))) if (R.flag && R.combo) {

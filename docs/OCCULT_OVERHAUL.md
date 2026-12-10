@@ -156,6 +156,7 @@ ledger). Flesh only, one copy each, power and drawback printed together, a 12x12
 | The Deathless | once a fight, stood up again by anything of yours, it keeps a move that may attack (3 sanity to draw) | it never rises by itself; its fall costs 1 sanity more | 12 |
 | The Hollow Carapace | the first trap in a fight that would destroy it leaves it standing where it stood (the trap stands) | attacks one rank lower | 10 |
 | The Joined Flesh | fights one rank higher beside another mutated soldier of yours | one rank lower with none beside it | 10 |
+| The Many Names | for your tactics that name a rank, it is every rank: it sets each off and may take each one's action (phase 6b of docs/ENGINE_REWORK.md) | none: its price | 12 |
 
 The Register (docs/ACCESSIONS.md, batch D) adds four more, each sealed until its deed:
 
@@ -243,7 +244,7 @@ from Floor III (`C.RITES[id].floorMin`, read by the Reading Room, the rite draft
 | Rite | Grade | Buy / read | What it does |
 | --- | --- | --- | --- |
 | The Empty Grave | ordinary | 5 / 6 | a fallen soldier stands up again, face down, on your rows (never the Volume, the Vessel or a soldier of the fight only) |
-| The Borrowed Step | ordinary | 3 / 3 | a soldier keeps a move without attacking |
+| The Borrowed Step | ordinary | 3 / 4 | a piece and every other of its rank on the board each keep a maneuver (grown in phase 6b of docs/ENGINE_REWORK.md) |
 | The Unwritten Rank | ordinary | 3 / 4 | a soldier's next attack is fought two ranks higher |
 | The Borrowed Face | ordinary | 3 / 4 | a shown soldier is hidden again; the horrors forget their marks of it |
 | The Severed Thread | ordinary | 2 / 2 | two soldiers side by side trade squares, free of the turn's move (both seen to move, as any swap) |
@@ -252,7 +253,8 @@ from Floor III (`C.RITES[id].floorMin`, read by the Reading Room, the rite draft
 | The Teeth Beneath | ordinary | 3 / 3 | a trap keeps two free steps |
 | The Final Offering | developed | 4 / 3 | a soldier given up (its fall paid as any); another's next attack is higher by its rank |
 | The Summoning | developed | 4 / 5 | a soldier of the roster not in the fight enters face down on the back row (an entry: the Barracks Door shuts it out) |
-| The Stolen Second | developed | 5 / 5 | a soldier keeps a move that may attack (an Act) |
+| The Stolen Second | developed | 5 / 5 | a piece keeps two tactical actions (grown in phase 6b) |
+| The Echoed Order | developed | 5 / 5 | name a tactic you hold: this turn each action it gives is given twice; read again on it, once more (phase 6b) |
 | The Unfinished Gesture | developed | 4 / 4 | when the soldier's next attack wins, it may attack again at once |
 | The Borrowed Eye | developed | 4 / 4 | a soldier keeps two Recons, each at a different horror |
 | The Procession of the Dead | developed | 4 / 4 | this turn, each soldier that stands up again keeps a free step for the turn |

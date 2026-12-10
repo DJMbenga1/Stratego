@@ -83,11 +83,12 @@ test('every rite prints its grade, floor, forms and classification; each new rit
     assert.equal(r.cls.baseline, false, 'no rite is a baseline action');
     assert.ok(C.RULE_NAMES[id], id + ' names its rule');
   }
-  // Milestone 4's nineteen and the accessions' four read in battle (the Thinned Veil is read at placement, in js/run.js).
+  // Milestone 4's nineteen, the accessions' four and the engine rework's Echoed Order (phase 6b) read in battle (the
+  // Thinned Veil is read at placement, in js/run.js).
   const ids = Object.keys(Engine.RITE_DEFS);
-  assert.equal(ids.length, 23);
+  assert.equal(ids.length, 24);
   const count = g => ids.filter(id => C.RITES[id].grade === g).length;
-  assert.deepEqual([count('ordinary'), count('developed'), count('forbidden')], [8, 8, 7]);
+  assert.deepEqual([count('ordinary'), count('developed'), count('forbidden')], [8, 9, 7]);
   for (const id of FIRST) assert.ok(C.RITES[id].forms >= 1, id + ' develops');
   assert.equal(C.RITES.misplacedBook.forms, 1);
   assert.deepEqual(C.RITE_FORM_NAMES, { 1: 'Inscribed', 2: 'Forbidden' });
@@ -251,7 +252,7 @@ test('the Summoning: a soldier of the roster not fielded enters on your back row
 test('the Stolen Second keeps an Act; the Unfinished Gesture attacks again after a won attack', () => {
   const s = hand([['major', 4, 2]], [['seer', 0, 2]]);
   read(s, { id: 'stolenSecond', piece: 'p0' });
-  assert.ok(bank(s).some(b => b.src === 'stolenSecond' && b.type === 'act' && b.by === 'p0'));
+  assert.ok(bank(s).some(b => b.src === 'stolenSecond' && b.type === 'act' && b.by === 'p0' && b.n === 2), 'two tactical actions (phase 6b)');
   const g = hand([['warlord', 4, 2]], [['runner', 3, 2], ['seer', 2, 2], ['colonel', 0, 2]]);
   read(g, { id: 'unfinishedGesture', piece: 'p0' });
   const ev = go(g, 'p0', 3, 2);

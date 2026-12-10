@@ -2703,11 +2703,11 @@
     if (run.army.some(u => u.quirks.includes('wakeStep') || u.quirks.includes('livingMine'))) pmods.specialistStep = true;
     if (pmods.steam && run.army.some(u => u.quirks.includes('flywheel'))) pmods.hasFlywheel = true;
     if (pmods.peoplesArmy) {
-      const infantry = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, INFO[u.type].rank, 1, 2, 'peoplesArmy')).length;
+      const infantry = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, u, 1, 2, 'peoplesArmy')).length;
       pmods.peoplesSteps = Math.min(Engine.MANY, pmods.peoplesArmy * Math.floor(infantry / 3));
     }
     if (pmods.officersCommission) {
-      const officers = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, INFO[u.type].rank, 6, 6, 'officersCommission')).length;
+      const officers = units.filter(u => INFO[u.type].mover && Engine.ranksNamed(pmods, u, 6, 6, 'officersCommission')).length;
       pmods.commissionOrders = Math.min(Engine.MANY, pmods.officersCommission * officers);
       pmods.forward = Math.min(Engine.MANY, Engine.copies(pmods, 'forward') + pmods.commissionOrders);
     }

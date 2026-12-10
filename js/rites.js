@@ -40,6 +40,8 @@
     const rawBank = (s, side) => memoOf(s, side).bank || [];
     const keep = (s, side, fx, entries) => fx.memo(side, 'bank', rawBank(s, side).concat(entries));
     const named = (id, list) => list.map(p => ({ id, piece: p.id }));
+    // The tactics a side holds: its mod keys whose grant is a tactic's (js/grants.js; each tactic has one key).
+    const tacticKeys = (s, side) => Object.keys((s.mods && s.mods[side]) || {}).filter(k => (Engine.GRANT_SOURCES[k] || {}).origin === 'tactic' && Engine.copies(s.mods[side], k) > 0).sort();
     const mutated = p => !!(Engine.mutationsOf && Engine.mutationsOf(p) > 0);
     // The fallen of a side that may stand up again: never the Volume, a piece of a fight only, or the Vessel.
     const fallen = (s, side) => s.pieces.filter(p => p.owner === side && !p.alive && p.type !== 'banner' && !p.temp && !Engine.abilityHeld(s, p, 'theVessel'));
@@ -79,8 +81,10 @@
         apply(s, side, t, fx) {
           const p = Engine.byId(s, t.piece);
           if (!p || !onBoard(s, side).includes(p)) return null;
-          keep(s, side, fx, [{ src: 'borrowedStep', type: 'move', noAttack: true, by: p.id }]);
-          return { ids: [p.id], data: { kept: 'move' } };
+          // It and every other piece of its rank of yours on the board (a swarm's rite: ten 2s, ten maneuvers).
+          const rank = INFO[p.type].rank, all = [p].concat(onBoard(s, side).filter(q => q !== p && INFO[q.type].rank === rank));
+          keep(s, side, fx, all.map(q => ({ src: 'borrowedStep', type: 'move', noAttack: true, by: q.id })));
+          return { ids: all.map(q => q.id), data: { kept: 'move', rank } };
         },
       },
       unwrittenRank: {
@@ -192,8 +196,22 @@
         apply(s, side, t, fx) {
           const p = Engine.byId(s, t.piece);
           if (!p || !onBoard(s, side).includes(p)) return null;
-          keep(s, side, fx, [{ src: 'stolenSecond', type: 'act', by: p.id }]);
-          return { ids: [p.id], data: { kept: 'act' } };
+          keep(s, side, fx, [{ src: 'stolenSecond', type: 'act', by: p.id, n: 2 }]);
+          return { ids: [p.id], data: { kept: 'act', n: 2 } };
+        },
+      },
+      /* The Echoed Order (docs/ENGINE_REWORK.md 10.2, phase 6b): a tactic of the reader's named, and for the rest of the
+       * turn each action it arms is armed once more a reading (js/grants.js H.echoes, js/engine.js armExtra); what it
+       * keeps for later is not. Its targets are the tactics the side holds (their mod keys, each a tactic's grant). */
+      echoedOrder: {
+        targets: (v, side) => tacticKeys(v, side).map(tactic => ({ id: 'echoedOrder', tactic })),
+        apply(s, side, t, fx) {
+          if (!t || tacticKeys(s, side).indexOf(t.tactic) < 0) return null;
+          const E = memoOf(s, side).echoed, now = movesOf(s, side);
+          const srcs = Object.assign({}, E && E.key === now ? E.srcs : {});
+          srcs[t.tactic] = Math.min(Engine.MANY, (srcs[t.tactic] || 0) + 1);
+          fx.memo(side, 'echoed', { key: now, srcs });
+          return { ids: [], data: { kind: 'echoed', tactic: t.tactic, n: srcs[t.tactic], name: (Engine.tacticName && Engine.tacticName(t.tactic)) || null } };
         },
       },
       unfinishedGesture: {
@@ -343,6 +361,7 @@
       };
       defineRule({ id, seen: 'all' });
     }
+    Engine.PRIVATE_MEMO.push('echoed');
 
     /* ---------- The developed forms of the six first rites (js/content.js RITE_FORMS) ---------- */
     const RITE_FORM_HOOKS = {

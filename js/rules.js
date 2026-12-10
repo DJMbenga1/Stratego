@@ -811,7 +811,7 @@
         killed(s, ctx, side, fx) {
           const p = ctx.piece;
           // A fall with no killer (the Drowning Vault's sea, Seen Is Spent's toll) has no one to avenge.
-          if (p.owner !== side || !(INFO[p.type] && INFO[p.type].mover && Engine.rankNamed(s, side, INFO[p.type].rank, 5, 7, 'vengeance')) || s.phase !== 'battle' || (!ctx.killer && (ctx.cause === 'drown' || ctx.cause === 'spent'))) return;
+          if (p.owner !== side || !(INFO[p.type] && INFO[p.type].mover && Engine.rankNamed(s, side, p, 5, 7, 'vengeance')) || s.phase !== 'battle' || (!ctx.killer && (ctx.cause === 'drown' || ctx.cause === 'spent'))) return;
           const ids = [];
           for (const [dr, dc] of Engine.DIRS) {
             const q = Engine.pieceAt(s, p.r + dr, p.c + dc);

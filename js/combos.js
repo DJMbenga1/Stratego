@@ -187,8 +187,8 @@
     defineRule({
       id: 'relayBaton', mod: 'relayBaton', seen: 'owner',
       on: { afterMove(s, ctx, side, fx) {
-        const p = ctx.mover, r = printed(p);
-        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, r, 2, 4, 'relayBaton') || spentThisTurn(s, side, 'relayBaton') || blocked(s, side, 'relayBaton', ctx)) return;
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, p, 2, 4, 'relayBaton') || spentThisTurn(s, side, 'relayBaton') || blocked(s, side, 'relayBaton', ctx)) return;
         if (!give(s, side, fx, each(s, side, 'relayBaton', Object.assign({ src: 'relayBaton', lock: other(s, side, p), ownerOnly: true, optional: true }, MOVE)))) return;
         tallied(s, side, 'relayBaton', fx);
         return { ids: [p.id], data: { kind: 'relay' } };
@@ -201,9 +201,9 @@
     defineRule({
       id: 'skirmishDrum', mod: 'skirmishDrum', seen: 'owner',
       on: { afterMove(s, ctx, side, fx) {
-        const p = ctx.mover, r = printed(p);
-        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, r, 1, 2, 'skirmishDrum') || spentThisTurn(s, side, 'skirmishDrum') || blocked(s, side, 'skirmishDrum', ctx)) return;
-        const ids = fresh(s, side, q => q.id !== p.id && Engine.rankNamed(s, side, printed(q), 1, 2, 'skirmishDrum'));
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, p, 1, 2, 'skirmishDrum') || spentThisTurn(s, side, 'skirmishDrum') || blocked(s, side, 'skirmishDrum', ctx)) return;
+        const ids = fresh(s, side, q => q.id !== p.id && Engine.rankNamed(s, side, q, 1, 2, 'skirmishDrum'));
         if (!ids.length || !give(s, side, fx, each(s, side, 'skirmishDrum', Object.assign({ src: 'skirmishDrum', lock: { among: ids }, ownerOnly: true, optional: true }, ACT)))) return;
         tallied(s, side, 'skirmishDrum', fx);
         return { ids: [p.id], data: { kind: 'drum' } };
@@ -300,7 +300,7 @@
       id: 'sabreKnot', mod: 'sabreKnot', seen: 'owner',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover, r = printed(p);
-        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, r, 6, 7, 'sabreKnot') || ctx.attackResult !== 'attacker' || spentThisTurn(s, side, 'sabreKnot') || blocked(s, side, 'sabreKnot', ctx)) return;
+        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, p, 6, 7, 'sabreKnot') || ctx.attackResult !== 'attacker' || spentThisTurn(s, side, 'sabreKnot') || blocked(s, side, 'sabreKnot', ctx)) return;
         const ids = fresh(s, side, q => q.id !== p.id && printed(q) < r);
         if (!ids.length || !give(s, side, fx, each(s, side, 'sabreKnot', { src: 'sabreKnot', type: 'advance', lock: { among: ids }, ownerOnly: true, optional: true,
           then: Object.assign({ optional: true }, STRIKE) }))) return;
@@ -324,7 +324,7 @@
           const d = ctx.defender, a = ctx.attacker;
           if (!d || !a || d.owner !== side || a.owner === side || ctx.result !== 'defender' || s.phase !== 'battle') return;
           const r = printed(d);
-          if (!Engine.rankNamed(s, side, r, 4, 5, 'fencingGlove')) return;
+          if (!Engine.rankNamed(s, side, d, 4, 5, 'fencingGlove')) return;
           if (owe(s, side, fx, 'fencingGlove', { by: d.id, rank: r, r: d.r, c: d.c })) return { ids: [d.id], data: { kind: 'owed' } };
         },
         turnBegun(s, ctx, side, fx) { if (ctx.side === side) return payDue(s, side, fx, 'fencingGlove', due => riposte(s, side, due)); },
@@ -359,7 +359,7 @@
       id: 'cutlersWhetstone', mod: 'cutlersWhetstone', seen: 'all',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover;
-        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, printed(p), 5, 5, 'cutlersWhetstone') || !onBoard(p) || ctx.attackResult !== 'attacker') return;
+        if (ctx.side !== side || !battleTurn(s, side) || !Engine.rankNamed(s, side, p, 5, 5, 'cutlersWhetstone') || !onBoard(p) || ctx.attackResult !== 'attacker') return;
         const goingOn = !!(ctx.extra && ctx.extra.src === 'cutlersWhetstone');
         if (!goingOn && (spentThisTurn(s, side, 'cutlersWhetstone') || blocked(s, side, 'cutlersWhetstone', ctx))) return;
         const whet = Object.assign({ src: 'cutlersWhetstone', lock: { only: p.id }, optional: true }, STRIKE);
@@ -434,7 +434,7 @@
         if (ctx.side !== side || !battleTurn(s, side)) return;
         if (ctx.extra && ctx.extra.src === 'gildedFinial') { if (marchOn(s, side, fx, ctx)) return { ids: [], data: { kind: 'march' } }; return; }
         const p = ctx.mover;
-        if (!Engine.rankNamed(s, side, printed(p), 7, 7, 'gildedFinial') || ctx.attackResult !== 'attacker' || !onBoard(p) || spentThisTurn(s, side, 'gildedFinial') || blocked(s, side, 'gildedFinial', ctx)) return;
+        if (!Engine.rankNamed(s, side, p, 7, 7, 'gildedFinial') || ctx.attackResult !== 'attacker' || !onBoard(p) || spentThisTurn(s, side, 'gildedFinial') || blocked(s, side, 'gildedFinial', ctx)) return;
         const ids = fresh(s, side, q => q.id !== p.id && steps(q, p) <= 2);
         if (!march(s, side, fx, 'gildedFinial', ids, ACT, true)) return;
         tallied(s, side, 'gildedFinial', fx);
@@ -685,11 +685,15 @@
     tactic('standFast', 'stand_fast', 'Stand Fast', 'When a horror attacks your highest rank and falls: it gets a tactical action first thing next turn.');
     tactic('cutAndRun', 'cut_and_run', 'Cut and Run', 'When your 1 attacks: if it wins, it gets a maneuver; either way, another piece gets a tactical action.');
     tactic('kindredFlesh', 'kindred_flesh', 'Kindred Flesh', 'When a piece of yours with a mutation destroys a horror by attacking: another with a mutation gets a tactical action.');
+    tactic('rippleFlesh', 'ripple_flesh', 'Ripple in the Flesh', 'When a piece of yours with a mutation moves: another with a mutation gets a maneuver.');
+    tactic('fleshAnswers', 'flesh_answers', 'The Flesh Answers', 'When a piece of yours with a mutation falls: each other piece of yours with a mutation gets a tactical action first thing next turn.');
     defineGrant('hemIn', { type: 'act', origin: 'tactic', what: 'the piece that hemmed the horror in' });
     defineGrant('rampage', { type: 'act', origin: 'tactic', what: 'your highest rank, while it wins', selfChain: true });
     defineGrant('standFast', { type: 'act', origin: 'tactic', what: 'your highest rank that held' });
     defineGrant('cutAndRun', { type: 'act', origin: 'tactic', what: 'the 1 that won (a maneuver), and another piece' });
     defineGrant('kindredFlesh', { type: 'act', origin: 'tactic', what: 'another piece with a mutation' });
+    defineGrant('rippleFlesh', { type: 'move', origin: 'tactic', what: 'another piece with a mutation' });
+    defineGrant('fleshAnswers', { type: 'act', origin: 'tactic', what: 'each other piece with a mutation' });
     // Your highest printed rank among your movers on the board (a tie: each of them is).
     const highest = (s, side) => s.pieces.filter(q => q.owner === side && isMover(q)).reduce((m, q) => Math.max(m, printed(q)), 0);
     const mutated = p => !!(Engine.mutationsOf && onBoard(p) && Engine.mutationsOf(p) > 0);
@@ -751,7 +755,7 @@
       id: 'cutAndRun', mod: 'cutAndRun', seen: 'all',
       on: { afterMove(s, ctx, side, fx) {
         const p = ctx.mover;
-        if (ctx.side !== side || !battleTurn(s, side) || !p || !ctx.attack || !Engine.rankNamed(s, side, printed(p), 1, 1, 'cutAndRun') || spentThisTurn(s, side, 'cutAndRun') || blocked(s, side, 'cutAndRun', ctx)) return;
+        if (ctx.side !== side || !battleTurn(s, side) || !p || !ctx.attack || !Engine.rankNamed(s, side, p, 1, 1, 'cutAndRun') || spentThisTurn(s, side, 'cutAndRun') || blocked(s, side, 'cutAndRun', ctx)) return;
         const won = ctx.attackResult === 'attacker' && onBoard(p);
         const run = Object.assign({ src: 'cutAndRun', lock: { only: p.id }, optional: true }, MOVE);
         const strike = Object.assign({ src: 'cutAndRun', lock: other(s, side, p), optional: true }, ACT);
@@ -780,10 +784,50 @@
       } },
     });
 
+    /* Ripple in the Flesh (the occultist, phase 6b; docs/ENGINE_REWORK.md section 10): a piece of yours with a mutation
+     * that moves (an attack too) gives another of yours with a mutation a maneuver. Never sets itself off (the maneuver it
+     * gives sets off no Ripple), as the Relay. Owner-only: the lock names your mutated pieces. */
+    defineRule({
+      id: 'rippleFlesh', mod: 'rippleFlesh', seen: 'owner',
+      on: { afterMove(s, ctx, side, fx) {
+        const p = ctx.mover;
+        if (ctx.side !== side || !battleTurn(s, side) || !p || p.owner !== side || !(Engine.mutationsOf && Engine.mutationsOf(p) > 0) || spentThisTurn(s, side, 'rippleFlesh') || blocked(s, side, 'rippleFlesh', ctx)) return;
+        const ids = fresh(s, side, q => q.id !== p.id && mutated(q));
+        if (!ids.length || !give(s, side, fx, each(s, side, 'rippleFlesh', Object.assign({ src: 'rippleFlesh', lock: { among: ids }, ownerOnly: true, optional: true }, MOVE)))) return;
+        tallied(s, side, 'rippleFlesh', fx);
+        return { ids: [p.id], data: { kind: 'ripple', n: ids.length } };
+      } },
+    });
+
+    /* The Flesh Answers (the occultist, phase 6b): a piece of yours with a mutation that falls, on either side's turn and
+     * however it falls, leaves each other piece of yours with a mutation a tactical action first thing on your next turn
+     * (one each a copy, for each piece that fell). Owner-only: which of your pieces were changed is yours to know. */
+    defineRule({
+      id: 'fleshAnswers', mod: 'fleshAnswers', seen: 'owner',
+      on: {
+        killed(s, ctx, side, fx) {
+          const p = ctx.piece;
+          if (!p || p.owner !== side || s.phase !== 'battle' || !(Engine.mutationsOf && Engine.mutationsOf(p) > 0)) return;
+          if (owe(s, side, fx, 'fleshAnswers', { by: p.id })) return { ids: [p.id], data: { kind: 'owed' } };
+        },
+        turnBegun(s, ctx, side, fx) {
+          if (ctx.side !== side) return;
+          const due = memoOf(s, side)[dueKey('fleshAnswers')];
+          if (!due || !due.length) return;
+          fx.memo(side, dueKey('fleshAnswers'), null);
+          const ids = s.pieces.filter(q => q.owner === side && isMover(q) && mutated(q)).map(q => q.id).sort();
+          const extras = [];
+          for (let i = 0; i < due.length; i++) for (const id of ids) extras.push(Object.assign({ src: 'fleshAnswers', lock: { only: id }, ownerOnly: true, optional: true }, ACT));
+          const n = extras.length ? give(s, side, fx, extras) : 0;
+          return n ? { ids, data: { kind: 'counter', n } } : undefined;
+        },
+      },
+    });
+
     // What a side has earned and not yet been given is its own (the counters waiting for its turn are public: the
     // clashes that earned them were; the beats of the Metronome too).
     // The tallies of the owner-only relics say a hidden piece's rank moved or won: in no view of the other side's.
-    Engine.PRIVATE_MEMO.push('cb_relayBaton', 'cb_skirmishDrum', 'cb_sabreKnot', 'cb_fencingGlove', 'cb_fencingGlove_due', 'cb_dominoBox', 'cb_doubleStruck', 'cb_runThemDown', 'cb_orderlies', 'cb_intoGallery', 'cb_galleryOut', 'cb_rampage', 'cb_standFast', 'cb_standFast_due', 'cb_kindredFlesh');
+    Engine.PRIVATE_MEMO.push('cb_relayBaton', 'cb_skirmishDrum', 'cb_sabreKnot', 'cb_fencingGlove', 'cb_fencingGlove_due', 'cb_dominoBox', 'cb_doubleStruck', 'cb_runThemDown', 'cb_orderlies', 'cb_intoGallery', 'cb_galleryOut', 'cb_rampage', 'cb_standFast', 'cb_standFast_due', 'cb_kindredFlesh', 'cb_rippleFlesh', 'cb_fleshAnswers', 'cb_fleshAnswers_due');
     Engine.COMBO_RELICS = COMBO_RELICS;
     Engine.COMBO_TACTICS = COMBO_TACTICS;
     Engine.comboTally = tally;

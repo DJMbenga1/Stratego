@@ -6996,6 +6996,7 @@
     const p = byId(t.piece || t.b);
     if (p) return who(p);
     if (t.rank != null) return t.rank === 'mine' ? 'Trap' : 'Rank ' + t.rank;
+    if (t.tactic) return `Tactic: ${Engine.tacticName(t.tactic) || t.tactic}`;
     return 'Read it';
   }
   function riteFormText(id, form) {

@@ -757,6 +757,31 @@ unchanged; a pact's payout may also be a tactic, among the gifts that wait on th
 
 The occult overhaul's milestones stand as built.
 
+### 10.6 Built (phase 6b, 10 Dec 2026)
+
+- **The duplicate rites grown.** *The Borrowed Step* (ordinary, 3 to buy, 4 to read): "Name a piece on the board: it
+  and each other piece of yours of its rank on the board keep a maneuver for later in the fight." (Named by a piece,
+  as every rite target is; the rank is the piece's.) *The Stolen Second* (developed): "it keeps two tactical actions",
+  one bank entry of two (`n: 2`), drawn one at a time on J. The Hastened Step and the Drawn Blade keep the old rules.
+- **The Echoed Order** (developed, 5 / 5; js/rites.js): "Name a tactic you hold: for the rest of this turn, each action
+  it gives is given twice (an action it keeps for later is not). Read again on it: once more." A rite's first target
+  that is a tactic (`{ id, tactic }`, its mod key; `riteTargetTitle` prints "Tactic: Relay"). Its reading writes
+  `memo.echoed` (private: `Engine.PRIVATE_MEMO`) for this turn; `armExtra` (js/engine.js) asks the grant hook
+  `echoes` how many twins a fresh grant of that tactic gets and queues them after it, each its own action
+  (`echo: true`, never echoed again). Only armed actions echo: the kept ones have forty-odd writers, and a doubled
+  bank would be the Copying Press, not a turn's rite.
+- **The Many Names** (a mutation, 12 sanity, flesh, one copy): "For your tactics that name a rank, it is every rank: it
+  sets each of them off, and each may give it its action." Every tactic that names a rank asks `Engine.rankNamed` or
+  `Engine.ranksNamed` with the piece (never a bare rank), and a mover holding the Many Names is named whatever the
+  range; the thirteen rank-naming tactics of Drill's widening (`C.DRILL_RANKS`) are the ones it touches. Statics never.
+- **The occultist's tactics** (js/combos.js; section 4.5 gave it only Kindred Flesh): *Ripple in the Flesh* (common):
+  "When a piece of yours with a mutation moves: another with a mutation gets a maneuver." (never sets itself off, as
+  the Relay); *The Flesh Answers* (uncommon): "When a piece of yours with a mutation falls: each other piece of yours
+  with a mutation gets a tactical action first thing next turn." (any fall, either turn). Both `needs: 'mutations'`,
+  owner-only. With Kindred Flesh the occultist has three, one for each thing a changed piece does: moves, destroys,
+  falls.
+- Tests: `test/occult-bridges.test.js`.
+
 ## 11. Expeditions
 
 The expeditions are not rebuilt. Each keeps its doctrine, signature (G, Steel E) and track. Its signature counts as a
@@ -826,7 +851,7 @@ Each phase ends with the game playable, tested and pushed to `main`, with no fla
 | **3. Rewards and shops** (built) | the set-out choice; the screens; the shops' tactic slots; the ordinary-win alternation retired | the playbot's pace per floor matches section 7.3 |
 | **4. The other action relics** (built: section 9.6, and section 4.5's tactics) | the rest become tactics (merged where they duplicate), the exceptions stay; tactics for every build (section 4.5) | `C.ACTION_WEIGHT` retired |
 | **5. The relic audit** (5a decided, 5b and 5c built: section 9.7, docs/RELIC_AUDIT.md) | verdicts in the Relic Lab; retire and merge; the new relics of section 9.4 | every relic passes section 9.2's tests and clears section 9.3's bar |
-| **6. Drill and the occult** (6a built: Drill) | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
+| **6. Drill and the occult** (6a built: Drill; 6b built: the bridges, section 10.6) | Drill at rest sites; section 10: the duplicate rites grown, the bridging cards, the occult audit | a descent can upgrade its kit; every rite and mutation passes section 10.5 |
 | **7. Balance** | Terrors, the Battle Laboratory, the power audit, How to play | win rates by floor within the targets; every build within reach of the others |
 
 Phases 1 to 3 are the core and come first. Between phases 2 and 4, some actions are tactics and some still relics.
